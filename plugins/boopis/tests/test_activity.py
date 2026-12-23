@@ -1,6 +1,3 @@
-"""``activity``: what a bot is doing, told to the desktop host from the tool hooks (B45). A real Unix datagram socket
-stands in for the host."""
-
 from __future__ import annotations
 
 import json
@@ -15,7 +12,6 @@ import pytest
 from boopis import activity
 
 SID = "20261123_090000_ab12cd"
-# The datagram the host's test parses too (local_api/activity.rs): one shape, pinned on both sides.
 GOLDEN = (
     '{"v":1,"session_id":"20261123_090000_ab12cd","kind":"tool.start","tool":"read_file","call":"call-1",'
     '"args":{"path":"/home/o/repo/shots/03.json"},"profile":"kai"}'
@@ -36,7 +32,6 @@ class Ctx:
 
 @pytest.fixture
 def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[socket.socket, Path, Ctx]]:
-    """A root home with a bot ``kai``, the host's socket and its pointer file; this copy of the plugin runs for kai."""
     root = tmp_path / "root"
     (root / "profiles" / "kai").mkdir(parents=True)
     (root / "boopis").mkdir()
@@ -86,8 +81,8 @@ def test_a_call_the_policy_blocks_is_never_told(host: tuple[socket.socket, Path,
     rx, _, _ = host
     activity.observe("pre_tool_call", start(args={}), {"action": "block", "message": "no"})
     activity.observe("post_tool_call", start(status="blocked"))
-    activity.observe("pre_tool_call", {"tool_name": "read_file"})  # no session: nobody to say it of
-    activity.observe("pre_llm_call", start())  # not a hook it watches
+    activity.observe("pre_tool_call", {"tool_name": "read_file"})
+    activity.observe("pre_llm_call", start())
     assert received(rx) == []
     activity.observe("pre_tool_call", start(args={}), {"action": "approve", "message": "ask"})
     assert [e["kind"] for e in received(rx)] == ["tool.start"], "an approval asked is a call that may still run"
@@ -127,7 +122,7 @@ def test_with_no_host_nothing_waits_breaks_or_reads_the_pointer_again_and_again(
     assert len(reads) == 1, "a failed send reads the pointer again at most every few seconds"
     (root / "boopis" / "activity.json").unlink()
     activity.reset()
-    activity.observe("pre_tool_call", start(args={}))  # no pointer: no host, nothing happens
+    activity.observe("pre_tool_call", start(args={}))
 
 
 def test_only_the_arguments_that_say_what_a_call_touches_leave_and_they_are_cut() -> None:

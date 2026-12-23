@@ -1,10 +1,3 @@
-"""The ship gate's test command runs inside the hx sandbox (set HX_BIN; the sandbox tests skip without it).
-
-The command is code the agent may have written, so these tests run hostile commands through the gate itself: one that
-reads the environment, one that opens a socket, one that writes outside the copy, one that reads a file outside every
-grant. Toolchain discovery has unit tests that need no hx.
-"""
-
 from __future__ import annotations
 
 import json
@@ -47,9 +40,6 @@ def run(client: hx.HxClient | None, ws: Path, code: str, *, allow: bool = False)
     return run_gate_command(client, [PY, "-c", code], ws, timeout=30, allow_unsandboxed=allow)
 
 
-# ---------------------------------------------------------------- the sandbox confines the command
-
-
 @needs_hx
 def test_the_command_runs_sandboxed_on_a_copy_and_reports_what_was_enforced(client: hx.HxClient, ws: Path) -> None:
     ran = run(client, ws, "open('copy-only.txt','w').write('x'); print(open('src/a.py').read().strip())")
@@ -72,7 +62,7 @@ def test_the_environment_is_the_allowlist_and_holds_no_secret(
     assert not any("must-not-be-seen" in v for v in seen.values())
     assert not {k for k in seen if "KEY" in k or "TOKEN" in k or "SECRET" in k}
     assert set(seen) <= {*gate_env("/x"), "LANG", "TERM", "TZ", "LC_ALL"}
-    assert seen["HOME"] != os.path.expanduser("~")  # the scratch, not the user's home
+    assert seen["HOME"] != os.path.expanduser("~")
 
 
 @needs_hx
@@ -135,12 +125,7 @@ def test_a_ship_gate_blocks_with_the_commands_output(client: hx.HxClient, ws: Pa
     assert result.payload["enforcement"] == SANDBOXED
 
 
-# ---------------------------------------------------------------- no sandbox: fail closed, unless the user chose
-
-
 class _NoSandbox:
-    """An hx that cannot sandbox (its capability list lacks it), as on a host without Landlock."""
-
     capabilities = frozenset({"pack.read"})
 
     def request(self, method: str, params: object = None, timeout: float = 0) -> object:
@@ -175,7 +160,7 @@ def test_the_users_explicit_choice_runs_it_unsandboxed_logged_and_recorded(
     monkeypatch.setenv("OPENAI_API_KEY", "sk-must-not-be-seen-0123456789")
     caplog.set_level("WARNING", logger="boopis")
     ran = run(None, ws, "import os; assert 'OPENAI_API_KEY' not in os.environ; print('ok')", allow=True)
-    assert ran.result.passed, ran.result.output  # even then the environment is the allowlist, never os.environ
+    assert ran.result.passed, ran.result.output
     assert ran.enforcement == "unsandboxed:user_choice"
     assert any("unsandboxed by the user's choice" in r.getMessage() for r in caplog.records)
 
@@ -195,9 +180,6 @@ def test_sandbox_problem_is_empty_when_hx_can_sandbox(client: hx.HxClient) -> No
     assert sandbox_problem(client) == ""
     assert "hx binary was not found" in sandbox_problem(None)
     assert "cannot enforce" in sandbox_problem(_NoSandbox())  # type: ignore[arg-type]
-
-
-# ---------------------------------------------------------------- finding the toolchain
 
 
 def test_gate_env_never_copies_the_process_environment(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -226,7 +208,7 @@ def test_a_venv_tool_mounts_its_prefix_and_its_interpreters_prefix(tmp_path: Pat
     _exe(venv / "bin" / "pytest", f"#!{venv / 'bin' / 'python'}\n")
     shim = tmp_path / "shims"
     shim.mkdir()
-    (shim / "pytest").symlink_to(venv / "bin" / "pytest")  # like ~/.local/bin/pytest
+    (shim / "pytest").symlink_to(venv / "bin" / "pytest")
     work = tmp_path / "copy"
     work.mkdir()
     found = toolchain_for(["pytest", "-q"], {"PATH": f"{shim}:/usr/bin"}, str(work))

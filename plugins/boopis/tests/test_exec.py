@@ -1,6 +1,4 @@
 # ruff: noqa: F811  (the kit fixture is imported from exec_kit and used by parameter name)
-"""exec: the plugin side and the kernel, against a plain (unsandboxed) launcher. The sandbox itself is
-tested in test_exec_sandbox.py. Test doubles live in exec_support.py; nothing here is production code."""
 
 from __future__ import annotations
 
@@ -16,18 +14,16 @@ from boopis.exec.run import run_exec
 from exec_kit import SID, Kit, MakeKit, make_kit  # noqa: F401
 from exec_support import DyingLauncher, scratch_of
 
-# ---------------------------------------------------------------- cells
-
 
 def test_top_level_await_variables_persist_and_the_last_expression_is_the_result(make_kit: MakeKit) -> None:
     kit = make_kit()
     first = kit.run("import asyncio\nawait asyncio.sleep(0)\nx = 41\nprint('hi')\nx + 1")
     assert (first["status"], first["result"], first["stdout"]) == ("ok", "42", "hi\n")
     second = kit.run("x = x + 1\nx")
-    assert second["result"] == "42"  # the variable survived
-    assert kit.run("y = 1")["status"] == "ok"  # a statement has no result
+    assert second["result"] == "42"
+    assert kit.run("y = 1")["status"] == "ok"
     assert "result" not in kit.run("y = 2")
-    assert kit.run("await asyncio.sleep(0)", timeout_ms=1000)["status"] == "ok"  # asyncio stayed imported
+    assert kit.run("await asyncio.sleep(0)", timeout_ms=1000)["status"] == "ok"
 
 
 def test_an_exception_is_an_outcome_with_only_the_cells_frames(make_kit: MakeKit) -> None:
@@ -37,7 +33,7 @@ def test_an_exception_is_an_outcome_with_only_the_cells_frames(make_kit: MakeKit
     assert out["error"]["type"] == "ZeroDivisionError"
     assert 'File "<cell 1>", line 2, in f' in out["error"]["traceback"]
     assert "kernel_main" not in out["error"]["traceback"]
-    assert kit.run("1 + 1")["result"] == "2"  # the kernel is fine
+    assert kit.run("1 + 1")["result"] == "2"
     assert kit.run("(")["error"]["type"] == "SyntaxError"
 
 
@@ -52,7 +48,6 @@ def test_exit_in_a_cell_does_not_stop_the_kernel(make_kit: MakeKit) -> None:
 
 def test_the_kernel_never_talks_on_stdout(make_kit: MakeKit) -> None:
     kit = make_kit()
-    # raw writes to the real stdout and stderr descriptors go to the process's streams, not into the protocol
     out = kit.run("import os\nos.write(1, b'raw out\\n')\nos.write(2, b'raw err\\n')\nprint('seen')")
     assert out["status"] == "ok"
     assert out["stdout"] == "seen\n"
@@ -75,9 +70,6 @@ def test_reset_forgets_variables_and_keeps_the_process(make_kit: MakeKit) -> Non
     assert kit.registry.acquire(kit.rt, kit.caller, SID)[0].info["pid"] == pid
 
 
-# ---------------------------------------------------------------- cancel, timeouts, death
-
-
 def test_cancel_stops_the_cell_and_keeps_the_kernel_and_its_state(make_kit: MakeKit) -> None:
     kit = make_kit()
     kit.run("kept = 'still here'\nimport asyncio")
@@ -89,9 +81,9 @@ def test_cancel_stops_the_cell_and_keeps_the_kernel_and_its_state(make_kit: Make
     assert kit.registry.interrupt(SID) is True
     thread.join(30)
     assert out[0]["status"] == "cancelled"
-    assert "notes" not in out[0]  # the same kernel: no restart note
+    assert "notes" not in out[0]
     after = kit.run("(kept, 'stray' in globals(), stray.cancelled() or stray.done())")
-    assert after["result"] == "('still here', True, True)"  # state survived, the cell's own task went with it
+    assert after["result"] == "('still here', True, True)"
 
 
 def test_the_soft_timeout_cancels_the_cell_and_keeps_state(make_kit: MakeKit) -> None:
@@ -110,7 +102,6 @@ def test_a_cell_that_never_yields_is_killed_and_the_loss_is_reported(make_kit: M
     assert out["code"] == "hx.kernel.dead"
     assert "variables from earlier cells is gone" in out["error"] or "gone" in out["error"]
     assert "never yields" in out["error"]
-    # the next call starts a fresh kernel and says so
     after = kit.run("kept")
     assert after["error"]["type"] == "NameError"
     assert any("new kernel was started" in n for n in after["notes"])
@@ -127,7 +118,6 @@ def test_a_kernel_that_exits_by_itself_is_reported_with_how_it_ended(make_kit: M
 def test_a_cancel_the_kernel_cannot_honour_kills_it(make_kit: MakeKit) -> None:
     kit = make_kit(exec={"kill_grace_ms": 300})
     flag = scratch_of(kit.home, SID) / "blocked"
-    # the file is written and the sleep starts with no yield between: the cancel is only readable after it
     thread, out = kit.background(f"import time\nopen('{flag}', 'w').close()\ntime.sleep(60)")
     while not flag.exists():
         assert thread.is_alive()
@@ -135,9 +125,6 @@ def test_a_cancel_the_kernel_cannot_honour_kills_it(make_kit: MakeKit) -> None:
     thread.join(30)
     assert out[0]["status"] == "dead"
     assert "did not answer a cancel" in out[0]["error"]
-
-
-# ---------------------------------------------------------------- output
 
 
 def test_output_past_the_cap_is_capped_and_spilled_whole(make_kit: MakeKit) -> None:
@@ -166,13 +153,8 @@ def test_the_spill_has_its_own_ceiling(make_kit: MakeKit) -> None:
     assert Path(out["truncated"]["stdout"]["full_text_in"]).stat().st_size == 4096
 
 
-# ---------------------------------------------------------------- calling tools: policy, dispatch, ledger
-
-
 def test_tool_and_parallel_dispatch_with_the_exec_calls_session_and_task(make_kit: MakeKit) -> None:
-    kit = make_kit(
-        exec={"network": "on"}
-    )  # web_search is a network tool: a cell may call it only with exec's network on
+    kit = make_kit(exec={"network": "on"})
     kit.ctx.tools_impl["pack"] = lambda items: {"text": f"packed {len(items)}"}
     kit.ctx.tools_impl["web_search"] = lambda query: {"hits": [query]}
     out = kit.run(
@@ -181,7 +163,6 @@ def test_tool_and_parallel_dispatch_with_the_exec_calls_session_and_task(make_ki
         "(one, many[:2], type(many[2]).__name__, many[2].code if isinstance(many[2], Exception) else None)"
     )
     assert out["status"] == "ok", out
-    # an unknown tool answers {"error": ...}: a result, not an exception, exactly as for a direct call
     assert out["result"].startswith("({'text': 'packed 2'}, [{'text': 'packed 1'}, {'hits': ['q']}], 'dict'")
     names = sorted(name for name, _, _ in kit.ctx.dispatched if name != "signal")
     assert names == ["nope", "pack", "pack", "web_search"]
@@ -221,7 +202,7 @@ def test_the_concurrency_limit_holds(make_kit: MakeKit) -> None:
     kit.ctx.tools_impl["slow"] = slow
     out = kit.run("r = await harness.parallel([('slow', {'i': i}) for i in range(8)], limit=8)\nlen(r)")
     assert out["result"] == "8"
-    assert peak <= 2  # the plugin's pool is the hard bound, whatever limit the cell asks for
+    assert peak <= 2
 
 
 def test_governed_mode_denies_write_tools_through_the_same_policy(make_kit: MakeKit) -> None:
@@ -236,10 +217,9 @@ def test_governed_mode_denies_write_tools_through_the_same_policy(make_kit: Make
     )
     assert out["status"] == "ok"
     assert "hx.policy.denied" in out["result"] and "write_file" in out["result"]
-    assert not [d for d in kit.ctx.dispatched if d[0] == "write_file"]  # never reached Hermes
+    assert not [d for d in kit.ctx.dispatched if d[0] == "write_file"]
     (entry,) = kit.calls()
     assert (entry["tool"], entry["status"], entry["error_code"]) == ("write_file", "blocked", "hx.policy.denied")
-    # and it is literally policy.check's answer: the hook gives the same decision for the same call
     hook = kit.ctx.hooks.get("pre_tool_call") or hooks.pre_tool_call
     assert hook(tool_name="write_file", args={"path": "a.py"}, session_id=SID, tool_call_id="x")["action"] == "block"
 
@@ -308,7 +288,6 @@ def test_the_call_limit_is_enforced_by_the_plugin(make_kit: MakeKit) -> None:
     assert out["result"].count("hx.exec.call_limit") == 2
     assert len([d for d in kit.ctx.dispatched if d[0] == "pack"]) == 3
     assert out["calls"]["refused_over_limit"] == 2
-    # the next cell has a fresh allowance
     assert kit.run("await harness.tool('pack')")["status"] == "ok"
 
 
@@ -344,9 +323,6 @@ def test_a_huge_tool_answer_is_cut_at_the_call_result_cap(make_kit: MakeKit) -> 
     assert (
         out["result"] == f"({1024 + len(chr(10) + '[cut by exec.call_result_cap_bytes; ask the tool for less]')}, True)"
     )
-
-
-# ---------------------------------------------------------------- blanks, forms, diagnostics
 
 
 def test_leave_blank_returns_at_once_and_writes_the_event_and_the_ledger(make_kit: MakeKit) -> None:
@@ -413,9 +389,6 @@ def test_diagnostics_says_it_is_not_available(make_kit: MakeKit) -> None:
     )
 
 
-# ---------------------------------------------------------------- harness.sh
-
-
 def test_sh_runs_a_command_and_records_it(make_kit: MakeKit) -> None:
     kit = make_kit()
     out = kit.run("r = await harness.sh(['echo', 'hello'])\n(r['exit'], r['stdout'], r['timed_out'])")
@@ -455,24 +428,20 @@ def test_cancel_kills_a_grandchild_of_sh(make_kit: MakeKit, tmp_path: Path) -> N
         f"echo $! > {scratch}/gpid; wait'], timeout=120)"
     )
     beat = scratch / "hb"
-    while not (beat.exists() and beat.stat().st_size > 2):  # the grandchild is alive and writing
+    while not (beat.exists() and beat.stat().st_size > 2):
         assert thread.is_alive()
     kit.registry.interrupt(SID)
     thread.join(30)
     assert out[0]["status"] == "cancelled"
     size = beat.stat().st_size
     gpid = int((scratch / "gpid").read_text())
-    # a zombie is dead (outside a PID namespace its parent is whatever init the host has)
     probe = (
         f"try:\n    state = open('/proc/{gpid}/stat').read().rsplit(')', 1)[1].split()[0]\n"
         "except FileNotFoundError:\n    state = 'Z'\nstate == 'Z'"
     )
     assert kit.run(probe)["result"] == "True"
-    assert beat.stat().st_size == size  # nothing wrote after the cancel
-    assert [c["status"] for c in kit.calls()] == ["error"]  # the cancelled command is in the ledger, not lost
-
-
-# ---------------------------------------------------------------- the registry
+    assert beat.stat().st_size == size
+    assert [c["status"] for c in kit.calls()] == ["error"]
 
 
 def test_the_least_recently_used_kernel_is_stopped_for_a_new_session(
@@ -501,7 +470,7 @@ def test_a_session_end_stops_its_kernel(make_kit: MakeKit) -> None:
     kit.run("1")
     kernel, _ = kit.registry.acquire(kit.rt, kit.caller, SID)
     hooks.on_session_finalize(session_id=SID)
-    assert kernel.dead  # stopped
+    assert kernel.dead
     assert not kit.registry._kernels  # pyright: ignore[reportPrivateUsage]
 
 
@@ -510,10 +479,8 @@ def test_a_call_hermes_gave_up_on_has_its_cell_cancelled_and_the_kernel_stays(ma
     kit.run("held = 1")
     thread, out = kit.background("import asyncio\nawait harness.tool('signal', name='r')\nawait asyncio.sleep(60)")
     assert kit.signal("r").wait(30)
-    # a finished exec call (ok or error) is not an abandoned one: nothing happens to the running cell
     hooks.post_tool_call(tool_name="exec", args={}, session_id=SID, tool_call_id="x", status="error")
     assert thread.is_alive()
-    # Hermes gave up on the call while its handler still runs (what an interrupt does, verified end to end)
     hooks.post_tool_call(tool_name="exec", args={}, session_id=SID, tool_call_id="y", status="cancelled")
     thread.join(30)
     assert out[0]["status"] == "cancelled"
@@ -529,9 +496,6 @@ def test_one_kernel_per_session_serialises_concurrent_calls(make_kit: MakeKit) -
     for t in threads:
         t.join(60)
     assert sorted(r["result"] for r in results) == ["0", "2", "4", "6"]
-
-
-# ---------------------------------------------------------------- inputs and the platform
 
 
 def test_the_timeout_is_clamped_to_the_settings_maximum(make_kit: MakeKit) -> None:
@@ -558,7 +522,7 @@ def test_windows_reports_the_sandbox_unavailable_and_hides_the_tool(
     assert out["code"] == "hx.sandbox.unavailable"
     assert "unsandboxed" in out["error"]
     assert exec_ready() is False
-    assert not kit.launcher.specs  # nothing was started
+    assert not kit.launcher.specs
 
 
 def test_the_handler_never_raises_into_hermes(make_kit: MakeKit) -> None:
@@ -566,7 +530,7 @@ def test_the_handler_never_raises_into_hermes(make_kit: MakeKit) -> None:
 
     make_kit()
     assert json.loads(exec_handler({"code": "6 * 7"}, session_id=SID, tool_call_id="h"))["result"] == "42"
-    assert json.loads(exec_handler({"code": "1"}))["code"] == "hx.config.invalid"  # no session
+    assert json.loads(exec_handler({"code": "1"}))["code"] == "hx.config.invalid"
 
 
 def test_the_launch_spec_is_read_only_for_the_workspace_and_scratch_is_the_only_writable_path(
@@ -578,14 +542,11 @@ def test_the_launch_spec_is_read_only_for_the_workspace_and_scratch_is_the_only_
     kit.run("1")
     (spec,) = kit.launcher.specs
     assert spec.workspace == str(kit.project)
-    assert spec.net == "off"  # the default
+    assert spec.net == "off"
     assert spec.scratch == str(scratch_of(kit.home, SID))
     assert str(kit.project.resolve()) in read_paths(str(kit.project))
     assert spec.scratch not in spec.ro
     assert all(secret not in spec.env for secret in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY"))
-
-
-# ---------------------------------------------------------------- settings
 
 
 def test_exec_settings_have_schema_defaults_and_are_validated() -> None:
@@ -599,9 +560,6 @@ def test_exec_settings_have_schema_defaults_and_are_validated() -> None:
     assert parse_settings({"exec": {"surprise": 1}}).errors
 
 
-# ---------------------------------------------------------------- a sandbox that cannot start the kernel
-
-
 def test_a_kernel_the_sandbox_cannot_start_is_sandbox_unavailable_and_says_why(make_kit: MakeKit) -> None:
     kit = make_kit()
     dying = DyingLauncher()
@@ -609,14 +567,12 @@ def test_a_kernel_the_sandbox_cannot_start_is_sandbox_unavailable_and_says_why(m
     out = kit.run("1 + 1")
     assert out["code"] == "hx.sandbox.unavailable"
     assert "did not start inside the sandbox" in out["error"] and "code 7" in out["error"]
-    assert "status" not in out  # an infrastructure failure is an error object, not a cell outcome
+    assert "status" not in out
     assert not kit.registry._kernels  # pyright: ignore[reportPrivateUsage]
-    assert kit.run("2")["code"] == "hx.sandbox.unavailable"  # and again, not a stale kernel
+    assert kit.run("2")["code"] == "hx.sandbox.unavailable"
 
 
 def test_hx_refusing_to_start_the_kernels_program_is_sandbox_unavailable_not_a_raw_spawn_error() -> None:
-    """An interpreter outside the read grants (a uv-managed one) is refused by ``sandbox.spawn`` itself, before any
-    process exists. The answer is the same as for a kernel that dies before ready, whatever the interpreter's path."""
     from boopis.errors import HxCallError, SandboxUnavailableError
     from boopis.exec.launcher import CHANNEL_CAPABILITY, FS_CAPABILITY, HxLauncher, KernelSpec
 

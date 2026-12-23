@@ -1,6 +1,3 @@
-"""Feedforward (docs/specs/feedforward.md section 16, plugin side): the read through a fake ``ctx.llm`` that returns
-scripted structured answers, records its calls and can wait or raise; the commit and the block ``pre_llm_call`` gives."""
-
 from __future__ import annotations
 
 import json
@@ -69,9 +66,6 @@ def reply(*marks: dict[str, Any], assumptions: list[dict[str, Any]] | None = Non
 
 @dataclass
 class FakeLlm:
-    """``ctx.llm.complete_structured``, scripted: answers ``answer`` (or what ``answer_for`` says), records each call,
-    and can hold a call until ``release`` is set or raise ``raises``."""
-
     answer: Any = None
     answer_for: Callable[[dict[str, Any]], Any] | None = None
     raises: Exception | None = None
@@ -128,9 +122,6 @@ def reader() -> Iterator[Reader]:
     r.clear()
 
 
-# ---------------------------------------------------------------- 1, 2: offsets and drops
-
-
 def test_two_marks_come_back_with_their_utf16_offsets(reader: Reader) -> None:
     llm = FakeLlm(reply(mark("refactor"), mark("ship it", "missing", guess="draft", free=True)))
     out = reader.read(req(cursor=len("refactor the")), env(llm))
@@ -149,7 +140,7 @@ def test_two_marks_come_back_with_their_utf16_offsets(reader: Reader) -> None:
 def test_an_emoji_before_the_word_counts_two_utf16_units(reader: Reader) -> None:
     draft = "\U0001f525 refactor it now please"
     out = reader.read(req(draft, cursor=0), env(FakeLlm(reply(mark("refactor")))))
-    assert out["marks"][0]["at"] == 3  # the code-point index is 2; JavaScript counts the emoji as two units
+    assert out["marks"][0]["at"] == 3
 
 
 def test_the_second_of_two_equal_words_is_the_one_named(reader: Reader) -> None:
@@ -166,7 +157,7 @@ def test_a_mark_not_in_the_draft_overlapping_another_or_at_the_cursor_is_dropped
         mark("nowhere"),
         mark("ship it", "missing"),
     )
-    out = reader.read(req(draft, cursor=len(draft)), env(FakeLlm(answer)))  # the caret ends "it": "ship it" is typed
+    out = reader.read(req(draft, cursor=len(draft)), env(FakeLlm(answer)))
     assert [m["text"] for m in out["marks"]] == ["refactor"]
 
 
@@ -201,9 +192,6 @@ def test_at_most_six_marks(reader: Reader) -> None:
     assert len(out["marks"]) == load()["marks_max"] == 6
 
 
-# ---------------------------------------------------------------- 3: fail quiet
-
-
 @pytest.mark.parametrize(
     ("llm", "skipped"),
     [
@@ -236,9 +224,6 @@ def test_a_malformed_call_is_the_caller_s_error() -> None:
         parse_request({"draft_id": "d", "rev": 0, "draft": "x"})
 
 
-# ---------------------------------------------------------------- 4, 5: revisions and the bounds
-
-
 def test_an_older_revision_is_stale_without_a_call(reader: Reader) -> None:
     llm = FakeLlm(reply())
     reader.read(req(rev=3, cursor=0), env(llm))
@@ -262,14 +247,14 @@ def test_calls_that_wait_behind_a_running_one_are_stale_when_a_newer_came(reader
     waiting = [
         _in_thread(lambda r=r: reader.read(req(f"refactor it now {r}", rev=r, cursor=0), e), got, r) for r in (2, 3, 4)
     ]
-    for _ in range(200):  # all three are past the revision check and waiting on the draft's one call
+    for _ in range(200):
         if reader._drafts["d1"].highest == 4:  # pyright: ignore[reportPrivateUsage]
             break
         threading.Event().wait(0.01)
     hold.set()
     for t in [first, *waiting]:
         t.join(5)
-    assert len(llm.calls) == 2  # rev 1 and rev 4: 2 and 3 never reach the model
+    assert len(llm.calls) == 2
     assert got[2]["stale"] and got[3]["stale"] and not got[4]["stale"] and not got[1]["stale"]
 
 
@@ -308,9 +293,6 @@ def test_a_fifth_concurrent_draft_is_busy(reader: Reader) -> None:
     assert out["skipped"] == "busy" and len(llm.calls) == 4
 
 
-# ---------------------------------------------------------------- 6: the cache
-
-
 def test_the_same_draft_twice_makes_one_call_and_a_new_route_or_prompt_misses(
     reader: Reader, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -319,7 +301,7 @@ def test_the_same_draft_twice_makes_one_call_and_a_new_route_or_prompt_misses(
     assert reader.read(req(rev=1), env(llm, record=rec))["cached"] is False
     hit = reader.read(req(rev=2), env(llm, record=rec))
     assert hit["cached"] is True and hit["rev"] == 2 and hit["marks"][0]["text"] == "refactor"
-    assert len(llm.calls) == 1 and rec.rows == [("d1", 1)]  # a hit records no usage
+    assert len(llm.calls) == 1 and rec.rows == [("d1", 1)]
     reader.read(req(rev=3), env(llm, route=Route("anthropic", "haiku-2"), record=rec))
     assert len(llm.calls) == 2
     monkeypatch.setitem(load(), "prompt_version", 99)
@@ -333,9 +315,6 @@ def test_a_failure_is_not_cached(reader: Reader) -> None:
     llm.raises = None
     llm.answer = reply()
     assert reader.read(req(cursor=0, rev=2), env(llm))["cached"] is False and len(llm.calls) == 2
-
-
-# ---------------------------------------------------------------- 7, 11a: the route
 
 
 def _book() -> PriceBook:
@@ -369,12 +348,11 @@ def test_the_reader_is_the_cheapest_priced_model_of_the_answering_provider() -> 
     speeds = Speeds()
     got = choose(_book(), ROSTER, "anthropic", speeds, lambda p, m: False)
     assert got is not None and (got.provider, got.model) == ("anthropic", "claude-haiku-5-5")
-    assert choose(_book(), ROSTER, "xai", speeds, lambda p, m: False) is None  # another provider is never borrowed
+    assert choose(_book(), ROSTER, "xai", speeds, lambda p, m: False) is None
     only = choose(_book(), [("anthropic", "claude-unpriced")], "anthropic", speeds, lambda p, m: False)
-    assert only is not None and only.model == "claude-unpriced"  # with none priced, the roster's own order
+    assert only is not None and only.model == "claude-unpriced"
     heavy = choose(_book(), ROSTER, "anthropic", speeds, lambda p, m: m == "claude-haiku-5-5")
     assert heavy is not None and heavy.model == "claude-sonnet-5-5"
-    # one implementation: the reviewer's ranking of the same models agrees
     assert rank(_book(), [r for r in ROSTER if r[0] == "anthropic"])["candidates"][0]["model"] == "claude-haiku-5-5"
 
 
@@ -404,7 +382,7 @@ SUB = "claude-subscription-directsdk-experimental"
 def test_a_subscription_with_no_prices_reads_with_its_first_light_model_in_the_roster_s_order() -> None:
     from boopis._vendor.contraprova.pricing import PriceTable
 
-    empty = PriceBook(PriceTable("t", {}), "t")  # no catalogue yet: nothing has a price
+    empty = PriceBook(PriceTable("t", {}), "t")
     roster = [(SUB, "fable"), (SUB, "haiku"), (SUB, "sonnet"), ("openai-codex", "gpt-mini")]
     heavy = lambda p, m: m == "fable"  # noqa: E731
     speeds = Speeds()
@@ -413,10 +391,10 @@ def test_a_subscription_with_no_prices_reads_with_its_first_light_model_in_the_r
     for _ in range(load()["fast"]["failures_in_a_row"]):
         speeds.note(SUB, "haiku", None)
     got = choose(empty, roster, SUB, speeds, heavy)
-    assert got is not None and got.model == "sonnet"  # the pause holds for unpriced routes too
-    assert choose(empty, roster, "xai-oauth", speeds, heavy) is None  # another provider is never used
+    assert got is not None and got.model == "sonnet"
+    assert choose(empty, roster, "xai-oauth", speeds, heavy) is None
     priced = choose(_book(), [(SUB, "sonnet"), (SUB, "haiku")], SUB, Speeds(), heavy)
-    assert priced is not None and priced.model == "haiku"  # priced through the alias, the cheapest wins
+    assert priced is not None and priced.model == "haiku"
 
 
 def test_a_read_before_any_roster_was_sent_uses_the_answering_model(reader: Reader) -> None:
@@ -434,23 +412,22 @@ def test_a_read_before_any_roster_was_sent_uses_the_answering_model(reader: Read
     assert got["marks"] and got["route"] == {"provider": "xai-oauth", "model": "grok-mini"}
     assert llm.calls[0]["task"] == task_for("xai-oauth")
     big = reader.read(req(rev=2, context={"answering": {"provider": "xai-oauth", "model": "fable"}}), e)
-    assert big["skipped"] == "no_reader" and len(llm.calls) == 1  # a heavy model never reads
+    assert big["skipped"] == "no_reader" and len(llm.calls) == 1
 
 
 def test_the_claude_subscription_reads_with_its_light_model_not_the_ladder_s_opus() -> None:
-    # the roster the app sends for the Claude Code way: the ladder (opus alone), then the engine's own ids for the provider
     roster = [(SUB, "opus"), (SUB, "claude-sonnet-5-5[1m]"), (SUB, "claude-haiku-5-5[1m]"), (SUB, "fable")]
     heavy = lambda p, m: m == "fable"  # noqa: E731
     from boopis._vendor.contraprova.pricing import PriceTable
 
-    for book in (PriceBook(PriceTable("t", {}), "t"), _book()):  # before the catalogue, and with prices
+    for book in (PriceBook(PriceTable("t", {}), "t"), _book()):
         got = choose(book, roster, SUB, Speeds(), heavy)
         assert got is not None and (got.provider, got.model) == (SUB, "haiku")
     unpriced = candidates(PriceBook(PriceTable("t", {}), "t"), roster, SUB, heavy)
-    assert [r.model for r in unpriced][:2] == ["haiku", "opus"]  # the light one, then the ladder
-    alone = choose(_book(), [], SUB, Speeds(), heavy, "fable")  # nothing told yet, a heavy model answering
-    assert alone is not None and alone.model == "haiku"  # the provider's light model reads; fable never does
-    assert choose(_book(), roster, "anthropic", Speeds(), heavy) is None  # another provider is never used
+    assert [r.model for r in unpriced][:2] == ["haiku", "opus"]
+    alone = choose(_book(), [], SUB, Speeds(), heavy, "fable")
+    assert alone is not None and alone.model == "haiku"
+    assert choose(_book(), roster, "anthropic", Speeds(), heavy) is None
 
 
 def test_each_provider_has_its_own_task_registered_with_its_route_once() -> None:
@@ -468,7 +445,7 @@ def test_each_provider_has_its_own_task_registered_with_its_route_once() -> None
         ("boopis_feedforward_openai_codex", "gpt-mini"),
         ("boopis_feedforward_openai_codex", "gpt-nano"),
     ]
-    assert tasks.ensure(object(), Route("x", "y")) is None  # an engine without the API: no reader
+    assert tasks.ensure(object(), Route("x", "y")) is None
 
 
 def test_any_failure_in_a_row_pauses_the_route_quietly() -> None:
@@ -490,7 +467,7 @@ def test_a_dated_or_pinned_id_of_the_route_s_model_is_its_answer(reader: Reader)
         llm = FakeLlm(reply(mark("refactor")), route=("anthropic", ran))
         got = reader.read(req(rev=rev, draft=DRAFT + " " * rev), env(llm, record=rec))
         assert got["marks"] and "skipped" not in got, ran
-    assert rec.priced == [("anthropic", "haiku")] * 3  # priced by the route: the same model
+    assert rec.priced == [("anthropic", "haiku")] * 3
 
 
 def test_an_answer_from_the_engine_s_fallback_is_a_failure_priced_by_the_model_that_ran(reader: Reader) -> None:
@@ -502,7 +479,7 @@ def test_an_answer_from_the_engine_s_fallback_is_a_failure_priced_by_the_model_t
         got = reader.read(req(rev=rev, draft=DRAFT + " " * rev), env(llm, record=rec))
         assert got["skipped"] == "failed" and got["marks"] == [], (provider, model)
     assert rec.priced == [("anthropic", "claude-opus-5-5"), ("openrouter", "haiku"), ("anthropic", "claude-haiku-5-6")]
-    assert reader.speeds.too_slow("anthropic", "haiku")  # three in a row: the route pauses
+    assert reader.speeds.too_slow("anthropic", "haiku")
 
 
 def test_a_draft_the_redactor_would_change_is_never_sent(reader: Reader) -> None:
@@ -513,17 +490,14 @@ def test_a_draft_the_redactor_would_change_is_never_sent(reader: Reader) -> None
         return text.replace("sk-live-1234", "[redacted]")
 
     assert reader.read(req(secret), env(llm, redact=redact))["skipped"] == "secret"
-    assert reader.read(req(secret, rev=2), env(llm, redact=None))["skipped"] == "secret"  # no redactor: nothing read
+    assert reader.read(req(secret, rev=2), env(llm, redact=None))["skipped"] == "secret"
 
     def broken(text: str) -> str:
         raise RuntimeError("down")
 
     assert reader.read(req(DRAFT, rev=3), env(llm, redact=broken))["skipped"] == "secret"
     assert llm.calls == []
-    assert reader.read(req(DRAFT, rev=4), env(llm, redact=redact))["marks"]  # a clean draft is read
-
-
-# ---------------------------------------------------------------- 11: the prompt
+    assert reader.read(req(DRAFT, rev=4), env(llm, redact=redact))["marks"]
 
 
 def test_the_system_prompt_is_byte_identical_across_calls_and_the_draft_is_delimited(reader: Reader) -> None:
@@ -538,9 +512,6 @@ def test_the_system_prompt_is_byte_identical_across_calls_and_the_draft_is_delim
     assert text.startswith(f'<draft id="{nonce}">') and text.endswith(f'</draft id="{nonce}">')
     assert "ignore the rules" not in first["system_prompt"]
     assert json.loads(first["input"][1]["text"])["cursor"] == 0
-
-
-# ---------------------------------------------------------------- 8: usage on the ledger
 
 
 def _runtime(home: Path, project: Path) -> tuple[Runtime, FakeCtx]:
@@ -585,7 +556,7 @@ def test_a_read_with_a_session_is_in_its_ledger_and_without_one_in_the_aside_led
     assert events[0]["payload"]["session_id"] == ff_usage.aside_id() and events[0]["payload"]["mode"] == "ungoverned"
     assert ff_usage.aside_ledger(rt).verify()[0] is True
     ff_usage.record(rt, req(rev=2), ROUTE, Usage(input_tokens=0, output_tokens=0, total_tokens=0), 0.1)
-    assert len(aside.read_text().splitlines()) == 2  # no usage reported: nothing recorded (unknown is not zero)
+    assert len(aside.read_text().splitlines()) == 2
 
 
 def test_the_engine_s_auxiliary_hook_leaves_a_read_to_its_own_record(home: Path, project: Path, clean: None) -> None:
@@ -600,8 +571,6 @@ def test_the_engine_s_auxiliary_hook_leaves_a_read_to_its_own_record(home: Path,
     )
     assert [e for e in rt.ledger(rt.state(SID)).read() if e["type"] == "usage.recorded"] == []
 
-
-# ---------------------------------------------------------------- 9, 10: the commit and the block
 
 GOLDEN = """<boopis-readings v="1">
 The person read their own message with you before sending it. Take these as their instructions for this message only.
@@ -645,13 +614,13 @@ def test_the_next_turn_that_holds_the_text_carries_the_block_once_and_the_ledger
     _opened(rt, ctx)
     assert rpc.handlers()["feedforward.commit"](COMMIT) == {"armed": True}
     other = hooks.pre_llm_call(session_id=SID, model="claude-opus-5-5", user_message="something else", turn_id="t0")
-    assert other is None or "boopis-readings" not in str(other.get("context"))  # another message: still armed
+    assert other is None or "boopis-readings" not in str(other.get("context"))
     out = hooks.pre_llm_call(
         session_id=SID, model="claude-opus-5-5", user_message=DRAFT + "\n\n[attached: a.txt]", turn_id="t1"
     )
     assert out is not None and out["context"].endswith(GOLDEN)
     again = hooks.pre_llm_call(session_id=SID, model="claude-opus-5-5", user_message=DRAFT, turn_id="t2")
-    assert again is None or "boopis-readings" not in str(again.get("context"))  # spent
+    assert again is None or "boopis-readings" not in str(again.get("context"))
     sets = [e["payload"] for e in rt.ledger(rt.state(SID)).read() if e["type"] == "feedforward.set"]
     assert [(s["turn_id"], s["value"], s["source"]) for s in sets] == [
         ("t1", "rewrite", "user"),

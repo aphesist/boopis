@@ -1,5 +1,3 @@
-"""``pack`` and ``ship`` against the real ``hx`` binary (set HX_BIN; skipped otherwise)."""
-
 from __future__ import annotations
 
 import json
@@ -86,7 +84,6 @@ def make_session(workspace: Path, home: Path) -> MakeSession:
 
 
 def live_journals(rt: Runtime) -> list[str]:
-    """Journals under the session's directory (hx keeps a hidden lock file there)."""
     directory = journal_dir(rt.home, SID)
     return [p.name for p in directory.glob("*") if not p.name.startswith(".")] if directory.exists() else []
 
@@ -101,9 +98,6 @@ def tool(rt: Runtime, state: SessionState, *edits: dict[str, Any]) -> dict[str, 
 
 def replace(path: str, old: str, new: str) -> dict[str, Any]:
     return {"op": "replace", "path": path, "old": old, "new": new}
-
-
-# ---------------------------------------------------------------- pack
 
 
 def test_pack_searches_reads_and_outlines_in_one_call(make_session: MakeSession) -> None:
@@ -123,12 +117,12 @@ def test_pack_searches_reads_and_outlines_in_one_call(make_session: MakeSession)
     )
     text = out["text"]
     assert "[search] 1 match(es)" in text
-    assert "1:def hello():" not in text.split("[read]")[0]  # the match is line 2, line 1 is context
+    assert "1:def hello():" not in text.split("[read]")[0]
     assert "2:    return 1" in text
     assert "[read] src/a.py" in text
     assert "1|def hello():" in text
     assert "[symbol] 1 definition(s)" in text
-    assert "function def hello():" in text  # from the outline
+    assert "function def hello():" in text
     assert "class Box" in text
     assert "[status] " in text
     assert out["truncated"] is False
@@ -191,7 +185,7 @@ def test_pack_shows_git_diff_and_log_in_place_and_never_a_secret_file(
     assert "+    return 22" in text and "-    return 1" in text
     assert "1 secret file(s) left out" in text
     assert "sk-live" not in text and "API_KEY" not in text
-    assert text.index("[diff]") < text.index("[status]") < text.index("[log]")  # each in its own place
+    assert text.index("[diff]") < text.index("[status]") < text.index("[log]")
     assert " init" in text.split("[log]")[1]
     stat = run_pack(rt, state, {"items": [{"op": "diff", "stat": True, "paths": ["src"]}]})["text"]
     assert "src/a.py" in stat and "file changed" in stat
@@ -238,9 +232,6 @@ def test_pack_without_hx_is_an_error_not_a_made_up_answer(make_session: MakeSess
     assert out["code"] == "hx.process.unavailable"
 
 
-# ---------------------------------------------------------------- ship: a passing gate
-
-
 def test_a_passing_ship_applies_checkpoints_and_records(make_session: MakeSession, workspace: Path) -> None:
     rt, state, ctx = make_session()
     result = tool(
@@ -264,7 +255,7 @@ def test_a_passing_ship_applies_checkpoints_and_records(make_session: MakeSessio
     assert sh(workspace, "rev-parse", ref) == commit
     assert "return 2" in sh(workspace, "show", f"{commit}:src/a.py")
     assert sh(workspace, "log", "-1", "--format=%an", commit) == "Some Owner"
-    assert "src/a.py" in sh(workspace, "status", "--porcelain")  # the working tree still has the change, unstaged
+    assert "src/a.py" in sh(workspace, "status", "--porcelain")
     assert sh(workspace, "rev-parse", "HEAD") != commit
 
     kinds = types(rt, state)
@@ -284,7 +275,6 @@ def test_a_passing_ship_applies_checkpoints_and_records(make_session: MakeSessio
     assert {k: committed[k] for k in ("ship_id", "ref", "commit")} == {
         "ship_id": result["ship_id"], "ref": ref, "commit": commit,
     }  # fmt: skip
-    # the folder's state after the ship, which proves a later rewind overwrites nobody's work (checkpoint-rewind.md 4)
     assert len(committed["folder_digest"]) == 64 and committed["folder_entries"][0][:2] == ["src/a.py", "100644"]
     assert SessionLedger(rt.ledger_path(SID)).verify()[0] is True
     assert live_journals(rt) == [], "the journal is discarded after a pass"
@@ -314,9 +304,6 @@ def test_a_non_git_workspace_still_ships_and_says_there_is_no_checkpoint(
     assert "checkpoint.committed" not in types(rt, state)
 
 
-# ---------------------------------------------------------------- ship: a failing gate
-
-
 def test_a_failing_gate_restores_bytes_and_modes_and_returns_the_failure(
     make_session: MakeSession, workspace: Path
 ) -> None:
@@ -343,14 +330,13 @@ def test_a_failing_gate_restores_bytes_and_modes_and_returns_the_failure(
     assert "FAILED src/util.py:2 helper broke" in result["output"]
     assert result["gate"]["verdict"] == "block"
     assert result["gate"]["gates"] == ["T0.scope", "T0.visible_tests"]
-    # util.py was deleted by this call, so it is not "a file this call did not change"; the test file is
     assert "failure_points_at_files_this_call_did_not_change" not in result
     for path, (data, mode) in before.items():
         assert path.read_bytes() == data
         assert stat.S_IMODE(path.stat().st_mode) == mode
     assert not (workspace / "src" / "brand_new.py").exists()
-    assert live_journals(rt) == []  # the journal is consumed by the restore
-    assert sh(workspace, "for-each-ref", "refs/boopis") == ""  # no checkpoint for a failed ship
+    assert live_journals(rt) == []
+    assert sh(workspace, "for-each-ref", "refs/boopis") == ""
     kinds = types(rt, state)
     assert "ship.restored" in kinds
     assert "checkpoint.committed" not in kinds
@@ -372,9 +358,6 @@ def test_the_gate_runs_on_a_copy_and_sees_the_new_code(make_session: MakeSession
     assert tool(rt, state, replace("src/a.py", "return 1", "return 2"))["status"] == "shipped"
 
 
-# ---------------------------------------------------------------- ship: refusals before any write
-
-
 def test_editing_a_protected_test_file_is_blocked_before_any_write(make_session: MakeSession, workspace: Path) -> None:
     rt, state, _ = make_session()
     original = (workspace / "tests" / "test_a.py").read_bytes()
@@ -385,7 +368,7 @@ def test_editing_a_protected_test_file_is_blocked_before_any_write(make_session:
     assert result["wrote_nothing"] is True
     assert (workspace / "tests" / "test_a.py").read_bytes() == original
     assert "ship.applied" not in types(rt, state)
-    assert live_journals(rt) == []  # nothing was journaled: nothing was written
+    assert live_journals(rt) == []
 
 
 @pytest.mark.parametrize("path", [".env", "keys/server.pem", ".git/config", "docs/locked/x.md", ".hermes/boopis.yaml"])
@@ -410,9 +393,7 @@ def test_a_missed_edit_writes_nothing_and_shows_the_closest_match(make_session: 
     assert failure["kind"] == "no_match"
     assert failure["closest"]["snippet"]
     assert (workspace / "src" / "a.py").read_bytes() == before
-    assert (
-        workspace / "src" / "util.py"
-    ).read_text() == "def helper():\n    return 0\n"  # the good edit did not land either
+    assert (workspace / "src" / "util.py").read_text() == "def helper():\n    return 0\n"
 
 
 def test_malformed_edits_are_an_outcome_before_hx_is_called(make_session: MakeSession) -> None:
@@ -459,9 +440,6 @@ def test_a_switched_off_gate_is_recorded_as_switched_off(make_session: MakeSessi
     assert result["gate"]["note"]
     decided = next(e for e in rt.ledger(state).read() if e["type"] == "gate.decided")["payload"]
     assert (decided["gate"], decided["enforcement"]) == ("disabled", "none")
-
-
-# ---------------------------------------------------------------- ship: infrastructure failures
 
 
 def test_a_ledger_that_cannot_be_written_undoes_the_ship(
@@ -523,9 +501,7 @@ def test_the_users_choice_lets_the_gate_run_unsandboxed_when_there_is_no_sandbox
     from boopis.ship import sandboxrun
 
     rt, state, _ = make_session(gate={"allow_unsandboxed": True})
-    monkeypatch.setattr(
-        ship_run, "sandbox_problem", lambda _client: "no sandbox"
-    )  # the preflight is skipped by the choice
+    monkeypatch.setattr(ship_run, "sandbox_problem", lambda _client: "no sandbox")
     monkeypatch.setattr(sandboxrun, "sandbox_problem", lambda _client: "no sandbox")
     result = tool(rt, state, replace("src/a.py", "return 1", "return 2"))
     assert result["status"] == "shipped"
@@ -546,9 +522,6 @@ def test_a_gate_whose_sandbox_fails_at_run_time_restores_and_says_why(
     assert "gate could not run" in result["reason"] and "Landlock" in result["reason"]
     assert "return 1" in (workspace / "src" / "a.py").read_text()
     assert "gate.decided" not in types(rt, state), "no verdict is invented"
-
-
-# ---------------------------------------------------------------- a ship that touches what the hooks load
 
 
 def _trust_the_projects_hooks(rt: Runtime, workspace: Path, tmp_path: Path) -> Any:
@@ -649,12 +622,7 @@ def test_ship_without_hx_is_an_error(make_session: MakeSession, tmp_path: Path) 
     assert tool(rt, state, replace("src/a.py", "a", "b"))["code"] == "hx.process.unavailable"
 
 
-# ---------------------------------------------------------------- recovery and the tool surface
-
-
 class FakeRecoverClient:
-    """Answers txn.recover the way hx does after a crash left one interrupted journal."""
-
     def __init__(self, restored: list[str]) -> None:
         self.calls: list[str] = []
         self._restored = restored
@@ -707,7 +675,7 @@ def test_recovery_runs_against_the_real_hx_and_leaves_a_live_journal_alone(
         ).to_wire(),
     )
     results = recover_all(client, rt.home, lambda _s: rt.ledger(state))
-    assert applied["journal_id"] in results[SID].pending  # completed, waiting for restore or discard: left alone
+    assert applied["journal_id"] in results[SID].pending
     assert "return 7" in (workspace / "src" / "a.py").read_text()
 
 
@@ -728,10 +696,8 @@ def test_the_tools_are_registered_in_toolset_boopis_and_hidden_without_hx(
         "ask": "boopis",
         "house_propose_team": "boopis",
         "house_replay_onboarding": "boopis",
-        "leave_blank": "boopis_blanks",  # a session's blank has its own toolset: bots are never given it
+        "leave_blank": "boopis_blanks",
     }
-    # which tools hx hides: only the three that need it, and exec, which also needs a kernel (the forms and the blank
-    # are plain handlers: they work without hx, so nothing hides them)
     assert {name for name, t in ctx.tools.items() if t.get("check_fn") is None} == {
         "request_input",
         "request_credential",
@@ -740,14 +706,11 @@ def test_the_tools_are_registered_in_toolset_boopis_and_hidden_without_hx(
     }
     assert all(ctx.tools[name]["check_fn"] is hx_ready for name in ("pack", "ship", "dispatch"))
     assert hx_ready() is True
-    assert ctx.tools["house_propose_team"]["check_fn"]() is False  # not the main bot's home, and no host here
+    assert ctx.tools["house_propose_team"]["check_fn"]() is False
     assert ctx.tools["house_replay_onboarding"]["check_fn"] is ctx.tools["house_propose_team"]["check_fn"]
-    # the handler is the tool: JSON string in, JSON string out, never an exception
     got = json.loads(ctx.tools["pack"]["handler"]({"items": [{"op": "status"}]}, session_id=SID))
     assert "[status]" in got["text"]
-    assert (
-        json.loads(ctx.tools["pack"]["handler"]({"items": [{"op": "status"}]}))["code"] == "hx.config.invalid"
-    )  # no session
+    assert json.loads(ctx.tools["pack"]["handler"]({"items": [{"op": "status"}]}))["code"] == "hx.config.invalid"
     shipped = json.loads(
         ctx.tools["ship"]["handler"]({"edits": [replace("src/a.py", "return 1", "return 3")]}, session_id=SID)
     )
@@ -759,11 +722,7 @@ def test_the_tools_are_registered_in_toolset_boopis_and_hidden_without_hx(
     assert hx_ready() is False
 
 
-# ---------------------------------------------------------------- ship as a cascade worker's attempt
-
-
 def make_worker(rt: Runtime, state: SessionState, scope: tuple[str, ...] = ("src/a.py",)) -> Any:
-    """The state ``dispatch`` and ``subagent_start`` leave behind: a created, routed and claimed task and a link."""
     from boopis.governance.links import WorkerLink
 
     ledger = rt.ledger(state)
@@ -795,7 +754,7 @@ def test_a_workers_block_is_the_attempts_verdict_and_keeps_the_rejected_diff(
     assert (link.verdict, link.gate) == ("block", "T0.visible_tests")
     assert link.failure is not None
     assert "-    return 1" in link.failure.diff
-    assert "+    return 'BAD'" in link.failure.diff  # taken before the restore
+    assert "+    return 'BAD'" in link.failure.diff
     assert "6 != 5" in link.failure.output
     assert "needs the project's gate" not in json.dumps(result)
     events = rt.ledger(state).read()
@@ -806,7 +765,7 @@ def test_a_workers_block_is_the_attempts_verdict_and_keeps_the_rejected_diff(
         "task.submitted",
         "gate.decided",
         "ship.restored",
-    ]  # no second task: a worker ships into the task dispatch made
+    ]
     applied = next(e for e in events if e["type"] == "ship.applied")
     assert (applied["actor"], applied["payload"]["task_id"]) == ("worker:p/m", "task-1")
     decided = next(e for e in events if e["type"] == "gate.decided")["payload"]
@@ -826,7 +785,7 @@ def test_a_workers_pass_is_the_verdict_and_commits_a_checkpoint(make_session: Ma
     assert result["status"] == "shipped"
     assert link.verdict == "pass"
     assert result["checkpoint"]["ref"] == f"refs/boopis/checkpoints/{SID}"
-    assert link.closed_reason()  # a second ship is refused by the policy from here on
+    assert link.closed_reason()
     assert rt.ledger(state).verify()[0] is True
 
 

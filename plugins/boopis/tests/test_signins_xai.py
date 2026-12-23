@@ -1,7 +1,3 @@
-"""The SuperGrok sign-in handed to the runtime (signins/xai.py, ADR-0039): the pool row follows the host's token, over a fake
-pool and the host's real secret channel, and, with a real engine (``HX_E2E_HERMES_ENV``), the engine's own ``xai-oauth``
-provider resolves exactly the token the host holds, and no refresh token reaches its store."""
-
 from __future__ import annotations
 
 import base64
@@ -129,7 +125,6 @@ def test_it_looks_every_minute_while_a_sign_in_is_held_because_its_tokens_are_sh
     assert xai.next_wait("added") == xai.next_wait("kept") == xai.EVERY_S
     for outcome in ("none", "removed", "no_host", None):
         assert xai.next_wait(outcome) == xai.WAITING_S  # type: ignore[arg-type]
-    # a 15-minute token is renewed by the host at half its life (7.5 minutes): two looks fit well inside the other half
     assert xai.EVERY_S * 2 <= 7.5 * 60
     assert xai.WAITING_S <= xai.EVERY_S
 
@@ -166,7 +161,6 @@ def clean_channel_state(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def serve(run: Path, secrets: list[str]) -> tuple[subprocess.Popen[str], dict[str, str]]:
-    """The real host channel (the Rust example) serving this test process, holding `secrets`."""
     if not SERVER.exists():
         pytest.skip("build it: cargo build -p boopis-host --example secret_channel_server")
     proc = subprocess.Popen(
@@ -262,7 +256,6 @@ def test_the_engine_s_own_xai_oauth_provider_resolves_the_host_s_token(tmp_path:
 
 
 def _with_server_for_child(python: Path, home: Path, tmp: Path, token: str) -> dict[str, Any]:
-    """Start the engine's Python stopped at a barrier, start the channel serving its pid, then let it run."""
     barrier = tmp / "go"
     child_env = {
         "PATH": os.environ.get("PATH", ""),
@@ -270,7 +263,6 @@ def _with_server_for_child(python: Path, home: Path, tmp: Path, token: str) -> d
         "HERMES_HOME": str(home / ".hermes"),
         "PYTHONPATH": str(PLUGINS),
     }
-    # the channel variables are only known once the server runs, and the server needs the child's pid: hand them over a file
     handoff = tmp / "env.json"
     script = (
         f"import json, os, time\nwhile not os.path.exists({str(barrier)!r}): time.sleep(0.05)\n"

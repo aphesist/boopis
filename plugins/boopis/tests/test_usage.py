@@ -1,10 +1,3 @@
-"""Hermes usage to contraprova's ``usage.recorded``: one test per provider shape.
-
-``fixtures/usage_shapes.json`` was produced by Hermes's own normaliser (``make_usage_shapes.py``),
-so the ``hook_usage`` side is what ``post_api_request`` really delivers. Each case checks that the
-plugin's mapping equals contraprova's own mapper applied to the provider's native usage.
-"""
-
 from __future__ import annotations
 
 import json
@@ -45,7 +38,6 @@ def by_name(name: str) -> dict[str, Any]:
 
 
 def test_input_tokens_is_uncached_and_is_not_subtracted_again() -> None:
-    # OpenAI reported prompt_tokens=1000 with 400 cached. Hermes delivers input_tokens=600 already.
     case = by_name("openai_chat")
     assert case["raw"]["prompt_tokens"] == 1000
     assert case["hook_usage"]["input_tokens"] == 600
@@ -54,7 +46,7 @@ def test_input_tokens_is_uncached_and_is_not_subtracted_again() -> None:
     assert payload["input_tokens"] == 600
     assert payload["cache_read_tokens"] == 400
     assert payload["reasoning_tokens"] == 120
-    assert payload["output_tokens"] == 200  # reasoning is a subset of output, not an addition
+    assert payload["output_tokens"] == 200
 
 
 def test_anthropic_cache_write_tiers() -> None:
@@ -62,7 +54,7 @@ def test_anthropic_cache_write_tiers() -> None:
     assert payload is not None
     assert (payload["cache_write_5m_tokens"], payload["cache_write_1h_tokens"]) == (20, 40)
     assert payload["cache_read_tokens"] == 300
-    assert "reasoning_tokens" not in payload  # Hermes reports 0 for unreported: written only when known
+    assert "reasoning_tokens" not in payload
 
 
 def test_a_single_write_bucket_is_the_five_minute_bucket() -> None:
@@ -119,7 +111,7 @@ def test_hermes_normalised_shape_directly() -> None:
         "cache_write_5m_tokens": 0,
         "cache_write_1h_tokens": 4,
         "reasoning_tokens": 2,
-        "latency_ms": 1234,  # 1.2345 s, rounded to whole milliseconds
+        "latency_ms": 1234,
         "request_id": "req-1",
         "subscription": True,
         "usage_schema": 2,

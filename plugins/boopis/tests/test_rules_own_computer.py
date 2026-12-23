@@ -1,6 +1,3 @@
-"""The defaults about the computer the work runs on (ADR-0072): not judged for a bot on a computer of its own; judged
-for a bot on the person's computer and an unknown place. The other defaults and the person's own rules: for everyone."""
-
 from __future__ import annotations
 
 import sys
@@ -44,7 +41,7 @@ def test_a_bot_on_its_own_computer_is_not_asked_by_a_default_about_the_computer(
 
 @pytest.mark.parametrize(("rule", "command"), COMPUTER.items())
 def test_a_bot_on_the_person_s_computer_is_still_asked_by_each(rule: str, command: str) -> None:
-    for own in (False, None):  # ``local`` (the here place), and a place that could not be read (the default)
+    for own in (False, None):
         kw = {} if own is None else {"own_computer": own}
         d = judge("terminal", {"command": command}, llm=FakeLlm(), **kw)
         assert d.kind == "approve", (rule, own, d)
@@ -92,11 +89,11 @@ def test_where_a_bot_s_tools_run_comes_from_its_config_and_fails_closed(
             path.write_text(text)
         return on_own_computer(tmp_path, backends)
 
-    assert own(None) is False  # no file: local
+    assert own(None) is False
     assert own("terminal:\n  backend: local\n") is False
     assert own("model: x\n") is False
     assert own("terminal:\n  backend: weird\n") is False
-    assert own("terminal: [\n") is False  # unreadable
+    assert own("terminal: [\n") is False
     assert own("terminal:\n  backend: docker\n") is True
     assert own('terminal:\n  backend: docker\n  docker_volumes: ["/home/u/site:/project"]\n') is True
     assert own('terminal:\n  backend: docker\n  docker_volumes: ["/home/u:/data"]\n') is False

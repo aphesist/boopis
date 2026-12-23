@@ -1,9 +1,3 @@
-"""Golden stdin payloads, one file per event (tests/fixtures/claude_code/hooks/*.json).
-
-Each golden drives the bridge with the kwargs Hermes passes to the hook, through a real subprocess that dumps its
-stdin, and compares what the hook received with Claude Code's payload for that event.
-"""
-
 from __future__ import annotations
 
 import json
@@ -46,7 +40,7 @@ def test_golden_payload(
     dump.unlink(missing_ok=True)
     getattr(bridge, doc["call"]["hook"])(**fill(doc["call"]["kwargs"], project, transcript))
     assert json.loads(dump.read_text(encoding="utf-8")) == fill(doc["payload"], project, transcript)
-    assert transcript.is_file()  # written before the first spawn, so a hook can read it
+    assert transcript.is_file()
 
 
 def test_every_supported_event_has_a_golden_payload() -> None:
@@ -90,4 +84,4 @@ def test_the_transcript_is_claude_shaped(
     assert lines[2]["message"]["content"] == [
         {"type": "tool_result", "tool_use_id": "c1", "content": '{"content": "x"}'}
     ]
-    assert all("timestamp" not in line for line in lines)  # Hermes gives plugins no timestamps, so none are invented
+    assert all("timestamp" not in line for line in lines)

@@ -1,5 +1,3 @@
-"""Prices: the models.dev catalogue, overrides over it, provider-name resolution, the refresh call."""
-
 from __future__ import annotations
 
 import json
@@ -54,9 +52,6 @@ def billed(book: Any, provider: str, model: str) -> float | None:
     return project_costs([usage(provider, model)], book, ()).billed_usd  # type: ignore[no-any-return]
 
 
-# ---------------------------------------------------------------- the catalogue and overrides
-
-
 def test_a_catalogue_prices_models(home: Path) -> None:
     write_catalogue(home)
     book = build_book(settings(), load_catalogue(home))
@@ -87,18 +82,15 @@ def test_without_a_catalogue_only_overrides_price(home: Path) -> None:
     assert book.version.startswith("settings-")
 
 
-# ---------------------------------------------------------------- provider names
-
-
 @pytest.mark.parametrize(
     ("provider", "model", "expected"),
     [
-        ("anthropic", "claude-x", 3.0),  # as Hermes reported it
-        ("custom", "claude-x", 3.0),  # a custom endpoint: only one provider prices this model
-        ("main", "ds", 0.27),  # a named provider, likewise
-        ("openai-api", "gpt-y", 2.5),  # a Hermes name the catalogue spells differently
+        ("anthropic", "claude-x", 3.0),
+        ("custom", "claude-x", 3.0),
+        ("main", "ds", 0.27),
+        ("openai-api", "gpt-y", 2.5),
         ("gemini", "gem", 1.25),
-        ("custom", "gpt-y", None),  # two providers price it: ambiguous, so unpriced, never guessed
+        ("custom", "gpt-y", None),
         ("custom", "no-such-model", None),
         ("custom", "only-here", 1.0),
     ],
@@ -127,9 +119,6 @@ def test_subscription_providers_bill_zero_without_a_price(home: Path) -> None:
     costs = project_costs([usage("claude-subscription", "claude-x")], book, ("claude-subscription",))
     assert costs.billed_usd == 0.0
     assert costs.api_equivalent_usd is None
-
-
-# ---------------------------------------------------------------- loading
 
 
 def test_the_cache_is_read_once_per_file_version(home: Path) -> None:
@@ -168,12 +157,8 @@ def test_the_runtime_survives_an_unusable_cache_and_prices_nothing(home: Path) -
     assert billed(book, "anthropic", "claude-x") is None
 
 
-# ---------------------------------------------------------------- refresh
-
-
 @pytest.fixture
 def server() -> Iterator[Callable[[bytes, int], str]]:
-    """A local HTTP server answering every GET with a fixed body, to stand in for models.dev."""
     started: list[HTTPServer] = []
 
     def serve(body: bytes, status: int = 200) -> str:
@@ -205,7 +190,7 @@ def test_refresh_writes_the_cache_atomically(home: Path, server: Callable[[bytes
     assert result["models"] == 7
     assert Path(result["path"]) == catalogue_path(home)
     assert json.loads(catalogue_path(home).read_text()) == CATALOGUE
-    assert [p.name for p in catalogue_path(home).parent.iterdir()] == ["models-dev.json"]  # no temp file left
+    assert [p.name for p in catalogue_path(home).parent.iterdir()] == ["models-dev.json"]
     catalogue = load_catalogue(home)
     assert catalogue is not None
     assert catalogue.digest == result["sha256"]
@@ -248,26 +233,23 @@ def test_the_rpc_respects_the_setting_and_never_takes_a_url(
     calls: list[Path] = []
     monkeypatch.setattr(rpc, "refresh", lambda home: calls.append(home) or {"ok": True})
     make_runtime({})
-    assert rpc.prices_refresh({"url": "https://evil.example/x"}) == {"ok": True}  # a caller's url is ignored
+    assert rpc.prices_refresh({"url": "https://evil.example/x"}) == {"ok": True}
     assert len(calls) == 1
-
-
-# ---------------------------------------------------------------- keeping it fresh, and who reads it
 
 
 def test_a_profile_without_a_file_reads_the_roots(tmp_path: Path) -> None:
     root, bot = tmp_path / "root", tmp_path / "root" / "profiles" / "ana"
     bot.mkdir(parents=True)
-    assert load_catalogue(bot, root) is None  # no file anywhere: unpriced, never free
+    assert load_catalogue(bot, root) is None
     write_catalogue(root)
     shared = load_catalogue(bot, root)
     assert shared is not None and shared.path == catalogue_path(root)
-    assert load_catalogue(bot) is None  # the profile alone has none
+    assert load_catalogue(bot) is None
 
     own = {"anthropic": {"models": {"claude-x": {"cost": {"input": 9, "output": 9}}}}}
     write_catalogue(bot, own)
     mine = load_catalogue(bot, root)
-    assert mine is not None and mine.path == catalogue_path(bot)  # its own file wins
+    assert mine is not None and mine.path == catalogue_path(bot)
 
 
 def test_a_bot_runtime_prices_from_the_roots_file(tmp_path: Path) -> None:
@@ -294,18 +276,18 @@ def test_the_keep_fresh_call_fetches_only_a_missing_or_old_file(
     monkeypatch.setattr(rpc, "refresh", lambda target: calls.append(target) or {"ok": True})
     day = {"max_age_s": 86400}
 
-    assert rpc.prices_refresh(day) == {"ok": True}  # no file: fetched, into the root's folder
+    assert rpc.prices_refresh(day) == {"ok": True}
     assert calls == [rt.root]
 
     path = write_catalogue(rt.root)
-    assert rpc.prices_refresh(day)["skipped"] == "fresh"  # written just now: left alone
+    assert rpc.prices_refresh(day)["skipped"] == "fresh"
     assert len(calls) == 1
 
     os.utime(path, (time.time() - 90_000,) * 2)
-    assert rpc.prices_refresh(day) == {"ok": True}  # older than a day: fetched
+    assert rpc.prices_refresh(day) == {"ok": True}
     assert len(calls) == 2
 
-    assert rpc.prices_refresh({}) == {"ok": True}  # no max_age_s: always fetched, as before
+    assert rpc.prices_refresh({}) == {"ok": True}
     assert len(calls) == 3
 
 

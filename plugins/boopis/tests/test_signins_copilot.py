@@ -1,8 +1,3 @@
-"""The GitHub Copilot sign-in handed to the runtime (signins/copilot.py, ADR-0039): the pool row follows the host's GitHub token,
-over a fake pool and the host's real secret channel, and, with a real engine (``HX_E2E_HERMES_ENV``) that has the Copilot plugin
-(``HX_E2E_COPILOT_PLUGIN``, the bundled source at the engine's pinned commit), the engine's Copilot provider takes the row as
-the user's own choice and resolves exactly the host's token."""
-
 from __future__ import annotations
 
 import logging
@@ -71,12 +66,10 @@ def test_a_host_that_cannot_answer_leaves_the_row_as_it_is() -> None:
 
 
 def test_with_no_sign_in_and_no_row_of_ours_the_pool_is_never_loaded() -> None:
-    """B32: every half minute the empty look loaded the Copilot pool, and the load read secrets outside any scope."""
     a = api()
     for _ in range(3):
         assert copilot.sync(lambda: None, lambda: a) == "none"
     assert a.loads == 0 and a.pool.writes == 0
-    # a row of ours left from an earlier sign-in is still removed: that look loads the pool once
     a.pool.rows.append(Row("copilot", "x", "x", "api_key", 1, copilot.SOURCE, "old"))
     assert copilot.sync(lambda: None, lambda: a) == "removed"
     assert a.loads == 1
@@ -88,9 +81,6 @@ class UnscopedSecretError(RuntimeError):
 
 
 class Multiplexed:
-    """The engine's ``agent.secret_scope`` on the multiplexed gateway, as far as a pool load meets it: ``get_secret`` with no
-    scope bound raises, as ``agent/secret_scope.py`` does when ``is_multiplex_active()`` (checked on v0.23.2)."""
-
     def __init__(self, home: Path, active: bool = True) -> None:
         self.home, self.active = home, active
         self.bound: list[tuple[Mapping[str, str], str | None]] = []
@@ -120,9 +110,6 @@ class Multiplexed:
 
 
 class ScopedApi(FakeApi):
-    """A pool whose load reads a secret, as the engine's Copilot pool does (``_seed_from_singletons`` ->
-    ``is_provider_explicitly_configured`` -> ``get_secret("COPILOT_GITHUB_TOKEN")``)."""
-
     def __init__(self, engine: Multiplexed) -> None:
         super().__init__("copilot")
         self.engine = engine
@@ -257,8 +244,6 @@ def test_the_engine_s_copilot_plugin_takes_the_row_as_the_user_s_choice_and_hold
     result = run_in_engine(python, home, tmp_path, [f"boopis.copilot/github_token={TOKEN}"], LIVE)
     assert result["sync"] == "added" and result["again"] == "kept", result
     assert result["rows"] == [{"source": "manual:boopis_copilot", "token": TOKEN}]
-    # with no network the engine's exchange of the GitHub token for a Copilot token degrades to the raw token it was handed: so
-    # what the runtime resolves is exactly the host's token, on the Copilot API (with a network it is the exchange of it)
     assert result["runtime"]["provider"] == "copilot" and result["runtime"]["api_key"] == TOKEN, result["runtime"]
     assert result["runtime"]["base_url"].startswith("https://api"), result["runtime"]
     assert result["profile"] == "copilot", (

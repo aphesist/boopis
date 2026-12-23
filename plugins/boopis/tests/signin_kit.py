@@ -1,7 +1,3 @@
-"""What the sign-in tests share (``test_signins.py``, ``test_signins_copilot.py``): a fake pool with the engine's pool API, the
-host's real secret channel served by the Rust example, and the child process that runs the engine's own Python with the
-channel attached."""
-
 from __future__ import annotations
 
 import json
@@ -61,8 +57,6 @@ class FakePool:
 
 
 class FakeApi:
-    """The engine's ``agent.credential_pool`` as far as the sign-ins use it, holding one other login of the engine's."""
-
     AUTH_TYPE_API_KEY = "api_key"
     PooledCredential = Row
 
@@ -77,7 +71,6 @@ class FakeApi:
         return self.pool
 
     def read_credential_pool(self, provider: str) -> list[dict[str, Any]]:
-        """The stored rows, as the engine's store keeps them (dicts), without loading the pool."""
         assert provider == self.provider
         return [vars(r).copy() for r in self.pool.rows]
 
@@ -95,7 +88,6 @@ def clean_channel_state(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def serve(run: Path, secrets: list[str]) -> tuple[subprocess.Popen[str], dict[str, str]]:
-    """The real host channel (the Rust example) serving this test process, holding `secrets`."""
     if not SERVER.exists():
         pytest.skip("build it: cargo build -p boopis-host --example secret_channel_server")
     proc = subprocess.Popen(
@@ -113,7 +105,6 @@ def stop(proc: subprocess.Popen[str]) -> None:
 
 @pytest.fixture
 def host_secrets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
-    """Start the host's channel holding the secrets a test names; the environment points this process at it."""
     started: list[subprocess.Popen[str]] = []
 
     def start(secrets: list[str]) -> None:
@@ -130,7 +121,6 @@ def host_secrets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[An
 
 
 def engine_python() -> Path:
-    """The engine's own Python: from the spike's ``env.sh``, else from the install ``scripts/install-hermes-e2e.sh`` made."""
     spike = os.environ.get("HX_E2E_HERMES_ENV")
     if not spike:
         pytest.skip("needs a real engine: set HX_E2E_HERMES_ENV")
@@ -146,8 +136,6 @@ def engine_python() -> Path:
 
 
 def run_in_engine(python: Path, home: Path, tmp: Path, secrets: list[str], script: str) -> dict[str, Any]:
-    """Start the engine's Python stopped at a barrier, start the channel serving its pid, then let it run ``script`` (whose
-    last stdout line is JSON)."""
     if not SERVER.exists():
         pytest.skip("build it: cargo build -p boopis-host --example secret_channel_server")
     barrier = tmp / "go"
@@ -157,7 +145,6 @@ def run_in_engine(python: Path, home: Path, tmp: Path, secrets: list[str], scrip
         "HERMES_HOME": str(home / ".hermes"),
         "PYTHONPATH": str(PLUGINS),
     }
-    # the channel variables are only known once the server runs, and the server needs the child's pid: hand them over a file
     handoff = tmp / "env.json"
     code = (
         f"import json, os, time\nwhile not os.path.exists({str(barrier)!r}): time.sleep(0.05)\n"

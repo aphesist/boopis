@@ -1,5 +1,3 @@
-"""The host-ops channel's client (team-ops.md acceptance 18) against a fake host on a real Unix socket."""
-
 from __future__ import annotations
 
 import json
@@ -23,7 +21,7 @@ def fresh(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.delenv(ch.TOKEN_ENV, raising=False)
     monkeypatch.delitem(sys.modules, ch.SLOT, raising=False)
     yield
-    sys.modules.pop(ch.SLOT, None)  # the slot a test filled must not make later tests a gateway with a host
+    sys.modules.pop(ch.SLOT, None)
 
 
 Answer = Callable[[dict[str, Any]], dict[str, Any] | None]
@@ -31,7 +29,6 @@ Answer = Callable[[dict[str, Any]], dict[str, Any] | None]
 
 @pytest.fixture
 def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[Answer], list[bytes]]]:
-    """Start a fake host whose answers come from the given function (``None``: never answer). Yields the lines it read."""
     path = str(tmp_path / "host-ops.sock")
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     server.bind(path)

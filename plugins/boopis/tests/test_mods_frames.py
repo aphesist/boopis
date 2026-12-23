@@ -1,17 +1,3 @@
-"""The recording the desktop UI's smoke replays for mods (`apps/desktop/ui/tests/fixtures/frames/mods.frames.json`).
-
-The mod events in it are real: two mods (``tests/fixtures/mods``) run in the real ``hx`` sandboxed worker under the
-plugin's own ``ModService``, a fake context captures what the plugin emits, and the UI's calls (``mod.props``, ``mod.press``,
-``mod.select``, ``form.submit``) are made through the plugin's own RPC handlers. The gateway's boot and turn come from
-``session.frames.json`` (recorded from a real Hermes); the mod frames are wrapped in the gateway's event envelope and
-spliced into that turn. Nothing in a payload is written by hand.
-
-    HX_BIN=<hx> HX_RECORD_FRAMES=1 python3 -m pytest tests/test_mods_frames.py
-
-rewrites the file. Without ``HX_RECORD_FRAMES`` the test records again into memory and checks that every event, fresh and
-committed, still matches ``apps/shared/data/mods.schema.json``, so a change of shape in the plugin fails here.
-"""
-
 from __future__ import annotations
 
 import json
@@ -25,25 +11,23 @@ from boopis.util.schema import validate
 from test_mods_hx import HX_BIN, SID, Rig
 from test_mods_hx import rig as _rig
 
-rig = _rig  # the rig of test_mods_hx, as a fixture of this module
+rig = _rig
 pytestmark = pytest.mark.skipif(not HX_BIN, reason="set HX_BIN to a built hx (cargo build -p hx)")
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = Path(__file__).parent / "fixtures" / "mods"
 FRAMES = ROOT / "apps" / "desktop" / "ui" / "tests" / "fixtures" / "frames"
 CONTRACT = json.loads((ROOT / "apps" / "shared" / "data" / "mods.schema.json").read_text())["events"]
-GW = "local-c66f00fa1130c9348ac8ee4423b01f4d5652c19239a6ad9ebed5203183095c32"  # the recorded session the mods run in
-OTHER = "local-ccb1e4024263ba297445020a0459fa15f675238aac22e9c6409a4faf60479e4c"  # the recorded session with no mods
-SPLICE_AFTER = 22  # in session.frames.json: mid-turn, after `prompt.submit` was accepted
+GW = "local-c66f00fa1130c9348ac8ee4423b01f4d5652c19239a6ad9ebed5203183095c32"
+OTHER = "local-ccb1e4024263ba297445020a0459fa15f675238aac22e9c6409a4faf60479e4c"
+SPLICE_AFTER = 22
 MOD_EVENTS = ("mod.", "form.")
 
 
 class Tape:
-    """What the UI would have seen: requests it makes, answers, and the events that follow."""
-
     def __init__(self, rig: Rig) -> None:
         self.rig, self.seen, self.seq, self.ids = rig, 0, 1000, 100
-        self.turn: list[dict[str, Any]] = []  # events during the turn
-        self.tail: list[dict[str, Any]] = []  # requests the UI makes afterwards, with their answers and events
+        self.turn: list[dict[str, Any]] = []
+        self.tail: list[dict[str, Any]] = []
 
     def new_events(self) -> list[dict[str, Any]]:
         out = []
@@ -72,7 +56,6 @@ class Tape:
         }
 
     def call(self, method: str, params: dict[str, Any], result: dict[str, Any]) -> None:
-        """One request of the UI, the plugin's real answer, then the events it caused."""
         self.ids += 1
         self.tail.append(
             {
@@ -95,7 +78,6 @@ class Tape:
 
 
 def handlers(node: Any, kind: str, prop: str, label: str | None = None) -> list[str]:
-    """The handler ids of one element type in a drawn tree (of the button with this label, when one is named)."""
     out: list[str] = []
     stack = [node]
     while stack:
@@ -127,12 +109,11 @@ def record(rig: Rig) -> list[dict[str, Any]]:
     tape = Tape(rig)
     for name in ("token-meter", "test-runner"):
         rig.install(FIXTURES / name)
-    rig.bridge.mod_on_session_start(session_id=SID, model="m")  # what the first prompt of a session does
+    rig.bridge.mod_on_session_start(session_id=SID, model="m")
     assert rig.svc.wait_idle(SID)
     tape.turn = tape.new_events()
 
     tape.call("mod.list", {}, mod_list({"session_id": SID}))
-    # the UI tells each pane where it is and asks for the band, as the turn is still running and then when it is done
     tape.call(
         "mod.props",
         {"component": "Pane", "id": "tests", "props": {"title": "Tests", "placement": "dock", "isFocused": True}},
@@ -159,10 +140,8 @@ def record(rig: Rig) -> list[dict[str, Any]]:
     )
 
     tests = latest(tape, "Pane", "tests")["tree"]
-    # the user presses Re-run: the band and the pane draw "running"
     (rerun,) = handlers(tests, "Button", "onPress", "Re-run")
     _do(tape, "mod.press", {"handler": rerun}, mod_press({"session_id": SID, "handler": rerun}))
-    # the user chooses "Failing only" in the select (a redraw drops the old tree's handlers, so the newest tree is read each time)
     tests = latest(tape, "Pane", "tests")["tree"]
     (pick,) = handlers(tests, "Select", "onSelect")
     _do(
@@ -171,7 +150,6 @@ def record(rig: Rig) -> list[dict[str, Any]]:
         {"handler": pick, "value": "failing"},
         mod_select({"session_id": SID, "handler": pick, "value": "failing"}),
     )
-    # the user presses "Ask which to run": the mod asks a question, which is a form with the mod's origin
     tests = latest(tape, "Pane", "tests")["tree"]
     (ask,) = handlers(tests, "Button", "onPress", "Ask which to run")
     rig.svc.press(SID, ask)
@@ -252,7 +230,6 @@ def test_the_recording_is_real_events_that_match_the_contract(rig: Rig) -> None:
         if f["frame"].get("params", {}).get("type") == "plugin.boopis.form.opened"
     ]
     assert forms and forms[0]["origin"] == {"kind": "mod", "plugin": "test-runner"}
-    # two mods are loaded: a drawn band row says which one drew it (the UI names the row after it)
     bands = [p for n, p in mod_events(frames) if n == "mod.render" and p["component"] == "AbovePrompt"]
     assert bands and all(p["kind"] != "tree" or p.get("plugin") == "test-runner" for p in bands), bands
     panes = {p["id"]: p.get("plugin") for n, p in mod_events(frames) if n == "mod.render" and p["component"] == "Pane"}

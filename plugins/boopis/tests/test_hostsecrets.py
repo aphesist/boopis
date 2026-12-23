@@ -1,5 +1,3 @@
-"""Secret references, the channel client and Hermes's secret source, against the host's real socket server."""
-
 from __future__ import annotations
 
 import json
@@ -40,7 +38,6 @@ def test_bad_references_are_refused(bad: Any) -> None:
 
 @pytest.fixture(autouse=True)
 def clean_channel_state(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every test starts as a gateway the host has not handed a channel to."""
     monkeypatch.delenv(channel_mod.SOCKET_ENV, raising=False)
     monkeypatch.delenv(channel_mod.TOKEN_ENV, raising=False)
     monkeypatch.setattr(channel_mod, "_captured", None)
@@ -49,8 +46,6 @@ def clean_channel_state(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, str]]:
-    """The real host channel (the Rust example) with this test process as the gateway it serves, and the two variables the
-    host would put in the gateway's environment. Stopped when the test ends."""
     if not SERVER.exists():
         pytest.skip("build it: cargo build -p boopis-host --example secret_channel_server")
     proc = subprocess.Popen(
@@ -85,10 +80,8 @@ def test_the_token_leaves_the_process_environment_when_the_plugin_loads(host: di
     taken = capture_environment()
     assert taken is not None and taken.token == host[channel_mod.TOKEN_ENV]
     assert channel_mod.TOKEN_ENV not in os.environ
-    # A child started after that (a tool the agent runs) has no token to read from its environment.
     out = subprocess.run(["env"], capture_output=True, text=True, check=True).stdout
     assert host[channel_mod.TOKEN_ENV] not in out and channel_mod.TOKEN_ENV not in out
-    # And the gateway itself still talks to the host, with the copy in its memory.
     assert HostChannel().get(REF) == KEY
     assert taken.token not in repr(taken)
 
@@ -103,8 +96,6 @@ def test_register_takes_the_token_before_anything_else_runs(host: dict[str, str]
 
 
 def test_a_process_that_is_not_the_gateway_is_refused_even_with_the_token(host: dict[str, str]) -> None:
-    """A child of the gateway that holds the very token (it read it from /proc/<gateway>/environ): the host checks who is
-    on the other end of the socket, not what it knows."""
     code = (
         "import json, socket, sys\n"
         "env = json.loads(sys.argv[1])\n"
@@ -119,7 +110,6 @@ def test_a_process_that_is_not_the_gateway_is_refused_even_with_the_token(host: 
     reply = json.loads(out.stdout)
     assert reply["ok"] is False and reply["code"] == "hx.host.unauthorized" and "value" not in reply
     assert KEY not in out.stdout + out.stderr
-    # The same host, asked by the gateway itself, answers.
     assert HostChannel().get(REF) == KEY
 
 
@@ -135,7 +125,6 @@ def test_no_host_is_no_host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     with pytest.raises(ChannelError) as exc:
         HostChannel().get(REF)
     assert exc.value.kind == "no_host"
-    # Handed a socket nobody listens on, or a token with no socket: still no host, and the token is gone from the environment.
     monkeypatch.setenv(channel_mod.SOCKET_ENV, str(tmp_path / "nope.sock"))
     monkeypatch.setenv(channel_mod.TOKEN_ENV, "t")
     with pytest.raises(ChannelError) as refused:
@@ -203,12 +192,10 @@ def test_register_adds_the_source_where_hermes_has_the_api() -> None:
     ctx = WithSources()
     boopis.register(ctx)
     assert ctx.sources[0].name == "boopis_host"
-    assert sys.platform  # the source needs no hx and no network at registration
+    assert sys.platform
 
 
 def test_every_copy_of_the_plugin_reaches_the_host_the_first_one_captured(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The engine imports the plugin once per profile home, all in one gateway process: the root's copy takes the token out of
-    the environment, and a bot's copy (a module of its own, with its own globals) must still reach the same host."""
     import importlib.util
 
     monkeypatch.setenv(channel_mod.SOCKET_ENV, "/run/boopis/host.sock")
@@ -217,9 +204,7 @@ def test_every_copy_of_the_plugin_reaches_the_host_the_first_one_captured(monkey
     assert first is not None and channel_mod.TOKEN_ENV not in os.environ
     spec = importlib.util.find_spec("boopis.hostsecrets.channel")
     assert spec is not None and spec.loader is not None
-    copy = importlib.util.module_from_spec(
-        spec
-    )  # what `hermes_plugins.boopis__home_<digest>` is: the same file, new globals
+    copy = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, "boopis_bot_copy_channel", copy)
     spec.loader.exec_module(copy)
     assert copy._captured is None, "a fresh copy starts with nothing of its own"

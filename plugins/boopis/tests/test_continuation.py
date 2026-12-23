@@ -1,6 +1,3 @@
-"""Continuing a thread on a new engine session (docs/specs/session-launch.md section 6.3, acceptance test 15): the
-newest messages that fit the budget, the rest counted, ships one line each, and the block within the budget."""
-
 from __future__ import annotations
 
 from boopis.rpc.continuation import BUDGET_MIN, CHARS_PER_TOKEN, render
@@ -15,7 +12,6 @@ def test_the_newest_messages_that_fit_and_the_rest_counted() -> None:
     assert "ship s1: changed a.ts, b.ts" in text
     assert text.startswith('<boopis-continued v="1" from="parent-1" because="Full access">')
     assert text.endswith("</boopis-continued>")
-    # the carried part stays within the budget (the fixed lines around it are a few dozen tokens more)
     assert tokens <= BUDGET_MIN + 100
     assert len(text) // CHARS_PER_TOKEN == tokens
 

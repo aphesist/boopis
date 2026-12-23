@@ -1,10 +1,3 @@
-"""Host protections in the plugin (B47, docs/specs/host-protections.md, ADR-0062): no bot answers for the owner.
-
-H1 (paths no session reads), H2 (governance files a bot may not change), H3 (denied command words) and H7 (engine
-settings that would silence cards). Each test here fails without its protection: the calls it makes are allowed by a
-bot whose tiers allow commands, the network and messaging people.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -22,7 +15,6 @@ ALLOWING = {"commands": "allow", "network": "allow", "people": "allow", "outside
 
 @pytest.fixture
 def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """An app data folder with the engine's root in it, two profiles, the host's sockets and a project."""
     data = tmp_path / "share" / "dev.aphesist.boopis"
     hermes = data / "hermes"
     for rel in (
@@ -66,9 +58,6 @@ def judge(root: Path, tool: str, args: Mapping[str, Any], *, bot: bool = True, *
         **kw,
     )
     return policy.check(ToolCall(tool, dict(args), "s", "c1"), session)
-
-
-# ---------------------------------------------------------------- H1: paths no session reads
 
 
 def h1_paths(root: Path) -> list[Path]:
@@ -115,9 +104,6 @@ def test_h1_the_control_socket_s_pointer_target_is_denied(root: Path, tmp_path: 
     assert judge(root, "read_file", {"path": str(root / "gateway.sock.path")}, bot=False).reason == "denied_read"
 
 
-# ---------------------------------------------------------------- H2: governance files
-
-
 def h2_files(root: Path) -> list[Path]:
     return [
         root / "boopis" / "rules.json",
@@ -155,7 +141,6 @@ def test_h2_no_tool_of_a_bot_changes_a_governance_file(root: Path) -> None:
     for path in h2_files(root):
         for tool, args in writes(path):
             d = judge(root, tool, args)
-            # a folder that also holds a path no session reads (H1) is refused as that, first
             assert d.kind == "block" and d.reason in ("governance_write", "denied_read"), (path, tool, args, d)
             if d.reason == "governance_write":
                 assert "Tell the owner what you need and why." in d.message
@@ -194,9 +179,6 @@ def test_h2_the_project_s_own_files_are_untouched(root: Path) -> None:
         assert judge(root, tool, args).kind == "allow", (tool, args)
 
 
-# ---------------------------------------------------------------- H3: denied command words
-
-
 @pytest.mark.parametrize(
     ("tool", "args"),
     [
@@ -230,8 +212,8 @@ def test_h3_the_owner_s_own_session_is_not_judged_by_the_words(root: Path) -> No
 @pytest.mark.parametrize(
     ("tool", "args"),
     [
-        ("terminal", {"command": "curl http://127.0.0.1:8765/v1/bots"}),  # a read
-        ("terminal", {"command": "curl -X POST http://127.0.0.1:8765/v1/bots/kai/stop"}),  # stops stay open
+        ("terminal", {"command": "curl http://127.0.0.1:8765/v1/bots"}),
+        ("terminal", {"command": "curl -X POST http://127.0.0.1:8765/v1/bots/kai/stop"}),
         ("send_message", {"message": "Your approval is needed on the deploy card."}),
         ("terminal", {"command": "git config --get user.name"}),
     ],
@@ -240,11 +222,7 @@ def test_h3_what_only_mentions_these_is_not_refused(root: Path, tool: str, args:
     assert judge(root, tool, args).kind == "allow", (tool, args)
 
 
-# ---------------------------------------------------------------- H7: engine settings that would silence cards
-
-
 def yaml(text: str) -> Any:
-    """A tiny reader for these tests' YAML (two levels, scalars), standing in for the engine's ``hermes_yaml``."""
     doc: dict[str, Any] = {}
     section: dict[str, Any] | None = None
     for line in text.splitlines():
@@ -293,7 +271,6 @@ def test_h7_a_call_that_would_ask_is_refused_while_cards_would_be_silenced(root:
     d = policy.check(call, silenced)
     assert d.kind == "block" and d.reason == "approvals_off"
     assert "Approvals are off in this bot's engine settings" in d.message
-    # a call that runs without a card is not touched, and the owner's own session never is
     assert policy.check(ToolCall("terminal", {"command": "ls"}, "s", "c2"), silenced).kind == "allow"
     owner = SessionPolicy(mode="ungoverned", cwd="/work", ask=("Bash(git push:*)",), approvals_problem="x")
     assert policy.check(call, owner).kind == "approve"

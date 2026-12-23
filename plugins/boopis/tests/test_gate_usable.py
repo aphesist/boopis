@@ -1,10 +1,3 @@
-"""The gate is usable on real projects and never sees a secret.
-
-Unit tests (no hx): the secret list, the copy, the toolchain mount plan, the hints. With ``HX_BIN``: a ``.env`` is
-invisible to the gate, a secret the gate prints is redacted, installed dependencies are readable and read-only, a cargo
-project with one cached dependency builds offline, and a dependency that is not installed says so.
-"""
-
 from __future__ import annotations
 
 import json
@@ -68,11 +61,8 @@ def project(tmp_path: Path) -> Path:
     write(root / "node_modules" / "dep" / "index.js", "module.exports = 42\n")
     write(root / "vendor" / "lib" / "x.go", "package x\n")
     write(root / ".venv" / "pyvenv.cfg", "home = /usr/bin\n")
-    write(root / "src" / "venv" / "__init__.py", "")  # source code that happens to be called venv
+    write(root / "src" / "venv" / "__init__.py", "")
     return root
-
-
-# ---------------------------------------------------------------- the secret list is the shared one
 
 
 @pytest.mark.parametrize(
@@ -100,10 +90,9 @@ def test_a_directory_is_withheld_by_its_path_never_by_its_name() -> None:
 
 
 def test_the_protected_defaults_secret_globs_are_all_covered_by_the_one_list() -> None:
-    """One list: every secret-like sample the protected-path defaults name is withheld by the shared never-pack list."""
     patterns = json.loads(PROTECTED_DEFAULT.read_text())["patterns"]
     secrets = [p for p in patterns if any(k in p for k in (".env", ".pem", "id_", ".key"))]
-    assert secrets  # the defaults do name some
+    assert secrets
     samples = [".env", "a/.env.local", "k.pem", "a/id_rsa", "id_ed25519", "id_ecdsa", "id_dsa", "server.key"]
     rules = load_rules()
     assert all(rules.withheld_file(s) for s in samples)
@@ -120,9 +109,6 @@ def test_an_empty_or_unknown_list_refuses_to_run() -> None:
         SecretRules.from_document({"schema_version": 2})
     with pytest.raises(ValueError, match="hide nothing"):
         SecretRules.from_document({"schema_version": 1, "names": [], "paths": []})
-
-
-# ---------------------------------------------------------------- the copy
 
 
 def test_the_copy_holds_no_secret_and_links_the_dependencies(project: Path, tmp_path: Path) -> None:
@@ -152,7 +138,6 @@ def test_git_is_provided_only_when_asked_for(project: Path, tmp_path: Path) -> N
     assert not off.git and not (off.root / ".git").exists()
     assert on.git and (on.root / ".git").is_symlink()
     assert os.path.realpath(project / ".git") in on.mounts
-    # asked for, but the workspace has none of its own: said, not silently ignored
     bare = tmp_path / "bare"
     write(bare / "a.txt")
     assert build_copy(bare, tmp_path / "bare-copy", git=True).notes
@@ -185,7 +170,7 @@ def test_cargo_build_output_is_left_out_beside_a_manifest_only(tmp_path: Path) -
     root = tmp_path / "proj"
     write(root / "Cargo.toml")
     write(root / "target" / "debug" / "big")
-    write(root / "src" / "target" / "mod.rs")  # a source directory that happens to be called target
+    write(root / "src" / "target" / "mod.rs")
     files = tree_files(build_copy(root, tmp_path / "copy").root)
     assert files == {"Cargo.toml", "src/target/mod.rs"}
 
@@ -198,9 +183,6 @@ def test_project_commands_come_first_in_path(project: Path, tmp_path: Path) -> N
     assert env["VIRTUAL_ENV"] == str(tree.root / ".venv")
     bare = build_copy(tmp_path / "proj" / "src", tmp_path / "plain")
     assert project_env(bare, "/usr/bin") == {"PATH": "/usr/bin"}
-
-
-# ---------------------------------------------------------------- the mount plan of the caches under $HOME
 
 
 def _exe(path: Path) -> Path:
@@ -268,7 +250,7 @@ def test_cargo_gets_its_registry_and_git_caches_read_only_and_nothing_else_of_ho
 def test_a_wrapper_command_in_a_cargo_project_still_gets_the_cargo_caches(tmp_path: Path, fake_home: Path) -> None:
     found = _plan(tmp_path, ["make", "test"], files=("Cargo.toml",))
     assert any(c.endswith("registry/src") for c in found.caches)
-    none = _plan(tmp_path / "other", ["make", "test"])  # no marker, not a cargo program
+    none = _plan(tmp_path / "other", ["make", "test"])
     assert none.caches == ()
 
 
@@ -295,9 +277,6 @@ def test_a_cache_that_is_not_there_is_not_mounted(tmp_path: Path, monkeypatch: p
     assert found.caches == () and found.links == () and "CARGO_HOME" not in found.env
 
 
-# ---------------------------------------------------------------- the failure message
-
-
 def test_a_dependency_that_needed_the_network_says_what_to_do(project: Path, tmp_path: Path) -> None:
     tree = build_copy(project, tmp_path / "copy")
     for output in (
@@ -317,16 +296,13 @@ def test_a_missing_module_is_blamed_on_dependencies_only_when_none_are_installed
     write(installed / "package.json", "{}")
     write(installed / "node_modules" / "react" / "index.js")
     tree2 = build_copy(installed, tmp_path / "copy2")
-    assert dependency_hint("Error: Cannot find module './mine'", tree2) == ""  # a bug of the code, not of the setup
+    assert dependency_hint("Error: Cannot find module './mine'", tree2) == ""
     assert dependency_hint("all fine", tree) == ""
 
 
 def test_the_data_names_the_dependency_directories() -> None:
     names = {d["name"] for d in gate_data()["dependency_dirs"]}
     assert {"node_modules", ".venv", "venv", "vendor"} <= names
-
-
-# ---------------------------------------------------------------- inside the sandbox
 
 
 def run(client: hx.HxClient, ws: Path, code: str) -> gate.CommandRun:
@@ -376,8 +352,6 @@ def test_redaction_reaches_the_gate_verdict_the_ledger_records(client: hx.HxClie
 
 
 class _NoRedactor:
-    """An hx that sandboxes but whose redactor is down: the output must be withheld, never returned raw."""
-
     def __init__(self, real: hx.HxClient) -> None:
         self._real = real
 
@@ -410,7 +384,7 @@ def test_installed_dependencies_are_readable_and_read_only(client: hx.HxClient, 
         "for target in ('node_modules/dep/index.js', 'node_modules/new.txt', 'vendor/lib/x.go'):\n"
         "    try:\n        open(target, 'w').write('pwned')\n        print('WROTE', target)\n"
         "    except OSError:\n        print('write-denied', target)\n"
-        "open('src/new.py', 'w').write('ok')\n"  # the copy itself stays writable
+        "open('src/new.py', 'w').write('ok')\n"
     )
     ran = run(client, project, code)
     assert ran.result.passed, ran.result.output
@@ -465,7 +439,6 @@ CRATE = Path.home() / ".cargo" / "registry" / "cache"
 
 
 def _cached_crate() -> tuple[str, str] | None:
-    """A small crate whose ``.crate`` and unpacked source the local registry already holds (so no network is needed)."""
     wanted = "cfg-if"
     for cache in CRATE.glob("*/"):
         for crate in cache.glob(f"{wanted}-*.crate"):
@@ -492,9 +465,7 @@ def test_a_cargo_project_builds_and_tests_offline_from_the_registry(client: hx.H
     ran = run_gate_command(client, ["cargo", "test"], root, timeout=300, allow_unsandboxed=False)
     assert ran.result.passed, ran.result.output
     assert "1 passed" in ran.result.output and ran.enforcement == "sandboxed"
-    assert (
-        not (root / "target").exists() and not (root / "Cargo.lock").exists()
-    )  # built in the copy, nothing leaked back
+    assert not (root / "target").exists() and not (root / "Cargo.lock").exists()
     assert not credentials.exists() or SECRET not in ran.result.output
 
 
@@ -530,6 +501,5 @@ def test_git_metadata_is_read_only_and_only_when_the_project_asked(client: hx.Hx
 
 
 def test_with_no_redactor_even_an_unsandboxed_gate_withholds_its_output(project: Path) -> None:
-    """No hx means no redaction: the output is withheld (fail closed), never returned raw."""
     ran = run_gate_command(None, [PY, "-c", f"print({SECRET!r})"], project, timeout=30, allow_unsandboxed=True)
     assert ran.result.passed and SECRET not in ran.result.output and "withheld" in ran.result.output

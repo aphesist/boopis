@@ -1,5 +1,3 @@
-"""The permission policy: rule syntax, precedence, governed mode, protected paths, fail-closed."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -23,9 +21,6 @@ def kind(root: Path, tool: str, args: dict[str, Any], **session: Any) -> str:
     return check(ToolCall(tool, args), policy(root, mode, **session)).kind
 
 
-# ---------------------------------------------------------------- rule syntax
-
-
 @pytest.mark.parametrize(
     ("text", "tool", "spec"),
     [
@@ -46,9 +41,6 @@ def test_parse_rule(text: str, tool: str, spec: str | None) -> None:
 def test_parse_rule_rejects(text: str) -> None:
     assert validate_rule(text) is not None
 
-
-# ---------------------------------------------------------------- precedence: deny > ask > allow
-# (rules, tool, args, expected kind)
 
 PRECEDENCE: list[tuple[dict[str, tuple[str, ...]], str, dict[str, Any], str]] = [
     ({"allow": ("Bash",)}, "terminal", {"command": "ls"}, "allow"),
@@ -82,27 +74,24 @@ def test_approve_carries_the_rule_key(tmp_path: Path) -> None:
     assert d.directive() == {"action": "approve", "message": d.message, "rule_key": d.rule_key}
 
 
-# ---------------------------------------------------------------- Bash specifiers
-# (rule, command, matches as a deny rule)
-
 BASH_DENY: list[tuple[str, str, bool]] = [
-    ("Bash(ls *)", "ls", True),  # trailing ' *' also matches the bare command
+    ("Bash(ls *)", "ls", True),
     ("Bash(ls *)", "ls -la", True),
-    ("Bash(ls *)", "lsof", False),  # ...but not a longer word
-    ("Bash(npm run test:*)", "npm run test", True),  # ':*' is the legacy spelling
+    ("Bash(ls *)", "lsof", False),
+    ("Bash(npm run test:*)", "npm run test", True),
     ("Bash(npm run test:*)", "npm run test:unit", False),
     ("Bash(npm run test *)", "npm run test:unit", False),
     ("Bash(git commit -m *)", "git commit -m 'a b'", True),
-    ("Bash(rm *)", "echo hi && rm -rf /", True),  # compound: any part
+    ("Bash(rm *)", "echo hi && rm -rf /", True),
     ("Bash(rm *)", "echo hi | grep x", False),
-    ("Bash(rm *)", "timeout 5 rm -rf x", True),  # wrappers stripped
-    ("Bash(rm *)", "FOO=1 rm x", True),  # env assignments stripped for deny
+    ("Bash(rm *)", "timeout 5 rm -rf x", True),
+    ("Bash(rm *)", "FOO=1 rm x", True),
     ("Bash(rm *)", "env FOO=1 rm x", True),
-    ("Bash(rm *)", "sh -c 'rm -rf x'", True),  # shell -c expanded for deny
+    ("Bash(rm *)", "sh -c 'rm -rf x'", True),
     ("Bash(rm *)", 'bash -lc "ls; rm x"', True),
-    ("Bash(rm *)", "echo $(rm x)", True),  # unparseable: a deny rule fires
-    ("Bash(rm *)", "echo 'rm x'", False),  # quoted data is not a command
-    ("Bash(curl *)", "/usr/bin/curl x", False),  # a path is not the bare name
+    ("Bash(rm *)", "echo $(rm x)", True),
+    ("Bash(rm *)", "echo 'rm x'", False),
+    ("Bash(curl *)", "/usr/bin/curl x", False),
     ("Bash(git push)", "git push --force", False),
     ("Bash(npm *)", "xargs npm install", True),
 ]
@@ -116,13 +105,13 @@ def test_bash_deny_matching(tmp_path: Path, rule: str, command: str, hit: bool) 
 
 BASH_ALLOW: list[tuple[str, str, bool]] = [
     ("Bash(ls *)", "ls -la", True),
-    ("Bash(ls *)", "ls && rm x", False),  # every part must be allowed
+    ("Bash(ls *)", "ls && rm x", False),
     ("Bash(ls *)", "ls | ls -l", True),
-    ("Bash(ls *)", "echo $(ls)", False),  # unknown never allows
-    ("Bash(ls *)", "FOO=1 ls", False),  # an unknown assignment is not stripped for allow
-    ("Bash(ls *)", "LANG=C ls", True),  # a known-safe one is
+    ("Bash(ls *)", "echo $(ls)", False),
+    ("Bash(ls *)", "FOO=1 ls", False),
+    ("Bash(ls *)", "LANG=C ls", True),
     ("Bash(ls *)", "timeout 5 ls", True),
-    ("Bash(ls *)", "sh -c 'ls'", False),  # no shell -c expansion for allow
+    ("Bash(ls *)", "sh -c 'ls'", False),
 ]
 
 
@@ -132,14 +121,11 @@ def test_bash_allow_matching(tmp_path: Path, rule: str, command: str, hit: bool)
     assert got == ("allow" if hit else "block")
 
 
-# ---------------------------------------------------------------- path specifiers
-
 PATHS: list[tuple[str, str, str, bool]] = [
-    # rule, tool, path, hit
     ("Read(./.env)", "read_file", ".env", True),
-    ("Read(./.env)", "read_file", "sub/.env", False),  # './' anchors at the cwd
-    ("Read(.env)", "read_file", "sub/.env", True),  # a bare name matches at any depth
-    ("Read(/secrets/**)", "read_file", "secrets/a/b.txt", True),  # '/p' anchors at the project root
+    ("Read(./.env)", "read_file", "sub/.env", False),
+    ("Read(.env)", "read_file", "sub/.env", True),
+    ("Read(/secrets/**)", "read_file", "secrets/a/b.txt", True),
     ("Read(/secrets/**)", "read_file", "other/secrets/a", False),
     ("Read(**/*.pem)", "read_file", "a/b/c.pem", True),
     ("Read(src/*.py)", "read_file", "src/a.py", True),
@@ -147,9 +133,9 @@ PATHS: list[tuple[str, str, str, bool]] = [
     ("Edit(src/**)", "write_file", "src/x/y.py", True),
     ("Edit(src/**)", "patch", "src/x.py", True),
     ("Edit(src/**)", "write_file", "docs/x.md", False),
-    ("Read(.env)", "write_file", ".env", True),  # a Read deny also covers editing the path
+    ("Read(.env)", "write_file", ".env", True),
     ("Edit(.env)", "read_file", ".env", False),
-    ("Write(out/)", "write_file", "out/a.txt", True),  # a directory covers what is under it
+    ("Write(out/)", "write_file", "out/a.txt", True),
     ("Read(../*)", "read_file", "../x", False),
 ]
 
@@ -163,7 +149,7 @@ def test_path_deny_matching(tmp_path: Path, rule: str, tool: str, path: str, hit
 
 def test_absolute_and_home_path_rules(tmp_path: Path) -> None:
     target = tmp_path / "abs.txt"
-    rule = f"Read(/{target})"  # '//abs/path'
+    rule = f"Read(/{target})"
     assert kind(tmp_path, "read_file", {"path": str(target)}, deny=(rule,)) == "block"
     assert kind(tmp_path, "read_file", {"path": "elsewhere"}, deny=(rule,)) == "allow"
 
@@ -182,8 +168,8 @@ def test_symlink_cannot_hide_a_protected_file(tmp_path: Path) -> None:
 
 def test_v4a_patch_paths_are_checked(tmp_path: Path) -> None:
     patch = "*** Begin Patch\n*** Update File: src/a.py\n@@\n-a\n+b\n*** Add File: .env\n+X=1\n*** End Patch"
-    assert kind(tmp_path, "patch", {"mode": "patch", "patch": patch}) == "block"  # .env is protected
-    assert kind(tmp_path, "patch", {"mode": "patch", "patch": "nothing parseable"}) == "block"  # no target: fail closed
+    assert kind(tmp_path, "patch", {"mode": "patch", "patch": patch}) == "block"
+    assert kind(tmp_path, "patch", {"mode": "patch", "patch": "nothing parseable"}) == "block"
 
 
 def patch_kind(tmp_path: Path, patch: str, **session: Any) -> str:
@@ -193,15 +179,15 @@ def patch_kind(tmp_path: Path, patch: str, **session: Any) -> str:
 @pytest.mark.parametrize(
     "line",
     [
-        "*** Move File: src/a.py -> .env",  # the destination of a move is a write
-        "*** Move File: .env -> src/a.py",  # and so is its source (it is removed)
-        "***Move File: src/a.py->.env",  # no spaces: Hermes reads them all the same
+        "*** Move File: src/a.py -> .env",
+        "*** Move File: .env -> src/a.py",
+        "***Move File: src/a.py->.env",
         "*** Move   File:\tsrc/a.py   ->   .env",
         "***Add File:.env",
         "***Update File: .env",
         "***Delete File: .env",
         "*** Add File:\t.env",
-        "*** Add\u00a0File: .env",  # any Unicode space: Hermes's regex is the same \s
+        "*** Add\u00a0File: .env",
     ],
 )
 def test_every_spelling_of_a_hermes_patch_operation_is_checked_for_protected_paths(tmp_path: Path, line: str) -> None:
@@ -218,10 +204,10 @@ def test_a_move_between_unprotected_paths_is_allowed(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "line",
     [
-        "*** Move to: .env",  # not Hermes's grammar: Hermes would read it as a context line, so it is not trusted
+        "*** Move to: .env",
         "*** Rename File: a -> .env",
         "*** Copy File: a -> b",
-        "*** Update File .env",  # no colon
+        "*** Update File .env",
         "*** Begin Patch now",
         "***",
         "*** ",
@@ -234,13 +220,11 @@ def test_an_unrecognised_star_line_fails_closed(tmp_path: Path, line: str) -> No
 
 
 def test_markers_inside_hunk_text_are_content_not_operations(tmp_path: Path) -> None:
-    # lines that begin with a hunk prefix ('+', '-', ' ') are content; the patch only touches src/a.py
     patch = "*** Begin Patch\n*** Update File: src/a.py\n@@\n-a\n+*** Add File: .env\n+*** End Patch\n*** End Patch"
     assert patch_kind(tmp_path, patch) == "allow"
 
 
 def test_operations_outside_the_begin_end_markers_are_still_checked(tmp_path: Path) -> None:
-    # Hermes parses from the last Begin before the first End; this check reads every line, so no placement hides one
     sneaky = "*** Update File: .env\n@@\n-a\n+b\n*** Begin Patch\n*** Update File: src/a.py\n@@\n-a\n+b\n*** End Patch"
     assert patch_kind(tmp_path, sneaky) == "block"
     trailing = "*** Begin Patch\n*** Update File: src/a.py\n@@\n-a\n+b\n*** End Patch\n*** Delete File: .env"
@@ -257,8 +241,6 @@ def test_a_deny_rule_sees_both_ends_of_a_move(tmp_path: Path) -> None:
     assert patch_kind(tmp_path, patch, deny=("Edit(secrets/**)",)) == "block"
     assert patch_kind(tmp_path, patch) == "allow"
 
-
-# ---------------------------------------------------------------- other tools and mcp
 
 OTHER: list[tuple[str, str, dict[str, Any], bool]] = [
     ("WebFetch(domain:example.com)", "web_extract", {"urls": ["https://example.com/x"]}, True),
@@ -283,16 +265,14 @@ def test_other_tool_rules(tmp_path: Path, rule: str, tool: str, args: dict[str, 
     assert kind(tmp_path, tool, args, deny=(rule,)) == ("block" if hit else "allow")
 
 
-# ---------------------------------------------------------------- governed mode
-
 GOVERNED: list[tuple[str, dict[str, Any], str]] = [
     ("read_file", {"path": "a.py"}, "allow"),
     ("search_files", {"pattern": "x"}, "allow"),
-    ("web_search", {"query": "x"}, "approve"),  # a read-only tool that sends data out: a human decides
+    ("web_search", {"query": "x"}, "approve"),
     ("skill_view", {"name": "x"}, "allow"),
     ("pack", {}, "allow"),
-    ("exec", {"code": "1"}, "block"),  # a worker's tool, not the orchestrator's
-    ("ship", {"edits": [{"path": "src/a.py"}]}, "block"),  # a worker's tool, not the orchestrator's
+    ("exec", {"code": "1"}, "block"),
+    ("ship", {"edits": [{"path": "src/a.py"}]}, "block"),
     ("dispatch", {"brief": "x"}, "allow"),
     ("write_file", {"path": "a.py", "content": "x"}, "block"),
     ("patch", {"path": "a.py", "old_string": "a", "new_string": "b"}, "block"),
@@ -301,7 +281,6 @@ GOVERNED: list[tuple[str, dict[str, Any], str]] = [
     ("process_manage", {}, "block"),
     ("mcp_github_create_issue", {}, "block"),
     ("some_unknown_tool", {}, "block"),
-    # governed mode has no terminal at all: a command line cannot be proved read-only (see test_governed_shell.py)
     ("terminal", {"command": "ls -la"}, "block"),
     ("terminal", {"command": "git status"}, "block"),
     ("terminal", {"command": "rm -rf build"}, "block"),
@@ -333,8 +312,6 @@ def test_governed_blocks_explain_themselves(tmp_path: Path) -> None:
     assert d.directive() == {"action": "block", "message": d.message}
 
 
-# ---------------------------------------------------------------- protected paths
-
 PROTECTED: list[tuple[str, str, bool]] = [
     ("write_file", ".env", True),
     ("write_file", ".env.local", True),
@@ -344,7 +321,7 @@ PROTECTED: list[tuple[str, str, bool]] = [
     ("write_file", ".git/config", True),
     ("write_file", ".hermes/boopis.yaml", True),
     ("patch", "sub/id_ed25519", True),
-    ("write_file", ".ENV", True),  # protected paths match case-insensitively, as in hx-txn
+    ("write_file", ".ENV", True),
     ("write_file", "tests/test_a.py", True),
     ("write_file", "pkg/test_x.py", True),
     ("write_file", "web/__tests__/a.ts", True),
@@ -375,9 +352,6 @@ def test_protected_paths_do_not_block_reads(tmp_path: Path) -> None:
     assert kind(tmp_path, "read_file", {"path": ".env"}) == "allow"
 
 
-# ---------------------------------------------------------------- fail closed
-
-
 def test_invalid_config_allows_read_only_tools_only(tmp_path: Path) -> None:
     s = policy(tmp_path, config_error="plugins.entries.boopis.settings.mode: expected one of [...]")
     assert check(call("read_file", path="a"), s).kind == "allow"
@@ -403,9 +377,6 @@ def test_any_exception_blocks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     assert check(call("read_file", path="a"), policy(tmp_path)).reason == "fail_closed"
 
 
-# ---------------------------------------------------------------- decisions and the kernel entry point
-
-
 def test_modify_directive() -> None:
     d = Decision("modify", args={"path": "x"})
     assert d.allowed
@@ -423,8 +394,6 @@ def test_the_kernel_entry_point_gets_the_same_answer(tmp_path: Path) -> None:
     assert check(hook, s) == check(kernel, s)
 
 
-# ---------------------------------------------------------------- governed mode, by role
-
 WORKER: list[tuple[str, dict[str, Any], str]] = [
     ("pack", {}, "allow"),
     ("exec", {"code": "1"}, "allow"),
@@ -433,7 +402,7 @@ WORKER: list[tuple[str, dict[str, Any], str]] = [
         "dispatch",
         {"brief": "x"},
         "block",
-    ),  # a worker sees it (Hermes hands a child its parent's toolset) and cannot use it
+    ),
     ("delegate_task", {}, "block"),
     ("write_file", {"path": "a.py", "content": "x"}, "block"),
     ("read_file", {"path": "a.py"}, "allow"),
@@ -451,7 +420,7 @@ def test_a_worker_whose_attempt_is_over_cannot_ship_again(tmp_path: Path) -> Non
     session = SessionPolicy(mode="governed", cwd=str(tmp_path), role="worker", ship_closed="The attempt is over.")
     shipped = check(ToolCall("ship", {"edits": [{"op": "replace", "path": "src/a.py"}]}), session)
     assert (shipped.kind, shipped.reason, shipped.message) == ("block", "attempt_over", "The attempt is over.")
-    assert check(ToolCall("pack", {}), session).kind == "allow"  # it can still read
+    assert check(ToolCall("pack", {}), session).kind == "allow"
 
 
 def test_the_orchestrator_cannot_ship_or_exec_but_can_dispatch_and_pack(tmp_path: Path) -> None:

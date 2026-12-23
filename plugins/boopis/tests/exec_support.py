@@ -1,6 +1,3 @@
-"""Test doubles for exec. The plain launcher runs the kernel as an ordinary child (no sandbox) so unit tests can
-drive the whole plugin side quickly; it exists only here, and the real-sandbox tests use ``HxLauncher``."""
-
 from __future__ import annotations
 
 import contextlib
@@ -74,8 +71,6 @@ class PlainLauncher:
 
 
 class DyingLauncher(PlainLauncher):
-    """A launcher whose kernel exits at once with code 7, before it can say ready: a sandbox that cannot run it."""
-
     def spawn(self, spec: KernelSpec) -> PlainSpawned:
         self.specs.append(spec)
         ours, theirs = socket.socketpair()
@@ -90,8 +85,6 @@ class DyingLauncher(PlainLauncher):
 
 
 class ExecCtx(FakeCtx):
-    """A recording context that can also dispatch tools and call MCP servers."""
-
     def __init__(self, config: Mapping[str, Any] | None = None, cwd: str = "") -> None:
         super().__init__(config, cwd)
         self.tools_impl: dict[str, ToolFn] = {}
@@ -126,9 +119,6 @@ def scratch_of(home: Path, session_id: str) -> Path:
 
 
 class FakeRedactingHx:
-    """A stand-in for the hx client that answers only ``redact.apply``, with one key pattern. The real redactor is
-    hx's (tested in Rust and in the sandbox tests); this lets the unit tests run without a binary."""
-
     running = True
     capabilities = frozenset({"redact.apply"})
     KEY = re.compile(r"sk-[A-Za-z0-9-]{20,}")

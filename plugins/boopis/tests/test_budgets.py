@@ -1,5 +1,3 @@
-"""Budgets per bot and for the team (ADR-0050): a bot's cap per run, the team's monthly budget, the tightest wins."""
-
 from __future__ import annotations
 
 import json
@@ -17,7 +15,7 @@ from boopis.session import Runtime
 from support import FakeCtx
 
 SID = "local-bot-1"
-PRICES = {"anthropic/claude-opus-5-5": {"input": 1000.0, "output": 2000.0}}  # 100 + 10 tokens = $0.12 a request
+PRICES = {"anthropic/claude-opus-5-5": {"input": 1000.0, "output": 2000.0}}
 USAGE = {"input_tokens": 100, "output_tokens": 10, "cache_read_tokens": 0, "cache_write_tokens": 0}
 CONFIG = {"mode": "ungoverned", "prices": {"overrides": PRICES}}
 Make = Callable[..., tuple[Runtime, FakeCtx]]
@@ -32,8 +30,6 @@ def root(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def make(root: Path, project: Path) -> Make:
-    """A runtime in the bot ``kai``'s home (``profiles/kai``), or the root's own (``bot=False``)."""
-
     def build(
         record: Mapping[str, Any] | None = None, config: Mapping[str, Any] | None = None, bot: bool = True
     ) -> tuple[Runtime, FakeCtx]:
@@ -72,9 +68,6 @@ def ledger_blocks(rt: Runtime) -> list[dict[str, Any]]:
     return [e["payload"] for e in rt.ledger(rt.state(SID)).read() if e["type"] == "budget.blocked"]
 
 
-# ---------------------------------------------------------------- the cap per run
-
-
 def test_a_bot_under_its_cap_runs_and_viewers_see_its_spend(make: Make) -> None:
     rt, ctx = make({"settings": {"cap": "0.30"}})
     assert start() is None
@@ -93,14 +86,14 @@ def test_a_bot_under_its_cap_runs_and_viewers_see_its_spend(make: Make) -> None:
 def test_at_its_cap_a_bot_pauses_at_the_engine_s_approval_gate(make: Make) -> None:
     rt, _ = make({"settings": {"cap": "0.20"}})
     start()
-    spend(2)  # $0.24
+    spend(2)
     paused = tool()
     assert paused is not None and paused["action"] == "approve"
     assert paused["rule_key"].startswith("boopis:budget:")
     message = paused["message"]
     assert "kai has spent $0.24 of its $0.20 cap for this run" in message
     assert "Allow: this run may spend up to $0.40" in message and "no answer: the run stops" in message
-    assert "token budget" in message  # what a dollar cap means on a subscription
+    assert "token budget" in message
     (blocked,) = ledger_blocks(rt)
     assert blocked == {
         "cap_usd": 0.2,
@@ -108,7 +101,7 @@ def test_at_its_cap_a_bot_pauses_at_the_engine_s_approval_gate(make: Make) -> No
         "reason": "run_cap_paused",
         "scope": "run",
     }
-    assert "0.24" not in json.dumps(blocked)  # the spend is never stored
+    assert "0.24" not in json.dumps(blocked)
 
 
 def test_allowing_the_pause_raises_this_run_s_cap_by_the_cap_again(make: Make) -> None:
@@ -116,8 +109,8 @@ def test_allowing_the_pause_raises_this_run_s_cap_by_the_cap_again(make: Make) -
     start()
     spend(2)
     answer(tool() or {}, "once")
-    assert tool(2) is None  # $0.24 of $0.40
-    spend(2)  # $0.48
+    assert tool(2) is None
+    spend(2)
     again = tool(3)
     assert again is not None and again["action"] == "approve" and "raised 1 time" in again["message"]
 
@@ -132,7 +125,7 @@ def test_denying_the_pause_stops_the_run_and_every_later_call(make: Make) -> Non
         assert stopped is not None and stopped["action"] == "block"
         assert "the owner did not raise its $0.20 cap" in stopped["message"]
         assert "Do not call more tools" in stopped["message"]
-    assert [b["reason"] for b in ledger_blocks(rt)] == ["run_cap_paused", "run_cap_stopped"]  # one stop recorded
+    assert [b["reason"] for b in ledger_blocks(rt)] == ["run_cap_paused", "run_cap_stopped"]
 
 
 def test_no_answer_means_stop(make: Make) -> None:
@@ -145,12 +138,11 @@ def test_no_answer_means_stop(make: Make) -> None:
 
 
 def test_a_pause_the_engine_let_through_without_asking_anyone_stops_the_run(make: Make) -> None:
-    """``approvals.mode: off``, yolo or a cron set to approve answer the gate with no person: no answer is recorded."""
     make({"settings": {"cap": "0.20"}})
     start()
     spend(2)
     assert (tool() or {})["action"] == "approve"
-    stopped = tool(2)  # no post_approval_response came
+    stopped = tool(2)
     assert stopped is not None and stopped["action"] == "block" and "nobody answered" in stopped["message"]
 
 
@@ -164,7 +156,6 @@ def test_a_bot_whose_rule_for_spending_past_the_cap_is_block_stops_without_a_car
 
 
 def test_allow_on_spending_past_the_cap_still_asks(make: Make) -> None:
-    """A cap is never passed without a person: Allow reads as Ask for the spend category."""
     make({"settings": {"cap": "0.20"}, "approvals": {"spend": "allow"}})
     start()
     spend(2)
@@ -181,10 +172,9 @@ def test_a_new_turn_is_a_new_run(make: Make) -> None:
 
 
 def test_the_claude_subscription_s_aliases_are_priced_as_the_models_they_name(make: Make) -> None:
-    """The Claude subscription reports ``opus``; its API-equivalent is Anthropic's price for claude-opus-5-5."""
     make({"settings": {"cap": "0.20"}})
     start()
-    spend(2, provider="claude-subscription-directsdk-experimental", model="opus")  # $0.24 API-equivalent, $0 billed
+    spend(2, provider="claude-subscription-directsdk-experimental", model="opus")
     paused = tool()
     assert paused is not None and "has spent $0.24 of its $0.20 cap" in paused["message"]
 
@@ -197,13 +187,13 @@ def test_a_capped_run_with_a_model_that_has_no_price_asks_rather_than_guess(make
     assert paused is not None and paused["action"] == "approve"
     assert "no price is known for mystery/m-1" in paused["message"]
     answer(paused, "once")
-    assert tool(2) is None  # allowed to go on unmeasured for this run
+    assert tool(2) is None
 
 
 def test_a_subscription_counts_against_the_cap_as_a_token_budget(make: Make) -> None:
     make({"settings": {"cap": "0.20"}}, config={"subscription_providers": ["anthropic"]})
     start()
-    spend(2)  # billed $0, API-equivalent $0.24
+    spend(2)
     assert (tool() or {})["action"] == "approve"
 
 
@@ -252,9 +242,6 @@ def test_a_cap_the_owner_changes_applies_at_the_next_check(make: Make, root: Pat
     assert tool() is None
 
 
-# ---------------------------------------------------------------- the team's month and the tightest cap
-
-
 def write_ledger(path: Path, ts: str, n: int = 1, provider: str = "anthropic", model: str = "claude-opus-5-5") -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
@@ -277,7 +264,7 @@ def test_the_month_counts_every_profile_s_ledger_and_lists_what_has_no_price(mak
     rt, _ = make()
     write_ledger(root / "boopis" / "ledger" / "a.jsonl", now_ts(), 2)
     write_ledger(root / "profiles" / "kai" / "boopis" / "ledger" / "b.jsonl", now_ts(), 1)
-    write_ledger(root / "profiles" / "kai" / "boopis" / "ledger" / "b.turns.jsonl", now_ts(), 9)  # a sidecar
+    write_ledger(root / "profiles" / "kai" / "boopis" / "ledger" / "b.turns.jsonl", now_ts(), 9)
     write_ledger(root / "profiles" / "kai" / "boopis" / "ledger" / "old.jsonl", "2020-01-01T00:00:00.000Z", 9)
     write_ledger(root / "boopis" / "ledger" / "c.jsonl", now_ts(), 1, provider="mystery", model="m-1")
     rpc.budget_set({"monthly_usd": "50.00"})
@@ -290,9 +277,8 @@ def test_the_month_counts_every_profile_s_ledger_and_lists_what_has_no_price(mak
 
 
 def test_a_spent_month_stops_every_turn_even_under_a_bot_s_own_cap(make: Make, root: Path) -> None:
-    """The tightest wins: kai's own cap leaves room, the team's month does not."""
     rt, _ = make({"settings": {"cap": "100.00"}})
-    write_ledger(root / "profiles" / "kai" / "boopis" / "ledger" / "old-session.jsonl", now_ts(), 3)  # $0.36
+    write_ledger(root / "profiles" / "kai" / "boopis" / "ledger" / "old-session.jsonl", now_ts(), 3)
     month.write_budget(root, "0.30")
     refused = start()
     assert refused is not None and refused["action"] == "block"

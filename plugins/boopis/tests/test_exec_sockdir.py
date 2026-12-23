@@ -1,6 +1,3 @@
-"""Where the exec kernel's channel socket goes (exec/sockdir.py, B29): a short directory private to this user, never under
-the engine's ``TMPDIR``, so the socket's path fits the 107 bytes a Unix socket path holds, and nothing is left behind."""
-
 from __future__ import annotations
 
 import os
@@ -20,9 +17,7 @@ from boopis.exec.launcher import CHANNEL_CAPABILITY, FS_CAPABILITY, HxLauncher, 
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="exec has no channel on Windows")
 
-# The owner's engine home, where the engine points TMPDIR (B29's log): the channel under it was about 129 bytes.
 OWNERS_TMPDIR = "/home/aphesist/.local/share/dev.aphesist.boopis/engine/cache/scratch"
-# hx's own name for a directory it makes under TMPDIR when it is given none (crates/hx-sandbox/src/channel.rs)
 HX_DEFAULT = "hx-sandbox-0190d2b1-6a6f-7c1e-9d3e-1234567890ab"
 
 
@@ -35,8 +30,6 @@ def fresh(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 @pytest.fixture
 def short(tmp_path: Path) -> Iterator[Path]:
-    """A short folder for a stand-in runtime folder: ``tmp_path`` follows ``TMPDIR``, which may itself be as long as the
-    engine's scratch (the very case under test), and a socket under it would not fit."""
     made = Path(tempfile.mkdtemp(prefix="sd-", dir=sockdir.FALLBACK_PARENT))
     yield made
     shutil.rmtree(made, ignore_errors=True)
@@ -54,7 +47,6 @@ def mode(p: Path) -> int:
 
 
 def test_the_old_place_did_not_fit_and_the_new_one_does(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The failure the report shows, measured, and the fix: the root does not follow TMPDIR at all."""
     old = len(os.fsencode(f"{OWNERS_TMPDIR}/{HX_DEFAULT}/{sockdir.SOCKET_NAME}"))
     assert old > sockdir.SUN_PATH_MAX, old
     monkeypatch.setenv("TMPDIR", OWNERS_TMPDIR)
@@ -104,7 +96,7 @@ def test_the_fallback_never_takes_over_a_name_someone_planted(tmp_path: Path, mo
     names = iter(["planted", "planted", "fresh01"])
     monkeypatch.setattr(sockdir.secrets, "token_hex", lambda _n: next(names))
     uid = os.getuid()
-    (parent / f"hx-{uid}-planted").symlink_to(tmp_path)  # a link where the first name would go
+    (parent / f"hx-{uid}-planted").symlink_to(tmp_path)
     root = sockdir._fallback_root(str(parent))  # pyright: ignore[reportPrivateUsage]
     assert root == parent / f"hx-{uid}-fresh01" and sockdir.private_dir(root)
     assert (parent / f"hx-{uid}-planted").is_symlink(), "the planted link is left alone, never used"
@@ -122,9 +114,6 @@ DIMENSION = {"mechanisms": [], "status": "enforced"}
 
 
 class Spawning:
-    """hx as the launcher sees it: records what ``sandbox.spawn`` was asked and, unless told to refuse, binds the socket in
-    the directory it was given and answers with it, as hx does."""
-
     capabilities = frozenset({CHANNEL_CAPABILITY, FS_CAPABILITY})
 
     def __init__(self, refuse: bool) -> None:
@@ -173,7 +162,6 @@ def test_the_launcher_binds_in_the_short_directory_connects_and_then_removes_it(
         assert len(os.fsencode(str(asked / sockdir.SOCKET_NAME))) <= sockdir.SUN_PATH_MAX
         assert not asked.exists(), "the socket and its folder go once the plugin is connected"
         assert hx.asked["env"]["TMPDIR"] == "/s", "the kernel's own TMPDIR is still its scratch"
-        # the connection made before the removal still carries bytes
         assert hx.listener is not None
         peer, _ = hx.listener.accept()
         spawned.sock.sendall(b"ping")

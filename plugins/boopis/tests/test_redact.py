@@ -1,5 +1,4 @@
 # ruff: noqa: F811  (the kit fixture is imported from exec_kit and used by parameter name)
-"""Redaction goes through hx (ADR-0016): exec output, the ledger's free-text fields and the plugin's log lines."""
 
 from __future__ import annotations
 
@@ -20,15 +19,10 @@ KEY = "sk-live-0123456789abcdefghijklmnopqrstuv"
 
 
 class Down:
-    """An hx that is up but cannot redact."""
-
     running = True
 
     def request(self, *_a: Any, **_k: Any) -> Any:
         raise HxUnavailableError("hx went away")
-
-
-# ---------------------------------------------------------------- exec output
 
 
 def test_what_a_cell_prints_returns_and_raises_is_redacted_before_the_model_sees_it(make_kit: MakeKit) -> None:
@@ -61,9 +55,6 @@ def test_the_spill_file_keeps_the_raw_output_and_the_model_gets_it_only_through_
     assert KEY not in repr(again)
 
 
-# ---------------------------------------------------------------- the ledger's free text
-
-
 def test_free_text_in_the_ledger_is_redacted_before_it_is_hashed_and_written(make_kit: MakeKit) -> None:
     kit = make_kit()
     out = kit.run(f"await harness.leave_blank('Is {KEY} the right key?', ['use {KEY}', 'no'], ['step {KEY}'])")
@@ -84,7 +75,6 @@ def test_the_ledger_never_writes_free_text_it_could_not_redact(tmp_path: Path) -
     with pytest.raises(RuntimeError):
         ledger.append("blank.opened", "plugin", {"blank_id": "b", "question": KEY, "options": [], "blocks": []})
     assert not (tmp_path / "l.jsonl").exists() or KEY not in (tmp_path / "l.jsonl").read_text()
-    # events with no free text do not call the redactor at all
     ledger.append("session.closed", "plugin", {"session_id": "s", "reason": "done"})
 
 
@@ -106,9 +96,6 @@ def test_with_no_hx_binary_free_text_is_withheld_and_a_warning_is_logged(
         text = kit.rt.redact(f"secret {KEY}")
     assert text == f"[withheld: redactor unavailable, {len(f'secret {KEY}')} chars]"
     assert KEY not in text and "withheld" in caplog.text
-
-
-# ---------------------------------------------------------------- the plugin's log
 
 
 class Listener(logging.Handler):
@@ -174,8 +161,6 @@ def test_the_redactor_logging_does_not_call_itself(listen: Listener, monkeypatch
     assert len(calls) == 1
 
 
-# ---------------------------------------------------------------- the real redactor (needs a built hx)
-
 HX_BIN = os.environ.get("HX_BIN", "")
 
 
@@ -188,8 +173,8 @@ def test_hxs_redactor_is_the_one_used() -> None:
         text = f"line one\nAWS_SECRET={KEY}\nline three"
         out = redact_text(client, text)
         assert KEY not in out and "[REDACTED:" in out
-        assert out.count("\n") == text.count("\n")  # line numbers stay true
-        assert redact_text(client, out) == out  # idempotent
+        assert out.count("\n") == text.count("\n")
+        assert redact_text(client, out) == out
         assert redact_or_withhold(client, "plain text") == "plain text"
     finally:
         client.close()

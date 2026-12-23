@@ -1,7 +1,3 @@
-"""The owner's defaults, given once to the bots that already exist (ADR-0050): the default tiers for a record still on
-the switches it was made with, no cap where the cap is still one boopis wrote, and no asks of its own where the tiers are
-still the old default. No bot has a limit unless the owner sets one, and only the owner's rules make a bot ask."""
-
 from __future__ import annotations
 
 import json
@@ -21,7 +17,6 @@ AS_MADE = {
     "settings": {"gov": "ungoverned", "cap": "0.60", "workspace": "worktree"},
     "approvals": dict(defaults.FIRST_APPROVALS),
 }
-#: every kind Allow; spend stays Ask, the built-in protection (owner decision, 27 November 2026: "Drop them")
 DEFAULT_TIERS = {
     "deploys": "allow",
     "push": "allow",
@@ -63,7 +58,6 @@ def given(root: Path) -> dict[str, Any]:
 
 
 def earlier_build_looked_at(root: Path, *names: str) -> None:
-    """What the earlier build of the move recorded: the bots it looked at, when it raised $0.60 to $5."""
     defaults.given_path(root).parent.mkdir(parents=True, exist_ok=True)
     defaults.given_path(root).write_text(json.dumps({"schema_version": 1, "tiers": [], "cap": list(names)}))
 
@@ -78,7 +72,7 @@ def test_an_untouched_record_gets_the_default_tiers_and_loses_its_default_cap(ro
     record, _ = store.read(home)
     assert record is not None
     assert record["approvals"] == DEFAULT_TIERS
-    assert record["settings"] == {"gov": "ungoverned", "workspace": "worktree"}  # no cap: no limit
+    assert record["settings"] == {"gov": "ungoverned", "workspace": "worktree"}
     assert rules.from_record("kai", record, None).cap_usd is None
     assert given(root) == {"schema_version": 3, "tiers": ["kai"], "caps": ["kai"], "cap": [], "asks": ["kai"]}
 
@@ -97,18 +91,18 @@ def test_a_cap_the_owner_set_by_hand_is_kept(root: Path) -> None:
     assert defaults.give(root, "nina", home) == {"tiers": False, "cap": False, "asks": False}
     record, _ = store.read(home)
     assert record is not None and record["approvals"] == hand["approvals"] and record["settings"]["cap"] == "1.20"
-    five = bot(root, "iris", {"settings": {"cap": "5.00"}})  # $5 the earlier build never looked at: the owner's
+    five = bot(root, "iris", {"settings": {"cap": "5.00"}})
     assert defaults.give(root, "iris", five) == {"tiers": False, "cap": False, "asks": False}
     record, _ = store.read(five)
     assert record is not None and record["settings"]["cap"] == "5.00"
     tiers_only = bot(root, "moss", {"settings": {"cap": "0.60"}, "approvals": {"network": "allow"}})
-    assert defaults.give(root, "moss", tiers_only) == {"tiers": False, "cap": True, "asks": False}  # each move alone
+    assert defaults.give(root, "moss", tiers_only) == {"tiers": False, "cap": True, "asks": False}
 
 
 def test_it_runs_once_so_a_later_choice_is_never_overwritten(root: Path) -> None:
     home = bot(root, "kai")
     defaults.give(root, "kai", home)
-    store.update(home, settings={"cap": "0.60"}, approvals=dict(defaults.FIRST_APPROVALS))  # the owner, afterwards
+    store.update(home, settings={"cap": "0.60"}, approvals=dict(defaults.FIRST_APPROVALS))
     assert defaults.give(root, "kai", home) == {"tiers": False, "cap": False, "asks": False}
     record, _ = store.read(home)
     assert record is not None and record["settings"]["cap"] == "0.60" and record["approvals"]["deploys"] is True
@@ -163,24 +157,21 @@ def test_an_empty_cap_is_no_cap_and_anything_but_dollars_is_refused(root: Path) 
         store.clean_settings({"cap": "five"})
 
 
-# ---------------------------------------------------------------- the bots' own asks are dropped (27 November 2026)
-
-
 def test_a_new_bot_asks_for_nothing_but_spending_with_a_saved_card(root: Path) -> None:
     from boopis.policy.tiers import effective, load
 
     assert load().default == DEFAULT_TIERS
-    home = bot(root, "nova", {"settings": {"gov": "ungoverned"}})  # made with no tiers written
+    home = bot(root, "nova", {"settings": {"gov": "ungoverned"}})
     record, _ = store.read(home)
     assert record is not None
     tiers = effective(rules.from_record("nova", record, None))
     assert {k for k, v in tiers.items() if v != "allow"} == {"spend"}
-    assert effective(rules.from_record("nova", {"approvals": {"spend": "allow"}}, None))["spend"] == "ask"  # protection
+    assert effective(rules.from_record("nova", {"approvals": {"spend": "allow"}}, None))["spend"] == "ask"
 
 
 def test_an_untouched_bot_has_the_old_default_asks_cleared(root: Path) -> None:
     home = bot(root, "kai", {"settings": {"gov": "ungoverned"}, "approvals": OLD_DEFAULT_TIERS})
-    earlier = {"schema_version": 2, "tiers": ["kai"], "caps": ["kai"], "cap": []}  # the earlier build gave it these
+    earlier = {"schema_version": 2, "tiers": ["kai"], "caps": ["kai"], "cap": []}
     defaults.given_path(root).parent.mkdir(parents=True, exist_ok=True)
     defaults.given_path(root).write_text(json.dumps(earlier))
     assert defaults.give(root, "kai", home) == {"tiers": False, "cap": False, "asks": True}
@@ -206,7 +197,7 @@ def test_a_customised_bot_keeps_its_tiers(root: Path) -> None:
 def test_the_asks_move_runs_once(root: Path) -> None:
     home = bot(root, "kai", {"settings": {"gov": "ungoverned"}, "approvals": OLD_DEFAULT_TIERS})
     assert defaults.give(root, "kai", home)["asks"] is True
-    store.update(home, approvals=OLD_DEFAULT_TIERS)  # the owner sets the old asks back by hand, afterwards
+    store.update(home, approvals=OLD_DEFAULT_TIERS)
     before = given(root)
     assert defaults.give(root, "kai", home) == {"tiers": False, "cap": False, "asks": False}
     record, _ = store.read(home)

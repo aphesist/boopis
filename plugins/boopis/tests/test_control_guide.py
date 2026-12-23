@@ -1,5 +1,3 @@
-"""How a bot asks for the person: the words the app also holds, and the skill only a bot with a screen gets."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -13,7 +11,6 @@ from .test_bots import hermes, make_profile, root, svc  # noqa: F401 - the fixtu
 
 
 def test_the_words_the_app_holds_the_same(tmp_path: Path) -> None:
-    # apps/desktop/ui/src/host/live/bot-ask.ts: the same two choices
     assert guide.CHOICES == ("Take over", "Skip")
 
 

@@ -1,5 +1,3 @@
-"""The plan and its hashes (docs/STORE.md section 6): golden vectors, the schema, and what a staged tree turns into."""
-
 from __future__ import annotations
 
 import json
@@ -36,11 +34,7 @@ def rt(make_runtime: Any) -> Runtime:
     return runtime
 
 
-# ---------------------------------------------------------------- golden vectors
-
-
 def test_the_host_plan_hash_rule_reproduces_every_fixture_hash() -> None:
-    """The reference is the Rust test over the same fixture; the rule, written once in Python, gives the same hashes."""
     assert FIXTURES["plans"]
     for plan in FIXTURES["plans"]:
         assert host_plan_hash(plan) == plan["plan_hash"], plan["item_id"]
@@ -63,7 +57,6 @@ def test_the_plugin_hash_golden_vector_and_its_schema() -> None:
 
 @pytest.mark.parametrize("vector", GOLDEN["tree_hash"], ids=lambda v: v["name"])
 def test_tree_hash_golden_vectors(vector: dict[str, Any], tmp_path: Path) -> None:
-    """The host computes the same hash on the staged tree; these are the vectors both sides hold."""
     write_tree(tmp_path, vector["files"])
     assert tree_hash(tmp_path) == vector["tree_sha256"]
 
@@ -71,9 +64,6 @@ def test_tree_hash_golden_vectors(vector: dict[str, Any], tmp_path: Path) -> Non
 def test_the_error_codes_the_store_raises_are_in_the_catalogue() -> None:
     catalogue = {e["code"] for e in json.loads((ROOT / "crates" / "hx-proto" / "errors.json").read_text())["errors"]}
     assert set(CODES) <= catalogue
-
-
-# ---------------------------------------------------------------- what a staged tree becomes
 
 
 def _plan(rt: Runtime, root: Path, kind: str = "plugin", **extra: Any) -> dict[str, Any]:

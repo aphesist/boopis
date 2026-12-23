@@ -1,5 +1,3 @@
-"""Hook pieces on their own: matcher semantics, tool aliasing, exit codes and JSON output, timeouts."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -16,31 +14,29 @@ from compat_support import FIXTURES, load_json
 
 CWD = "/work/project"
 
-# ---------------------------------------------------------------- matcher
-
 
 @pytest.mark.parametrize(
     ("matcher", "value", "expected"),
     [
-        ("", "Bash", True),  # empty matches all
+        ("", "Bash", True),
         ("*", "anything", True),
         ("  ", "Bash", True),
-        ("Bash", "Bash", True),  # plain: an exact name
+        ("Bash", "Bash", True),
         ("Bash", "Bashful", False),
-        ("Bash", "bash", False),  # case-sensitive
-        ("Edit|Write", "Write", True),  # plain: a list split on |
-        ("Edit|Write", "MultiEdit", False),  # exact, not a substring
-        ("Edit, Write", "Write", True),  # and on ,
+        ("Bash", "bash", False),
+        ("Edit|Write", "Write", True),
+        ("Edit|Write", "MultiEdit", False),
+        ("Edit, Write", "Write", True),
         ("Edit|Write|MultiEdit|NotebookEdit", "NotebookEdit", True),
-        ("mcp__.*", "mcp__github__create_issue", True),  # anything else is an unanchored regex
+        ("mcp__.*", "mcp__github__create_issue", True),
         ("^mcp__github__", "mcp__github__x", True),
         ("^mcp__github__", "x_mcp__github__", False),
-        ("Notebook", "NotebookEdit", False),  # a plain word is exact: no substring match
+        ("Notebook", "NotebookEdit", False),
         ("Notebook.*", "NotebookEdit", True),
-        ("(?<tool>Bash)", "Bash", True),  # ECMAScript named group
-        ("[^]x", "yx", True),  # ECMAScript: [^] is any character
+        ("(?<tool>Bash)", "Bash", True),
+        ("[^]x", "yx", True),
         ("mcp__.*__write.*", "mcp__fs__write_file", True),
-        ("Bash(git", "Bash", False),  # invalid in any dialect: never matches
+        ("Bash(git", "Bash", False),
     ],
 )
 def test_matcher(matcher: str, value: str, expected: bool) -> None:
@@ -52,8 +48,6 @@ def test_an_invalid_regular_expression_is_reported_so_the_inventory_can_say_so()
     assert problem("Bash|Edit") == ""
     assert problem("(unclosed") != ""
 
-
-# ---------------------------------------------------------------- aliasing (golden)
 
 ALIASES = load_json(FIXTURES / "hooks" / "aliases.json")["cases"]
 
@@ -83,9 +77,6 @@ def test_the_alias_table_covers_every_default_surface_and_every_claude_name_the_
     }  # fmt: skip
 
 
-# ---------------------------------------------------------------- updatedInput, back to Hermes
-
-
 def update(tool: str, args: dict[str, Any], updated: dict[str, Any]) -> Any:
     calls = claude_calls(tool, args, cwd=CWD)
     return apply_updated_input(tool, args, calls, updated, cwd=CWD)
@@ -97,7 +88,7 @@ def test_updated_input_renames_back_for_default_tools_and_returns_only_what_chan
     out = update("patch", {"path": "a.py", "old_string": "x", "new_string": "y"}, {"file_path": f"{CWD}/b.py"})
     assert out.patch == {"path": f"{CWD}/b.py"}
     out = update("terminal", {"command": "ls"}, {"command": "ls", "timeout": 120000})
-    assert out.patch == {"timeout": 120}  # milliseconds back to seconds
+    assert out.patch == {"timeout": 120}
 
 
 def test_updated_input_with_a_key_hermes_has_no_name_for_is_noted_not_applied() -> None:
@@ -135,15 +126,12 @@ def test_a_rewrite_that_cannot_be_applied_is_a_problem_so_the_call_is_blocked(to
 def test_updated_input_replaces_the_object_so_an_omitted_key_is_noted_not_removed() -> None:
     out = update("terminal", {"command": "ls", "timeout": 5}, {"command": "ls -la"})
     assert out.patch == {"command": "ls -la"}
-    assert "left out 'timeout'" in out.notes[0]  # Hermes merges a patch and cannot remove an argument
+    assert "left out 'timeout'" in out.notes[0]
 
 
 def test_unchanged_updated_input_is_a_noop() -> None:
     calls = claude_calls("terminal", {"command": "ls"}, cwd=CWD)
     assert apply_updated_input("terminal", {"command": "ls"}, calls, calls[0].tool_input, cwd=CWD).patch == {}
-
-
-# ---------------------------------------------------------------- exit codes and JSON (the matrix)
 
 
 def handler(**kw: Any) -> HookHandler:
@@ -200,8 +188,8 @@ def test_a_timeout_discards_output_and_nothing_blocks() -> None:
         ({"hookSpecificOutput": {"permissionDecision": "deny", "permissionDecisionReason": "no"}}, "deny", True),
         ({"hookSpecificOutput": {"permissionDecision": "ask"}}, "ask", False),
         ({"hookSpecificOutput": {"permissionDecision": "allow"}}, "allow", False),
-        ({"hookSpecificOutput": {"permissionDecision": "defer"}}, "ask", False),  # defer is treated as ask
-        ({"decision": "block", "reason": "legacy"}, "deny", True),  # the deprecated top-level form
+        ({"hookSpecificOutput": {"permissionDecision": "defer"}}, "ask", False),
+        ({"decision": "block", "reason": "legacy"}, "deny", True),
         ({"decision": "approve"}, "allow", False),
         ({"continue": False, "stopReason": "halted"}, "none", True),
         ({"hookSpecificOutput": {"permissionDecision": "nonsense"}}, "none", False),
@@ -228,9 +216,7 @@ def test_json_reason_and_stop_reason() -> None:
     assert deny.reason == "because"
     stopped = run("PreToolUse", 0, stdout=json.dumps({"continue": False, "stopReason": "halted"}))
     assert stopped.reason == "halted"
-    assert (
-        run("PostToolUse", 0, stdout=json.dumps({"continue": False})).blocks is False
-    )  # only PreToolUse and UserPromptSubmit
+    assert run("PostToolUse", 0, stdout=json.dumps({"continue": False})).blocks is False
 
 
 @pytest.mark.parametrize("event", ["UserPromptSubmit", "Stop"])
@@ -308,12 +294,7 @@ def test_the_strictest_verdict_wins_and_reasons_come_from_the_blockers() -> None
     assert combine([allow, deny, ask]).reason == "nope"
     assert combine([allow, ask, stop]).blocks is True
     assert combine([]) == Verdict()
-    assert combine([Verdict(updated_input={"a": 1}), Verdict(updated_input={"b": 2})]).updated_input == {
-        "b": 2
-    }  # the last rewrite wins
-
-
-# ---------------------------------------------------------------- timeouts
+    assert combine([Verdict(updated_input={"a": 1}), Verdict(updated_input={"b": 2})]).updated_input == {"b": 2}
 
 
 def hook_with_timeout(timeout: float | None, event: str = "PreToolUse") -> Hook:
@@ -327,15 +308,15 @@ def hook_with_timeout(timeout: float | None, event: str = "PreToolUse") -> Hook:
 @pytest.mark.parametrize(
     ("declared", "event", "limit", "expected"),
     [
-        (None, "PreToolUse", 0, (600.0, False)),  # Claude's default
-        (None, "UserPromptSubmit", 0, (30.0, False)),  # and its shorter one
+        (None, "PreToolUse", 0, (600.0, False)),
+        (None, "UserPromptSubmit", 0, (30.0, False)),
         (10, "PreToolUse", 30, (10.0, False)),
-        (600, "PreToolUse", 30, (29.0, True)),  # clamped to Hermes's callback limit minus a margin
+        (600, "PreToolUse", 30, (29.0, True)),
         (600, "PreToolUse", 120, (119.0, True)),
         (50, "PreToolUse", 120, (50.0, False)),
-        (600, "PreToolUse", 0, (600.0, False)),  # a limit of 0 means Hermes does not bound callbacks
+        (600, "PreToolUse", 0, (600.0, False)),
         (600, "PreToolUse", 1, (1.0, True)),
-        (0, "PreToolUse", 30, (29.0, True)),  # a non-positive declared timeout falls back to the default
+        (0, "PreToolUse", 30, (29.0, True)),
     ],
 )
 def test_the_effective_timeout_is_clamped_below_hermes_callback_limit(

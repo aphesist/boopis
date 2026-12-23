@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""A stand-in for ``hx serve`` that speaks hx-v1 framing, to test the client's concurrency, timeout,
-cancel and restart behaviour deterministically. Test code only.
-
-Methods: ``hx.describe`` (protocol from FAKE_HX_PROTOCOL, default hx-v1), ``echo`` (returns params),
-``sleep`` ({seconds}: answers ``hx.cancelled`` on $/cancelRequest, like hx), ``stubborn`` (sleeps,
-ignores cancel), ``finish_on_cancel`` (answers a real result when cancelled, as a handler that had
-already changed things would), ``crash`` (exits at once). ``serve`` as argv[1] is accepted and ignored.
-"""
 
 from __future__ import annotations
 
@@ -76,7 +68,7 @@ def main() -> None:
             threading.Thread(
                 target=handle, args=(frame["id"], frame["method"], frame.get("params") or {}), daemon=True
             ).start()
-    time.sleep(0.2)  # let in-flight handlers answer, as hx does on EOF
+    time.sleep(0.2)
 
 
 if __name__ == "__main__":

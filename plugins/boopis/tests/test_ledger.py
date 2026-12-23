@@ -1,5 +1,3 @@
-"""The session ledger: contraprova's format, written through the plugin's facade."""
-
 from __future__ import annotations
 
 import json
@@ -42,7 +40,7 @@ def test_append_is_contraprovas_envelope_and_verifies_with_its_cli(tmp_path: Pat
     assert e1["prev_hash"] == e0["hash"]
     assert set(e0) == {"seq", "type", "actor", "ts", "payload", "prev_hash", "hash"}
     assert e0["ts"].endswith("Z")
-    assert seen == [e0, e1]  # every appended event is announced, as the full envelope
+    assert seen == [e0, e1]
     done = subprocess.run(
         [sys.executable, "-m", "contraprova.cli", "verify", str(path)], capture_output=True, text=True, check=False
     )
@@ -54,7 +52,7 @@ def test_a_second_instance_continues_the_chain(tmp_path: Path) -> None:
     path = tmp_path / "s.jsonl"
     a = SessionLedger(path)
     a.append("session.opened", "plugin", OPENED)
-    b = SessionLedger(path)  # a restart: opens with a full verify
+    b = SessionLedger(path)
     assert b.append("session.closed", "plugin", {"session_id": "s", "reason": "x"})["seq"] == 1
 
 
@@ -63,7 +61,7 @@ def test_illegal_events_are_never_written(tmp_path: Path) -> None:
     ledger = SessionLedger(path)
     ledger.append("session.opened", "plugin", OPENED)
     with pytest.raises(InvalidTransitionError) as exc:
-        ledger.append("session.closed", "plugin", {"session_id": "s"})  # missing 'reason'
+        ledger.append("session.closed", "plugin", {"session_id": "s"})
     assert exc.value.code == "hx.ledger.invalid_transition"
     assert len(path.read_text().splitlines()) == 1
 
@@ -87,7 +85,7 @@ def test_a_tampered_ledger_is_flagged_and_never_written_to(tmp_path: Path) -> No
 
 def test_verify_reports_ok_and_count(tmp_path: Path) -> None:
     ledger = SessionLedger(tmp_path / "s.jsonl")
-    assert ledger.verify() == (True, None, 0)  # absent file: an empty ledger
+    assert ledger.verify() == (True, None, 0)
     ledger.append("session.opened", "plugin", OPENED)
     assert ledger.verify() == (True, None, 1)
 
@@ -132,15 +130,12 @@ def test_ledger_filenames_cannot_escape(session_id: str) -> None:
     assert "\\" not in name
     assert not name.startswith(".")
     assert len(name) < 255
-    assert ledger_filename(session_id) == name  # stable
+    assert ledger_filename(session_id) == name
 
 
 def test_a_safe_id_is_the_filename() -> None:
     assert ledger_filename("local-abc") == "local-abc.jsonl"
-    assert ledger_filename("a/b") != ledger_filename("a_b")  # sanitising never merges two sessions
-
-
-# ---------------------------------------------------------------- prices and stats
+    assert ledger_filename("a/b") != ledger_filename("a_b")
 
 
 def settings(prices: dict[str, Any]) -> Any:
@@ -222,7 +217,7 @@ def test_stats_are_read_off_the_events(tmp_path: Path) -> None:
 def test_stats_say_when_every_request_was_a_plans(tmp_path: Path) -> None:
     ledger = SessionLedger(tmp_path / "s.jsonl")
     table = build_book(settings({}))
-    assert compute_stats(ledger.read(), table, ("sub",))["subscription"] is False  # nothing recorded yet
+    assert compute_stats(ledger.read(), table, ("sub",))["subscription"] is False
     ledger.append("usage.recorded", "plugin", usage(provider="sub"))
     plan = compute_stats(ledger.read(), table, ("sub",))
     assert (plan["subscription"], plan["cost_usd"]) == (True, 0.0)

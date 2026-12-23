@@ -1,5 +1,3 @@
-"""The parts of ``ship`` that need no hx: edit parsing, checkpoints, the gate, failure evidence."""
-
 from __future__ import annotations
 
 import subprocess
@@ -14,14 +12,12 @@ from boopis.ship.checkpoint import CheckpointError, checkpoint_ref, commit_check
 from boopis.ship.edits import MAX_EDITS, parse_edits
 from boopis.ship.evidence import MAX_NAMED, unchanged_files_named
 
-# ---------------------------------------------------------------- edits
-
 
 def test_parse_every_op() -> None:
     edits, problems = parse_edits(
         [
             {"op": "replace", "path": "a.py", "old": "x", "new": "y", "replace_all": True},
-            {"op": "replace", "path": "b.py", "old_string": "x", "new_string": ""},  # Hermes's names, empty new
+            {"op": "replace", "path": "b.py", "old_string": "x", "new_string": ""},
             {"op": "create", "path": "c.py", "content": "z", "overwrite": True},
             {"op": "delete", "path": "d.py"},
             {"op": "diff", "diff": "--- a/e.py\n+++ b/e.py\n@@\n-a\n+b\n"},
@@ -68,9 +64,6 @@ def test_all_problems_are_reported_together() -> None:
     assert len(problems) == 3
 
 
-# ---------------------------------------------------------------- checkpoints
-
-
 def git(root: Path, *args: str, check: bool = True) -> str:
     done = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=check)
     return done.stdout.strip()
@@ -78,8 +71,6 @@ def git(root: Path, *args: str, check: bool = True) -> str:
 
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A git repository with one commit, and a git identity that comes from (global) config."""
-    # git reads the user's identity from $HOME/.gitconfig; the plugin passes HOME through
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     (tmp_path / "home").mkdir()
     (tmp_path / "home" / ".gitconfig").write_text("[user]\n\tname = Some Owner\n\temail = owner@example.com\n")
@@ -100,19 +91,18 @@ def change(path: str, *, created: bool = False, deleted: bool = False) -> FileCh
 def test_a_checkpoint_commits_only_this_ships_files_and_touches_nothing_else(repo: Path) -> None:
     head = git(repo, "rev-parse", "HEAD")
     (repo / "a.txt").write_text("two\n")
-    (repo / "unrelated.txt").write_text("the user's own work\n")  # untracked, not part of the ship
-    status_before = git(repo, "status", "--porcelain")  # (refreshes the index's stat cache, so read it after)
+    (repo / "unrelated.txt").write_text("the user's own work\n")
+    status_before = git(repo, "status", "--porcelain")
     index_before = (repo / ".git" / "index").read_bytes()
 
     cp = commit_checkpoint(repo, "session-1", [change("a.txt")], "ship one")
 
     assert cp.ref == "refs/boopis/checkpoints/session-1"
     assert git(repo, "rev-parse", cp.ref) == cp.commit
-    assert git(repo, "rev-parse", f"{cp.commit}^") == head  # chained onto HEAD the first time
+    assert git(repo, "rev-parse", f"{cp.commit}^") == head
     assert git(repo, "show", f"{cp.commit}:a.txt") == "two"
     missing = subprocess.run(["git", "cat-file", "-e", f"{cp.commit}:unrelated.txt"], cwd=repo, capture_output=True)
-    assert missing.returncode != 0  # the user's untracked file is not in the checkpoint
-    # the repository itself is untouched
+    assert missing.returncode != 0
     assert git(repo, "rev-parse", "HEAD") == head
     assert (repo / ".git" / "index").read_bytes() == index_before
     assert git(repo, "status", "--porcelain") == status_before
@@ -129,7 +119,7 @@ def test_checkpoints_chain_and_carry_modes_and_deletions(repo: Path) -> None:
     assert git(repo, "rev-parse", f"{second.commit}^") == first.commit
     assert git(repo, "ls-tree", second.commit, "new.sh").startswith("100755 blob")
     assert "b.sh" not in git(repo, "ls-tree", "-r", "--name-only", second.commit)
-    assert git(repo, "show", f"{second.commit}:a.txt") == "two"  # the first ship's change is still there
+    assert git(repo, "show", f"{second.commit}:a.txt") == "two"
     assert git(repo, "rev-parse", second.ref) == second.commit
 
 
@@ -178,9 +168,6 @@ def test_checkpoint_refs_are_valid_git_refs(repo: Path, session_id: str) -> None
     assert checkpoint_ref(session_id) == ref
 
 
-# ---------------------------------------------------------------- the gate
-
-
 @pytest.mark.parametrize(
     ("globs", "expected"),
     [
@@ -206,9 +193,6 @@ PY = sys.executable
 
 
 class _EchoRedactor:
-    """Stands in for hx where the gate's logic is tested: it cannot sandbox, and its redactor changes nothing (the real
-    redaction has its own tests in test_gate_usable)."""
-
     capabilities: frozenset[str] = frozenset()
 
     def request(self, method: str, params: object = None, timeout: float = 0) -> object:
@@ -217,9 +201,7 @@ class _EchoRedactor:
         return {}
 
 
-UNSANDBOXED_RUNNER = gate.GateRunner(
-    cast("Any", _EchoRedactor()), allow_unsandboxed=True
-)  # the gate's logic, with no sandbox; the sandbox has its own tests
+UNSANDBOXED_RUNNER = gate.GateRunner(cast("Any", _EchoRedactor()), allow_unsandboxed=True)
 
 
 @pytest.fixture
@@ -263,9 +245,9 @@ def test_a_passing_gate_runs_scope_then_the_command_on_a_copy(ws: Path) -> None:
     result = run(ws, command=[PY, "-c", script])
     assert result.passed
     assert [r.gate for r in result.results] == ["T0.scope", "T0.visible_tests"]
-    assert not (ws / "copy-only.txt").exists()  # it ran in a throwaway copy
+    assert not (ws / "copy-only.txt").exists()
     assert result.payload["verdict"] == "pass"
-    assert result.payload["enforcement"] == "unsandboxed:user_choice"  # the logic tests run the command with no hx
+    assert result.payload["enforcement"] == "unsandboxed:user_choice"
     assert all(r.evidence["enforcement"] == "unsandboxed:user_choice" for r in result.results)
 
 
@@ -282,7 +264,7 @@ def test_a_failing_command_blocks_with_its_output_tail(ws: Path) -> None:
 
 def test_the_gate_sees_the_post_apply_tree_and_deletions(ws: Path) -> None:
     (ws / "src" / "gone.py").write_text("x")
-    (ws / "src" / "gone.py").unlink()  # a deleted file is simply absent from the copy
+    (ws / "src" / "gone.py").unlink()
     probe = "import sys, pathlib; sys.exit(0 if not pathlib.Path('src/gone.py').exists() and pathlib.Path('src/a.py').read_text()=='x = 1\\n' else 1)"
     assert run(ws, command=[PY, "-c", probe], touched={"src/gone.py": ""}).passed
 
@@ -311,7 +293,7 @@ def test_a_touched_protected_path_blocks_at_scope(ws: Path) -> None:
 
 def test_the_hash_binding_catches_a_protected_file_changed_behind_the_gate(ws: Path) -> None:
     before = gate.protected_hashes(ws, PROTECTED, "t")
-    (ws / "tests" / "test_a.py").write_text("assert 1 == 2\n")  # changed, though no edit names it
+    (ws / "tests" / "test_a.py").write_text("assert 1 == 2\n")
     result = run(ws, command=[PY, "-c", "pass"], before=before)
     assert result.blocked_by.gate == "T0.scope"
     assert "test_tampered" in result.blocked_by.reason
@@ -337,10 +319,7 @@ def test_the_gate_decided_payload_is_what_contraprova_builds(ws: Path) -> None:
     p = result.payload
     assert {"task_id", "verdict", "gate", "reason", "tests_sha256", "gates"} <= set(p)
     assert p["task_id"] == "t"
-    assert gate.disabled_payload("t")["enforcement"] == "none"  # a switched-off gate never claims a check
-
-
-# ---------------------------------------------------------------- failure evidence
+    assert gate.disabled_payload("t")["enforcement"] == "none"
 
 
 def test_unchanged_files_named_in_the_output(ws: Path) -> None:
@@ -353,7 +332,7 @@ def test_unchanged_files_named_in_the_output(ws: Path) -> None:
         "also ./lib/util.py and nothing/missing.py and ../etc/passwd.txt\n"
     )
     got = unchanged_files_named(output, ws, changed=["src/a.py"])
-    assert got == ["tests/test_a.py", "lib/util.py"]  # src/a.py was changed by this call; missing files are not named
+    assert got == ["tests/test_a.py", "lib/util.py"]
 
 
 def test_unchanged_files_named_is_capped_and_stays_inside_the_root(tmp_path: Path, ws: Path) -> None:

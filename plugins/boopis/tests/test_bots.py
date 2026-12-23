@@ -1,5 +1,3 @@
-"""Teammates: the store, archive, restore and delete over a temporary Hermes root and a fake Hermes CLI."""
-
 from __future__ import annotations
 
 import json
@@ -20,12 +18,10 @@ from boopis.errors import InvalidParamsError
 
 
 class FakeHermes:
-    """``hermes profile rename|delete|alias`` as far as the teammates' code can see: it moves and removes directories."""
-
     def __init__(self, root: Path) -> None:
         self.root = root
         self.calls: list[list[str]] = []
-        self.fail: set[str] = set()  # actions that exit 1 without doing anything
+        self.fail: set[str] = set()
         self.aliases: set[str] = set()
 
     def run(self, args: Sequence[str]) -> CliResult:
@@ -36,7 +32,7 @@ class FakeHermes:
         profiles = self.root / "profiles"
         if action == "rename":
             (profiles / args[2]).rename(profiles / args[3])
-            self.aliases.add(args[3])  # Hermes makes an alias for the new name
+            self.aliases.add(args[3])
         elif action == "delete":
             shutil.rmtree(profiles / args[2])
         elif action == "alias":
@@ -45,7 +41,6 @@ class FakeHermes:
 
 
 def profile_calls(hermes: FakeHermes, name: str) -> list[list[str]]:
-    """The calls made in one teammate's profile (``-p <name> ...``), without the flag."""
     return [c[2:] for c in hermes.calls if c[:2] == ["-p", name]]
 
 
@@ -73,7 +68,6 @@ def svc(root: Path, hermes: FakeHermes) -> BotService:
     return BotService(root, hermes, now=lambda: datetime(2026, 11, 19, 10, 0, tzinfo=UTC))
 
 
-# ───────── names ─────────
 def test_a_name_is_hermes_s_profile_rule_and_never_the_default() -> None:
     assert homes.check_name("atlas-2") == "atlas-2"
     for bad in ("", "Atlas", "-x", "a b", "../x", "a" * 65, 5, None):
@@ -103,11 +97,10 @@ def test_the_bots_error_codes_are_in_the_shared_catalogue() -> None:
     assert mine <= codes
 
 
-# ───────── reading ─────────
 def test_read_all_lists_the_named_profiles_with_their_records(root: Path, svc: BotService) -> None:
     make_profile(root, "atlas")
     make_profile(root, "nina")
-    (root / "profiles" / "stray").mkdir()  # a bare directory a log left: not a profile (Hermes ignores it too)
+    (root / "profiles" / "stray").mkdir()
     svc.write("atlas", look={"shape": "triangle", "color": "#F23B5A", "eyes": "pill"}, settings={"gov": "ungoverned"})
     got = svc.read_all()
     assert got["root"] == str(root)
@@ -146,12 +139,10 @@ def test_a_symlinked_profile_directory_is_not_a_profile(
         svc.write("evil", look={"shape": "circle"})
 
 
-# ───────── the store ─────────
 def test_write_keeps_the_name_the_owner_typed(root: Path, svc: BotService) -> None:
-    """The engine keeps only the slug ("night-shift"); the record keeps "Night shift" (QA: the live roster showed the slug)."""
     make_profile(root, "night-shift")
     assert svc.write("night-shift", display="  Night   shift ")["display"] == "Night shift"
-    assert svc.write("night-shift", look={"shape": "circle"})["display"] == "Night shift"  # a later patch keeps it
+    assert svc.write("night-shift", look={"shape": "circle"})["display"] == "Night shift"
     for bad in ("", "  ", "x" * 65, 3):
         with pytest.raises(InvalidParamsError):
             svc.write("night-shift", display=bad)
@@ -170,7 +161,7 @@ def test_write_merges_validates_and_keeps_what_it_does_not_know(root: Path, svc:
     assert rec["settings"] == {"gov": "governed", "cap": "0.60", "workspace": "sandbox"}
     assert rec["future"] == {"x": 1}
     assert json.loads(store.record_path(atlas).read_text()) == rec
-    assert not any(p.name.startswith(".bot-") for p in store.record_path(atlas).parent.iterdir())  # no temp file left
+    assert not any(p.name.startswith(".bot-") for p in store.record_path(atlas).parent.iterdir())
 
 
 @pytest.mark.parametrize(
@@ -184,7 +175,7 @@ def test_write_merges_validates_and_keeps_what_it_does_not_know(root: Path, svc:
         (None, {"gov": "maybe"}),
         (None, {"cap": "a lot"}),
         (None, {"workspace": "cloud"}),
-        (None, {"model": "gpt"}),  # the model is Hermes's, never boopis's
+        (None, {"model": "gpt"}),
     ],
 )
 def test_write_refuses_what_is_not_a_look_or_a_setting(root: Path, svc: BotService, look: Any, settings: Any) -> None:
@@ -219,12 +210,9 @@ def test_the_store_lives_under_the_profile_s_boopis_folder_and_nowhere_in_hermes
     before = {p.name: p.read_text() for p in atlas.iterdir() if p.is_file()}
     svc.write("atlas", look={"shape": "drop"})
     assert store.record_path(atlas) == atlas / "boopis" / "bot.json"
-    assert {
-        p.name: p.read_text() for p in atlas.iterdir() if p.is_file()
-    } == before  # SOUL.md and config.yaml untouched
+    assert {p.name: p.read_text() for p in atlas.iterdir() if p.is_file()} == before
 
 
-# ───────── archive and restore ─────────
 def test_archive_renames_through_hermes_notes_the_paused_routines_and_frees_the_name(
     root: Path, svc: BotService, hermes: FakeHermes
 ) -> None:
@@ -239,9 +227,9 @@ def test_archive_renames_through_hermes_notes_the_paused_routines_and_frees_the_
         "archived--atlas",
         "--remove",
     ] in hermes.calls and "archived--atlas" not in hermes.aliases
-    assert not homes.exists(root, "atlas")  # the name is free again
+    assert not homes.exists(root, "atlas")
     kept = root / "profiles" / "archived--atlas"
-    assert (kept / "SOUL.md").read_text() == "reviewer"  # nothing destroyed
+    assert (kept / "SOUL.md").read_text() == "reviewer"
     bot = svc.read_all()["bots"][0]
     assert bot["archived"] == {"name": "atlas", "at": "2026-11-19T10:00:00+00:00", "paused_jobs": ["job1", "job2"]}
     assert bot["record"]["look"] == {"shape": "drop"}
@@ -250,7 +238,7 @@ def test_archive_renames_through_hermes_notes_the_paused_routines_and_frees_the_
 def test_a_name_returns_to_the_pool_and_a_second_archive_of_it_is_numbered(root: Path, svc: BotService) -> None:
     make_profile(root, "atlas")
     assert svc.archive("atlas")["name"] == "archived--atlas"
-    make_profile(root, "atlas")  # a new teammate takes the freed name
+    make_profile(root, "atlas")
     assert svc.archive("atlas")["name"] == "archived--atlas-2"
     assert {b["name"] for b in svc.read_all()["bots"]} == {"archived--atlas", "archived--atlas-2"}
 
@@ -318,7 +306,6 @@ def test_an_archived_teammate_is_read_only(root: Path, svc: BotService) -> None:
         svc.write("archived--atlas", look={"shape": "drop"})
 
 
-# ───────── the hand-off skill ─────────
 def test_guide_puts_the_hand_off_skill_in_the_teammate_s_skills_and_only_once(root: Path, svc: BotService) -> None:
     from boopis.bots import guides
 
@@ -328,13 +315,11 @@ def test_guide_puts_the_hand_off_skill_in_the_teammate_s_skills_and_only_once(ro
     assert first == {"skill": guides.NAME, "version": guides.VERSION, "written": True}
     text = target.read_text("utf-8")
     assert text.startswith("---\nname: boopis-handoffs\n")
-    assert "environments: [kanban]" in text  # the engine offers it only to a profile that has the kanban toolset
+    assert "environments: [kanban]" in text
     for word in ("kanban_list", "idempotency_key", "parents", "kanban_link", "todo, ready or running"):
         assert word in text
-    # a worker the dispatcher started has no kanban_list, and no tool archives a card (engine v0.23.2)
     assert "A worker running one card has no `kanban_list`: call `kanban_show`" in text
     assert "there is no tool that archives one" in text
-    # a card runs in the board's folder only with workspace_kind "dir" (B35); without it, in a scratch folder
     assert '`workspace_kind: "dir"`' in text and "the card then gets the board's folder" in text
     assert svc.guide("atlas")["written"] is False
     assert target.read_text("utf-8") == text
@@ -349,7 +334,7 @@ def test_guide_rewrites_an_older_version_and_leaves_the_user_s_own_file(root: Pa
     target.write_text("---\nname: boopis-handoffs\n---\n<!-- boopis-managed: 0 -->\nold\n", "utf-8")
     assert svc.guide("atlas")["written"] is True
     assert guides.installed_version(target) == guides.VERSION
-    target.write_text("my own words\n", "utf-8")  # no marker: not ours
+    target.write_text("my own words\n", "utf-8")
     assert svc.guide("atlas")["written"] is False
     assert target.read_text("utf-8") == "my own words\n"
 
@@ -363,7 +348,6 @@ def test_guide_refuses_an_archived_teammate_and_the_default(root: Path, svc: Bot
         svc.guide("default")
 
 
-# ───────── delete ─────────
 def test_delete_needs_the_name_as_confirmation_and_goes_through_hermes(
     root: Path, svc: BotService, hermes: FakeHermes
 ) -> None:
@@ -404,7 +388,6 @@ def test_inspect_counts_what_deleting_would_remove(root: Path, svc: BotService) 
     assert got["bytes"] >= 100 and got["files"] >= 6 and got["boopis_bytes"] > 0 and not got["truncated"]
 
 
-# ───────── the RPC ─────────
 def test_the_rpc_validates_and_reaches_the_service(
     root: Path, svc: BotService, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -434,7 +417,6 @@ def test_the_manifest_capabilities_list_the_bots_methods() -> None:
     assert bots == set(rpc.HANDLERS) and bots <= set(CAPABILITIES) and bots <= set(handlers())
 
 
-# ───────── toolsets and the project folder ─────────
 def test_toolsets_are_switched_the_same_for_chats_workers_and_room_turns(
     root: Path, svc: BotService, hermes: FakeHermes
 ) -> None:
@@ -451,12 +433,12 @@ def test_toolsets_are_switched_the_same_for_chats_workers_and_room_turns(
         svc.toolsets("atlas", ["file"], ["file"])
     with pytest.raises(InvalidParamsError):
         svc.toolsets("atlas", ["Not A Toolset"], None)
-    with pytest.raises(InvalidParamsError, match="Bots ask through approvals"):  # never switched on, always off
+    with pytest.raises(InvalidParamsError, match="Bots ask through approvals"):
         svc.toolsets("atlas", ["file", "boopis_blanks"], None)
     calls = len(profile_calls(hermes, "atlas"))
-    svc.toolsets("atlas", ["clarify"], ["boopis_blanks"])  # clarify stays: a bot asks for its screen with it
+    svc.toolsets("atlas", ["clarify"], ["boopis_blanks"])
     assert len(profile_calls(hermes, "atlas")) == calls + 4
-    hermes.fail.add("atlas")  # the engine refuses
+    hermes.fail.add("atlas")
     with pytest.raises(HermesCliError):
         svc.toolsets("atlas", ["web"], None)
 
@@ -523,8 +505,6 @@ def test_the_read_says_each_teammates_project_folder_and_what_is_wrong_with_it(
 def test_a_bot_that_works_elsewhere_keeps_its_folder_there_and_may_be_governed(
     root: Path, svc: BotService, tmp_path: Path
 ) -> None:
-    """ADR-0067: the host writes ``terminal.backend``; such a bot has no project folder here. Governed is allowed on every place
-    (ADR-0070, addendum 3): ``ship`` writes the workspace of the engine the bot works on."""
     pytest.importorskip("hermes_yaml")
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -541,7 +521,6 @@ def test_a_bot_that_works_elsewhere_keeps_its_folder_there_and_may_be_governed(
 
 
 def test_governed_mode_is_allowed_whatever_the_bots_backend(root: Path, svc: BotService) -> None:
-    """ADR-0070, addendum 3: no backend refuses Governed (no ``hx.places.refused`` for it)."""
     for name, backend in (("remy", "ssh"), ("dara", "docker"), ("lena", "local")):
         (make_profile(root, name) / "config.yaml").write_text(f"terminal:\n  backend: {backend}\n")
         svc.write(name, settings={"gov": "governed"})

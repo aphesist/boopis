@@ -1,11 +1,3 @@
-"""``checkpoint.rewind`` against the real ``hx`` binary and a real git repository (set HX_BIN; skipped otherwise).
-
-docs/specs/checkpoint-rewind.md section 12: the round trip (bytes that are not UTF-8, the executable bit), the base,
-journaled and undoable (and the undo of the undo), never gated, the dry run, the isolation guard (another program's
-change, a race on a path, another session, a checkpoint without a digest), the refusals, a failure after the write,
-the model's notice, and the continuation chain.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -321,7 +313,7 @@ def test_the_chain_after_a_continuation(make: Make, workspace: Path) -> None:
         SID,
         "next-1",
     ]
-    assert hashlib.sha256(BIN).hexdigest()  # the bytes really are the original ones (checked above)
+    assert hashlib.sha256(BIN).hexdigest()
 
 
 def test_a_rewind_never_changes_a_protected_file(make: Make, workspace: Path) -> None:

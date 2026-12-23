@@ -1,5 +1,3 @@
-"""Bot-to-bot traffic is labelled, cards say who asks for whom, and no bot answers for the owner (ADR-0050, S2)."""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -33,7 +31,7 @@ def env(**values: str):
 def test_a_room_turn_is_the_room_s_and_a_teammate_s_request_is_not_the_owner_s() -> None:
     o = origin.read({"user_message": ROOM, "platform": ""}, env(HERMES_SESSION_SOURCE="bot_room"))
     assert (o.kind, o.room, o.handle, o.by) == ("room", "paper past", "moss", "@nina, a teammate")
-    assert len(o.discussion) == 12  # the owner's message that opened the discussion, as a digest
+    assert len(o.discussion) == 12
     label = origin.context(o, "moss")
     assert label is not None
     assert "comes from the room “paper past”, started by @nina, a teammate" in label
@@ -84,9 +82,6 @@ def test_an_unknown_surface_is_never_taken_for_the_owner() -> None:
     )
 
 
-# ---------------------------------------------------------------- over a bot's home, through the hooks
-
-
 @pytest.fixture
 def moss(tmp_path: Path, project: Path) -> Runtime:
     root = tmp_path / "engine"
@@ -123,9 +118,6 @@ def test_the_cap_s_pause_card_says_it_too(moss: Runtime) -> None:
     paused = hooks.pre_tool_call(tool_name="read_file", args={"path": "a"}, session_id="s1", tool_call_id="c2")
     assert paused is not None and paused["message"].startswith("moss has spent $0.24 of its $0.20 cap")
     assert paused["message"].endswith("in the room “paper past”.)")
-
-
-# ---------------------------------------------------------------- no bot answers for the owner
 
 
 def judge(tool: str, args: Mapping[str, Any], bot: bool = True) -> policy.Decision:

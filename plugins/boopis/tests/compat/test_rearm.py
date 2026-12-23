@@ -1,8 +1,3 @@
-"""A ship that changes a file the trusted hooks load switches the hooks off until the user trusts them again.
-
-Real hooks (shell commands run by the bridge), a real trust store, no mocks of the decision.
-"""
-
 from __future__ import annotations
 
 import os
@@ -28,7 +23,6 @@ def states(env: Any) -> list[str]:
 
 @pytest.fixture
 def trusted(write: Write, env: Any, project: Path) -> Any:
-    """A project whose Claude Code settings have a PostToolUse hook that runs a script, all approved."""
     write(".claude/settings.json", hook_settings({"PostToolUse": [{"matcher": "Edit", "command": "sh hooks/lint.sh"}]}))
     write("hooks/lint.sh", "echo linted\n")
     write("package.json", '{"scripts": {"lint": "eslint ."}}\n')
@@ -53,7 +47,7 @@ def trusted(write: Write, env: Any, project: Path) -> Any:
         "tests/conftest.py",
         ".husky/pre-commit",
         "Cargo.toml",
-        "hooks/lint.sh",  # the hook's own script
+        "hooks/lint.sh",
     ],
 )
 def test_a_ship_touching_what_a_hook_loads_switches_the_hooks_off(
@@ -62,7 +56,7 @@ def test_a_ship_touching_what_a_hook_loads_switches_the_hooks_off(
     got = rearm.suspend(profile_home, str(project), [str(project / path)], trusted)
     assert got is not None and got.touched == (path,)
     assert [h["label"] for h in got.hooks] == ["sh hooks/lint.sh"]
-    assert states(trusted) == ["untrusted"]  # asked again, not declined
+    assert states(trusted) == ["untrusted"]
 
 
 @pytest.mark.parametrize("path", ["src/a.py", "README.md", "docs/package.json.md", "hooks/notes.txt"])
@@ -104,7 +98,7 @@ def test_trusting_again_approves_only_what_the_form_showed(
     assert states(trusted) == ["active"]
 
     rearm.suspend(profile_home, str(project), [str(project / "hooks" / "lint.sh")], trusted)
-    write("hooks/lint.sh", "echo something else entirely\n")  # edited after the form was drawn
+    write("hooks/lint.sh", "echo something else entirely\n")
     assert rearm.retrust(profile_home, data, trusted) == 0
     assert states(trusted) == ["untrusted"]
 

@@ -1,5 +1,3 @@
-"""``util.proc.run_captured`` and ``run_shell``: real children, no mocks."""
-
 from __future__ import annotations
 
 import os

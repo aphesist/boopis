@@ -1,6 +1,3 @@
-"""exec inside the real OS sandbox (Linux and macOS, a built hx: set HX_BIN). The kernel is started by ``sandbox.spawn``;
-each assertion is made by code running inside it."""
-
 from __future__ import annotations
 
 import os
@@ -26,7 +23,6 @@ pytestmark = [
     pytest.mark.skipif(sys.platform not in ("linux", "darwin"), reason="the sandbox channel runs on Linux and macOS"),
 ]
 SID = "sandboxed-1"
-# A system file this plugin never lists, which hx's own `system_read` grants (hx-sandbox's defaults for each platform).
 SYSTEM_FILE = "/etc/os-release" if sys.platform == "linux" else "/private/etc/passwd"
 
 
@@ -68,7 +64,6 @@ def make_box(tmp_path: Path, home: Path, monkeypatch: pytest.MonkeyPatch) -> Ite
         hooks.install(rt)
         registry = KernelRegistry()
         install(registry)
-        # an inert compat bridge: the default one resolves the Hermes home through Hermes itself
         compat_runtime.install(make_bridge(ctx, make_env(workspace, home, home / "user")))  # type: ignore[arg-type]
         made.append(registry)
         state = rt.lock(SID, cwd=str(workspace), provider="p", model="m")
@@ -127,8 +122,6 @@ def test_the_kernel_reads_the_workspace_and_nothing_outside_the_grants(make_box:
 
 
 def test_the_network_is_off_by_default_and_the_environment_is_an_allowlist(make_box: MakeBox) -> None:
-    # Linux's filter refuses the socket itself; Seatbelt lets it be made and refuses the connection. Either way nothing
-    # reaches the listener this test holds open on the loopback.
     server = socket.socket()
     server.bind(("127.0.0.1", 0))
     server.listen(1)
@@ -185,7 +178,7 @@ def test_a_grandchild_of_sh_dies_when_the_cell_is_cancelled(make_box: MakeBox) -
     probe = box.run(
         f"import os\ntry:\n    os.kill({gpid}, 0)\n    alive = True\nexcept ProcessLookupError:\n    alive = False\nalive"
     )
-    assert probe["result"] == "False"  # gone, and reaped: the kernel is init of its PID namespace
+    assert probe["result"] == "False"
     assert beat.stat().st_size == size
 
 
@@ -196,8 +189,6 @@ def test_sh_runs_inside_the_same_sandbox(make_box: MakeBox) -> None:
         "(r['exit'], any(w in r['stderr'].lower() for w in ('denied', 'not permitted')))"
     )
     assert out["status"] == "ok", out
-    # the last command (scratch) succeeded; the first was refused by the sandbox (Landlock answers EACCES, "Permission
-    # denied"; Seatbelt EPERM, "Operation not permitted")
     assert out["result"] == "(0, True)"
     assert not (box.workspace / "blocked").exists()
     assert (box.scratch / "fine").read_text() == "y\n"
@@ -224,7 +215,6 @@ def test_cell_output_is_redacted_by_the_real_hx_and_the_system_paths_are_hxs_own
     out = box.run(f"print('AWS_SECRET={key}')\nopen({SYSTEM_FILE!r}).read()[:4]")
     assert out["status"] == "ok", out
     assert key not in repr(out) and "[REDACTED:" in out["stdout"]
-    # the system file is readable although this plugin never lists it: hx's `system_read` granted it
     assert out["result"] == repr(Path(SYSTEM_FILE).read_text()[:4])
 
 
@@ -237,7 +227,7 @@ def test_the_probe_starts_a_real_kernel_and_says_ready(make_box: MakeBox) -> Non
     client = box.rt.hx_client()
     assert client is not None
     assert probe.sandbox_problem(client, ExecSettings()) == ""
-    assert box.rt.ctx.__class__  # the runtime is the one exec uses
+    assert box.rt.ctx.__class__
     from boopis.rpc import describe
 
     assert describe({}, session_id=SID)["kernel"] == {"ok": True, "reason": ""}
@@ -246,7 +236,6 @@ def test_the_probe_starts_a_real_kernel_and_says_ready(make_box: MakeBox) -> Non
 def test_when_the_sandbox_cannot_run_the_interpreter_exec_is_unavailable_with_the_reason(
     make_box: MakeBox, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A real sandbox that cannot read the interpreter: the kernel dies before ready, and exec says so plainly."""
     from boopis.exec import launcher, probe
     from boopis.tools import exec_ready
 
@@ -260,15 +249,11 @@ def test_when_the_sandbox_cannot_run_the_interpreter_exec_is_unavailable_with_th
     client = box.rt.hx_client()
     assert client is not None
     assert probe.sandbox_problem(client, box.state.settings.exec) != ""
-    assert exec_ready() is False  # hidden: the tool is not offered where it cannot work
+    assert exec_ready() is False
     probe.forget()
 
 
-# ---------------------------------------------------------------- an interpreter outside the system directories
-
-
 def _interpreter(kind: str, tmp: Path) -> list[str]:
-    """``[executable, prefix, base_prefix, exec_prefix]`` of a Python outside /usr, or a skip with the reason."""
     import json as _json
     import shutil
     import subprocess
@@ -276,8 +261,6 @@ def _interpreter(kind: str, tmp: Path) -> list[str]:
 
     target = tmp / f"venv-{kind}"
     if kind == "bundled-runtime":
-        # The interpreter the app ships (ADR-0023), unpacked by the host: `HX_E2E_RUNTIME_ROOT` names the unpacked
-        # runtime directory (its `manifest.json` says where the interpreter is).
         root = os.environ.get("HX_E2E_RUNTIME_ROOT")
         if not root:
             pytest.skip("HX_E2E_RUNTIME_ROOT is not set (an unpacked hermes-runtime archive)")
@@ -315,8 +298,6 @@ def _interpreter(kind: str, tmp: Path) -> list[str]:
 def test_exec_runs_with_an_interpreter_outside_the_system_directories(
     make_box: MakeBox, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, kind: str
 ) -> None:
-    """The kernel's interpreter is a virtual environment (and, for uv, a managed Python under the user's home): its
-    roots go to ``sandbox.spawn`` as ``runtime_ro``, hx vets and mounts them read-only, and the kernel starts."""
     from types import SimpleNamespace
 
     from boopis.exec import launcher, probe
@@ -338,8 +319,8 @@ def test_exec_runs_with_an_interpreter_outside_the_system_directories(
     roots = launcher.interpreter_roots(str(box.workspace))
     assert os.path.realpath(prefix) in roots and os.path.realpath(base_prefix) in roots
     spec = launcher.kernel_spec(str(box.workspace), str(box.scratch), box.state.settings.exec)
-    assert not set(roots) & set(spec.ro)  # the interpreter is no longer one of the plain read grants
+    assert not set(roots) & set(spec.ro)
     out = box.run("import sys\n(sys.executable, sys.prefix)")
     assert out["status"] == "ok", out
-    assert out["result"] == repr((executable, prefix))  # it really is that interpreter, running in the sandbox
+    assert out["result"] == repr((executable, prefix))
     probe.forget()

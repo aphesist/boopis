@@ -1,8 +1,3 @@
-"""A mod installed through the store, against the real ``hx`` and its sandboxed worker (the ``test_mods_hx.py`` pattern).
-
-Set HX_BIN to a built hx (``cargo build -p hx``); skipped otherwise.
-"""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -22,7 +17,6 @@ yaml = pytest.importorskip("hermes_yaml", reason="needs Hermes's loader (set HX_
 
 
 def staged(tmp_path: Path, name: str) -> Path:
-    """The example mod as the host would stage it: a copy, with no git folder."""
     import shutil
 
     shutil.copytree(example(name), tmp_path / name)
@@ -59,7 +53,6 @@ def test_a_mod_installed_through_the_store_loads_and_draws_in_the_real_worker(ri
     rig.bridge.mod_on_session_start(session_id=SID, model="m")
     assert rig.svc.wait_idle(SID)
     assert rig.ctx.events("mod.pane")[0]["id"] == "counter"
-    # changing the installed code is not approved: it does not load again until it is approved
     source = rig.home / "boopis" / "compat" / "plugins" / "counter-pane" / "source"
     (source / "src" / "register.ts").write_text("export function register() {}")
     from boopis.compat.hooks.bridge import Bridge

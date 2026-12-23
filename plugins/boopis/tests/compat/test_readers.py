@@ -1,9 +1,3 @@
-"""Readers: one test group per Claude Code file kind, on synthetic trees and on real plugins.
-
-Real-world fixtures are copied from anthropics/claude-plugins-official (Apache-2.0), see
-tests/fixtures/claude_code/real/claude-plugins-official/SOURCE.md.
-"""
-
 from __future__ import annotations
 
 from collections import Counter
@@ -28,22 +22,19 @@ def src(scope: str = "project", path: str = "") -> Source:
     return Source("claude", scope, path)  # type: ignore[arg-type]
 
 
-# ---------------------------------------------------------------- memory and @imports
-
-
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
         ("See @README.md for more.", ["README.md"]),
         ("@docs/a.md and @docs/b.md", ["docs/a.md", "docs/b.md"]),
-        ("mail me at a@b.com", []),  # an @ inside a word is not an import
-        ("use `@types/node` here", []),  # an inline code span
+        ("mail me at a@b.com", []),
+        ("use `@types/node` here", []),
         ("use ``@x`` and @y", ["y"]),
-        ("```\n@in-fence\n```\n@after", ["after"]),  # a fenced block
+        ("```\n@in-fence\n```\n@after", ["after"]),
         ("~~~\n@tilde\n~~~\n@after", ["after"]),
-        ("````\n```\n@nested\n```\n````\n@after", ["after"]),  # a longer fence is not closed by a shorter one
-        ("@with\\ space.md", ["with space.md"]),  # an escaped space stays in the path
-        ("(@paren.md)", []),  # only whitespace or line start may precede @
+        ("````\n```\n@nested\n```\n````\n@after", ["after"]),
+        ("@with\\ space.md", ["with space.md"]),
+        ("(@paren.md)", []),
         ("- @list.md", ["list.md"]),
     ],
 )
@@ -113,7 +104,7 @@ def test_an_import_outside_the_project_needs_approval(
     allowed, _ = read_memory(project / "CLAUDE.md", src(), ctx_for(project, user_home, allow_outside=approve))
     assert allowed is not None
     assert allowed.imports[0].status == "loaded"
-    assert seen == [(str(outside), b"secret notes")]  # the gate sees the bytes it is approving
+    assert seen == [(str(outside), b"secret notes")]
 
 
 def test_user_scope_memory_imports_freely(tmp_path: Path, user_home: Path) -> None:
@@ -137,9 +128,6 @@ def test_a_missing_import_is_not_an_error(project: Path, user_home: Path, write:
 
 def test_a_missing_memory_file_is_nothing_and_not_an_error(project: Path, user_home: Path) -> None:
     assert read_memory(project / "CLAUDE.md", src(), ctx_for(project, user_home)) == (None, [])
-
-
-# ---------------------------------------------------------------- frontmatter
 
 
 def test_frontmatter_forms(need_yaml: None) -> None:
@@ -174,9 +162,6 @@ def test_yaml_booleans_follow_hermes_yaml_1_1(need_yaml: None) -> None:
     meta = split_frontmatter("---\nuser-invocable: no\ndisable-model-invocation: yes\n---\n").meta
     assert as_bool(meta["user-invocable"], True) is False
     assert as_bool(meta["disable-model-invocation"]) is True
-
-
-# ---------------------------------------------------------------- settings
 
 
 def test_settings_model_every_key_and_keep_the_rest(project: Path, write: Write) -> None:
@@ -222,7 +207,7 @@ def test_settings_model_every_key_and_keep_the_rest(project: Path, write: Write)
     assert settings.claude_md_excludes == ("/x/**",)
     assert settings.disable_skill_shell_execution is True
     assert settings.additional_directories == ("../shared",)
-    assert settings.raw == raw  # unknown keys, and the unknown key inside permissions, are kept
+    assert settings.raw == raw
 
 
 def test_an_unusable_permission_rule_is_a_diagnostic_and_never_reaches_the_policy(project: Path, write: Write) -> None:
@@ -304,10 +289,7 @@ def test_handler_fields(project: Path, write: Write) -> None:
         True,
     )
     assert (h.if_, h.on_failure, h.shell, h.status_message) == ("Bash(git *)", "block", "powershell", "checking")
-    assert h.raw["asyncRewake"] is True  # a key this version does not model survives in raw
-
-
-# ---------------------------------------------------------------- skills, commands, agents, rules
+    assert h.raw["asyncRewake"] is True
 
 
 def test_skills(need_yaml: None, project: Path, write: Write) -> None:
@@ -324,13 +306,13 @@ def test_skills(need_yaml: None, project: Path, write: Write) -> None:
     assert sorted(by_name) == ["deploy", "plain"]
     deploy = by_name["deploy"]
     assert deploy.description == "Ship it"
-    assert deploy.allowed_tools == ("Bash(git add:*)", "Read")  # a specifier with a space stays whole
+    assert deploy.allowed_tools == ("Bash(git add:*)", "Read")
     assert deploy.user_invocable is False
     assert deploy.paths == ("src/**", "docs/**")
     assert deploy.context == "fork"
     assert deploy.shell_injection is True
     assert deploy.ext == {"future-key": 1}
-    assert by_name["plain"].description == "just a body, no frontmatter"  # Claude's fallback: the first body line
+    assert by_name["plain"].description == "just a body, no frontmatter"
 
 
 def test_commands_are_namespaced_by_subdirectory(need_yaml: None, project: Path, write: Write) -> None:
@@ -375,11 +357,8 @@ def test_one_bad_file_never_aborts_a_directory(need_yaml: None, project: Path, w
     big = project / ".claude" / "commands" / "huge.md"
     big.write_bytes(b"x" * (2 * 1024 * 1024 + 1))
     commands, diags = read_commands(project / ".claude" / "commands", src())
-    assert sorted(c.name for c in commands) == ["broken", "good"]  # a broken frontmatter still yields a command
+    assert sorted(c.name for c in commands) == ["broken", "good"]
     assert sorted(d.code for d in diags) == ["file_too_large", "frontmatter_invalid_yaml"]
-
-
-# ---------------------------------------------------------------- .mcp.json
 
 
 def test_mcp_json(project: Path, write: Write) -> None:
@@ -421,12 +400,9 @@ def test_a_project_mcp_json_must_wrap_its_servers(project: Path, write: Write) -
     path = write(".mcp.json", {"s": {"command": "x"}})
     servers, diags = read_mcp_json(path, src())
     assert servers == []
-    assert diags == []  # no mcpServers key: nothing to read
-    servers, _ = read_mcp_json(path, src(), allow_unwrapped=True)  # a plugin's file may be the bare map
+    assert diags == []
+    servers, _ = read_mcp_json(path, src(), allow_unwrapped=True)
     assert [s.name for s in servers] == ["s"]
-
-
-# ---------------------------------------------------------------- plugins
 
 
 def make_plugin(root: Path, manifest: Any, files: dict[str, str]) -> Path:
@@ -472,7 +448,7 @@ def test_plugin_default_layout(need_yaml: None, tmp_path: Path) -> None:
     assert [(h.event, h.plugin_root) for h in plugin.hooks] == [("Stop", str(root))]
     assert [s.name for s in plugin.mcp_servers] == ["s"]
     assert plugin.user_config["token"]["sensitive"] is True
-    assert plugin.unsupported_components == ("lsp", "output styles", "bin")  # listed, never dropped silently
+    assert plugin.unsupported_components == ("lsp", "output styles", "bin")
     assert all(
         i.source.plugin == "demo" and i.source.scope == "plugin"
         for i in (*plugin.skills, *plugin.commands, *plugin.agents, *plugin.hooks)
@@ -504,11 +480,11 @@ def test_plugin_manifest_components_add_replace_and_merge(need_yaml: None, tmp_p
     plugin, diags = read_plugin(root, src("plugin"))
     assert plugin is not None
     assert diags == []
-    assert sorted(s.name for s in plugin.skills) == ["added", "default"]  # skills ADD
-    assert [c.name for c in plugin.commands] == ["used"]  # commands REPLACE
-    assert [a.name for a in plugin.agents] == ["one"]  # agents REPLACE
-    assert sorted(h.handler.command for h in plugin.hooks) == ["file", "inline"]  # hooks MERGE
-    assert {s.name: s.command for s in plugin.mcp_servers} == {"a": "file-a", "b": "inline-b"}  # a later server wins
+    assert sorted(s.name for s in plugin.skills) == ["added", "default"]
+    assert [c.name for c in plugin.commands] == ["used"]
+    assert [a.name for a in plugin.agents] == ["one"]
+    assert sorted(h.handler.command for h in plugin.hooks) == ["file", "inline"]
+    assert {s.name: s.command for s in plugin.mcp_servers} == {"a": "file-a", "b": "inline-b"}
 
 
 @pytest.mark.parametrize(
@@ -568,9 +544,6 @@ def test_a_broken_manifest_is_a_diagnostic_and_the_plugin_still_loads(tmp_path: 
     assert [c.name for c in plugin.commands] == ["x"]
 
 
-# ---------------------------------------------------------------- marketplaces
-
-
 def test_marketplace(tmp_path: Path) -> None:
     import json
 
@@ -627,9 +600,6 @@ def test_classify_source() -> None:
     assert classify_source({"source": "url"})[1] == "url source is missing url"
 
 
-# ---------------------------------------------------------------- real-world plugins (Apache-2.0)
-
-
 def test_real_plugins_load_without_a_diagnostic(need_yaml: None, real_plugins: Path) -> None:
     expected = {
         "ralph-loop": (0, 3, 0, 1),
@@ -681,4 +651,4 @@ def test_real_marketplace(real_plugins: Path) -> None:
     assert market.name == "claude-plugins-official"
     assert len(market.plugins) > 100
     assert {"relative", "url", "git-subdir"} <= {e.source_type for e in market.plugins}
-    assert "renames" in market.raw  # a key this version does not model survives
+    assert "renames" in market.raw

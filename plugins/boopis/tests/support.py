@@ -1,5 +1,3 @@
-"""Test doubles shared by the unit tests: a recording plugin context."""
-
 from __future__ import annotations
 
 import json
@@ -8,13 +6,9 @@ from typing import Any
 
 
 class FakeHermes:
-    """What Hermes does around ``delegate_task``, as far as the cascade can see it: ask the delegation provider for a
-    route, build a child session, fire ``subagent_start`` on the launching thread, answer ``dispatched``. The test then
-    plays the worker and fires ``subagent_stop``."""
-
     def __init__(self) -> None:
         self.launched: list[dict[str, Any]] = []
-        self.reply: str | None = None  # a fixed answer, instead of a launch (an error, or an inline result)
+        self.reply: str | None = None
 
     def delegate_task(self, ctx: FakeCtx, args: dict[str, Any], parent_agent: Any) -> str:
         from boopis import hooks
@@ -34,8 +28,6 @@ class FakeHermes:
 
 
 class FakeCtx:
-    """The slice of Hermes's PluginContext the plugin uses, recording what it is given."""
-
     plugin_id = "boopis"
 
     def __init__(self, config: Mapping[str, Any] | None = None, cwd: str = "") -> None:

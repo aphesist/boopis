@@ -1,5 +1,3 @@
-"""Governed mode runs only on frontier models (ADR-0037): the list, its refusals, and where it is enforced."""
-
 from __future__ import annotations
 
 import json
@@ -31,14 +29,12 @@ NEVER = json.loads(PROVIDERS.read_text(encoding="utf-8"))["never_frontier"]
 
 @pytest.mark.parametrize("ex", NEVER["examples"], ids=lambda e: f"{e['provider']}/{e['model']}")
 def test_the_never_frontier_examples(ex: dict[str, Any]) -> None:
-    """ADR-0039: a custom endpoint or a runtime on this computer is never frontier, whatever the model is called. The
-    rule's own examples, asked of the whole check (the rule, then the name)."""
     assert frontier.is_frontier(ex["provider"], ex["model"]) is ex["frontier"]
 
 
 def test_the_rule_comes_first_for_every_frontier_example_of_the_list() -> None:
     providers = ["custom", "custom-x", "custom-my-server", "ollama", "lmstudio", "llamacpp", "llama-cpp", "vllm"]
-    providers += ["Custom-Mine", " ollama "]  # the engine reads a name in lower case
+    providers += ["Custom-Mine", " ollama "]
     for ex in EXAMPLES:
         for provider in providers:
             assert not frontier.is_frontier(provider, ex["model"]), (provider, ex["model"])
@@ -47,7 +43,7 @@ def test_the_rule_comes_first_for_every_frontier_example_of_the_list() -> None:
 
 def test_a_provider_that_only_starts_like_the_prefix_is_judged_by_its_models_name() -> None:
     assert frontier.is_frontier("my-gateway", "claude-opus-5-5")
-    assert frontier.is_frontier("customer-api", "claude-opus-5-5")  # `custom-` has the dash
+    assert frontier.is_frontier("customer-api", "claude-opus-5-5")
 
 
 def test_a_ladder_tier_on_a_custom_endpoint_is_refused_with_its_own_reason() -> None:
@@ -88,7 +84,7 @@ def test_normalising() -> None:
     [
         ("claude-opus-5-5-2025-11-01", True),
         ("claude-opus-5-5-20251101-high", True),
-        ("claude-opus-5-5-2025-11", False),  # half a date is not a date
+        ("claude-opus-5-5-2025-11", False),
         ("claude-opus-5-5-x", False),
         ("claude-opus-5-4-20251101", False),
     ],
@@ -144,11 +140,11 @@ def test_the_refusal_names_the_model_why_and_what_is_allowed() -> None:
     assert "tier 'cheap' runs anthropic/claude-opus-5-4" in text
     assert "it is Claude Opus 5.4, and the lowest version allowed is 5.5" in text
     assert "GPT-6.2 Astra or later" in text
-    assert text.count(". ") == 0 and text.endswith(".")  # one sentence
+    assert text.count(". ") == 0 and text.endswith(".")
     grok = frontier.refusal("xai", "grok-4.6", "this session")
     assert grok is not None
     assert "it is Grok 4.6, and the lowest version allowed is 4.7" in grok
-    assert frontier.refusal("xai", "grok-4.7", "this session") is None  # heavy is still frontier
+    assert frontier.refusal("xai", "grok-4.7", "this session") is None
     other = frontier.refusal("xai", "grok-5-mini", "this session")
     assert other is not None
     assert "not in a family on that list" in other
@@ -190,10 +186,7 @@ def test_view_for_the_ui() -> None:
     assert got["tiers"] == [{"tier": "a", "provider": "nous", "model": "welcome", "frontier": False, "heavy": False}]
     assert "nous/welcome" in got["why"]
     assert got["allowed"][0] == "Claude Opus 5.5"
-    assert frontier.view(())["available"] is False  # no tiers, no governed mode
-
-
-# ---------------------------------------------------------------- where it is enforced
+    assert frontier.view(())["available"] is False
 
 
 def first(rt: Runtime, ctx: FakeCtx, model: str, provider: str) -> dict[str, Any] | None:
@@ -260,9 +253,6 @@ def test_describe_carries_the_list_and_the_session_model(make_runtime: MakeRunti
     assert bare["allowed"] == frontier.allowed()
 
 
-# ---------------------------------------------------------------- the three added families and the heavy mark
-
-
 @pytest.mark.parametrize(
     ("model", "frontier_"),
     [
@@ -270,7 +260,7 @@ def test_describe_carries_the_list_and_the_session_model(make_runtime: MakeRunti
         ("gpt-6-2-sol-high", True),
         ("gpt-6.3-sol", True),
         ("gpt-7-sol", True),
-        ("gpt-6.1-sol", False),  # scored 59.6: the floor matters
+        ("gpt-6.1-sol", False),
         ("gpt-6-sol", False),
         ("gemini-4-neon", True),
         ("gemini-5-neon", True),
@@ -299,12 +289,12 @@ def test_sol_astra_and_luna_do_not_clash_and_neither_do_the_gemini_families() ->
     assert [m.family.id if m else None for m in names.values()] == [
         "gpt-sol",
         "gpt-astra",
-        None,  # Luna is in no family: the cheap tier is not frontier
+        None,
         "gemini-neon",
         "gemini-hydrogen",
         "gemini-carbon",
     ]
-    assert not frontier.is_frontier("p", "gpt-6.2-sol-astra")  # two names in one id is no model
+    assert not frontier.is_frontier("p", "gpt-6.2-sol-astra")
 
 
 def test_heavy_is_a_mark_on_a_family_and_only_a_frontier_model_is_heavy() -> None:
@@ -316,7 +306,7 @@ def test_heavy_is_a_mark_on_a_family_and_only_a_frontier_model_is_heavy() -> Non
         (sub, "fable"),
         ("xai", "grok-4.7"),
         ("xai", "grok-4.8"),
-        ("gemini", "gemini-4-carbon"),  # the owner's second answer: Carbon is heavy, Neon is not (ADR-0039)
+        ("gemini", "gemini-4-carbon"),
         ("gemini", "models/gemini-5-carbon-high"),
     ]:
         assert frontier.is_frontier(provider, model), model
@@ -327,8 +317,8 @@ def test_heavy_is_a_mark_on_a_family_and_only_a_frontier_model_is_heavy() -> Non
         ("openai-codex", "gpt-6.2-sol"),
         ("gemini", "gemini-4-neon"),
         ("gemini", "gemini-4-hydrogen"),
-        ("gemini", "gemini-3-carbon"),  # below its floor: not frontier, so not heavy either
-        ("anthropic", "claude-fable-5-1"),  # below its floor: not frontier, so not a heavy frontier model either
+        ("gemini", "gemini-3-carbon"),
+        ("anthropic", "claude-fable-5-1"),
         ("xai", "grok-4.6"),
         ("anthropic", ""),
     ]:

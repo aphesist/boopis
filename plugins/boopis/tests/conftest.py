@@ -1,5 +1,3 @@
-"""Shared fixtures: a recording plugin context and a Runtime over a temp profile home."""
-
 from __future__ import annotations
 
 import os
@@ -10,10 +8,8 @@ from typing import Any
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parent))  # import-mode=importlib: make support.py importable
+sys.path.insert(0, str(Path(__file__).parent))
 
-# hermes_yaml is Hermes's public YAML loader. Outside Hermes it is found through HX_HERMES_SRC
-# (a Hermes source tree) when set; tests that need it skip otherwise.
 _src = os.environ.get("HX_HERMES_SRC")
 if _src and _src not in sys.path:
     sys.path.append(_src)
@@ -41,8 +37,6 @@ def project(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def make_runtime(home: Path, project: Path) -> Callable[..., tuple[Runtime, FakeCtx]]:
-    """``make_runtime(config)`` installs a Runtime over a FakeCtx and returns both."""
-
     def build(config: Mapping[str, Any] | None = None) -> tuple[Runtime, FakeCtx]:
         ctx = FakeCtx(config, cwd=str(project))
         bind(ctx)

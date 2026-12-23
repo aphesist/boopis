@@ -1,9 +1,3 @@
-"""Governed mode has no shell, and the read-only command check refuses what it cannot see through.
-
-The payloads are regression fixtures from the security review: each one passed the old "read-only" check and ran a
-command or wrote a file. They are inert here (nothing in these tests runs a command).
-"""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -58,8 +52,6 @@ def test_harness_sh_is_still_the_governed_shell(tmp_path: Path) -> None:
     assert check(ToolCall("terminal", {"command": "ls"}, source="kernel_sh"), session).kind == "allow"
 
 
-# ---------------------------------------------------------------- the strict check, for any other use
-
 READ_ONLY = [
     "ls -la",
     "git status",
@@ -82,7 +74,6 @@ def test_plain_reads_stay_read_only(command: str) -> None:
 
 
 NOT_READ_ONLY = [
-    # expansion syntax the analysis cannot see through, quoted or not
     "echo $HOME",
     "echo ${HOME}",
     "echo '$(touch x)'",
@@ -90,16 +81,13 @@ NOT_READ_ONLY = [
     "ls `pwd`",
     "echo $((1+1))",
     "cat $FILE",
-    # xargs lets another command choose flags the table never sees
     "echo . | xargs find",
     "xargs rg x",
     "ls | xargs -n1 cat",
     "ls | xargs cat",
     "timeout 5 xargs ls",
-    # printf -v assigns a variable (with a subscript, it evaluates arithmetic)
     "printf -v x hello",
     "printf -vx hello",
-    # sort writes through a compress program, a temp dir or an output file, however the flag is spelled
     "sort --compress-program=sh f",
     "sort --compress-program sh f",
     "sort --compress-p=sh f",
@@ -111,19 +99,16 @@ NOT_READ_ONLY = [
     "sort --output=out f",
     "sort --out=out f",
     "sort -S 1 --compress-program=sh f",
-    # file compiles a magic file (writes) and loads arbitrary ones
     "file -C",
     "file -C -m magicsrc",
     "file --compile",
     "file -bC",
     "file -m x a",
     "file --magic-file=x a",
-    # rg runs a preprocessor
     "rg --pre sh x",
     "rg --pre=sh x",
     "rg --pr=sh x",
     "rg -z x",
-    # find runs, deletes or writes
     "find . -exec touch x ;",
     "find . -execdir touch x ;",
     "find . -ok touch x ;",
@@ -132,7 +117,6 @@ NOT_READ_ONLY = [
     "find . -fprint out",
     "find . -fprintf out %p",
     "find . -fls out",
-    # other writers and the clock
     "tree -o out",
     "date -s tomorrow",
     "git diff --output=x",
@@ -151,9 +135,6 @@ def test_what_the_check_cannot_see_through_is_not_read_only(command: str) -> Non
 
 def test_a_word_that_merely_mentions_xargs_is_still_read_only() -> None:
     assert command_is_read_only("grep xargs notes.txt", load_defaults()) is True
-
-
-# ---------------------------------------------------------------- H3: governed reads stay in the workspace
 
 
 def governed(root: Path, **kw: Any) -> SessionPolicy:
@@ -177,7 +158,7 @@ def test_governed_reads_inside_the_workspace_are_allowed(project: Path, tool: st
     for path in ("src/a.py", str(project / "src" / "a.py"), "."):
         call = ToolCall(tool, {"path": path, "pattern": "x"}, source=source)  # type: ignore[arg-type]
         assert check(call, governed(project)).kind == "allow", path
-    assert check(ToolCall(tool, {"pattern": "x"}), governed(project)).kind == "allow"  # no path: the working directory
+    assert check(ToolCall(tool, {"pattern": "x"}), governed(project)).kind == "allow"
 
 
 @pytest.mark.parametrize("source", ["hook", "kernel"])
@@ -190,7 +171,7 @@ def test_governed_reads_inside_the_workspace_are_allowed(project: Path, tool: st
         "~/.hermes/.env",
         "../outside.txt",
         "src/../../outside.txt",
-        "link",  # a symlink in the project that points out of it
+        "link",
         "dirlink/outside.txt",
         "/proc/self/environ",
     ],
@@ -222,8 +203,6 @@ def test_a_broken_configuration_does_not_open_governed_reads_or_the_network(proj
     assert check(ToolCall("read_file", {"path": "src/a.py"}), session).kind == "allow"
     assert check(ToolCall("web_search", {"query": "x"}), session).kind == "block"
 
-
-# ---------------------------------------------------------------- H3: URL-taking tools are network tools
 
 NETWORK_CALLS = [
     ("web_search", {"query": "q"}),
@@ -266,7 +245,7 @@ def test_loopback_is_not_the_network_either(project: Path, net: str) -> None:
 def test_with_exec_network_on_a_cell_still_goes_through_the_policy(project: Path) -> None:
     on = {"mode": "governed", "cwd": str(project), "role": "worker", "exec_network": "on"}
     asked = check(ToolCall("web_search", {"query": "q"}, source="kernel"), SessionPolicy(**on))  # type: ignore[arg-type]
-    assert asked.kind == "approve"  # a cell cannot answer it: exec turns an approve into a refusal
+    assert asked.kind == "approve"
     allowed = check(
         ToolCall("web_search", {"query": "q"}, source="kernel"),
         SessionPolicy(allow=("web_search",), **on),  # type: ignore[arg-type]

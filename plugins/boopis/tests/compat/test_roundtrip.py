@@ -1,5 +1,3 @@
-"""Round trip: parse, model, re-emit keeps unknown keys (docs/COMPAT.md section 12); translation is idempotent."""
-
 from __future__ import annotations
 
 import importlib.util
@@ -36,7 +34,6 @@ needs_yaml = pytest.mark.skipif(
 )
 SRC = Source("claude", "project", "/p/file")
 
-# JSON values of any shape: foreign files are untrusted, so the readers must survive and keep all of them
 json_scalar = (
     st.none()
     | st.booleans()
@@ -70,7 +67,7 @@ settings_object = st.dictionaries(known_settings_keys | st.text(min_size=1, max_
 @settings(max_examples=150, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(settings_object)
 def test_settings_survive_any_shape_and_re_emit_unchanged(raw: dict[str, Any]) -> None:
-    parsed, _diagnostics = parse_settings(raw, SRC)  # never raises, whatever the types
+    parsed, _diagnostics = parse_settings(raw, SRC)
     assert emit_settings(parsed) == raw
     assert json.loads(json.dumps(emit_settings(parsed))) == json.loads(json.dumps(raw))
 
@@ -109,8 +106,6 @@ def test_an_mcp_server_keeps_every_key_it_was_written_with(extra: dict[str, Any]
     assert [s.raw for s in servers] == [body]
 
 
-# ---------------------------------------------------------------- Markdown with frontmatter
-
 yaml_key = st.from_regex(r"[a-z][a-z0-9_-]{0,10}", fullmatch=True)
 yaml_scalar = (
     st.booleans()
@@ -137,7 +132,7 @@ def test_frontmatter_emit_then_parse_is_the_identity(meta: dict[str, Any], body:
     parsed = split_frontmatter(text)
     assert parsed.diagnostics == ()
     assert parsed.meta == meta
-    assert list(parsed.meta) == list(meta)  # key order is kept too
+    assert list(parsed.meta) == list(meta)
     assert parsed.body == body.replace("\r\n", "\n").replace("\r", "\n") or parsed.body == body
 
 
@@ -203,9 +198,6 @@ def test_prompt_files_re_emit_with_their_unknown_keys(
     assert split_frontmatter(emitted).body == "Body text.\n"
 
 
-# ---------------------------------------------------------------- files
-
-
 def test_marketplace_and_plugin_manifest_keep_unknown_keys(tmp_path: Path) -> None:
     from boopis.compat.readers.plugin import read_plugin
 
@@ -226,9 +218,6 @@ def test_marketplace_and_plugin_manifest_keep_unknown_keys(tmp_path: Path) -> No
     (root / ".claude-plugin" / "plugin.json").write_text(json.dumps(manifest), encoding="utf-8")
     plugin, _ = read_plugin(root, SRC)
     assert plugin is not None and plugin.raw == manifest
-
-
-# ---------------------------------------------------------------- translation is deterministic and idempotent
 
 
 def test_the_inventory_is_byte_identical_across_scans(need_yaml: None, fixtures: Path, project: Path, env: Any) -> None:

@@ -1,10 +1,3 @@
-"""One mod's worker ends and the others do not notice: restart with backoff, the sandbox's one-hour ceiling, a mod that
-cannot be started again, and a mod that fills its heap or loops (docs/MODS.md section 11).
-
-The first half runs the real ``hx`` and its sandboxed workers (set HX_BIN) with the waits cut to a fraction of a second;
-the second drives ``ModService`` against a fake hx to pin the schedule itself.
-"""
-
 from __future__ import annotations
 
 import os
@@ -54,7 +47,6 @@ def logs(rig: Rig, plugin: str | None = None) -> list[str]:
 
 @pytest.fixture
 def quick(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Waits of a tenth of a second instead of 1, 5 and 30 s, and a short hook budget."""
     monkeypatch.setattr(service_module, "backoff", lambda: (0.1, 0.1, 0.1))
     base = ModService._limits
     monkeypatch.setattr(ModService, "_limits", staticmethod(lambda: {**base(), "heap_mib": 8, "event_budget_ms": 400}))
@@ -73,8 +65,7 @@ def test_a_worker_that_crashes_is_started_again_and_the_other_mods_never_notice(
     before = worker_pids(rig)
     assert set(before) == {"counter-pane", "hello-command"}
     opened = len(rig.ctx.events("mod.pane"))
-    os.kill(before["counter-pane"], signal.SIGKILL)  # what the kernel's OOM killer does
-    # the mod's panes close, its log line says why and when it comes back, and the other mod is not touched
+    os.kill(before["counter-pane"], signal.SIGKILL)
     until(lambda: any("stopped" in t and "signal 9" in t for t in logs(rig, "counter-pane")), what="the log line")
     assert any(e["action"] == "close" for e in rig.ctx.events("mod.pane"))
     until(
@@ -85,7 +76,6 @@ def test_a_worker_that_crashes_is_started_again_and_the_other_mods_never_notice(
     assert after["counter-pane"] != before["counter-pane"]
     assert after["hello-command"] == before["hello-command"] and alive(after["hello-command"])
     assert rig.svc.session(SID).mods["counter-pane"].generation == 1
-    # its session.start ran again, for it alone: the pane is open and drawn
     until(lambda: len(rig.ctx.events("mod.pane")) > opened, what="the pane opening again")
     assert rig.svc.wait_idle(SID)
     renders = [r for r in rig.ctx.events("mod.render") if r["component"] == "Pane" and r["kind"] == "tree"]
@@ -98,7 +88,6 @@ def test_a_worker_that_crashes_is_started_again_and_the_other_mods_never_notice(
 @pytest.mark.skipif(not HX_BIN, reason="set HX_BIN to a built hx")
 def test_a_mod_that_keeps_crashing_is_given_up_on_and_marked_failed_in_the_ui(rig: Rig, quick: None) -> None:
     start(rig, "counter-pane", "hello-command")
-    # the mod's source goes away, so no restart can load it
     for plugin in ("counter-pane",):
         root = rig.svc.session(SID).mods[plugin].directory
         for path in sorted(root.rglob("*"), reverse=True):
@@ -110,7 +99,7 @@ def test_a_mod_that_keeps_crashing_is_given_up_on_and_marked_failed_in_the_ui(ri
     assert status["text"].startswith("failed: ")
     assert any(t.startswith("counter-pane failed: ") for t in logs(rig, "counter-pane"))
     restarts = [t for t in logs(rig, "counter-pane") if "Starting it again" in t]
-    assert len(restarts) == 3, restarts  # the waits were 3: then it stops trying
+    assert len(restarts) == 3, restarts
     listing = rig.svc.list(SID)[0]
     states = {p["name"]: p["state"] for p in listing["plugins"]}
     assert states == {"counter-pane": "failed", "hello-command": "running"}
@@ -138,11 +127,9 @@ def test_a_mod_that_fills_its_heap_or_loops_fails_alone_and_mod_log_says_why(rig
     until(lambda: any("out of memory" in t for t in logs(rig, "hog")), what="the hog's log line")
     rig.svc.dispatch(SID, "command.run", {"name": "spin", "args": ""})
     until(lambda: any("timed out" in t for t in logs(rig, "spin")), what="the spinner's log line")
-    # every worker is still the one it was, and the well-behaved mod answers
     assert worker_pids(rig) == pids and all(alive(p) for p in pids.values())
     handler = rig.ctx.commands["hello-command:hello"][0]
     assert handler("Ada", session_id=SID) == "Hello, Ada!"
-    # a mod that fails on every redraw would say so once, not ten times a second
     assert len([t for t in logs(rig, "hog") if "out of memory" in t]) == 1
 
 
@@ -159,7 +146,6 @@ def test_the_replacement_for_the_one_hour_ceiling_starts_before_the_old_worker_e
     original = rig.svc._on_exited
     monkeypatch.setattr(rig.svc, "_on_exited", lambda p: (exits.append(p), original(p))[1])
     opened = len(rig.ctx.events("mod.pane"))
-    # two seconds in, both workers are replaced, each by a worker that was already running before the old one ended
     until(lambda: all(rig.svc.session(SID).mods[n].generation == 1 for n in first), 15.0, "both replacements")
     second = worker_pids(rig)
     assert all(second[n] != first[n] for n in first)
@@ -167,7 +153,6 @@ def test_the_replacement_for_the_one_hour_ceiling_starts_before_the_old_worker_e
     assert handler("Ada", session_id=SID) == "Hello, Ada!", "never without a worker"
     until(lambda: len(rig.ctx.events("mod.pane")) > opened, what="the pane drawn again by the new worker")
     until(lambda: not any(alive(p) for p in first.values()), 15.0, "the old workers stopping")
-    # a planned stop is not a failure: nothing was reported, nothing is marked, and the next replacement is booked
     time.sleep(0.3)
     assert exits == []
     assert not [t for t in logs(rig) if "stopped" in t or "failed" in t]
@@ -181,9 +166,7 @@ def test_a_worker_that_reaches_the_ceiling_without_a_replacement_is_restarted_li
 ) -> None:
     base = ModService._limits
     monkeypatch.setattr(ModService, "_limits", staticmethod(lambda: {**base(), "lifetime_s": 2}))
-    monkeypatch.setattr(
-        ModService, "_replace", lambda self, session, name, state: None
-    )  # the planned restart never ran
+    monkeypatch.setattr(ModService, "_replace", lambda self, session, name, state: None)
     start(rig, "hello-command")
     first = worker_pids(rig)["hello-command"]
     until(lambda: any("lifetime limit" in t for t in logs(rig, "hello-command")), 15.0, "the ceiling being reported")
@@ -217,14 +200,10 @@ def test_what_a_restart_keeps_is_what_lives_in_the_plugin_the_store_and_what_a_m
     seen = len(rig.ctx.events("mod.render"))
     os.kill(first, signal.SIGKILL)
     until(lambda: worker_pids(rig).get("keeper") not in (None, first), what="the restart")
-    # `$.store` is the plugin's, so it survived; the module variable lived in the worker, so it started again
     until(
         lambda: any("n=0 stored=2" in str(e.get("tree")) for e in rig.ctx.events("mod.render")[seen:]),
         what="the new worker's drawing",
     )
-
-
-# ---------------------------------------------------------------- the schedule, against a fake hx
 
 
 def _real_limit(name: str) -> int:
@@ -280,7 +259,7 @@ def schedule(
 
     def record(sess: ModSession, name: str, st: ModState, kind: str, delay: float, action: Callable[..., None]) -> None:
         waits.append((kind, delay))
-        st.timers[kind] = threading.Timer(3600, lambda: None)  # never fires: the test runs the action itself
+        st.timers[kind] = threading.Timer(3600, lambda: None)
 
     monkeypatch.setattr(svc, "_after", record)
 
@@ -302,13 +281,12 @@ def test_the_waits_are_one_five_and_thirty_seconds_and_then_the_mod_is_given_up_
     exit_(r)
     assert r.state.status == "restarting"
     r.fake.fail_loads = True
-    for _ in range(3):  # each restart fails to load: that is one more exit, with the next wait
+    for _ in range(3):
         r.svc._restart(r.session, "m", r.state)
     assert [w for k, w in r.waits if k == "restart"] == [1.0, 5.0, 30.0]
     assert r.state.status == "failed"
     status = [p for _s, e, p in r.ctx.emitted if e == "mod.status" and p["plugin"] == "m"][-1]
     assert status["text"].startswith("failed: it did not start again")
-    # a failed mod stays failed: no further timer, and a late exit report changes nothing
     count = len(r.waits)
     r.state.generation = 0
     exit_(r)
@@ -318,14 +296,13 @@ def test_the_waits_are_one_five_and_thirty_seconds_and_then_the_mod_is_given_up_
 def test_a_worker_that_ran_for_a_while_starts_the_schedule_again_and_a_stale_exit_is_ignored(schedule: Any) -> None:
     r = schedule
     exit_(r)
-    r.svc._restart(r.session, "m", r.state)  # it comes back (generation 1) ...
-    exit_(r, generation=1)  # ... and dies again at once: the next wait, not the first
+    r.svc._restart(r.session, "m", r.state)
+    exit_(r, generation=1)
     assert [w for _k, w in r.waits if _k == "restart"] == [1.0, 5.0]
     r.state.generation = 3
     before = len(r.waits)
-    exit_(r, generation=2)  # an older worker's end, after its replacement took over
+    exit_(r, generation=2)
     assert len(r.waits) == before
-    # it ran for longer than restart_stable_s: the next failure is a new one, starting from the first wait
     r.state.since = time.monotonic() - 10_000
     exit_(r, generation=3)
     assert r.waits[-1] == ("restart", 1.0)
@@ -350,7 +327,6 @@ def test_unloading_a_mod_or_the_session_cancels_what_was_booked(schedule: Any) -
     timer = r.state.timers["restart"]
     assert r.svc.unload("fs", "m") is True
     assert "restart" not in r.state.timers and not timer.is_alive()
-    # after the session is gone a restart that was already running does nothing
     r.svc._sessions["fs"] = r.session
     r.session.mods["m"] = r.state
     r.session.closed = True
@@ -402,7 +378,7 @@ def test_diagnostics_become_log_lines_without_repeating_themselves(
     svc._on_diagnostic({**note, "plugin": "q"})
     lines = [(p["plugin"], p["level"], p["text"]) for _s, e, p in ctx.emitted if e == "mod.log"]
     assert lines == [("p", "warn", note["message"]), ("q", "warn", note["message"])]
-    svc._on_diagnostic({"session_id": "unknown", "plugin": "p", "message": "ignored"})  # a session that is gone
+    svc._on_diagnostic({"session_id": "unknown", "plugin": "p", "message": "ignored"})
 
 
 def test_loading_nothing_raises_nothing_and_an_unavailable_hx_still_does(

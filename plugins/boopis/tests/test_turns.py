@@ -1,5 +1,3 @@
-"""Who answered each turn (the turn book) and the one-turn exception to governed mode (``turns.py``)."""
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -14,7 +12,6 @@ from support import FakeCtx
 
 SID = "local-turns-1"
 MakeRuntime = Callable[..., tuple[Runtime, FakeCtx]]
-# a governed session's own model must be frontier (ADR-0037), so the orchestrator here is one
 ORCH, ORCH_PROVIDER = "claude-opus-5-5", "anthropic"
 USAGE = {"input_tokens": 10, "output_tokens": 5, "cache_read_tokens": 0, "reasoning_tokens": 0}
 
@@ -26,7 +23,6 @@ def opened(rt: Runtime, ctx: FakeCtx, mode: str = "governed") -> None:
 
 
 def turn(provider: str = "p", model: str = "m", turn_id: str = "t1", text: str = "do it") -> Any:
-    """One user turn up to its first model request: what Hermes fires."""
     out = hooks.pre_llm_call(session_id=SID, model=model, user_message=text, turn_id=turn_id)
     hooks.post_api_request(session_id=SID, provider=provider, model=model, usage=USAGE, turn_id=turn_id)
     return out
@@ -41,26 +37,23 @@ def judged(rt: Runtime, tool: str) -> str:
     return check(ToolCall(tool, {}, SID, "c1"), rt.policy_for(caller)).kind
 
 
-# ---------------------------------------------------------------- the one ungoverned turn
-
-
 def test_an_armed_governed_session_runs_its_next_turn_ungoverned_and_is_governed_again_after(
     make_runtime: MakeRuntime,
 ) -> None:
     rt, ctx = make_runtime()
     opened(rt, ctx)
     assert rpc.mode_once({"session_id": SID}) == {"armed": True}
-    assert rt.state(SID).mode == "governed" and rt.state(SID).effective_mode == "governed"  # armed is not active yet
+    assert rt.state(SID).mode == "governed" and rt.state(SID).effective_mode == "governed"
     out = hooks.pre_llm_call(session_id=SID, model=ORCH, user_message="@opus fix", turn_id="t1")
     assert out is not None and "answered directly" in out["context"]
     state = rt.state(SID)
     assert state.mode == "governed" and state.effective_mode == "ungoverned"
-    assert judged(rt, "dispatch") == "block"  # the cascade is not offered: dispatch is for governed turns
+    assert judged(rt, "dispatch") == "block"
     hooks.on_session_end(session_id=SID, completed=True, failed=False, interrupted=False)
     assert state.effective_mode == "governed"
     assert judged(rt, "dispatch") != "block"
     out = hooks.pre_llm_call(session_id=SID, model=ORCH, user_message="next", turn_id="t2")
-    assert out is None and state.effective_mode == "governed"  # the next message is governed again
+    assert out is None and state.effective_mode == "governed"
     first, second = changes(rt)
     assert (first["from"], first["to"], first["scope"], first["gate"], first["cascade"]) == (
         "governed",
@@ -98,7 +91,7 @@ def test_a_missed_turn_end_is_closed_by_the_next_turn(make_runtime: MakeRuntime)
     opened(rt, ctx)
     rpc.mode_once({"session_id": SID})
     hooks.pre_llm_call(session_id=SID, model=ORCH, user_message="x", turn_id="t1")
-    hooks.pre_llm_call(session_id=SID, model=ORCH, user_message="y", turn_id="t2")  # no end was heard of
+    hooks.pre_llm_call(session_id=SID, model=ORCH, user_message="y", turn_id="t2")
     assert rt.state(SID).effective_mode == "governed"
     assert [c["reason"] for c in changes(rt)] == ["armed", "lost"]
 
@@ -115,7 +108,7 @@ def test_an_armed_session_that_sends_nothing_lapses_and_can_be_withdrawn(
     assert hooks.pre_llm_call(session_id=SID, model=ORCH, user_message="x", turn_id="t1") is None
     assert changes(rt) == []
     rpc.mode_once({"session_id": SID})
-    assert rpc.mode_once({"session_id": SID, "armed": False}) == {"armed": False}  # the send failed: withdrawn
+    assert rpc.mode_once({"session_id": SID, "armed": False}) == {"armed": False}
     assert hooks.pre_llm_call(session_id=SID, model=ORCH, user_message="y", turn_id="t2") is None
     assert changes(rt) == []
 
@@ -150,9 +143,6 @@ def test_the_rpc_validates_its_parameters(make_runtime: MakeRuntime) -> None:
     assert {"mode.once", "turns.bind", "turns.models"} <= set(rpc.CAPABILITIES)
 
 
-# ---------------------------------------------------------------- who answered
-
-
 def test_each_turn_records_the_model_that_answered_and_a_resume_reads_it_back(
     make_runtime: MakeRuntime, home: Path
 ) -> None:
@@ -161,9 +151,9 @@ def test_each_turn_records_the_model_that_answered_and_a_resume_reads_it_back(
     turn("anthropic", "haiku", "t1")
     assert rpc.turns_bind({"session_id": SID, "user_row_id": 10, "row_ids": [11, 12]}) == {"recorded": True}
     turn("openai-codex", "gpt-6", "t2")
-    turn("openai-codex", "gpt-6-luna", "t2")  # a fallback inside the turn: the last request answered
+    turn("openai-codex", "gpt-6-luna", "t2")
     rpc.turns_bind({"session_id": SID, "user_row_id": 20, "row_ids": [21]})
-    rt2 = Runtime(ctx, home=home)  # a later process: nothing is in memory
+    rt2 = Runtime(ctx, home=home)
     hooks.install(rt2)
     got = rpc.turns_models({"session_id": SID})["turns"]
     assert [(t["model"], t["user_row_id"], t["row_ids"], t["ungoverned"]) for t in got] == [
@@ -207,8 +197,6 @@ def test_bind_rejects_bad_row_ids_and_the_book_skips_torn_lines(make_runtime: Ma
     assert len(rpc.turns_models({"session_id": SID})["turns"]) == 1
 
 
-# ---------------------------------------------------------------- what the turn showed
-
 COUNCIL = {
     "members": [
         {"model": "anthropic/opus", "state": "answered", "text": "Use a partial index."},
@@ -248,7 +236,7 @@ def test_a_council_and_task_cards_are_bound_and_read_back_after_a_restart(
     assert got["council"]["combiner"] == "anthropic/sonnet"
     assert [(m["model"], m["state"], m["text"]) for m in got["council"]["members"]] == [
         ("anthropic/opus", "answered", "Use a partial index."),
-        ("openai-codex/gpt-6", "failed", ""),  # the engine's error text is never stored
+        ("openai-codex/gpt-6", "failed", ""),
         ("gemini/pro", "waiting", ""),
     ]
     assert got["children"] == [CHILD]

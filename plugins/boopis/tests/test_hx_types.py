@@ -1,5 +1,3 @@
-"""The generated wire types read hx's tagged unions by the tag each union really uses."""
-
 from __future__ import annotations
 
 from boopis.hx.types import (

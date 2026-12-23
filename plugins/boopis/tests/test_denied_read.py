@@ -1,6 +1,3 @@
-"""``denied_read_paths``: no tool of the agent reads the host's secret socket, the old rendezvous file or hx's journal
-key. A hard deny in both modes, ahead of every rule, matched like ``protected_extra``."""
-
 from __future__ import annotations
 
 import os
@@ -28,7 +25,6 @@ DEFAULT_PATHS = (
 
 @pytest.fixture
 def work(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A project folder, and beside it a fake home with the denied files in place."""
     home = tmp_path / "home"
     project = tmp_path / "project"
     (project / "src").mkdir(parents=True)
@@ -77,9 +73,6 @@ def assert_denied(got: Any) -> None:
     assert got.rule == RULE
 
 
-# ---------------------------------------------------------------- each default path, every reading tool, both modes
-
-
 @pytest.mark.parametrize("mode", MODES)
 @pytest.mark.parametrize("rel", DEFAULT_PATHS)
 @pytest.mark.parametrize(
@@ -107,9 +100,6 @@ def test_a_mods_fs_read_is_refused(work: Path) -> None:
 def test_the_kernel_is_judged_the_same(work: Path) -> None:
     call = ToolCall("read_file", {"path": str(denied_file(work))}, "s1", "c1", source="kernel")
     assert_denied(check(call, session(work, "governed")))
-
-
-# ---------------------------------------------------------------- a hard deny, ahead of everything
 
 
 def test_no_rule_can_allow_it_and_it_is_never_an_ask(work: Path) -> None:
@@ -146,9 +136,6 @@ def test_an_ordinary_read_is_untouched(work: Path) -> None:
         run(work, "read_file", {"path": str(work.parent / "home" / ".local" / "share" / "other" / "fine.txt")}).kind
         == "allow"
     )
-
-
-# ---------------------------------------------------------------- how a path is spelled
 
 
 def test_dot_dot_cannot_walk_around_it(work: Path) -> None:
@@ -195,9 +182,6 @@ def test_a_path_that_does_not_exist_yet_is_still_denied(work: Path) -> None:
 def test_similar_names_are_not_denied(work: Path) -> None:
     for path in ("/x/boopis/host.sock.md", "/x/notboopis/host.sock", "/x/boopis/host.txt", "/x/hx-journal-key"):
         assert run(work, "read_file", {"path": path}).kind == "allow"
-
-
-# ---------------------------------------------------------------- folders and globs
 
 
 @pytest.mark.parametrize("mode", MODES)
@@ -264,12 +248,12 @@ def test_a_big_project_folder_is_allowed_without_touching_the_disk(work: Path, m
         assert run(work, "search_files", {"path": "."}, mode).kind == "allow"
         assert run(work, "pack", {"paths": ["src/**/*.py", "src"]}, mode).kind == "allow"
         assert run(work, "terminal", {"command": "grep -r x ."}).kind == "allow"
-    assert_denied(run(work, "search_files", {"path": str(hermes(work))}))  # and it still refuses
+    assert_denied(run(work, "search_files", {"path": str(hermes(work))}))
 
 
 def test_a_symlink_inside_a_folder_is_not_followed_but_reading_the_link_is_refused(work: Path) -> None:
     (work / "src" / "link").symlink_to(denied_file(work))
-    assert run(work, "search_files", {"path": "src"}).kind == "allow"  # the known gap: our tools do not follow it
+    assert run(work, "search_files", {"path": "src"}).kind == "allow"
     assert_denied(run(work, "read_file", {"path": "src/link"}))
 
 
@@ -306,9 +290,6 @@ def test_a_missing_root_still_names_the_profiles_folder(tmp_path: Path) -> None:
     assert f"{tmp_path}/nowhere/profiles" in got
 
 
-# ---------------------------------------------------------------- command lines and code
-
-
 @pytest.mark.parametrize("mode", MODES)
 def test_a_command_that_names_it_is_refused(work: Path, mode: str) -> None:
     secret = denied_file(work)
@@ -342,9 +323,6 @@ def test_code_that_names_it_is_refused_and_a_document_that_mentions_it_is_not(wo
     assert run(work, "patch", {"path": "docs.md", "old_string": str(secret), "new_string": "x"}).kind == "allow"
 
 
-# ---------------------------------------------------------------- configuration: a user adds, never removes
-
-
 def test_a_user_addition_is_refused_beside_the_defaults(work: Path) -> None:
     extra = ("//**/vault/**", "/private/**")
     (work / "private").mkdir()
@@ -354,11 +332,9 @@ def test_a_user_addition_is_refused_beside_the_defaults(work: Path) -> None:
     (elsewhere / "t").write_text("x")
     assert_denied(run(work, "read_file", {"path": str(elsewhere / "t")}, denied_read=extra))
     assert_denied(run(work, "read_file", {"path": "private/k.txt"}, denied_read=extra))
-    assert (
-        run(work, "search_files", {"path": str(elsewhere)}, denied_read=extra).kind == "allow"
-    )  # no walk: a named path only
-    assert_denied(run(work, "read_file", {"path": str(denied_file(work))}, denied_read=extra))  # defaults stay
-    assert run(work, "read_file", {"path": "private/k.txt"}).kind == "allow"  # without the addition
+    assert run(work, "search_files", {"path": str(elsewhere)}, denied_read=extra).kind == "allow"
+    assert_denied(run(work, "read_file", {"path": str(denied_file(work))}, denied_read=extra))
+    assert run(work, "read_file", {"path": "private/k.txt"}).kind == "allow"
     assert run(work, "read_file", {"path": "src/a.py"}, denied_read=extra).kind == "allow"
 
 
@@ -371,9 +347,6 @@ def test_every_default_is_an_absolute_glob() -> None:
     defaults = load_defaults()
     assert defaults.denied_read_defaults
     assert all(glob.startswith("//") for glob in defaults.denied_read_defaults)
-
-
-# ---------------------------------------------------------------- the ledger
 
 
 def test_the_block_is_a_tool_called_event_with_its_rule(
@@ -401,7 +374,7 @@ def test_the_block_is_a_tool_called_event_with_its_rule(
     assert payload["error_code"] == "hx.policy.denied"
     assert payload["reason"] == "denied_read"
     assert payload["rule"] == RULE
-    assert secret not in str(payload)  # arguments are hashed, never stored
+    assert secret not in str(payload)
 
 
 def test_a_session_s_own_list_never_replaces_the_defaults(work: Path) -> None:

@@ -1,10 +1,3 @@
-"""The Session tab's permission scale (ADR-0057, docs/specs/session-launch.md sections 4 and 5, acceptance tests 9, 13).
-
-The decision table per step on the session surface, the surface refusing the engine's direct-write tools at every step
-(also from inside exec), the fail-closed unknown step, ``mode.set``'s new fields, ``careful.set`` in place (and held
-while a turn runs), the ledger's record of it, and what ``describe`` says of a folder and a session.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -40,8 +33,6 @@ def decide(root: Path, careful: str, tool: str, args: dict[str, Any] | None = No
     return check(ToolCall(tool, args or {}, "s", "c", source=source), session(root, careful, role=role, **kw)).kind
 
 
-# the decision of section 5.3 for each step, as a worker of the governed cascade sees it (who ships and runs exec),
-# and as the session model sees it in Full access
 SHIP = {"edits": [{"op": "replace", "path": "a.txt", "old": "a", "new": "b"}]}
 TABLE: list[tuple[str, str, dict[str, Any], str]] = [
     ("supervised", "ship", SHIP, "approve"),
@@ -119,9 +110,6 @@ def test_a_session_outside_the_session_tab_is_unchanged(project: Path) -> None:
     assert check(ToolCall("write_file", {"path": "a.txt", "content": "x"}), plain).kind == "allow"
 
 
-# ---------------------------------------------------------------- mode.set, careful.set and the ledger
-
-
 def first_prompt(rt: Runtime, ctx: FakeCtx) -> None:
     hooks.system_prompt_section({**INFO, "cwd": ctx.cwd})
     hooks.on_session_start(session_id=SID, model="claude-opus-5-5")
@@ -181,7 +169,7 @@ def test_careful_set_changes_in_place_and_writes_mode_changed(make_runtime: Make
 def test_a_step_change_during_a_turn_waits_for_its_end(make_runtime: MakeRuntime) -> None:
     rt, ctx = make_runtime()
     rpc.mode_set({"session_id": SID, "mode": "governed", "careful": "auto_edits", "surface": "session"})
-    first_prompt(rt, ctx)  # the turn is running now
+    first_prompt(rt, ctx)
     trusted_gate(rt)
     assert rpc.handlers()["careful.set"]({"session_id": SID, "careful": "supervised"})["applies"] == "next_turn"
     assert rt.state(SID).careful == "auto_edits"
@@ -235,7 +223,7 @@ def test_describe_says_the_step_and_what_a_folder_offers(
     assert (s["careful"], s["surface"], s["running"]) == ("supervised", "session", False)
     assert s["rewind"]["ok"] is False and s["rewind"]["why"]
     assert d["folder"]["gate"] == {"command": False, "trusted": False}
-    assert d["sandbox"]["ok"] is False and d["sandbox"]["why"]  # no hx here: unknown is no
+    assert d["sandbox"]["ok"] is False and d["sandbox"]["why"]
     (project / ".hermes" / "boopis.yaml").write_text("gate:\n  command: pytest -q\n")
     assert rpc.describe({"cwd": str(project)})["folder"]["gate"] == {"command": True, "trusted": False}
     assert rpc.describe({"cwd": "/no/such/folder"})["folder"]["error"]

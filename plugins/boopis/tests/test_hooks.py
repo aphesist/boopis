@@ -1,5 +1,3 @@
-"""The hooks and RPC handlers, driven the way Hermes drives them, over a real ledger."""
-
 from __future__ import annotations
 
 import hashlib
@@ -45,33 +43,29 @@ def types(rt: Runtime, sid: str = SID) -> list[str]:
 
 
 def first_prompt(rt: Runtime, ctx: FakeCtx, **info: Any) -> str:
-    """What Hermes does at a session's first prompt: render the section, then fire the hooks."""
     text = hooks.system_prompt_section({**INFO, "cwd": ctx.cwd, **info})
     hooks.on_session_start(session_id=SID, model="claude-opus-5-5")
     hooks.pre_llm_call(session_id=SID, model="claude-opus-5-5", user_message="hi")
     return text
 
 
-# ---------------------------------------------------------------- lifecycle and the mode lock
-
-
 def test_the_first_prompt_locks_the_session_and_writes_session_opened(make_runtime: MakeRuntime, project: Path) -> None:
     rt, ctx = make_runtime()
     text = first_prompt(rt, ctx)
-    assert "governed session" in text  # the default mode
+    assert "governed session" in text
     (opened,) = [e for e in events(rt) if e["type"] == "session.opened"]
     p = opened["payload"]
     assert (p["session_id"], p["mode"], p["cwd"]) == (SID, "governed", str(project))
     assert p["plugin_version"] == "0.1.0"
     assert "hermes_version" in p
     assert p["price_table"].startswith("settings-")
-    assert types(rt).count("session.opened") == 1  # the three entry points write it once
+    assert types(rt).count("session.opened") == 1
 
 
 def test_mode_set_before_the_first_prompt_decides_the_mode_and_the_prompt(make_runtime: MakeRuntime) -> None:
     rt, ctx = make_runtime()
     rpc.mode_set({"session_id": SID, "mode": "ungoverned"})
-    assert first_prompt(rt, ctx) == ""  # no section in ungoverned mode
+    assert first_prompt(rt, ctx) == ""
     assert events(rt)[0]["payload"]["mode"] == "ungoverned"
 
 
@@ -102,7 +96,6 @@ def test_a_resumed_session_keeps_its_recorded_mode_and_is_locked(make_runtime: M
     rt, ctx = make_runtime()
     rpc.mode_set({"session_id": SID, "mode": "ungoverned"})
     first_prompt(rt, ctx)
-    # a new process: a new Runtime over the same profile home
     rt2 = Runtime(ctx, home=home)
     hooks.install(rt2)
     assert rt2.state(SID).mode == "ungoverned"
@@ -141,9 +134,6 @@ def test_ledger_appended_is_emitted_for_every_event(make_runtime: MakeRuntime) -
     assert [p for _, _, p in sent] == events(rt)
 
 
-# ---------------------------------------------------------------- pre_tool_call
-
-
 def test_pre_tool_call_blocks_a_write_in_governed_mode(make_runtime: MakeRuntime) -> None:
     rt, ctx = make_runtime()
     first_prompt(rt, ctx)
@@ -153,7 +143,6 @@ def test_pre_tool_call_blocks_a_write_in_governed_mode(make_runtime: MakeRuntime
     assert got is not None
     assert got["action"] == "block"
     assert "ship" in got["message"]
-    # Hermes then fires post_tool_call with status 'blocked'
     hooks.post_tool_call(
         tool_name="write_file",
         args={"path": "a.py"},
@@ -168,7 +157,6 @@ def test_pre_tool_call_blocks_a_write_in_governed_mode(make_runtime: MakeRuntime
     called = [e for e in events(rt) if e["type"] == "tool.called"]
     assert called[-1]["payload"]["status"] == "blocked"
     assert called[-1]["payload"]["error_code"] == "hx.policy.denied"
-    # the window is told: the engine sends it nothing for a call that never ran (QA B1)
     refused = [p for sid, ev, p in ctx.emitted if ev == "tool.refused" and sid == SID]
     assert len(refused) == 1
     assert refused[0]["name"] == "write_file"
@@ -287,12 +275,9 @@ def test_untrusted_project_protected_globs_apply_but_its_allow_rules_do_not(
     assert blocked is not None
     assert "protected" in blocked["message"]
     still_denied = hooks.pre_tool_call(tool_name="write_file", args={"path": "src/x.py", "content": ""}, session_id=SID)
-    assert still_denied is not None  # the untrusted allow rule did not widen the default deny
+    assert still_denied is not None
     assert still_denied["action"] == "block"
     assert events(rt)[0]["payload"]["project_trust"] == "untrusted"
-
-
-# ---------------------------------------------------------------- post_tool_call: arguments are hashed, never stored
 
 
 def test_tool_called_hashes_arguments(make_runtime: MakeRuntime) -> None:
@@ -323,7 +308,7 @@ def test_tool_called_hashes_arguments(make_runtime: MakeRuntime) -> None:
         "args_sha256": hashlib.sha256(canonical_json(args).encode()).hexdigest(),
         "task_id": "t",
     }
-    assert called["actor"] == "orchestrator:anthropic/claude-opus-5-5"  # the model named in the session info
+    assert called["actor"] == "orchestrator:anthropic/claude-opus-5-5"
 
 
 def test_unknown_tool_status_is_an_error(make_runtime: MakeRuntime) -> None:
@@ -331,9 +316,6 @@ def test_unknown_tool_status_is_an_error(make_runtime: MakeRuntime) -> None:
     first_prompt(rt, ctx)
     hooks.post_tool_call(tool_name="x", args={}, status="weird", duration_ms=1, session_id=SID, tool_call_id="c")
     assert [e for e in events(rt) if e["type"] == "tool.called"][-1]["payload"]["status"] == "error"
-
-
-# ---------------------------------------------------------------- usage
 
 
 def test_post_api_request_records_usage(make_runtime: MakeRuntime) -> None:
@@ -385,8 +367,8 @@ def test_auxiliary_calls_are_recorded_and_tagged(make_runtime: MakeRuntime) -> N
     )
     last = [e for e in events(rt) if e["type"] == "usage.recorded"][-1]
     assert (last["payload"]["role"], last["payload"]["aux_task"]) == ("auxiliary", "title_generation")
-    assert last["actor"] == "plugin"  # a side call is not the session's model
-    assert rt.state(SID).provider == "anthropic"  # and does not change which model the session is on
+    assert last["actor"] == "plugin"
+    assert rt.state(SID).provider == "anthropic"
 
 
 def test_the_interview_s_calls_are_recorded_with_their_purpose(make_runtime: MakeRuntime) -> None:
@@ -446,7 +428,6 @@ def test_subscription_providers_are_flagged(make_runtime: MakeRuntime) -> None:
 
 
 def test_the_claude_code_login_is_flagged_without_any_setting(make_runtime: MakeRuntime) -> None:
-    """ADR-0029: the usage of Hermes's Claude subscription plugin is a plan's, whatever the user configured."""
     rt, ctx = make_runtime()
     first_prompt(rt, ctx)
     provider = "claude-subscription-directsdk-experimental"
@@ -457,11 +438,7 @@ def test_the_claude_code_login_is_flagged_without_any_setting(make_runtime: Make
     assert rt.state(SID).unpriced == set()
 
 
-# ---------------------------------------------------------------- the cost cap
-
-PRICES = {
-    "anthropic/claude-opus-5-5": {"input": 1000.0, "output": 2000.0}
-}  # $1000 and $2000 per Mtok: 100 + 10 tokens = $0.12
+PRICES = {"anthropic/claude-opus-5-5": {"input": 1000.0, "output": 2000.0}}
 
 
 def test_no_cap_never_blocks(make_runtime: MakeRuntime) -> None:
@@ -479,11 +456,11 @@ def test_the_cap_blocks_the_turn_once_reached(make_runtime: MakeRuntime) -> None
     first_prompt(rt, ctx)
     hooks.post_api_request(
         session_id=SID, model="claude-opus-5-5", provider="anthropic", usage=HERMES_USAGE, api_duration=0.1
-    )  # $0.12
+    )
     assert hooks.pre_llm_call(session_id=SID, model="claude-opus-5-5") is None
     hooks.post_api_request(
         session_id=SID, model="claude-opus-5-5", provider="anthropic", usage=HERMES_USAGE, api_duration=0.1
-    )  # $0.24
+    )
     blocked = hooks.pre_llm_call(session_id=SID, model="claude-opus-5-5")
     assert blocked is not None
     assert blocked["action"] == "block"
@@ -492,7 +469,7 @@ def test_the_cap_blocks_the_turn_once_reached(make_runtime: MakeRuntime) -> None
     budget = [e for e in events(rt) if e["type"] == "budget.blocked"][-1]
     assert budget["payload"]["cap_usd"] == 0.2
     assert budget["payload"]["price_table"].startswith("settings-")
-    assert "0.24" not in json.dumps(budget)  # dollars beyond the cap value are never stored
+    assert "0.24" not in json.dumps(budget)
     ui = [p for _, ev, p in ctx.emitted if ev == "budget.blocked"][-1]
     assert ui == {"cap_usd": 0.2, "projected_usd": pytest.approx(0.24)}
 
@@ -536,9 +513,6 @@ def test_a_resumed_session_counts_its_earlier_spend(make_runtime: MakeRuntime, h
     assert hooks.pre_llm_call(session_id=SID, model="claude-opus-5-5") is not None
 
 
-# ---------------------------------------------------------------- RPC
-
-
 def test_describe(make_runtime: MakeRuntime) -> None:
     make_runtime()
     d = rpc.describe({})
@@ -549,7 +523,7 @@ def test_describe(make_runtime: MakeRuntime) -> None:
     )
     assert d["hx"] == {"ok": False, "why": "the hx binary was not found, so nothing can be shipped"}
     assert d["kernel"] is None
-    assert d["approvals"] == {"mode": None}  # outside the engine its configuration cannot be read: unknown
+    assert d["approvals"] == {"mode": None}
 
 
 def test_ledger_tail_verify_stats(make_runtime: MakeRuntime) -> None:
@@ -593,8 +567,8 @@ def test_cascade_state_with_no_task_is_idle_and_shows_the_default_ladder(make_ru
     make_runtime()
     got = rpc.cascade_state({"session_id": SID})
     assert got["status"] == "idle"
-    assert "task_id" not in got  # nothing has run, so no task, tier or attempt is invented
-    assert [t["name"] for t in got["ladder"]] == ["opus"]  # the frontier default, with no heavy model
+    assert "task_id" not in got
+    assert [t["name"] for t in got["ladder"]] == ["opus"]
     assert {t["model"]["provider"] for t in got["ladder"]} == {"anthropic"}
 
 
@@ -656,7 +630,6 @@ def test_errors_carry_their_code_in_the_text() -> None:
 
 
 def test_cascade_start_tier_is_allowed_after_the_lock_and_checked_against_the_ladder(make_runtime: MakeRuntime) -> None:
-    # the default is Opus alone (Fable is heavy), so the two-tier ladder here is the user's own
     two = {
         "tiers": [
             {"name": "opus", "model": "anthropic/claude-opus-5-5"},

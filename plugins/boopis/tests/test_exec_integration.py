@@ -1,8 +1,4 @@
 # ruff: noqa: F811  (the kit fixture is imported from exec_kit and used by parameter name)
-"""exec on top of governed mode and compat: a worker is a role, and a Claude Code hook sees what a cell calls.
-
-``ctx.dispatch_tool`` bypasses Hermes's hooks, so the kernel runs the same single ``policy.check`` as the hook (now with
-roles and hook allows) and compat's ``Bridge.run_tool_event`` itself. The hooks here are real shell commands."""
 
 from __future__ import annotations
 
@@ -26,7 +22,6 @@ CHILD = "child-1"
 
 
 def worker(kit: Kit, **settings: Any) -> Any:
-    """The session's worker: a delegated child the plugin started, working for the session."""
     link = WorkerLink(CHILD, SID, "task-1", 0, "cheap", 1, "p", "m", ("src/**",))
     kit.rt.links[CHILD] = link
     return kit.rt.caller(CHILD), link
@@ -36,9 +31,6 @@ def run_as(kit: Kit, caller: Any, code: str) -> dict[str, Any]:
     from boopis.exec.run import run_exec
 
     return run_exec(kit.rt, caller, {"code": code}, {"tool_call_id": "w1", "task_id": "t", "session_id": CHILD})
-
-
-# ---------------------------------------------------------------- roles
 
 
 def test_in_governed_mode_exec_is_a_workers_tool_and_the_orchestrator_is_refused(make_kit: MakeKit) -> None:
@@ -68,7 +60,7 @@ def test_a_workers_kernel_calls_are_judged_with_the_workers_role_and_land_in_the
         "    try:\n        await harness.tool(name)\n    except harness.ToolDenied as e:\n        r.append(name)\n"
         "r",
     )
-    assert out["result"] == "['ok', 'dispatch', 'write_file']", out  # the worker may pack; it cannot dispatch
+    assert out["result"] == "['ok', 'dispatch', 'write_file']", out
     called = [e["payload"] for e in kit.ledger("tool.called") if e["payload"].get("via") == "exec"]
     assert [(c["tool"], c["status"]) for c in called] == [
         ("pack", "ok"),
@@ -78,7 +70,6 @@ def test_a_workers_kernel_calls_are_judged_with_the_workers_role_and_land_in_the
     assert all(c["role"] == "worker" and c["task_id"] == "task-1" and c["tier"] == "cheap" for c in called)
     actors = {e["actor"] for e in kit.ledger("tool.called") if e["payload"].get("via") == "exec"}
     assert actors == {link.actor}
-    # the worker's kernel is its own, keyed by its Hermes session, and goes when the session it works for ends
     assert kit.registry._owner[CHILD] == SID  # pyright: ignore[reportPrivateUsage]
     assert scratch_of(kit.home, CHILD).is_dir()
     hooks.on_session_finalize(session_id=SID)
@@ -86,22 +77,17 @@ def test_a_workers_kernel_calls_are_judged_with_the_workers_role_and_land_in_the
 
 
 def test_a_workers_exec_kernel_call_is_not_recorded_twice(make_kit: MakeKit) -> None:
-    """The worker's own handler records a boopis tool call announced by ``pre_tool_call``; a kernel call was not."""
     kit = make_kit("governed")
     caller, _ = worker(kit)
-    hooks.record_worker_call(caller, "pack", {}, 3, False)  # nothing queued: a kernel call, which exec records itself
+    hooks.record_worker_call(caller, "pack", {}, 3, False)
     assert not kit.ledger("tool.called")
     caller.link.calls.append(("pack", "call-9"))
     hooks.record_worker_call(caller, "pack", {}, 3, False)
     assert [e["payload"]["tool_call_id"] for e in kit.ledger("tool.called")] == ["call-9"]
 
 
-# ---------------------------------------------------------------- Claude Code hooks (compat's bridge)
-
-
 @pytest.fixture
 def claude(make_kit: MakeKit, tmp_path: Path) -> Any:
-    """A kit whose project has Claude Code hooks, approved, run by a real bridge installed for exec."""
     pytest.skip("posix only") if os.name != "posix" else None
 
     def build(hooks_cfg: dict[str, list[dict[str, Any]]], mode: str = "ungoverned", **settings: Any) -> Kit:
@@ -128,7 +114,7 @@ def test_a_pre_tool_use_hook_blocks_a_kernel_call_before_it_runs(claude: Any) ->
         "try:\n    await harness.tool('web_search', query='x')\nexcept harness.ToolDenied as e:\n    why = str(e)\n(ok, why)"
     )
     assert out["result"] == "({'ok': 1}, 'no web today')", out
-    assert not [d for d in kit.ctx.dispatched if d[0] == "web_search"]  # Hermes never saw it
+    assert not [d for d in kit.ctx.dispatched if d[0] == "web_search"]
     assert [(c["tool"], c["status"]) for c in kit.calls()] == [("pack", "ok"), ("web_search", "blocked")]
 
 
@@ -136,7 +122,7 @@ def test_a_post_tool_use_hook_feedback_reaches_the_cell(claude: Any) -> None:
     kit = claude({"PostToolUse": [{"matcher": "pack|Read", "command": "echo 'lint says: tabs' >&2; exit 2"}]})
     kit.ctx.tools_impl["pack"] = lambda: {"ok": 1}
     out = kit.run("await harness.tool('pack')")
-    assert out["result"] == "{'ok': 1}"  # the value is unchanged
+    assert out["result"] == "{'ok': 1}"
     assert "[Claude Code hook feedback]" in out["stderr"] and "lint says: tabs" in out["stderr"]
 
 
@@ -154,7 +140,6 @@ def test_hooks_see_the_calls_session_and_id_and_an_allow_skips_only_the_policys_
         exec={"network": "on"},
     )
     kit.ctx.tools_impl["web_search"] = lambda query: {"hits": [query]}
-    # the hook allowed this one call, so the policy's own ask rule does not stop it; without the hook it would
     out = kit.run("await harness.tool('web_search', query='q')")
     assert out["status"] == "ok" and out["result"] == "{'hits': ['q']}", out
     (entry,) = kit.calls()

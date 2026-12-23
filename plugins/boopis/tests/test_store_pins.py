@@ -1,5 +1,3 @@
-"""Pinned or refused (docs/COMPAT.md section 9 steps 1 and 2, docs/STORE.md 5.1 rule 3)."""
-
 from __future__ import annotations
 
 import json
@@ -79,7 +77,7 @@ def test_a_git_source_with_a_commit_or_a_resolved_ref_is_pinned() -> None:
 
     got = pins.pin_for_source({"source": "github", "repo": "o/r", "ref": "main"}, resolve=resolver)
     assert got is not None and got["value"] == SHA and ask == [("https://github.com/o/r", "main")]
-    refused({"source": "github", "repo": "o/r", "ref": "main"})  # the plugin itself never resolves a branch
+    refused({"source": "github", "repo": "o/r", "ref": "main"})
 
 
 def test_a_relative_source_inherits_the_marketplaces_pin() -> None:

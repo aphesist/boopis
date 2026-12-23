@@ -1,5 +1,3 @@
-"""One scan of a project: every kind of file, the scopes, the importer, and what changes."""
-
 from __future__ import annotations
 
 import os
@@ -39,7 +37,7 @@ def test_a_full_project_scans_to_every_kind(full_project: Path, env: ScanEnv) ->
     assert [c.name for c in result.commands] == ["frontend:component"]
     assert [a.name for a in result.agents] == ["reviewer"]
     assert [s.name for s in result.mcp_servers] == ["docs"]
-    assert [h.event for h in result.effective.hooks] == ["PostToolUse", "PreToolUse"]  # local is stronger
+    assert [h.event for h in result.effective.hooks] == ["PostToolUse", "PreToolUse"]
     assert result.effective.permissions.texts("deny") == ("Read(.env)",)
     assert result.project_root == str(full_project)
 
@@ -61,7 +59,7 @@ def test_scopes_and_precedence_across_user_project_local_and_managed(
     env = make_env(project, tmp_path / "hermes-home", user_home, managed=managed)
     result = scanned(env)
     assert result.effective.model == "managed"
-    assert result.effective.env["K"] == "b"  # drop-ins are read alphabetically: the later one wins within the tier
+    assert result.effective.env["K"] == "b"
     assert [s.source.scope for s in result.settings].count("managed") == 3
     assert result.effective.permissions.texts("deny") == ("Read(/etc/**)",)
 
@@ -71,7 +69,7 @@ def test_local_settings_live_at_the_git_root_while_project_settings_come_from_cw
 ) -> None:
     sub = project / "packages" / "app"
     (sub / ".claude").mkdir(parents=True)
-    write(".claude/settings.json", {"model": "root-project"})  # not read: project settings come from cwd only
+    write(".claude/settings.json", {"model": "root-project"})
     write(".claude/settings.local.json", {"model": "root-local"})
     write(".claude/settings.json", {"env": {"X": "1"}}, root=sub)
     result = scanned(make_env(sub, profile_home, user_home))
@@ -157,10 +155,10 @@ def test_when_the_importer_owns_the_user_scope_compat_skips_what_it_owns(
     result = scanned(env)
     assert importer_owned(profile_home) == frozenset({"claude-code"})
     assert result.memory == () and result.skills == () and result.mcp_servers == ()
-    assert [c.name for c in result.commands] == ["c"]  # the importer skips commands, agents, hooks and rules
+    assert [c.name for c in result.commands] == ["c"]
     assert [a.name for a in result.agents] == ["a"]
     assert [h.event for h in result.effective.hooks] == ["Stop"]
-    assert result.effective.permissions.texts("allow") == ("Read",)  # Bash allow and deny are the importer's
+    assert result.effective.permissions.texts("allow") == ("Read",)
     assert result.effective.permissions.texts("deny") == ()
     assert result.effective.permissions.texts("ask") == ("Bash(curl *)",)
     assert {(s.kind, s.name) for s in result.skipped} == {
@@ -213,7 +211,7 @@ def test_an_outside_import_is_gated_by_trust(
     trust_for(env).approve(import_item(str(project / "CLAUDE.md"), str(note), b"from outside"))
     assert scanned(env).memory[0].imports[0].status == "loaded"
     note.write_text("changed after approval", encoding="utf-8")
-    assert scanned(env).memory[0].imports[0].status == "outside"  # a changed file asks again
+    assert scanned(env).memory[0].imports[0].status == "outside"
 
 
 def test_installed_plugins_are_read_and_flagged_by_hermes_enabled_state(
@@ -240,7 +238,7 @@ def test_changed_notices_an_edit_an_addition_and_a_removal(
     assert changed(result) is True
     result = scanned(env)
     write(".claude/commands/new.md", "new")
-    assert changed(result) is True  # a new file bumps its directory
+    assert changed(result) is True
     result = scanned(env)
     (full_project / ".claude" / "commands" / "new.md").unlink()
     assert changed(result) is True
@@ -275,7 +273,7 @@ def _unused(_: Any) -> None: ...
 def test_a_large_claude_json_is_still_read(
     need_yaml: None, project: Path, env: ScanEnv, user_home: Path, write: Write
 ) -> None:
-    history = {f"/work/p{i}": {"history": ["x" * 200] * 20} for i in range(600)}  # about 2.4 MB, as a real one grows
+    history = {f"/work/p{i}": {"history": ["x" * 200] * 20} for i in range(600)}
     write(".claude.json", {"mcpServers": {"u": {"command": "user-srv"}}, "projects": history}, root=user_home)
     assert (user_home / ".claude.json").stat().st_size > 2 * 1024 * 1024
     result = scanned(env)

@@ -1,5 +1,3 @@
-"""``blank.fill``, ``checkpoint.list`` and ``checkpoint.diff``: what the UI reads to show answers and ship diffs."""
-
 from __future__ import annotations
 
 import subprocess
@@ -41,9 +39,6 @@ def handler(name: str) -> Callable[..., Any]:
     return rpc.handlers()[name]
 
 
-# ---------------------------------------------------------------- blank.fill
-
-
 def open_blank(rt: Any, blank_id: str = "b1") -> None:
     state = rt.state(SID)
     rt.ledger(state).append(
@@ -63,9 +58,9 @@ def test_filling_a_lapsed_blank_records_it_and_returns_the_correction_never_inje
     ctx.inject_message = refuse
     out = handler("blank.fill")({"session_id": SID, "blank_id": "b1", "answer": "yes, for one release"})
     assert out["delivered"] == "message" and out["message"].startswith("[Correction to your guess]\n")
-    assert "The owner's answer: yes, for one release" in out["message"]  # the owner's own words, unredacted
+    assert "The owner's answer: yes, for one release" in out["message"]
     filled = [e for e in rt.ledger(rt.state(SID)).read() if e["type"] == "blank.filled"]
-    stored = filled[0]["payload"]["answer"]  # redacted by hx for the ledger (withheld when there is no hx)
+    stored = filled[0]["payload"]["answer"]
     extra = {"in_time": False, "matches_guess": False, "delivered": "message"}
     assert filled[0]["payload"] == {"blank_id": "b1", "answer": stored, "decided_by": "user", **extra}
     assert filled[0]["actor"] == "user"
@@ -82,9 +77,6 @@ def test_a_blank_is_answered_once_and_only_if_it_is_open(make_runtime: Any) -> N
         handler("blank.fill")({"session_id": SID, "blank_id": "nope", "answer": "x"})
     with pytest.raises(InvalidParamsError):
         handler("blank.fill")({"session_id": SID, "blank_id": "b1", "answer": "   "})
-
-
-# ---------------------------------------------------------------- checkpoints
 
 
 def ship(rt: Any, repo: Path, ship_id: str, files: list[FileChange]) -> str:
@@ -156,9 +148,6 @@ def test_a_folder_that_is_gone_says_why(make_runtime: Any, repo: Path, tmp_path:
     assert out["files"] == [] and "folder" in out["unavailable"]
 
 
-# ---------------------------------------------------------------- the parser
-
-
 def test_the_parser_drops_no_newline_markers_and_bounds_a_huge_file() -> None:
     text = (
         "diff --git a/x b/x\nindex 1..2 100644\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n\\ No newline at end of file\n+b\n"
@@ -169,7 +158,7 @@ def test_the_parser_drops_no_newline_markers_and_bounds_a_huge_file() -> None:
         f"+l{i}\n" for i in range(MAX_LINES_PER_FILE + 5)
     )
     f = parse_unified(big)["files"][0]
-    assert f["add"] == MAX_LINES_PER_FILE + 5  # the count is the whole file's
+    assert f["add"] == MAX_LINES_PER_FILE + 5
     assert len(f["hunks"][0]["lines"]) == MAX_LINES_PER_FILE and f["truncated"] is True
 
 

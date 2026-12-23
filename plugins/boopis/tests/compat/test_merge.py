@@ -1,5 +1,3 @@
-"""Precedence and merge (docs/COMPAT.md section 10): the table, then the properties that make it safe."""
-
 from __future__ import annotations
 
 import random
@@ -27,9 +25,6 @@ def settings_of(scope: str, raw: dict[str, Any], path: str | None = None) -> Set
     return parsed
 
 
-# ---------------------------------------------------------------- the table
-
-
 def test_precedence_order_is_managed_cli_local_project_user_plugin() -> None:
     scopes = ["plugin", "user", "project", "local", "cli", "managed"]
     ordered = sorted(scopes, key=lambda s: precedence_key(Source("claude", s, "p")))  # type: ignore[arg-type]
@@ -39,12 +34,10 @@ def test_precedence_order_is_managed_cli_local_project_user_plugin() -> None:
 @pytest.mark.parametrize(
     ("files", "key", "expected"),
     [
-        # scalars: the strongest scope that sets the key
         ([("user", {"model": "a"}), ("project", {"model": "b"})], "model", "b"),
         ([("project", {"model": "b"}), ("local", {"model": "c"})], "model", "c"),
         ([("local", {"model": "c"}), ("managed", {"model": "m"})], "model", "m"),
-        ([("managed", {}), ("user", {"model": "a"})], "model", "a"),  # a stronger scope that is silent does not erase
-        # defaultMode: bypassPermissions and auto are ignored from repository files
+        ([("managed", {}), ("user", {"model": "a"})], "model", "a"),
         ([("project", {"permissions": {"defaultMode": "bypassPermissions"}})], "default_mode", ""),
         ([("local", {"permissions": {"defaultMode": "auto"}})], "default_mode", ""),
         ([("project", {"permissions": {"defaultMode": "acceptEdits"}})], "default_mode", "acceptEdits"),
@@ -55,7 +48,7 @@ def test_precedence_order_is_managed_cli_local_project_user_plugin() -> None:
                 ("user", {"permissions": {"defaultMode": "plan"}}),
             ],
             "default_mode",
-            "plan",  # the ignored value does not shadow a weaker scope's honoured one
+            "plan",
         ),
     ],
 )
@@ -112,7 +105,6 @@ def test_a_committed_file_cannot_approve_its_own_mcp_servers() -> None:
         merged = merge_settings([settings_of(scope, raw)])
         assert merged.enable_all_project_mcp_servers is True
         assert merged.enabled_mcpjson_servers == ("x",)
-    # disabling always applies, from any scope
     assert merge_settings([settings_of("project", {"disabledMcpjsonServers": ["bad"]})]).disabled_mcpjson_servers == (
         "bad",
     )
@@ -128,9 +120,6 @@ def test_disable_skill_shell_execution_takes_the_stricter_value_from_any_scope()
         ).disable_skill_shell_execution
         is True
     )
-
-
-# ---------------------------------------------------------------- permissions
 
 
 def test_deny_ask_allow_are_separate_sets_whatever_the_source() -> None:
@@ -155,7 +144,7 @@ def test_project_and_local_allow_rules_wait_for_trust_but_deny_and_ask_apply_at_
         settings_of("managed", {"permissions": {"allow": ["Read"]}}),
     ]
     untrusted = merge_permissions(files, is_trusted=lambda _r: False)
-    assert untrusted.texts("allow") == ("Read", "Bash(git status)")  # user and managed need no approval
+    assert untrusted.texts("allow") == ("Read", "Bash(git status)")
     assert [r.text for r in untrusted.pending_allow] == ["Bash(ls *)", "Bash(make *)"]
     assert untrusted.texts("deny") == ("Bash(rm *)",)
     assert untrusted.texts("ask") == ("Bash(curl *)",)
@@ -163,8 +152,6 @@ def test_project_and_local_allow_rules_wait_for_trust_but_deny_and_ask_apply_at_
     assert "Bash(make *)" in trusted.texts("allow")
     assert [r.text for r in trusted.pending_allow] == ["Bash(ls *)"]
 
-
-# ---------------------------------------------------------------- order independence (properties)
 
 rule = st.sampled_from(["Read", "Read(.env)", "Bash(git *)", "Bash(rm *)", "Edit(src/**)", "WebFetch(domain:x.test)"])
 raw_settings = st.fixed_dictionaries(
@@ -207,7 +194,7 @@ def test_merge_does_not_depend_on_the_order_files_were_read(
 def test_a_stronger_scope_never_loses_a_scalar_to_a_weaker_one(files: list[tuple[str, dict[str, Any]]]) -> None:
     merged = merge_settings([settings_of(scope, raw) for scope, raw in files])
     by_scope = dict(files)
-    for scope in SCOPES:  # strongest first
+    for scope in SCOPES:
         if "model" in by_scope.get(scope, {}):
             assert merged.model == by_scope[scope]["model"]
             break
@@ -223,9 +210,6 @@ def test_a_deny_is_never_lost_to_an_allow(files: list[tuple[str, dict[str, Any]]
     assert wanted <= set(perms.texts("deny"))
 
 
-# ---------------------------------------------------------------- memory and named items
-
-
 def doc(scope: str, path: str, body: str, order: int = 0, file_rank: int = 0) -> MemoryDoc:
     return MemoryDoc(source=Source("claude", scope, path), precedence=(order, file_rank), body=body)  # type: ignore[arg-type]
 
@@ -238,7 +222,7 @@ def test_memory_concatenates_in_the_fixed_order_and_drops_duplicates_by_digest()
         doc("ancestor", "/a/CLAUDE.md", "mid", 1),
         doc("user", "/home/CLAUDE.md", "user"),
         doc("managed", "/etc/CLAUDE.md", "managed"),
-        doc("project", "/p/.claude/CLAUDE.md", "  project\n", 0, 1),  # the same text: dropped
+        doc("project", "/p/.claude/CLAUDE.md", "  project\n", 0, 1),
     ]
     kept, dropped = merge_memory(docs)
     assert [d.body for d in kept] == ["managed", "user", "root", "mid", "project", "local"]
@@ -272,9 +256,9 @@ def test_named_items_resolve_by_tier_and_same_tier_clashes_are_refused() -> None
         command("user", "x", "/u/x.md"),
         command("project", "x", "/p/x.md"),
         command("project", "y", "/p/y1.md"),
-        command("project", "y", "/p/y2.md"),  # same tier, same name: neither is used
+        command("project", "y", "/p/y2.md"),
         command("user", "z", "/u/z.md"),
-        command("plugin", "z", "/pl/z.md", plugin="p1"),  # a plugin's items are namespaced: no clash
+        command("plugin", "z", "/pl/z.md", plugin="p1"),
     ]
     resolution = resolve_named(items, lambda i: getattr(i, "name", ""))
     assert sorted(w.source.path for w in resolution.winners) == ["/p/x.md", "/pl/z.md", "/u/z.md"]

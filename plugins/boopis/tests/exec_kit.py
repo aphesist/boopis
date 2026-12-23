@@ -1,5 +1,3 @@
-"""The exec unit-test kit: a runtime over a recording context, the plain launcher and a redactor double."""
-
 from __future__ import annotations
 
 import sys
@@ -77,7 +75,6 @@ def make_kit(home: Path, project: Path) -> Iterator[MakeKit]:
         install(registry)
         made.append(registry)
         state = rt.lock(session, cwd=str(project), provider="p", model="m")
-        # an inert bridge (no hooks, temp homes): the default one resolves the Hermes home through Hermes itself
         env = make_env(project, home, home / "user")
         compat_runtime.install(make_bridge(ctx, env))  # type: ignore[arg-type]
         kit = Kit(rt, ctx, state, rt.caller(session), registry, launcher, home, project)

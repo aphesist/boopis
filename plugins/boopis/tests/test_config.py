@@ -1,5 +1,3 @@
-"""Settings and project settings: validation, defaults, trust gating."""
-
 from __future__ import annotations
 
 import json
@@ -20,12 +18,11 @@ from boopis.config import (
     schema_default,
 )
 
-# Hermes's provider id for the official Claude Code plugin; the host writes ladders under it (docs/DECISIONS.md ADR-0029).
 CLAUDE_CODE_LOGIN = "claude-subscription-directsdk-experimental"
-CHATGPT_LOGIN = "openai-codex"  # boopis's ChatGPT sign-in (ADR-0030)
-SUPERGROK_LOGIN = "xai-oauth"  # boopis's SuperGrok sign-in (ADR-0039)
-GROK_PROGRAM = "grok-acp"  # the user's own grok program (ADR-0039)
-AGY_PROGRAM = "antigravity-agy"  # the user's own agy program, Google's Antigravity CLI (ADR-0071)
+CHATGPT_LOGIN = "openai-codex"
+SUPERGROK_LOGIN = "xai-oauth"
+GROK_PROGRAM = "grok-acp"
+AGY_PROGRAM = "antigravity-agy"
 PLAN_PROVIDERS = (CLAUDE_CODE_LOGIN, CHATGPT_LOGIN, SUPERGROK_LOGIN, GROK_PROGRAM, AGY_PROGRAM)
 PLUGIN_YAML = Path(__file__).resolve().parent.parent / "plugin.yaml"
 
@@ -34,9 +31,6 @@ PLUGIN_YAML = Path(__file__).resolve().parent.parent / "plugin.yaml"
 def yaml_load() -> Any:
     hermes_yaml = pytest.importorskip("hermes_yaml", reason="needs Hermes's loader (set HX_HERMES_SRC)")
     return hermes_yaml.safe_load
-
-
-# ---------------------------------------------------------------- plugin settings
 
 
 def test_defaults_come_from_the_schema() -> None:
@@ -147,15 +141,12 @@ def test_get_config_returning_nothing_gives_defaults() -> None:
 def test_invalid_settings_give_precise_errors_and_the_defaults(raw: dict[str, Any], message: str) -> None:
     loaded = parse_settings(raw)
     assert any(message in e for e in loaded.errors), loaded.errors
-    assert loaded.value == default_settings()  # never half-applied
+    assert loaded.value == default_settings()
 
 
 def test_all_errors_are_reported_together() -> None:
     loaded = parse_settings({"mode": "x", "cost_cap_usd": -1})
     assert len(loaded.errors) == 2
-
-
-# ---------------------------------------------------------------- the manifest agrees with the schema
 
 
 def test_manifest_config_schema_matches_the_json_schema(yaml_load: Any) -> None:
@@ -171,9 +162,6 @@ def test_manifest_config_schema_matches_the_json_schema(yaml_load: Any) -> None:
         if "default" in props[key]:
             assert spec["default"] == props[key]["default"], key
         assert spec.get("description"), key
-
-
-# ---------------------------------------------------------------- project settings
 
 
 def write_project(project: Path, text: str) -> bytes:
@@ -214,10 +202,9 @@ def test_untrusted_project_uses_defaults_for_what_executes_or_widens(project: Pa
     s = cfg.settings
     assert s.gate_command is None
     assert s.gate_timeout_s == 600
-    assert s.gate_git is False  # .git in the gate's sandbox widens what it sees: trusted files only
+    assert s.gate_git is False
     assert s.permissions.allow == ()
     assert s.data_policy == {}
-    # what only restricts still applies (docs/COMPAT.md section 11)
     assert s.protected == ("migrations/**",)
     assert s.permissions.ask == ("Bash(git push *)",)
     assert s.permissions.deny == ("Bash(rm *)",)
@@ -273,7 +260,7 @@ def test_invalid_project_file_applies_nothing(
     cfg = load_project(project, home, yaml_load=yaml_load)
     assert cfg.trust == "invalid"
     assert any(message in e for e in cfg.errors), cfg.errors
-    assert all(str(project / ".hermes" / "boopis.yaml") in e for e in cfg.errors)  # the file is named
+    assert all(str(project / ".hermes" / "boopis.yaml") in e for e in cfg.errors)
     assert cfg.settings.protected == ()
     assert cfg.settings.permissions.deny == ()
 
@@ -284,12 +271,9 @@ def test_empty_project_file_is_valid(project: Path, home: Path, yaml_load: Any) 
 
 
 def test_yaml_loader_can_be_injected(project: Path, home: Path) -> None:
-    write_project(project, json.dumps({"protected": ["x/**"]}))  # JSON is YAML
+    write_project(project, json.dumps({"protected": ["x/**"]}))
     cfg = load_project(project, home, yaml_load=json.loads)
     assert cfg.settings.protected == ("x/**",)
-
-
-# ---------------------------------------------------------------- the trust store
 
 
 def test_trust_store_roundtrip_and_permissions(home: Path, project: Path) -> None:
@@ -297,7 +281,7 @@ def test_trust_store_roundtrip_and_permissions(home: Path, project: Path) -> Non
     assert not store.is_trusted(project, KIND_SETTINGS, "boopis.yaml", "h1")
     store.approve(project, KIND_SETTINGS, "boopis.yaml", "h1")
     assert store.is_trusted(project, KIND_SETTINGS, "boopis.yaml", "h1")
-    store.approve(project, KIND_SETTINGS, "boopis.yaml", "h2")  # replaces the older hash
+    store.approve(project, KIND_SETTINGS, "boopis.yaml", "h2")
     assert not store.is_trusted(project, KIND_SETTINGS, "boopis.yaml", "h1")
     assert store.is_trusted(project, KIND_SETTINGS, "boopis.yaml", "h2")
     path = home / "boopis" / "compat" / "trust.json"

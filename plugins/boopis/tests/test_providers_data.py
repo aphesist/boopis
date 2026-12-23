@@ -1,7 +1,3 @@
-"""The shared provider catalogue (ADR-0039) as the plugin reads it: the plugin's copy, the file's own examples, the secret
-references every way's key travels under, and the heavy switches against the frontier list. The host reads the same file
-(``providers/mod.rs``) and the UI too (``data/providers.ts``); each is tested against the same ``examples``."""
-
 from __future__ import annotations
 
 import json
@@ -55,7 +51,7 @@ def test_every_key_carries_a_valid_reference_of_its_own() -> None:
         ref = _secret_ref(way)
         if ref is None:
             continue
-        parsed = parse_ref(ref)  # lower case, at most 63 characters in each part
+        parsed = parse_ref(ref)
         assert env_name(parsed).startswith("BOOPIS_PROVIDER_"), way_id
         assert ref not in seen, f"{way_id}: a reference used by two ways"
         seen.add(ref)

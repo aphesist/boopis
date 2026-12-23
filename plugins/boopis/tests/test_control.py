@@ -1,6 +1,3 @@
-"""Take over (spec bots-computer 2b): while a person is in control of a bot's screen its next tool call waits at the
-engine's approval gate, and nothing else can let it through."""
-
 from __future__ import annotations
 
 import json
@@ -54,9 +51,6 @@ def kai(root: Path) -> Path:
     return root / "profiles" / "kai"
 
 
-# ---------------------------------------------------------------- the hold
-
-
 def test_a_bot_nobody_holds_runs_as_before(make: Make) -> None:
     make()
     assert tool() is None
@@ -68,7 +62,6 @@ def test_while_the_person_is_in_control_the_next_call_waits_at_the_approval_gate
     held = tool()
     assert held is not None and held["action"] == "approve"
     assert held["rule_key"].startswith(control.RULE_PREFIX)
-    # the app knows the card by these exact words (apps/desktop/ui/src/host/live/holds.ts `heldWords`): keep the two in step
     assert held["message"] == (
         "kai is paused: a person is in control of its screen. This step waits and goes ahead when they hand control back. "
         "Do not try another tool and do not end the task; wait."
@@ -143,9 +136,6 @@ def test_a_bot_is_held_alone(make: Make, root: Path) -> None:
     assert tool() is None
 
 
-# ---------------------------------------------------------------- what else says
-
-
 def test_a_refusal_of_the_policy_stands_and_the_hold_gives_way_to_nothing_but_it(make: Make, root: Path) -> None:
     rt = make()
     control.write(kai(root), True)
@@ -157,7 +147,7 @@ def test_a_card_of_the_policy_is_kept_for_the_person_to_answer_and_is_not_the_ho
     control.write(kai(root), True)
     ask = Decision("approve", message="ask", rule_key="rule:x", reason="ask_rule")
     kept = hooks._control_gate(rt, ask)  # pyright: ignore[reportPrivateUsage]
-    assert kept == ask and kept.reason != "control_held"  # the app answers only the hold's own words, never this card
+    assert kept == ask and kept.reason != "control_held"
 
 
 def test_a_policy_that_asks_is_answered_by_its_own_card_while_held(make: Make, root: Path) -> None:
@@ -191,9 +181,7 @@ def test_the_run_cap_keeps_its_own_card_while_the_hold_is_on(make: Make, root: P
     rt.state(SID).run.spent_usd = 5.0
     control.write(kai(root), True)
     card = tool()
-    assert card is not None and card["rule_key"].startswith(
-        budget.run.RULE_PREFIX
-    )  # the person's card, answered by the person
+    assert card is not None and card["rule_key"].startswith(budget.run.RULE_PREFIX)
     assert len(rt.pauses) == 1
 
 
@@ -203,10 +191,7 @@ def test_an_answer_at_a_hold_s_card_is_not_a_budget_answer(make: Make, root: Pat
     held = tool() or {}
     hooks.post_approval_response(pattern_key="plugin_rule:" + held["rule_key"], choice="timeout")
     assert rt.pauses == {}
-    assert (tool() or {})["action"] == "approve"  # denied by the gate's timeout: the next call is held again
-
-
-# ---------------------------------------------------------------- the RPC
+    assert (tool() or {})["action"] == "approve"
 
 
 def test_the_host_holds_and_releases_a_bot_over_the_rpc(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:

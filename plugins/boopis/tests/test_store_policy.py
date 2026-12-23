@@ -1,5 +1,3 @@
-"""The per-project switch "no engine plugins and no plugin hooks" and the session-start refusal (docs/STORE.md 5.8)."""
-
 from __future__ import annotations
 
 import json
@@ -54,9 +52,6 @@ def first_prompt(project: Path, model: str = MODEL) -> dict[str, Any] | None:
 @pytest.fixture(autouse=True)
 def engine_says_on(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(policy, "engine_enabled", lambda _name: True)
-
-
-# ---------------------------------------------------------------- the switch
 
 
 def test_the_default_is_on_for_a_governed_project_and_off_for_an_ungoverned_one(
@@ -140,7 +135,7 @@ def test_a_governed_bots_plugin_hooks_are_inert_by_default_until_the_project_say
 ) -> None:
     rt, _ = make_runtime({"mode": "ungoverned"})
     installed_with_hooks(rt, tmp_path, project)
-    rt, _ = make_runtime({"mode": "governed"})  # the same bot, its default mode now governed
+    rt, _ = make_runtime({"mode": "governed"})
     assert hook_states(rt, project) == ["disabled"]
     policy.set_block(rt, str(project), False)
     assert hook_states(rt, project) == ["active"]
@@ -161,9 +156,6 @@ def test_a_project_hooks_of_its_own_are_not_plugin_hooks_and_the_switch_leaves_t
     result = scan(ScanEnv(cwd=project, home=rt.home), trust)
     states = [e.state for e in classify_all(all_hooks(result), project, result.effective.env, trust, result)]
     assert states == ["untrusted"], "awaiting the user's approval, not blocked by the switch"
-
-
-# ---------------------------------------------------------------- the refusal at session start
 
 
 def test_a_governed_session_whose_bot_has_an_enabled_engine_plugin_is_refused_when_the_switch_is_on(
@@ -215,9 +207,7 @@ def test_a_disabled_or_kill_listed_engine_plugin_does_not_refuse(
     put_engine_plugin(rt, "off-one", enabled=False)
     assert first_prompt(project) is None
     put_engine_plugin(rt, "later-off")
-    monkeypatch.setattr(
-        policy, "engine_enabled", lambda name: name != "later-off"
-    )  # the engine's config switched it off
+    monkeypatch.setattr(policy, "engine_enabled", lambda name: name != "later-off")
     hooks.on_session_end(session_id=SID)
     rt.forget(SID)
     assert first_prompt(project) is None
@@ -240,7 +230,7 @@ def test_an_engine_plugin_installed_another_way_counts_when_the_engine_enables_i
     folder.mkdir(parents=True)
     (folder / "__init__.py").write_text("def register(ctx): pass\n")
     (rt.home / "plugins" / "boopis").mkdir()
-    (rt.home / "plugins" / "boopis" / "__init__.py").write_text("")  # this plugin is not its own subject
+    (rt.home / "plugins" / "boopis" / "__init__.py").write_text("")
     refused = first_prompt(project)
     assert (
         refused is not None

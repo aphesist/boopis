@@ -1,5 +1,3 @@
-"""A parked step's re-run (rules-engine.md 8.3): the one-time grant, its RPC behind an owner grant, and ``rule.refused``."""
-
 from __future__ import annotations
 
 import json

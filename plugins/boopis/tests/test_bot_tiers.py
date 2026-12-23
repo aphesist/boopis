@@ -1,5 +1,3 @@
-"""A bot's capability tiers (ADR-0050): Allow, Ask or Block per kind of action, enforced by the one policy function."""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -34,9 +32,6 @@ def cats(tool: str, args: Mapping[str, Any] | None = None, cwd: str = "/work") -
     return categories(ToolCall(tool, dict(args or {})), load_defaults(), cwd)
 
 
-# ---------------------------------------------------------------- the three tiers
-
-
 def test_block_refuses_and_says_whose_rule_it_is() -> None:
     d = judge("terminal", {"command": "git push origin main"}, b=bot({"push": "block"}))
     assert d.kind == "block" and (d.reason, d.rule) == ("bot_tier", "push")
@@ -51,7 +46,7 @@ def test_ask_holds_the_call_at_the_engine_s_approval_gate_naming_the_bot() -> No
     assert d.message == (
         "kai asks before pushing to protected branches: terminal (git push origin main). (Asked by nina in the room.)"
     )
-    assert d.rule_key == "boopis:tier:kai:push:c1"  # one key per call: an "always" cannot approve the next one
+    assert d.rule_key == "boopis:tier:kai:push:c1"
 
 
 def test_allow_passes() -> None:
@@ -75,9 +70,6 @@ def test_the_strictest_category_of_a_command_wins() -> None:
     assert judge("terminal", {"command": "ls -la"}, b=b).kind == "allow"
 
 
-# ---------------------------------------------------------------- what a call is
-
-
 @pytest.mark.parametrize(
     ("command", "expected"),
     [
@@ -85,7 +77,7 @@ def test_the_strictest_category_of_a_command_wins() -> None:
         ("git push --force", {"commands", "push"}),
         ("sudo rm -rf /tmp/x", {"commands", "delete"}),
         ("sh -c 'rm x'", {"commands", "delete"}),
-        ("echo $(rm x)", {"commands", "delete"}),  # unreadable for the splitter: read token by token
+        ("echo $(rm x)", {"commands", "delete"}),
         ("find . -name '*.o' -delete", {"commands", "delete"}),
         ("git reset --hard HEAD~1", {"commands", "delete"}),
         ("curl -s https://example.com", {"commands", "network"}),
@@ -103,7 +95,7 @@ def test_command_lines_are_read_into_categories(command: str, expected: set[str]
 
 def test_mcp_tools_are_network_unless_the_record_names_the_server_or_the_tool() -> None:
     assert cats("mcp__fetch__fetch") == ("network",)
-    assert judge("mcp__fetch__fetch").kind == "allow"  # network is Allow by default
+    assert judge("mcp__fetch__fetch").kind == "allow"
     assert judge("mcp__fetch__fetch", b=bot({"mcp__fetch": "ask"})).kind == "approve"
     assert judge("mcp__fetch__fetch", b=bot({"mcp__fetch": "allow", "mcp__fetch__fetch": "block"})).kind == "block"
     assert judge("mcp__fetch__other", b=bot({"mcp__fetch__fetch": "block"})).kind == "allow"
@@ -114,9 +106,9 @@ def test_a_write_outside_the_session_s_folder_is_outside(tmp_path: Path) -> None
     work.mkdir()
     assert cats("write_file", {"path": str(work / "a.txt")}, cwd=str(work)) == ()
     assert cats("write_file", {"path": str(tmp_path / "elsewhere.txt")}, cwd=str(work)) == ("outside",)
-    assert cats("write_file", {"path": "a.txt"}, cwd="") == ("outside",)  # no known folder: outside (fail closed)
+    assert cats("write_file", {"path": "a.txt"}, cwd="") == ("outside",)
     far = {"path": str(tmp_path / "elsewhere.txt")}
-    assert judge("write_file", far, cwd=str(work)).kind == "allow"  # a bot has no asks of its own by default
+    assert judge("write_file", far, cwd=str(work)).kind == "allow"
     d = judge("write_file", far, b=bot({"outside": "ask"}), cwd=str(work))
     assert d.kind == "approve" and "writing outside its workspace" in d.message
 
@@ -130,7 +122,7 @@ def test_a_container_bot_s_project_mount_is_not_outside(tmp_path: Path) -> None:
     assert in_container("/project/../etc/x") == ("outside",)
     assert in_container("/etc/x") == ("outside",)
     assert in_container(str(Path.home() / "x")) == ("outside",)
-    assert in_container("/project/x", mounts=()) == ("outside",)  # a bot that works here: unchanged
+    assert in_container("/project/x", mounts=()) == ("outside",)
 
 
 def test_the_mount_comes_from_the_bot_s_config_alone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -140,14 +132,13 @@ def test_the_mount_comes_from_the_bot_s_config_alone(tmp_path: Path, monkeypatch
     from boopis.bots.engine_config import mounts_of
     from ruamel.yaml import YAML
 
-    # the engine's own reader (``hermes_yaml``) is not importable here: a stand-in with the same call
     monkeypatch.setitem(sys.modules, "hermes_yaml", types.SimpleNamespace(safe_load=YAML(typ="safe").load))
 
     def conf(text: str) -> Path:
         (tmp_path / "config.yaml").write_text(text)
         return tmp_path
 
-    assert mounts_of(tmp_path) == ()  # no file
+    assert mounts_of(tmp_path) == ()
     docker = "terminal:\n  backend: docker\n  docker_volumes:\n"
     assert mounts_of(conf(docker + '    - "/home/u/site:/project"\n')) == ("/project",)
     assert mounts_of(conf(docker + '    - "/home/u/site:/project:ro"\n')) == ("/project",)
@@ -162,12 +153,9 @@ def test_the_policy_s_network_tools_are_network() -> None:
     assert judge("web_search", {"query": "x"}, b=bot({"network": "block"})).kind == "block"
 
 
-# ---------------------------------------------------------------- defaults, presets and the record
-
-
 def test_defaults_presets_and_the_record_in_that_order() -> None:
     assert effective(bot()) == load().default
-    assert {k for k, v in load().default.items() if v != "allow"} == {"spend"}  # only the protection asks
+    assert {k for k, v in load().default.items() if v != "allow"} == {"spend"}
     research = effective(bot(preset="research"))
     assert research["push"] == "block" and research["network"] == "allow"
     assert effective(bot({"push": "ask"}, preset="research"))["push"] == "ask"
@@ -193,9 +181,6 @@ def test_a_value_that_is_not_a_tier_asks() -> None:
     assert effective(bot({"push": "sometimes"}))["push"] == "ask"
 
 
-# ---------------------------------------------------------------- with the rest of the policy
-
-
 def test_allow_never_widens_a_deny_rule_or_an_ask_rule() -> None:
     b = bot({"commands": "allow"})
     assert judge("terminal", {"command": "ls"}, b=b, deny=("Bash(ls*)",)).kind == "block"
@@ -211,10 +196,7 @@ def test_the_owner_s_own_sessions_have_no_tiers() -> None:
 def test_a_cell_s_call_is_judged_alike_and_an_ask_from_a_cell_is_the_kernel_s_refusal() -> None:
     session = SessionPolicy(mode="ungoverned", cwd="/work", bot=bot({"network": "ask"}))
     d = policy.check(ToolCall("mcp__fetch__fetch", {"url": "x"}, "s", "k1", source="kernel"), session)
-    assert d.kind == "approve"  # exec/calls.py turns an approve from a cell into a refusal
-
-
-# ---------------------------------------------------------------- the hook, over a real bot home
+    assert d.kind == "approve"
 
 
 @pytest.fixture
@@ -239,9 +221,6 @@ def test_the_hook_enforces_the_record_and_a_change_applies_at_once(bot_runtime: 
     assert asked is not None and asked["action"] == "approve" and asked["message"].startswith("kai asks before")
     store.update(bot_runtime.home, approvals={"network": "allow"})
     assert hooks.pre_tool_call(tool_name="web_search", args={"query": "x"}, session_id="s1", tool_call_id="c") is None
-
-
-# ---------------------------------------------------------------- the store
 
 
 def test_the_store_takes_tiers_tool_names_and_a_known_preset(tmp_path: Path) -> None:

@@ -1,6 +1,3 @@
-"""The rules engine (docs/specs/rules-engine.md, ADR-0060): the pre-filter, the reviewer through the engine's plugin LLM
-API (a fake facade here), exceptions, precedence with a bot's rows, the card, a scheduled run's refusal and the draft."""
-
 from __future__ import annotations
 
 import json
@@ -32,8 +29,6 @@ class Reply:
 
 @dataclass
 class FakeLlm:
-    """The engine's ``complete_structured``, scripted: says ``applies`` for the ids in ``yes``, records every call."""
-
     yes: set[str] = field(default_factory=set)
     calls: list[dict[str, Any]] = field(default_factory=list)
     reply: Any = None
@@ -90,9 +85,6 @@ def judge(
         mode="ungoverned", cwd=cwd, bot=b, rules=rules if rules is not None else doc(), reviewer=llm, **kw
     )
     return policy.check(ToolCall(tool, dict(args), "s1", "c1", turn_id=turn), session)
-
-
-# ---------------------------------------------------------------- 1, 2: the defaults by their patterns
 
 
 @pytest.mark.parametrize(
@@ -160,7 +152,6 @@ def test_a_write_outside_the_workspace_asks_and_inside_runs() -> None:
 
 
 def test_a_container_bot_s_project_mount_is_its_workspace() -> None:
-    """Owner, 14 December 2026: ``/project`` of a bot in a container counts as its workspace; nothing else does."""
     mounts = {"mounts": ("/project",)}
     write = {"content": "x"}
     assert judge("write_file", {"path": "/project/x", **write}, **mounts).kind == "allow"
@@ -170,10 +161,9 @@ def test_a_container_bot_s_project_mount_is_its_workspace() -> None:
     assert judge("write_file", {"path": "/etc/hosts", **write}, **mounts).kind == "approve"
     assert judge("write_file", {"path": "/root/notes.txt", **write}, **mounts).kind == "approve"
     assert judge("write_file", {"path": "~/notes.txt", **write}, **mounts).kind == "approve"
-    assert judge("terminal", {"command": "rm -rf /project"}, **mounts).kind == "approve"  # the folder itself, not in it
+    assert judge("terminal", {"command": "rm -rf /project"}, **mounts).kind == "approve"
     assert judge("terminal", {"command": "rm -rf ~"}, **mounts).kind == "approve"
-    assert judge("read_file", {"path": "/project/.env"}, **mounts).kind == "approve"  # a secret stays one
-    # a bot that works here has no mount: /project is any other folder
+    assert judge("read_file", {"path": "/project/.env"}, **mounts).kind == "approve"
     assert judge("write_file", {"path": "/project/x", **write}).kind == "approve"
 
 
@@ -181,13 +171,12 @@ def test_a_container_bot_s_project_mount_is_its_workspace() -> None:
     "rel", [".git/hooks/pre-commit", ".git/config", ".env", ".env.local", ".envrc", "tests/test_a.py", "a/.git/HEAD"]
 )
 def test_protected_paths_hold_under_a_container_mount(rel: str) -> None:
-    """A write that is blocked in a normal workspace is blocked at the same place under ``/project``."""
     write = {"content": "x"}
     here = judge("write_file", {"path": f"/work/site/{rel}", **write})
     there = judge("write_file", {"path": f"/project/{rel}", **write}, mounts=("/project",))
     assert here.kind == "block" and there.kind == "block"
     assert here.reason == there.reason == "protected_path"
-    assert judge("write_file", {"path": f"/project/{rel}", **write}).kind == "approve"  # no mount: any other folder
+    assert judge("write_file", {"path": f"/project/{rel}", **write}).kind == "approve"
 
 
 def test_an_ordinary_file_under_the_mount_is_still_allowed() -> None:
@@ -199,8 +188,6 @@ def test_a_message_tool_asks() -> None:
     assert d.kind == "approve" and "default.messages" in d.rule_key
     assert judge("mcp__gmail__send_email", {"to": "a@b.c"}, llm=FakeLlm()).kind == "approve"
 
-
-# ---------------------------------------------------------------- 3, 4, 5: the reviewer
 
 OWNER_RULE = {
     "id": "r_mail",
@@ -275,9 +262,6 @@ def test_the_action_reaches_the_model_only_inside_its_block_and_the_system_promp
     assert attack not in second["input"][0]["text"]
 
 
-# ---------------------------------------------------------------- 6: precedence with a bot's rows
-
-
 def test_a_row_block_stands_against_an_exception() -> None:
     ex = {
         "id": "x_1",
@@ -312,7 +296,6 @@ def test_an_exception_for_one_bot_lets_it_run_and_the_others_still_ask() -> None
         judge("terminal", call, rules=rules, bot="mira", approvals={"push": "allow", "commands": "allow"}).kind
         == "approve"
     )
-    # narrow: main is not covered
     main = {"command": "git push --force origin main"}
     assert judge("terminal", main, rules=rules, approvals={"push": "allow", "commands": "allow"}).kind == "approve"
 
@@ -354,9 +337,6 @@ def test_an_exception_can_except_a_row() -> None:
 def test_the_owner_s_own_sessions_meet_no_global_rule() -> None:
     session = SessionPolicy(mode="ungoverned", cwd="/w", rules=doc())
     assert policy.check(ToolCall("terminal", {"command": "git push --force"}), session).kind == "allow"
-
-
-# ---------------------------------------------------------------- 7, 9, 10
 
 
 def test_allow_all_this_turn_is_scoped_to_the_turn_the_rules_and_the_tool() -> None:
@@ -404,23 +384,16 @@ def test_no_rules_file_yet_is_the_owner_s_defaults(tmp_path: Path) -> None:
     assert not got.problem and [r.id for r in got.rules] == [d.id for d in load().defaults]
 
 
-# ---------------------------------------------------------------- 8: Always allow drafts a narrow exception
-
-
 def test_always_allow_drafts_a_narrow_exception_and_writes_nothing(tmp_path: Path) -> None:
     d = judge("terminal", {"command": "git push --force origin feature/a"})
     got = draft("s1", d.message, {})
     assert got["bots"] == ["kai"] and got["excepts"] == ["default.git_cloud"]
     assert got["match"] == ["Bash(git push --force origin feature/a)"] and got["match_cwd"] == "/work/site"
     assert "git push --force origin feature/a" in got["text"] and len(got["text"]) <= 200
-    # a card raised elsewhere: from its text alone, no match
     texts = {r.text: r.id for r in doc().rules}
     other = draft("elsewhere", d.message, texts)
     assert other["excepts"] == ["default.git_cloud"] and other["bots"] == ["kai"] and "match" not in other
     assert not list(tmp_path.iterdir())
-
-
-# ---------------------------------------------------------------- 11: a scheduled run
 
 
 def test_a_scheduled_run_s_match_is_refused_reported_and_parked(tmp_path: Path) -> None:
@@ -441,9 +414,6 @@ def test_a_scheduled_run_s_match_is_refused_reported_and_parked(tmp_path: Path) 
         and record["rules"][0]["id"] == "default.git_cloud"
     )
     assert oct(files[0].stat().st_mode & 0o777) == "0o600"
-
-
-# ---------------------------------------------------------------- 13: the cheapest reviewer
 
 
 def test_the_cheapest_priced_model_ranks_first_a_tie_goes_to_the_first_and_unpriced_is_apart() -> None:

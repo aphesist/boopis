@@ -1,6 +1,3 @@
-"""``leave_blank``: a session's question with a guess, which waits inline, lapses to the guess, and takes a late answer
-as one labelled correction (docs/specs/blanks-inline.md, ADR-0065)."""
-
 from __future__ import annotations
 
 import json
@@ -48,7 +45,7 @@ def session(home: Path, project: Path) -> tuple[Runtime, FakeCtx]:
     ctx = FakeCtx({"mode": "ungoverned"}, cwd=str(project))
     ctx.inject_message = no_injection  # type: ignore[attr-defined]
     bind(ctx)
-    rt = Runtime(ctx, home=home, redactor=lambda value: value)  # no hx here: nothing to redact in these questions
+    rt = Runtime(ctx, home=home, redactor=lambda value: value)
     hooks.install(rt)
     hooks.system_prompt_section({"session_id": SID, "model": "m", "provider": "p", "cwd": str(project)})
     service(rt).timing = Timing(wait_s=0.4, answerable_s=86400)
@@ -145,7 +142,7 @@ def test_a_late_different_answer_is_exactly_one_correction(session: tuple[Runtim
     blank_id = ask()["blanks"][0]["id"]
     assert fill(blank_id, "production") == {"delivered": "message", "message": GOLDEN}
     with pytest.raises(InvalidParamsError):
-        fill(blank_id, "production")  # answered once
+        fill(blank_id, "production")
     assert ledger(rt, "blank.filled")[0]["delivered"] == "message"
 
 
@@ -164,19 +161,19 @@ def test_late_answers_while_the_turn_runs_are_merged_into_one_message(session: t
         'Earlier you asked: "Keep the alias?"\n'
         "You went on with: yes\nThe owner's answer: no, drop it\n" + text.CORRECTION_FOOTER
     )
-    hooks.pre_llm_call(session_id=SID, model="m", user_message=merged["message"])  # the merged message is sent
+    hooks.pre_llm_call(session_id=SID, model="m", user_message=merged["message"])
     assert service(rt)._held == {}  # pyright: ignore[reportPrivateUsage]
 
 
 def test_superseded_and_expired_answers_send_nothing(session: tuple[Runtime, FakeCtx]) -> None:
     rt, _ = session
     first = ask()["blanks"][0]["id"]
-    ask()  # the same question again, later
+    ask()
     assert fill(first, "production") == {"delivered": "none", "reason": "superseded"}
     svc = service(rt)
     old = ask([{"question": "Rename it?", "guess": "no"}])["blanks"][0]["id"]
     svc._now = lambda: datetime.now(UTC) + timedelta(days=2)  # pyright: ignore[reportPrivateUsage]
-    assert svc.listing(SID) == []  # an expired question is no longer offered
+    assert svc.listing(SID) == []
     assert fill(old, "yes") == {"delivered": "none", "reason": "expired"}
 
 
@@ -191,7 +188,7 @@ def test_stop_wakes_a_waiting_call_with_its_guess(session: tuple[Runtime, FakeCt
     assert time.monotonic() - started < 10
     assert out[0]["blanks"][0]["status"] == "no_answer_yet"
     assert ledger(rt, "blank.lapsed") == [{"blank_id": event["blank_id"], "reason": "interrupted"}]
-    assert fill(event["blank_id"], "production")["message"] == GOLDEN  # the card still takes an answer
+    assert fill(event["blank_id"], "production")["message"] == GOLDEN
 
 
 def test_a_reloaded_window_lists_open_blanks_with_their_deadline(session: tuple[Runtime, FakeCtx]) -> None:
@@ -221,11 +218,11 @@ def test_a_blank_left_by_an_earlier_process_lapses_at_the_next_start(session: tu
     rt, ctx = session
     payload = {"blank_id": "b_old", "question": QUESTION, "options": [], "blocks": [], "guess": "staging"}
     rt.ledger(rt.state(SID)).append("blank.opened", "agent", payload)
-    rt.blanks = BlankService(rt)  # a new engine process
+    rt.blanks = BlankService(rt)
     hooks.on_session_start(session_id=SID, model="m")
     assert ledger(rt, "blank.lapsed") == [{"blank_id": "b_old", "reason": "restart"}]
     hooks.on_session_start(session_id=SID, model="m")
-    assert len(ledger(rt, "blank.lapsed")) == 1  # once
+    assert len(ledger(rt, "blank.lapsed")) == 1
     assert fill("b_old", "production")["message"] == GOLDEN
     assert ctx.emitted
 

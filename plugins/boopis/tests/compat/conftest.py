@@ -1,5 +1,3 @@
-"""Fixtures for the compat tests: a project on disk, a profile home, a scan that never reads the real user's files."""
-
 from __future__ import annotations
 
 import json
@@ -10,7 +8,7 @@ from typing import Any
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parent))  # import-mode=importlib: make compat_support importable
+sys.path.insert(0, str(Path(__file__).parent))
 
 from compat_support import FIXTURES, RecordingCtx, make_env
 
@@ -53,8 +51,6 @@ def project(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def write(project: Path) -> Callable[..., Path]:
-    """``write(relpath, text_or_json)``: create a file in the project (a dict or list is written as JSON)."""
-
     def put(relpath: str, content: Any, *, root: Path | None = None) -> Path:
         path = (root or project) / relpath
         path.parent.mkdir(parents=True, exist_ok=True)

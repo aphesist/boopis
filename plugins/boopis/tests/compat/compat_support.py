@@ -1,5 +1,3 @@
-"""Helpers shared by the compat tests."""
-
 from __future__ import annotations
 
 import json
@@ -15,9 +13,6 @@ FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "claude_code"
 
 
 class RecordingCtx:
-    """The slice of Hermes's PluginContext the compat package uses. Unlike ``support.FakeCtx`` it keeps every callback
-    registered under one hook name (compat registers two for ``pre_tool_call``)."""
-
     plugin_id = "boopis"
 
     def __init__(self, cwd: str = "") -> None:
@@ -52,14 +47,12 @@ class RecordingCtx:
         self.posted.append(text)
 
     def inject_message(self, content: str, role: str = "user") -> bool:
-        """Hermes queues a user-role message into the session's own FIFO; it returns False when refused."""
         if self.accept_injection:
             self.injected.append(content)
         return self.accept_injection
 
 
 def make_env(project: Path, profile_home: Path, user_home: Path, **kwargs: Any) -> ScanEnv:
-    """A scan environment that reads only the temp tree: no real ``~/.claude``, no ``/etc/claude-code``."""
     return ScanEnv(
         cwd=project,
         home=profile_home,
@@ -75,7 +68,6 @@ def trust_for(env: ScanEnv) -> Trust:
 
 
 def approve_all(env: ScanEnv) -> int:
-    """What the user does when they approve every item in the project: returns how many were approved."""
     from boopis.compat.inventory import trust_items
 
     trust = trust_for(env)
@@ -113,7 +105,6 @@ def make_bridge(
 
 
 def hook_settings(hooks: Mapping[str, list[dict[str, Any]]]) -> dict[str, Any]:
-    """``{"hooks": {Event: [{matcher?, hooks: [handler, ...]}]}}`` from ``{Event: [{matcher?, **handler}]}``."""
     out: dict[str, list[dict[str, Any]]] = {}
     for event, entries in hooks.items():
         groups = []

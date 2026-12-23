@@ -1,6 +1,3 @@
-"""A new bot's interview (bots/interview.py): the side calls through the engine's plugin LLM API (a fake facade here),
-their strict shapes, and the failures the app falls back on."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field

@@ -1,5 +1,3 @@
-"""The ``pack`` tool's argument mapping and rendering, without hx."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -93,7 +91,7 @@ def test_the_schemas_name_the_tools_and_every_op() -> None:
     ship_ops = schemas["ship"]["parameters"]["properties"]["edits"]["items"]["properties"]["op"]["enum"]
     assert ship_ops == ["replace", "create", "delete", "diff"]
     for schema in schemas.values():
-        assert len(schema["description"]) < 700  # concise: the model reads this on every turn
+        assert len(schema["description"]) < 700
 
 
 BUNDLE: dict[str, Any] = {

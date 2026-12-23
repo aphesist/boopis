@@ -1,10 +1,3 @@
-"""``$.http.fetch`` connects to the address it checked (DNS rebinding, docs/MODS.md section 9 risk 5).
-
-No network: the name lookup and the socket are the two seams of ``modio.fetch``. A fake resolver answers what a hostile
-DNS server would (a public address to the check, a private one afterwards), and a fake connector records which address
-the connection was asked for and hands back a socket to a local server standing in for the host.
-"""
-
 from __future__ import annotations
 
 import http.client
@@ -23,8 +16,6 @@ PUBLIC_B = "151.101.1.69"
 
 
 class Server:
-    """A listener on loopback that answers each connection with the next canned response and keeps the requests."""
-
     def __init__(self, responses: Sequence[bytes]) -> None:
         self.responses = list(responses)
         self.requests: list[str] = []
@@ -64,8 +55,6 @@ def redirect(to: str) -> bytes:
 
 
 class Net:
-    """The two seams: answers from ``dns`` (consumed one lookup at a time), connections recorded and sent to ``server``."""
-
     def __init__(self, server: Server, dns: dict[str, list[list[str]]]) -> None:
         self.server, self.dns = server, {k: list(v) for k, v in dns.items()}
         self.lookups: list[str] = []
@@ -99,7 +88,6 @@ def test_the_connection_goes_to_the_address_that_was_checked_not_to_a_second_ans
     server: Callable[[Sequence[bytes]], Server],
 ) -> None:
     srv = server([ok()])
-    # a hostile resolver: public the first time it is asked, the user's own machine afterwards
     net = Net(srv, {"rebind.example": [[PUBLIC], ["127.0.0.1"], ["10.0.0.5"]]})
     out = modio.fetch(
         "http://rebind.example/secret", {}, lambda url: None, resolver=net.resolver, connect=net.connector
@@ -160,7 +148,6 @@ def test_tls_still_verifies_and_sends_the_name_while_the_socket_goes_to_the_addr
     connected: list[tuple[str, int]] = []
 
     class Context:
-        # what http.client reads from a context before it wraps (3.11 checks both in HTTPSConnection.__init__)
         verify_mode = ssl.CERT_REQUIRED
         check_hostname = True
 

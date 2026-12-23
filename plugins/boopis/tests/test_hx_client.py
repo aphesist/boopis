@@ -1,5 +1,3 @@
-"""The hx client: concurrency, timeout and cancel, restart limits, shutdown, path resolution."""
-
 from __future__ import annotations
 
 import os
@@ -22,8 +20,6 @@ FAKE = Path(__file__).parent / "fake_hx.py"
 
 
 def write_fake(tmp_path: Path, **env: str) -> str:
-    """An executable ``hx`` that runs the fake server with this interpreter. The client gives its child an
-    allowlisted environment, so a behaviour switch is exported by the wrapper script itself."""
     script = tmp_path / "fake-hx"
     exports = "".join(f"export {k}={v}\n" for k, v in env.items())
     script.write_text(f'#!/bin/sh\n{exports}exec {sys.executable} {FAKE} "$@"\n')
@@ -95,7 +91,7 @@ def test_silence_after_cancel_is_a_timeout_with_unknown_outcome(
         c.request("stubborn", {"seconds": 2}, timeout=0.2)
     assert exc.value.code == "hx.process.timeout"
     assert exc.value.data["cancelled"] is False
-    assert c.request("echo", {"still": "alive"}) == {"still": "alive"}  # the connection survived
+    assert c.request("echo", {"still": "alive"}) == {"still": "alive"}
 
 
 def test_a_crash_fails_pending_calls_and_the_next_call_restarts(make_client: Callable[..., HxClient]) -> None:
@@ -118,11 +114,8 @@ def test_restarts_are_limited_per_minute(make_client: Callable[..., HxClient], m
             if "not restarting" in str(exc):
                 break
     assert "not restarting" in messages[-1]
-    assert (
-        len(messages) == client_module.RESTART_LIMIT + 2
-    )  # four crashes (the first start and 3 restarts), then refusal
+    assert len(messages) == client_module.RESTART_LIMIT + 2
     assert not c.available()
-    # the window slides: pretend a minute passed
     c._starts.clear()
     assert c.available()
     assert c.request("echo", {"ok": 1}) == {"ok": 1}
@@ -183,9 +176,6 @@ def test_the_child_gets_an_allowlisted_environment(tmp_path: Path, monkeypatch: 
     assert "PATH" in env
 
 
-# ---------------------------------------------------------------- finding the binary
-
-
 def test_resolve_path_order(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     on_path = tmp_path / "pathbin"
     on_path.mkdir()
@@ -196,13 +186,13 @@ def test_resolve_path_order(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     assert hx.resolve_path() == str(exe)
     configured = tmp_path / "configured"
     configured.write_text("x")
-    assert hx.resolve_path(str(configured)) == str(configured)  # the setting wins
-    assert hx.resolve_path(str(tmp_path / "missing")) is None  # a wrong setting is not silently replaced
+    assert hx.resolve_path(str(configured)) == str(configured)
+    assert hx.resolve_path(str(tmp_path / "missing")) is None
     bundled = Path(hx.PLUGIN_DIR) / "bin"
     monkeypatch.setattr(hx, "PLUGIN_DIR", tmp_path)
     (tmp_path / "bin").mkdir()
     (tmp_path / "bin" / "hx").write_text("x")
-    assert hx.resolve_path() == str(tmp_path / "bin" / "hx")  # bundled beats PATH
+    assert hx.resolve_path() == str(tmp_path / "bin" / "hx")
     assert bundled != tmp_path / "bin"
 
 

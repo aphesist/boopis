@@ -1,5 +1,3 @@
-"""A hook's ``allow`` skips boopis-level approval prompts for that one call, and nothing else (docs/COMPAT.md 4.4)."""
-
 from __future__ import annotations
 
 import os
@@ -38,7 +36,7 @@ def test_a_grant_skips_the_policys_prompt_once(make_runtime: Any) -> None:
     add_allow("s1", "c1")
     assert hooks.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **CALL) is None
     again = hooks.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **CALL)
-    assert again is not None and again["action"] == "approve"  # one call, one use
+    assert again is not None and again["action"] == "approve"
 
 
 def test_a_grant_for_another_call_or_session_changes_nothing(make_runtime: Any) -> None:
@@ -52,8 +50,8 @@ def test_a_grant_for_another_call_or_session_changes_nothing(make_runtime: Any) 
 def test_a_grant_never_overrides_a_deny_a_protected_path_or_governed_mode(make_runtime: Any) -> None:
     make_runtime({"permissions": {"deny": ["Bash(rm *)"], "ask": ["Bash(ls*)"]}})
     for call_id, tool, args in (
-        ("d", "terminal", {"command": "rm -rf x"}),  # a deny rule
-        ("p", "write_file", {"path": ".env", "content": "x"}),  # a protected path
+        ("d", "terminal", {"command": "rm -rf x"}),
+        ("p", "write_file", {"path": ".env", "content": "x"}),
     ):
         add_allow("s1", call_id)
         got = hooks.pre_tool_call(tool_name=tool, args=args, session_id="s1", tool_call_id=call_id)
@@ -63,7 +61,7 @@ def test_a_grant_never_overrides_a_deny_a_protected_path_or_governed_mode(make_r
     got = hooks.pre_tool_call(
         tool_name="write_file", args={"path": "a.py", "content": "x"}, session_id="s1", tool_call_id="g"
     )
-    assert got is not None and got["action"] == "block"  # governed mode blocks the write, whatever a hook said
+    assert got is not None and got["action"] == "block"
 
 
 def test_a_default_ask_policy_is_skipped_too(make_runtime: Any) -> None:
@@ -75,16 +73,13 @@ def test_a_default_ask_policy_is_skipped_too(make_runtime: Any) -> None:
 def test_end_to_end_a_hook_allow_then_the_policy_ask(
     make_runtime: Any, write: Write, env: Any, ctx: RecordingCtx
 ) -> None:
-    """The order the plugin registers them in: the compat callback first, so its grant is on record when the policy asks."""
     allow = """printf '%s' '{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow"}}'"""
     write(".claude/settings.json", hook_settings({"PreToolUse": [{"command": allow}]}))
     approve_all(env)
     make_runtime({"mode": "ungoverned", "permissions": {"ask": ["Bash(ls*)"]}})
     bridge = make_bridge(ctx, env)
     assert bridge.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **CALL) is None
-    assert (
-        hooks.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **CALL) is None
-    )  # the boopis ask is skipped
+    assert hooks.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **CALL) is None
 
 
 def test_claudes_own_ask_rule_still_prompts_after_a_hook_allow(write: Write, env: Any, ctx: RecordingCtx) -> None:
@@ -95,10 +90,7 @@ def test_claudes_own_ask_rule_still_prompts_after_a_hook_allow(write: Write, env
     )
     approve_all(env)
     got = make_bridge(ctx, env).pre_tool_call(tool_name="terminal", args={"command": "curl https://x.test"}, **CALL)
-    assert got is not None and got["action"] == "approve"  # a Claude ask rule is not a boopis-level prompt
-
-
-# ---------------------------------------------------------------- one policy.check keeps both behaviours
+    assert got is not None and got["action"] == "approve"
 
 
 def test_the_roles_and_the_grant_live_in_the_same_policy() -> None:
@@ -106,16 +98,16 @@ def test_the_roles_and_the_grant_live_in_the_same_policy() -> None:
 
     ship = {"edits": [{"op": "create", "path": "a.py", "content": "x"}]}
     worker_closed = SessionPolicy(mode="governed", role="worker", ship_closed="this attempt already shipped")
-    add_allow("s1", "ship-1")  # a hook allowed the call
+    add_allow("s1", "ship-1")
     closed = check(ToolCall("ship", ship, "s1", "ship-1"), worker_closed)
-    assert (closed.kind, closed.reason) == ("block", "attempt_over")  # the worker role still closes ship
+    assert (closed.kind, closed.reason) == ("block", "attempt_over")
     open_worker = SessionPolicy(mode="governed", role="worker", ask=("ship",))
     add_allow("s1", "ship-2")
-    assert check(ToolCall("ship", ship, "s1", "ship-2"), open_worker).kind == "allow"  # and the grant skips its ask
-    assert check(ToolCall("ship", ship, "s1", "ship-3"), open_worker).kind == "approve"  # no grant, no skip
+    assert check(ToolCall("ship", ship, "s1", "ship-2"), open_worker).kind == "allow"
+    assert check(ToolCall("ship", ship, "s1", "ship-3"), open_worker).kind == "approve"
     no_hooks = SessionPolicy(mode="governed", role="worker", ask=("ship",), hook_allow=False)
     add_allow("s1", "ship-4")
-    assert check(ToolCall("ship", ship, "s1", "ship-4"), no_hooks).kind == "approve"  # hook_allow=False ignores grants
+    assert check(ToolCall("ship", ship, "s1", "ship-4"), no_hooks).kind == "approve"
     orchestrator = SessionPolicy(mode="governed", role="orchestrator")
     assert check(ToolCall("write_file", {"path": "a.py", "content": "x"}, "s1", "w1"), orchestrator).kind == "block"
 

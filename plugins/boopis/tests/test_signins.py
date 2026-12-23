@@ -1,7 +1,3 @@
-"""The ChatGPT sign-in handed to the runtime (signins/chatgpt.py, ADR-0030 on OpenAI's program): the pool row follows the host's
-token and address, over a fake pool and the host's real secret channel, and, with a real engine (``HX_E2E_HERMES_ENV``), the
-engine's own Codex provider resolves exactly the token and the address the host holds."""
-
 from __future__ import annotations
 
 import base64
@@ -118,7 +114,6 @@ def test_a_token_with_no_address_is_a_cut_off_sign_in_and_never_reaches_the_runt
     a = api()
     assert chatgpt.sync(pool_api=lambda: a) == "none"
     assert mine(a) == []
-    # one the runtime already held is removed when the host's address goes (the host ends the sign-in)
     a.pool.rows.append(Row("openai-codex", "x", "x", "api_key", 1, chatgpt.SOURCE, "old"))
     assert chatgpt.sync(pool_api=lambda: a) == "removed"
     assert mine(a) == []

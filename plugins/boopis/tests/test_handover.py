@@ -1,5 +1,3 @@
-"""What the next tier receives: the brief, the failing output (a tail) and the rejected diff, never a transcript."""
-
 from __future__ import annotations
 
 from boopis.governance.brief import parse_brief
@@ -42,8 +40,8 @@ def test_the_next_tier_gets_the_brief_the_finding_the_output_and_the_diff() -> N
     assert "T0.visible_tests: exit code 1" in text
     assert "AssertionError: 6 != 5" in text
     assert "+return a * b" in text
-    assert "restored" in text  # it is told nothing of the failed attempt is applied
-    assert "assistant" not in text.lower().split("## previous")[0]  # no transcript
+    assert "restored" in text
+    assert "assistant" not in text.lower().split("## previous")[0]
 
 
 def test_the_first_attempt_has_no_failure_section() -> None:

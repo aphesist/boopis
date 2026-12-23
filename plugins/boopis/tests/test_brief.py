@@ -1,5 +1,3 @@
-"""The brief, read with contraprova's rules: scope required, the test command never taken from it."""
-
 from __future__ import annotations
 
 import pytest
@@ -15,8 +13,8 @@ def test_a_brief_with_a_scope_parses_and_ignores_its_test_line() -> None:
     assert brief is not None
     assert brief.scope == ("src/a.py", "src/b/**")
     assert brief.goal == "fix the bug"
-    assert brief.ignored_test == "pytest -x"  # read only so the result can say it was ignored
-    assert "pytest" not in brief.text  # the worker is not shown a command that means nothing to it
+    assert brief.ignored_test == "pytest -x"
+    assert "pytest" not in brief.text
     assert "scope: src/a.py" in brief.text
     assert brief.title == "fix the bug"
 
@@ -25,7 +23,7 @@ def test_rules_match_contraprovas_parser() -> None:
     text = "- Scope : a.py b.py,c.py\n* TEST: first\nGoal: g\nscope: ignored second\ntest: also ignored"
     brief, _ = parse_brief(text, MAX)
     assert brief is not None
-    assert brief.scope == ("a.py", "b.py", "c.py")  # case-insensitive, bullets, first occurrence wins
+    assert brief.scope == ("a.py", "b.py", "c.py")
     assert brief.ignored_test == "first"
 
 

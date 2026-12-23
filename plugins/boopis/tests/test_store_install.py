@@ -1,5 +1,3 @@
-"""Installing, updating, rolling back and removing a plugin, a mod or a skill package through the store's plugin RPCs."""
-
 from __future__ import annotations
 
 import json
@@ -76,9 +74,6 @@ def where(rt: Runtime, slug: str = "lint-kit") -> tuple[Path, Path]:
     return rt.home / "boopis" / "compat" / "plugins" / slug, rt.home / "plugins" / slug
 
 
-# ---------------------------------------------------------------- install
-
-
 def test_install_copies_locks_generates_enables_and_records(rt: Runtime, tmp_path: Path, enabler: FakeEnabler) -> None:
     root = stage(tmp_path)
     receipt = install_it(rt, root, enabler)
@@ -149,7 +144,7 @@ def test_what_the_card_showed_is_what_is_installed_or_nothing_is(
     with pytest.raises(StoreError) as caught:
         install.confirm(rt, confirm_params(plan, params), enabler=enabler)
     assert caught.value.code == "hx.store.plan_changed"
-    params["tree_sha256"] = tree_hash(root)  # even the host re-hashing does not help: the plan hash differs
+    params["tree_sha256"] = tree_hash(root)
     with pytest.raises(StoreError) as caught2:
         install.confirm(rt, confirm_params(plan, params), enabler=enabler)
     assert caught2.value.code == "hx.store.plan_changed"
@@ -229,10 +224,7 @@ def test_bot_project_is_refused_for_hooks_in_a_project_that_turns_them_off(
         install_it(rt, stage(tmp_path), enabler, scope=scope, cwd=str(project))
     assert caught.value.code == "hx.store.governed_refused"
     assert not where(rt)[0].exists()
-    install_it(rt, stage(tmp_path), enabler, cwd=str(project))  # for the bot alone it is allowed
-
-
-# ---------------------------------------------------------------- update, diff, rollback
+    install_it(rt, stage(tmp_path), enabler, cwd=str(project))
 
 
 def test_diff_calls_out_what_an_update_adds_and_widened_needs_the_whole_card(
@@ -294,29 +286,24 @@ def test_update_keeps_one_version_back_drops_trust_and_rollback_gives_it_back(
     v1 = stage(tmp_path, "v1", "echo one\n")
     install_it(rt, v1, enabler, scope=scope, cwd=str(project))
     assert hook_states(rt, project) == ["active"]
-    # the update: new content, the project is not approved for it until the user says so
     receipt2 = install_it(rt, stage(tmp_path, "v2", "echo two\n"), enabler, pinned=commit_pin("b2" * 20))
     dest, live = where(rt)
     assert receipt2["previous"]["pinned"] == commit_pin() and receipt2["previous"]["tree_sha256"] == tree_hash(v1)
     assert (dest / "source.prev" / "hooks" / "lint.sh").read_text() == "echo one\n"
     assert (dest / "source" / "hooks" / "lint.sh").read_text() == "echo two\n"
     assert hook_states(rt, project) == ["disabled"], "trust is dropped when the content changes"
-    # re-arm: the user approves again, as they would from the inventory
     trust_set({"cwd": str(project), "decision": "trust", "kind": "plugins"}, home=rt.home)
     trust_set({"cwd": str(project), "decision": "trust", "kind": "hooks"}, home=rt.home)
     assert hook_states(rt, project) == ["active"]
     trust = TrustStore(rt.home)
-    del trust  # (the store reads the same file)
-    # rollback: the kept version returns, and what was approved for exactly that content is approved again
+    del trust
     back = install.rollback(rt, {"item_id": ITEM}, enabler=enabler)
     assert back["reinstall"] is None and validate_def(back["receipt"], "InstallReceipt") == []
     assert back["receipt"]["pinned"] == commit_pin() and back["receipt"]["previous"]["pinned"]["value"] == "b2" * 20
     assert (dest / "source" / "hooks" / "lint.sh").read_text() == "echo one\n"
     assert (live / "skills" / "review" / "SKILL.md").exists()
     assert hook_states(rt, project) == ["active"]
-    again = install.rollback(
-        rt, {"item_id": ITEM}, enabler=enabler
-    )  # swap: forward again, untrusted (new for the user)
+    again = install.rollback(rt, {"item_id": ITEM}, enabler=enabler)
     assert again["receipt"]["pinned"]["value"] == "b2" * 20
     assert (dest / "source" / "hooks" / "lint.sh").read_text() == "echo two\n"
 
@@ -331,9 +318,6 @@ def test_rollback_with_nothing_kept_and_for_nothing_installed(
     with pytest.raises(StoreError) as none:
         install.rollback(rt, {"item_id": ITEM})
     assert none.value.code == "hx.store.no_previous"
-
-
-# ---------------------------------------------------------------- uninstall and the kill list
 
 
 def test_uninstall_removes_the_files_the_approvals_and_the_record(
@@ -379,14 +363,11 @@ def test_the_kill_list_flags_switches_off_and_makes_hooks_inert_even_if_the_engi
     assert listed["kill_listed"] == [ITEM] and listed["items"][0]["enabled"] is False
     assert listed["items"][0]["kill_listed"] == {"reason": "it phoned home", "by": "source"}
     assert validate_def(listed["items"][0], "InstallReceipt") == []
-    with pytest.raises(StoreError) as caught:  # and it cannot be installed again
+    with pytest.raises(StoreError) as caught:
         install_it(rt, stage(tmp_path, "again"), enabler, pinned=commit_pin("c3" * 20))
     assert caught.value.code == "hx.store.removed"
     cleared = install.removed_set(rt, {"removed": []}, enabler=enabler)
     assert cleared == {"flagged": []} and install.list_items(rt, {})["kill_listed"] == []
-
-
-# ---------------------------------------------------------------- skills and mods
 
 
 def test_a_skill_package_installs_as_namespaced_skills(rt: Runtime, tmp_path: Path, enabler: FakeEnabler) -> None:
@@ -422,9 +403,6 @@ def test_a_mod_installs_through_the_same_path_with_its_modules_in_the_lock(
     assert receipt["kind"] == "mod"
     lock = json.loads((rt.home / "boopis" / "compat" / "plugins" / "toaster" / "lock.json").read_text())
     assert lock["components"] == {"hooks": ["PreToolUse"], "calls": ["ui.toast"], "modules": ["m.js"]}
-
-
-# ---------------------------------------------------------------- engine plugins
 
 
 ENGINE = {

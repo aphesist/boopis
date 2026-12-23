@@ -1,6 +1,3 @@
-"""One bot, one body (ADR-0050, T1): a bot's cards are one per job, ordered, in the project's folder, and a bot holds
-one claim on work at a time."""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -40,26 +37,20 @@ def card(args: Mapping[str, Any], *, o: origin.TurnOrigin | None = None, folder:
     return policy.check(ToolCall("kanban_create", dict(args), "s", "c1"), session)
 
 
-# ---------------------------------------------------------------- one card per job
-
-
 def test_a_room_turn_s_card_gets_an_idempotency_key_from_the_room_the_discussion_and_the_member() -> None:
     d = card({"title": "Localise beat 3", "assignee": "moss"})
     assert d.kind == "modify"
     key = d.directive()["args"]["idempotency_key"]  # type: ignore[index]
     assert key.startswith("room/paper-past/") and key.endswith("/kai/localise-beat-3")
-    assert card({"title": "Localise beat 3", "assignee": "moss"}).args == d.args  # the retried turn: the same key
+    assert card({"title": "Localise beat 3", "assignee": "moss"}).args == d.args
     other = room_origin(ROOM.replace("make episode 12", "make episode 13"))
-    assert card({"title": "Localise beat 3", "assignee": "moss"}, o=other).args != d.args  # another discussion
+    assert card({"title": "Localise beat 3", "assignee": "moss"}, o=other).args != d.args
 
 
 def test_a_key_the_bot_passed_is_kept_and_a_turn_outside_a_room_gets_none() -> None:
     assert card({"title": "x", "assignee": "moss", "idempotency_key": "ep12/moss/beat-3"}).kind == "allow"
     owner = origin.read({"user_message": "file it"}, lambda _n: "gui")
     assert card({"title": "x", "assignee": "moss"}, o=owner).kind == "allow"
-
-
-# ---------------------------------------------------------------- ordered with parents
 
 
 @pytest.mark.parametrize(
@@ -85,18 +76,15 @@ def test_a_card_that_waits_for_nothing_needs_no_parents() -> None:
     assert card({"title": "Research the 1906 quake", "assignee": "nina", "idempotency_key": "k"}).kind == "allow"
 
 
-# ---------------------------------------------------------------- in the project's folder (B35)
-
-
 def test_a_card_with_no_workspace_runs_in_the_board_s_folder() -> None:
     d = card({"title": "x", "assignee": "hex", "idempotency_key": "k"}, folder="/home/u/repos/paper-shorts")
     assert d.kind == "modify"
-    assert d.args == {"title": "x", "assignee": "hex", "idempotency_key": "k", "workspace_kind": "dir"}  # whole
+    assert d.args == {"title": "x", "assignee": "hex", "idempotency_key": "k", "workspace_kind": "dir"}
     assert card({"title": "x", "assignee": "hex", "idempotency_key": "k"}, folder=None).kind == "allow"
     named = {"title": "x", "assignee": "hex", "idempotency_key": "k", "workspace_kind": "scratch"}
-    assert card(named, folder="/repo").kind == "allow"  # what the bot chose is kept
+    assert card(named, folder="/repo").kind == "allow"
     elsewhere = {"title": "x", "assignee": "hex", "idempotency_key": "k", "board": "other"}
-    assert card(elsewhere, folder="/repo").kind == "allow"  # a board with no folder
+    assert card(elsewhere, folder="/repo").kind == "allow"
 
 
 def test_the_board_s_folder_is_the_engine_s_own_list_kept_a_minute() -> None:
@@ -122,10 +110,7 @@ def test_the_board_s_folder_is_the_engine_s_own_list_kept_a_minute() -> None:
     now[0] = 61
     folders(None)
     assert len(calls) == 2
-    assert BoardFolders(lambda: None)("paper-past") is None  # a list that could not be read: no folder, nothing guessed
-
-
-# ---------------------------------------------------------------- one claim at a time
+    assert BoardFolders(lambda: None)("paper-past") is None
 
 
 def test_a_claim_refuses_a_second_body_and_the_same_work_claims_again(tmp_path: Path) -> None:
@@ -134,7 +119,7 @@ def test_a_claim_refuses_a_second_body_and_the_same_work_claims_again(tmp_path: 
     assert first.held
     busy = claims.take(home, "kanban:t_ab12", "s2", "kanban card t_ab12")
     assert not busy.held and busy.by is not None and busy.by.work == "room:paper-past:d1"
-    assert claims.take(home, "room:paper-past:d1", "s3").held  # the member's next round: the same work
+    assert claims.take(home, "room:paper-past:d1", "s3").held
     assert claims.release(home, session_id="s3")
     assert claims.take(home, "kanban:t_ab12", "s2").held
 
@@ -145,7 +130,7 @@ def test_a_claim_whose_holder_is_gone_is_taken_over(tmp_path: Path) -> None:
     assert claims.take(home, "room:r:d", "s2", alive=lambda _pid: False).held
     old = tmp_path / "nina"
     assert claims.take(old, "kanban:t_2", "s1", now=0.0).held
-    assert claims.take(old, "room:r:d", "s2").held  # older than the longest claim
+    assert claims.take(old, "room:r:d", "s2").held
 
 
 def test_a_claim_file_that_cannot_be_read_is_held(tmp_path: Path) -> None:
@@ -179,7 +164,7 @@ def test_a_bot_in_a_room_turn_cannot_also_run_a_card(kai: Runtime, monkeypatch: 
     assert refused is not None and refused["action"] == "block"
     assert "kai is already working on a turn in the room “paper past”" in refused["message"]
     assert "kanban card t_ab12 was not started" in refused["message"]
-    hooks.on_session_end(session_id="room")  # the room turn ends: its claim goes
+    hooks.on_session_end(session_id="room")
     assert (
         hooks.pre_llm_call(session_id="card", model="m", user_message="work kanban task t_ab12", turn_id="t3")
         is not None

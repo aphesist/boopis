@@ -1,5 +1,3 @@
-"""Helpers for the store tests: staged trees, a runtime over a temp bot, a recording enabler and a schema validator."""
-
 from __future__ import annotations
 
 import json
@@ -14,7 +12,7 @@ from boopis.session import Runtime
 ROOT = Path(__file__).resolve().parents[3]
 SCHEMA = json.loads((ROOT / "apps" / "shared" / "data" / "store.schema.json").read_text(encoding="utf-8"))
 FIXTURES = json.loads((ROOT / "apps" / "shared" / "data" / "store.fixtures.json").read_text(encoding="utf-8"))
-SHA = "a1" * 20  # a 40-hex commit
+SHA = "a1" * 20
 
 
 def write_tree(root: Path, files: Mapping[str, str | bytes]) -> Path:
@@ -72,8 +70,6 @@ def confirm_params(plan: Mapping[str, Any], params: Mapping[str, Any]) -> dict[s
 
 
 class FakeEnabler:
-    """Records what the engine was asked, and says yes (or why not)."""
-
     def __init__(self, ok: bool = True) -> None:
         self.ok = ok
         self.enabled: list[str] = []
@@ -89,8 +85,6 @@ class FakeEnabler:
 
 
 class FakeHx:
-    """``hx mods.analyze`` for a plugin whose ``hooks/hooks.json`` names modules."""
-
     def __init__(self, dynamic: bool = False) -> None:
         self.dynamic = dynamic
 
@@ -114,9 +108,6 @@ def with_fake_hx(rt: Runtime, hx: Any) -> None:
     rt.hx_client = lambda: hx  # type: ignore[method-assign]
 
 
-# ---------------------------------------------------------------- a JSON Schema validator for the contract's subset
-
-
 def _resolve(ref: str) -> Any:
     node: Any = SCHEMA
     for part in ref.removeprefix("#/").split("/"):
@@ -125,8 +116,6 @@ def _resolve(ref: str) -> Any:
 
 
 def validate(value: Any, schema: Mapping[str, Any], path: str = "") -> list[str]:
-    """The keywords ``store.schema.json`` uses: ``$ref``, ``type``, ``enum``, ``const``, ``required``, ``properties``,
-    ``additionalProperties``, ``items``, ``oneOf``, ``pattern``, ``minimum``, ``minLength``, ``maxLength``."""
     if "$ref" in schema:
         return validate(value, _resolve(schema["$ref"]), path)
     if "oneOf" in schema:

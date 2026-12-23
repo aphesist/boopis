@@ -1,5 +1,3 @@
-"""The command splitter the rules and the read-only check stand on."""
-
 from __future__ import annotations
 
 import pytest

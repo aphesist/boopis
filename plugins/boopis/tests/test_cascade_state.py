@@ -1,5 +1,3 @@
-"""The cascade's state machine: contraprova's policy, driven with any verdict sequence."""
-
 from __future__ import annotations
 
 from itertools import pairwise
@@ -18,7 +16,6 @@ def make_ladder(n: int, retries: int, scope_retry: bool) -> Any:
 
 
 def play(ladder: Any, verdicts: list[str]) -> list[Attempt]:
-    """Run the cascade against a script of outcomes ("pass", "scope", "tests"); None-padded scripts block on tests."""
     attempts: list[Attempt] = []
     step = first_step(0)
     script = iter(verdicts)
@@ -48,17 +45,17 @@ def test_every_task_ends_within_its_attempt_limit_and_the_tier_never_goes_down(
 ) -> None:
     ladder = make_ladder(n, retries, scope_retry)
     attempts = play(ladder, verdicts)
-    assert len(attempts) <= max_attempts(ladder)  # it always ends: passed or out of ladder, within the limit
+    assert len(attempts) <= max_attempts(ladder)
     tiers = [a.tier_index for a in attempts]
-    assert tiers == sorted(tiers)  # the tier only ever increases...
+    assert tiers == sorted(tiers)
     for i, tier in enumerate(tiers[1:], start=1):
-        if tier == tiers[i - 1]:  # ...except to stay: a retry, or the one same-tier scope retry
+        if tier == tiers[i - 1]:
             assert attempts[i].decision in ("same_tier_retry", "same_tier_scope_retry")
         else:
-            assert tier == tiers[i - 1] + 1  # never skips a tier
+            assert tier == tiers[i - 1] + 1
             assert attempts[i].decision == "after_gate_failure"
     scope_retries = [a for a in attempts if a.decision == "same_tier_scope_retry"]
-    assert len({a.tier_index for a in scope_retries}) == len(scope_retries)  # at most one per tier
+    assert len({a.tier_index for a in scope_retries}) == len(scope_retries)
     assert not scope_retries or scope_retry
     final = next_step(ladder, attempts)
     assert final.kind in ("passed", "failed")
@@ -83,7 +80,7 @@ def test_the_scope_retry_is_once_per_tier_then_the_next_tier() -> None:
         (1, "after_gate_failure"),
         (1, "same_tier_scope_retry"),
     ]
-    assert next_step(ladder, attempts).kind == "failed"  # both tiers spent their scope retry and still strayed
+    assert next_step(ladder, attempts).kind == "failed"
 
 
 def test_a_failing_test_climbs_without_a_scope_retry() -> None:

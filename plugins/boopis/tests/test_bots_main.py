@@ -1,5 +1,3 @@
-"""The main bot (ADR-0066): its record's mark, its skill, that it stays, and the house tool that only it is offered."""
-
 from __future__ import annotations
 
 import json
@@ -57,10 +55,10 @@ def test_marking_writes_the_record_and_the_skill_once(root: Path, svc: BotServic
 
 def test_only_the_profile_called_boopis_is_ever_the_main_bot(root: Path, svc: BotService) -> None:
     other = make_profile(root, "atlas")
-    store.update(other, main=True)  # even a record that says so by hand
+    store.update(other, main=True)
     assert not main.is_main(other)
     with pytest.raises(BotNotFoundError):
-        svc.mark_main()  # no profile called boopis yet
+        svc.mark_main()
 
 
 def test_a_record_that_cannot_be_read_is_not_the_main_bot(root: Path) -> None:
@@ -103,7 +101,7 @@ def test_the_main_bot_cannot_be_archived_or_deleted(root: Path, svc: BotService)
 
 
 def test_a_bot_the_owner_called_boopis_before_is_theirs_to_archive(root: Path, svc: BotService) -> None:
-    make_profile(root, "boopis")  # made by the owner, never marked
+    make_profile(root, "boopis")
     assert svc.archive("boopis")["name"] == "archived--boopis"
 
 
@@ -116,10 +114,8 @@ def test_the_rpc(root: Path, svc: BotService, monkeypatch: pytest.MonkeyPatch) -
     assert rpc.HANDLERS["bots.main"]({"mark": True})["record"]["main"] is True
 
 
-# ───────── the house tool ─────────
 @pytest.fixture
 def at_home(root: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[str], None]:
-    """Make this copy of the plugin run in ``<root>/profiles/<name>``, or in the root itself with ``""``."""
     monkeypatch.setattr(homes, "default_root", lambda: root)
 
     def go(name: str) -> None:
@@ -130,7 +126,6 @@ def at_home(root: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[str], None
 
 @pytest.fixture
 def ops_host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[list[dict[str, Any]]]:
-    """A fake host on the channel's socket that answers `team.plan` as the host does, and the probe."""
     if sys.platform == "win32":
         pytest.skip("the channel is a Unix socket")
     monkeypatch.delitem(sys.modules, ch.SLOT, raising=False)
@@ -259,7 +254,6 @@ def test_the_replay_asks_the_host_once_and_says_only_what_the_window_did(
     ops_host: list[dict[str, Any]],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """ADR-0073: the main bot alone asks for the first run again; a window that is not there is a plain no."""
     make_profile(root, "boopis")
     make_profile(root, "atlas")
     svc.mark_main()
@@ -293,7 +287,6 @@ def test_the_tool_is_quiet_and_never_reviewed() -> None:
 
 
 def _serve(path: str, plan: dict[str, Any] | None = None, state: str = "proposed") -> socket.socket:
-    """A host that comes up on ``path`` now: answers the probe and `team.plan`."""
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     server.bind(path)
     server.listen(4)
@@ -335,8 +328,6 @@ def test_a_host_that_comes_up_after_the_load_probe_still_gets_the_tool_and_its_p
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The race: the probe at load ran before the host's listener was up, so it never answered. The tool must not stay
-    hidden, the first ask must say plainly to ask again, and the next ask must reach the host."""
     if sys.platform == "win32":
         pytest.skip("the channel is a Unix socket")
     monkeypatch.delitem(sys.modules, ch.SLOT, raising=False)

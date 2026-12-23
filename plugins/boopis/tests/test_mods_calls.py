@@ -1,9 +1,3 @@
-"""The `$` calls of mods: each one decided by ``policy.check`` with the mod as principal, performed, and recorded.
-
-No hx here: the service is driven through ``handle_call`` exactly as ``mods.call`` drives it, over a real Runtime and
-ledger. ``test_mods_hx.py`` runs the same service against the real worker.
-"""
-
 from __future__ import annotations
 
 import threading
@@ -40,9 +34,7 @@ class Env:
         return [p for p in map(_payload, events) if str(p.get("tool", "")).startswith("mod:")]
 
     def answer_next_form(self, *, allow: bool, scope: str = "once") -> threading.Thread:
-        """Play the user: answer the next form that opens."""
-
-        seen = len(self.events("form.opened"))  # forms from earlier steps are not this one
+        seen = len(self.events("form.opened"))
 
         def run() -> None:
             deadline = time.monotonic() + 10
@@ -96,9 +88,6 @@ def env(make_runtime: Callable[..., tuple[Runtime, FakeCtx]], project: Path) -> 
     svc.fetcher = fake_fetch
     yield e
     svc._stop(session)
-
-
-# ---------------------------------------------------------------- allowed without asking
 
 
 def test_ui_calls_become_the_mod_events_the_ui_draws(env: Env) -> None:
@@ -159,9 +148,6 @@ def test_clock_command_config_env_and_theme(env: Env, monkeypatch: pytest.Monkey
     assert list(env.session.themes) == ["other"], "one mod's theme wins at a time"
 
 
-# ---------------------------------------------------------------- refused, by name
-
-
 @pytest.mark.parametrize("call", ["process.run", "mcp.call", "model.ask", "agent.spawn", "tool.register", "turn.step"])
 def test_calls_boopis_does_not_provide_are_refused_by_name_and_recorded(env: Env, call: str) -> None:
     with pytest.raises(BoopisError) as caught:
@@ -170,9 +156,6 @@ def test_calls_boopis_does_not_provide_are_refused_by_name_and_recorded(env: Env
     assert f"$.{call}" in caught.value.message and "not yet in boopis" in caught.value.message
     recorded = [p for p in env.tool_called() if p["tool"] == f"mod:{PLUGIN}/{call}"]
     assert recorded and recorded[-1]["status"] == "blocked"
-
-
-# ---------------------------------------------------------------- the policy: allow, ask, deny
 
 
 def _policy(project: Path, **kw: Any) -> SessionPolicy:
@@ -200,7 +183,6 @@ def test_policy_decisions_per_capability(project: Path) -> None:
         decision = check(_tool(name, str(project / "a.txt") if name != "http.fetch" else "https://e.com/x"), base)
         assert decision.kind == "approve", name
         assert "The mod demo wants to" in decision.message
-    # an allow rule grants one mod's capability; a deny rule beats it; both name the mod as principal
     allowed = _policy(project, allow=("mod:demo/fs.read",))
     assert check(_tool("fs.read", str(project / "a.txt")), allowed).kind == "allow"
     assert check(_tool("fs.write", str(project / "a.txt")), allowed).kind == "approve"
@@ -209,17 +191,15 @@ def test_policy_decisions_per_capability(project: Path) -> None:
     assert check(_tool("ui.toast"), denied).kind == "block"
     only_other = _policy(project, deny=("mod:other/*",))
     assert check(_tool("fs.read", str(project / "a.txt")), only_other).kind == "approve", "grants are per mod"
-    # an ask rule asks even for a call that would be allowed; a session default of deny closes what would ask
     assert check(_tool("ui.toast"), _policy(project, ask=("mod:demo/ui.toast",))).kind == "approve"
     assert check(_tool("fs.read", str(project / "a.txt")), _policy(project, default="deny")).kind == "block"
-    # a host-scoped deny rule
     domain = _policy(project, deny=("mod:demo/http.fetch(url:https://evil.example/*)",))
     assert check(_tool("http.fetch", "https://evil.example/x"), domain).kind == "block"
     assert check(_tool("http.fetch", "https://good.example/x"), domain).kind == "approve"
 
 
 def test_a_failing_policy_denies_a_mod_call(project: Path) -> None:
-    broken = _policy(project, deny=("(((",))  # an unparseable rule: check fails closed
+    broken = _policy(project, deny=("(((",))
     assert check(_tool("ui.toast"), broken).kind == "block"
 
 
@@ -231,9 +211,6 @@ def test_fs_write_is_refused_inside_the_workspace_in_governed_mode_and_for_prote
     assert outside.kind == "allow", "outside the workspace the allow rule applies"
     protected = check(_tool("fs.write", str(project / ".env")), _policy(project, allow=("mod:demo/fs.write",)))
     assert (protected.kind, protected.reason) == ("block", "protected_path")
-
-
-# ---------------------------------------------------------------- asking: a permission form, then the call
 
 
 def test_an_ask_is_a_permission_form_with_the_mods_origin_and_a_yes_runs_the_call(env: Env) -> None:
@@ -273,7 +250,7 @@ def test_fs_resolves_symlinks_before_the_decision_and_writes_atomically(env: Env
     secret = env.project / ".env"
     secret.write_text("TOKEN=1")
     (env.project / "innocent.txt").symlink_to(secret)
-    env.rt.state(SID)  # policy is built; ask the real function
+    env.rt.state(SID)
     with pytest.raises(BoopisError) as caught:
         env.call("fs.write", {"path": "innocent.txt", "content": "pwned"})
     assert caught.value.code == "hx.policy.denied" and "protected" in caught.value.message
@@ -304,7 +281,7 @@ def test_http_fetch_asks_per_host_refuses_private_addresses_and_follows_the_docu
 
 def test_http_fetch_through_the_service_never_reaches_a_name_that_resolves_privately(env: Env) -> None:
     connected: list[tuple[str, int]] = []
-    env.svc.fetcher = None  # the real opener, with the lookup and the socket faked
+    env.svc.fetcher = None
     env.svc.resolver = lambda host, port: ["127.0.0.1"]
     env.svc.connector = lambda address, timeout, source=None: connected.append(address)  # type: ignore[assignment, return-value]
     with pytest.raises(BoopisError, match="not a public address"):
@@ -318,9 +295,6 @@ def test_private_and_unresolvable_addresses_are_never_public() -> None:
     assert modio.is_public("127.0.0.1") is False and modio.is_public("169.254.169.254") is False
     assert modio.is_public("10.0.0.5") is False and modio.is_public("::1") is False
     assert modio.is_public("not a host name at all") is False, "fails closed"
-
-
-# ---------------------------------------------------------------- the ledger
 
 
 def test_every_call_is_a_tool_called_with_the_mods_tool_name_and_hashed_arguments(env: Env) -> None:
@@ -341,7 +315,6 @@ def test_every_call_is_a_tool_called_with_the_mods_tool_name_and_hashed_argument
         "super secret toast text" not in dump and "sk-live-XYZ" not in dump and "rm" not in dump.split("args")[-1][:0]
     )
     assert all(_actor(e) == "mod:demo" for e in mine)
-    # redraw requests are not worth a ledger line each
     env.call("ui.invalidate", {"target": "ui.render", "component": "Pane", "id": "x"})
     after = [e for e in env.rt.ledger(env.rt.state(SID)).read() if "ui.invalidate" in repr(e)]
     assert after == []
@@ -362,9 +335,6 @@ def test_a_mod_that_calls_too_fast_is_slowed(env: Env) -> None:
         for _ in range(300):
             env.call("clock.now", {})
     assert caught.value.code == "hx.overloaded"
-
-
-# ---------------------------------------------------------------- the contract the UI is built against
 
 
 def test_every_mod_event_the_calls_emit_fits_the_shared_contract(env: Env) -> None:

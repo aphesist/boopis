@@ -1,5 +1,3 @@
-"""Gitignore-style globs and path normalisation."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -30,7 +28,7 @@ CASES = [
     ("a?c", "a/c", False),
     ("[ab].txt", "a.txt", True),
     ("[!ab].txt", "a.txt", False),
-    ("a.b", "aXb", False),  # a dot is a dot
+    ("a.b", "aXb", False),
 ]
 
 

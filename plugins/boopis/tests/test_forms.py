@@ -1,5 +1,3 @@
-"""Forms: the schema, the presets, the service, the tools and the RPC (docs/FORMS.md)."""
-
 from __future__ import annotations
 
 import json
@@ -82,9 +80,6 @@ def make(home: Path, project: Path) -> Make:
     return build
 
 
-# ---------------------------------------------------------------- schema and presets
-
-
 def test_schemas_are_checked() -> None:
     assert validate_schema({"type": "object", "properties": {"a": {"type": "string"}}}) == []
     assert validate_schema({"type": "object", "properties": {}}) == []
@@ -119,7 +114,7 @@ def test_values_are_checked_and_a_secret_is_never_echoed() -> None:
     assert check_values(schema, {"n": 1, "extra": 1}, [])
     leaked = check_values(schema, {"n": 1, "key": SECRET}, [])
     assert leaked and SECRET not in " ".join(leaked)
-    assert check_values(schema, {"n": 1}, ["n"])  # provided, but not a secret field
+    assert check_values(schema, {"n": 1}, ["n"])
 
 
 def test_presets_build_the_convenience_forms() -> None:
@@ -139,9 +134,6 @@ def test_presets_build_the_convenience_forms() -> None:
             presets.credential(bad)
     with pytest.raises(BoopisError):
         presets.open_args({"kind": "nope", "title": "t", "schema": {}})
-
-
-# ---------------------------------------------------------------- the service
 
 
 def test_open_announces_and_records_field_names_only(make: Make) -> None:
@@ -242,9 +234,6 @@ def test_a_non_waiting_agent_is_told_the_answer(make: Make) -> None:
     assert "form_id" in note and '"answer": "a"' in note
 
 
-# ---------------------------------------------------------------- tools, RPC and the wiring
-
-
 def test_the_tools_and_rpc_round_trip(make: Make) -> None:
     import boopis
 
@@ -269,7 +258,7 @@ def test_the_tools_and_rpc_round_trip(make: Make) -> None:
         )
     )
     assert bad["code"] == "hx.form.invalid_schema"
-    assert json.loads(ask({"question": "q"}))["code"] == "hx.config.invalid"  # no session
+    assert json.loads(ask({"question": "q"}))["code"] == "hx.config.invalid"
     with pytest.raises(BoopisError) as exc:
         ctx.rpc["form.cancel"]({"form_id": "missing"})
     assert str(exc.value).startswith("hx.form.not_found")

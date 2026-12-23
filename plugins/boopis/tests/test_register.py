@@ -1,5 +1,3 @@
-"""``register(ctx)``: thin, lazy, and honest against the manifest."""
-
 from __future__ import annotations
 
 import importlib
@@ -14,7 +12,7 @@ import pytest
 from support import FakeCtx
 
 PLUGIN_DIR = Path(__file__).resolve().parent.parent
-IMPORT_BUDGET_MS = 150  # docs/STANDARDS.md section 6
+IMPORT_BUDGET_MS = 150
 
 
 @pytest.fixture
@@ -30,7 +28,7 @@ def test_the_manifest_is_honest(manifest: dict[str, Any]) -> None:
     ctx = FakeCtx()
     boopis.register(ctx)
     assert set(manifest["provides_hooks"]) == set(ctx.hooks)
-    assert set(manifest["provides_tools"]) == set(ctx.tools)  # exactly the tools register() registers
+    assert set(manifest["provides_tools"]) == set(ctx.tools)
     assert {n: t["toolset"] for n, t in ctx.tools.items() if t["toolset"] != "boopis"} == {
         "leave_blank": "boopis_blanks"
     }
@@ -140,8 +138,8 @@ def test_the_prompt_section_is_short_and_deterministic() -> None:
     text = governed_text()
     assert len(text) < MAX_CHARS
     assert text == governed_text()
-    assert "{" not in text  # no unfilled placeholder
-    assert "$" not in text  # no prices, no counters: nothing that changes mid-session
+    assert "{" not in text
+    assert "$" not in text
 
 
 def test_the_prompt_section_lists_exactly_the_policys_read_only_tools() -> None:
@@ -154,8 +152,6 @@ def test_the_prompt_section_lists_exactly_the_policys_read_only_tools() -> None:
 
 
 def test_importing_and_registering_stays_inside_the_budget() -> None:
-    """Load the package the way Hermes does (by path, as ``hermes_plugins.boopis``) in a fresh
-    interpreter, and time import plus ``register``."""
     code = f"""
 import importlib.util, sys, time, types
 sys.path = [p for p in sys.path if 'contraprova' not in p]
@@ -197,8 +193,6 @@ def test_the_module_layout_loads_as_a_package_without_the_test_path() -> None:
 
 
 def test_only_the_root_homes_copy_hands_the_sign_ins_over(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """A bot's home has no ``auth.json`` of its own and reads the root's logins through the engine's fallback, so its copy
-    of the plugin must not keep pool rows of its own (ADR-0042); the root's copy does."""
     import boopis
     from boopis import hermes_api
     from boopis.bots import homes

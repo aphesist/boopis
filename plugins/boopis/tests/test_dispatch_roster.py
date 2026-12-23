@@ -1,9 +1,3 @@
-"""Sending tasks to the models the user named: the roster's words, the routing, and the guard.
-
-``roster`` and ``directed_route`` are plain code, so they always run; the provider object needs Hermes's ABC and runs
-where ``HX_HERMES_SRC`` points at its source (CI does).
-"""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -53,19 +47,16 @@ def say(rt: Runtime, text: str) -> None:
     hooks.pre_llm_call(session_id=SID, user_message=text, model="orch")
 
 
-# ---------------------------------------------------------------- the words
-
-
 def test_the_words_are_the_shared_tables_and_every_model_keeps_its_own_id() -> None:
     words = aliases()
     assert words["opus"] == ("claude-subscription-directsdk", "claude-opus-5-5[1m]")
     assert words["sonnet"][1] == "claude-sonnet-5-5"
     assert words["haiku"][1] == "claude-haiku-5-5"
-    assert words["codex"] == ("openai-codex", "gpt-6-luna")  # the first listed model of a provider takes its word
+    assert words["codex"] == ("openai-codex", "gpt-6-luna")
     assert words["grok"] == ("xai", "grok-4")
     assert words["gemini"][1] == "gemini-3.8-flash-20251001"
-    assert words["gpt-6-sol"] == ("openai-codex", "gpt-6-sol")  # a model that lost every shared word is still reachable
-    assert "claude" not in words  # a generic word names no model
+    assert words["gpt-6-sol"] == ("openai-codex", "gpt-6-sol")
+    assert "claude" not in words
 
 
 NAMED = [
@@ -85,9 +76,9 @@ def test_a_model_answers_to_its_own_name_after_the_version() -> None:
     assert words["astra"] == ("openai-codex", "gpt-6.2-astra")
     assert words["flash"] == ("gemini", "gemini-3.8-flash")
     assert words["fable"][1] == "claude-fable-5-2"
-    assert words["sol"] == ("openai-codex", "gpt-6-sol")  # the plain model keeps it, though the variant is listed first
+    assert words["sol"] == ("openai-codex", "gpt-6-sol")
     assert "pro" not in words
-    assert words["gpt-6-sol-pro"] == ("openai-codex", "gpt-6-sol-pro")  # the variant is still reachable by its id
+    assert words["gpt-6-sol-pro"] == ("openai-codex", "gpt-6-sol-pro")
 
 
 def test_a_variant_alone_still_has_the_name_word() -> None:
@@ -108,7 +99,7 @@ def test_a_word_is_never_given_to_two_models_and_a_model_listed_twice_is_one() -
     twice = [*MODELS, {"provider": "claude-subscription-directsdk", "model": "claude-opus-5-5"}]
     entries = rosters.build(twice)
     assert len({e.alias for e in entries}) == len(entries)
-    assert aliases(twice)["opus"][1] == "claude-opus-5-5[1m]"  # the first one wins, the second adds nothing
+    assert aliases(twice)["opus"][1] == "claude-opus-5-5[1m]"
 
 
 def test_no_models_no_words() -> None:
@@ -132,9 +123,6 @@ def test_naming_is_a_word_of_the_message(message: str, alias: str, named: bool) 
     assert rosters.named_in(message, alias) is named
 
 
-# ---------------------------------------------------------------- the routing and the guard
-
-
 def test_a_named_model_is_routed_to_its_provider_and_model(rt: Runtime) -> None:
     say(rt, "send this task to opus, this one to codex, and this one to grok")
     for word, route in (("opus", MODELS[1]), ("codex", MODELS[3]), ("grok", MODELS[6])):
@@ -151,7 +139,7 @@ def test_a_model_the_user_did_not_name_is_refused(rt: Runtime) -> None:
 def test_what_counts_is_the_message_that_started_the_turn(rt: Runtime) -> None:
     say(rt, "send this one to opus")
     directed_route(rt, rt.roster, {"goal": "g", "target": "opus"}, SID)
-    say(rt, "thanks, now just fix the typo")  # a later message that names nobody
+    say(rt, "thanks, now just fix the typo")
     with pytest.raises(RouteRefused, match="did not name 'opus'"):
         directed_route(rt, rt.roster, {"goal": "g", "target": "opus"}, SID)
 
@@ -209,9 +197,6 @@ def test_the_roster_rpc_returns_the_words_and_refuses_a_malformed_list(rt: Runti
             handlers()["dispatch.roster"](bad)
 
 
-# ---------------------------------------------------------------- the provider Hermes asks
-
-
 @pytest.fixture
 def provider(rt: Runtime) -> Any:
     pytest.importorskip("agent.delegation_provider", reason="needs Hermes's source tree (set HX_HERMES_SRC)")
@@ -226,7 +211,7 @@ def test_the_schema_carries_the_enum_of_the_words_and_says_when_to_use_it(provid
     assert {"opus", "sonnet", "haiku", "codex", "gemini", "grok"} <= set(schema["enum"])
     assert "grok: grok-4" in schema["description"]
     assert "named" in provider.description({})
-    assert provider.task_parameters({}) == provider.task_parameters({})  # the schema is cached prompt: same bytes
+    assert provider.task_parameters({}) == provider.task_parameters({})
 
 
 def test_no_models_means_no_parameter(provider: Any, rt: Runtime) -> None:
@@ -254,7 +239,7 @@ def test_a_governed_session_keeps_the_old_refusal(provider: Any, rt: Runtime) ->
     with pytest.raises(DelegationRouteError, match="governed"):
         provider.route_task({"goal": "g", "target": "opus"}, {})
     with pytest.raises(DelegationRouteError, match="dispatch"):
-        provider.route_task({"goal": "g"}, {})  # a plain delegate_task is not the cascade's either
+        provider.route_task({"goal": "g"}, {})
     with pytest.raises(RouteRefused, match="dispatch"):
         tier_route(rt)
 
@@ -262,9 +247,7 @@ def test_a_governed_session_keeps_the_old_refusal(provider: Any, rt: Runtime) ->
 def test_a_launch_of_the_cascade_is_never_redirected_by_a_target(provider: Any, rt: Runtime) -> None:
     from agent.delegation_provider import DelegationRouteError  # pyright: ignore[reportMissingImports]
 
-    token = CURRENT.set(
-        Launch(SID, "task-x", 0, 1)
-    )  # no ledger attempt exists: the cascade's path answers, and refuses
+    token = CURRENT.set(Launch(SID, "task-x", 0, 1))
     try:
         with pytest.raises(DelegationRouteError, match="no open attempt"):
             provider.route_task({"goal": "g", "target": "opus"}, {})

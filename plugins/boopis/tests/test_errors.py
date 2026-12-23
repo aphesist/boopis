@@ -1,5 +1,3 @@
-"""The plugin's error codes live in the shared catalogue, not in a second list."""
-
 from __future__ import annotations
 
 import json
