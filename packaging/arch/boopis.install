@@ -1,7 +1,4 @@
-# boopis.install: the pacman install script. The package build (a separate step) names it as `install=boopis.install`.
-# pacman sources it as root and prints what the functions echo, so it stays short, static and free of escape codes.
-# The banner is generated from packaging/brand by scripts/embed-brand.sh; edit the art there, not here.
-
+# HAZARD: pacman sources this file as root and prints what its functions echo, escape codes and all.
 # >>> banner
 boopis_banner() {
   cat <<'BANNER'

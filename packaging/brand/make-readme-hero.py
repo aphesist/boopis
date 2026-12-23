@@ -39,12 +39,9 @@ ROOT = Path(__file__).resolve().parents[2]
 STATIC = ROOT / "packaging" / "brand" / "logo" / "static"
 OUT = ROOT / ".github" / "readme"
 
-# the viewBox: the wordmark's own box, with room for the hop (92 units at most) and the lean
 VIEW = (-1342, -962, 3491, 1327)
-LOOP = 10.0  # seconds
+LOOP = 10.0
 
-# (translation x, y, scale x, y) of each eye from its resting oval, from `<boopis-logo>`'s own look(u, v) after it settled:
-# bounding boxes (x, y, w, h) of the left and right eye, at rest and at each gaze. Lean is the letters' rotation, degrees.
 REST = {"L": (-556.4, -539.2, 514.5, 548.9), "R": (41.9, -539.2, 514.5, 548.9)}
 GAZES = {
     "right": {"L": (-539.8, -539.1, 532.7, 550.6), "R": (102.5, -529.7, 440.7, 545.9), "lean": 3.85},
@@ -52,7 +49,6 @@ GAZES = {
     "downright": {"L": (-546.0, -498.1, 533.9, 548.8), "R": (87.2, -493.2, 461.3, 543.7), "lean": 3.08},
 }
 
-# the `happy` state's left eye (the right one is its mirror), sampled from the element and thinned (tolerance 2.5 units)
 HAPPY_EYE = (
     "M-306 -472C-284 -473 -258 -467 -240 -462C-222 -458 -214 -454 -198 -445C-182 -435 -162 -423 -142 -405C-122 -387 -95 -354 -80 -336"
     "C-65 -318 -60 -311 -54 -297C-48 -283 -43 -267 -43 -252C-43 -237 -47 -220 -54 -207C-60 -194 -72 -181 -84 -172C-97 -164 -113 -158 -128 -156"
@@ -72,7 +68,6 @@ def fmt(v: float) -> str:
 
 
 def read_static(name: str) -> tuple[str, list[tuple[str, tuple[float, float]]]]:
-    """The fill and the paths (data, translate) of a static wordmark file."""
     text = (STATIC / name).read_text(encoding="utf-8")
     fill = re.search(r'<svg[^>]*\sfill="(#[0-9a-fA-F]{6})"', text).group(1)
     paths = []
@@ -86,7 +81,6 @@ def read_static(name: str) -> tuple[str, list[tuple[str, tuple[float, float]]]]:
 
 
 def end_points(d: str) -> list[tuple[float, float]]:
-    """The end points of an `M ... C ... Z` path made of cubic segments (the eye files)."""
     toks = re.findall(r"[MCLZ]|" + NUM, d)
     pts, i = [], 0
     while i < len(toks):
@@ -128,7 +122,6 @@ def thin_closed(pts: list[tuple[float, float]], tol: float) -> list[tuple[float,
 
 
 def smooth_closed(p: list[tuple[float, float]], cx: float, cy: float) -> str:
-    """A closed Catmull-Rom curve through the points, as cubics, with the origin moved to (cx, cy)."""
     n = len(p)
     q = [(x - cx, y - cy) for x, y in p]
     out = [f"M{fmt(q[0][0])} {fmt(q[0][1])}"]
@@ -141,7 +134,6 @@ def smooth_closed(p: list[tuple[float, float]], cx: float, cy: float) -> str:
 
 
 def move_path(d: str, dx: float, dy: float) -> str:
-    """The same absolute path with its origin moved by (dx, dy); only the commands the eyes use (M, C, L, Z)."""
     out, nums, cmd = [], [], ""
     for t in re.findall(r"[MCLZ]|" + NUM, d):
         if t in "MCLZ":
@@ -161,7 +153,6 @@ def subpaths(d: str) -> list[str]:
 
 def bbox(d: str) -> tuple[float, float, float, float]:
     nums = [float(t) for t in re.findall(NUM, d)]
-    # every number pair is a coordinate (the glyphs use absolute M, L, Q, C and Z only)
     xs, ys = nums[0::2], nums[1::2]
     return min(xs), min(ys), max(xs), max(ys)
 
@@ -176,29 +167,24 @@ def tr(p: tuple[float, float, float, float]) -> str:
     return f"translate({fmt(p[0])}px,{fmt(p[1])}px) scale({p[2]:.3f},{p[3]:.3f})"
 
 
-# ---------------------------------------------------------------------------------------------------- the animation ----
-
 
 def pct(t: float) -> str:
     return fmt(round(t / LOOP * 100, 2)) + "%"
 
 
 def keyframes(name: str, stops: list[tuple[float, str]]) -> str:
-    """@keyframes from (seconds, declaration) stops, held between equal neighbours; the loop closes on its first stop."""
     body = "".join(f"{pct(t)}{{{decl}}}" for t, decl in stops)
     return f"@keyframes {name}{{{body}}}"
 
 
 def build(fill: str, paths: list[tuple[str, tuple[float, float]]]) -> str:
     b, eye_l, _eye_r, p, i, s = paths
-    # the eyes: one oval, drawn about its own centre, used twice (the right eye is the left one mirrored)
     pts = end_points(eye_l[0])
     x0, y0, x1, y1 = min(q[0] for q in pts), min(q[1] for q in pts), max(q[0] for q in pts), max(q[1] for q in pts)
     ecx, ecy = (x0 + x1) / 2, (y0 + y1) / 2
     oval = smooth_closed(thin_closed(pts, 0.5), ecx, ecy)
     happy = move_path(HAPPY_EYE, -ecx, -ecy)
 
-    # the letters, each about the middle of its advance on the baseline, as the element's own pieces
     stem_d, dot_d = None, None
     for sub in subpaths(i[0]):
         lo, hi = bbox(sub)[1], bbox(sub)[3]
@@ -211,13 +197,12 @@ def build(fill: str, paths: list[tuple[str, tuple[float, float]]]) -> str:
     dot_box = bbox(dot_d)
     dot_cx, dot_cy = (dot_box[0] + dot_box[2]) / 2, (dot_box[1] + dot_box[3]) / 2
 
-    # pivots as the element has them: b (-890), p (913.5), i (1332), s (1715.5); the glyph's origin is its path's translate
     pivots = {"b": -890.0, "p": 913.5, "i": 1332.0, "s": 1715.5}
     letters = {"b": b, "p": p, "i": i, "s": s}
     for k, (d, (tx, _)) in letters.items():
         want = pivots[k]
         lo, _, hi, _ = bbox(d)
-        if abs((tx + lo) - (want - (hi - lo) / 2)) > 140:  # a sanity check on the pivot: the glyph is near its pivot
+        if abs((tx + lo) - (want - (hi - lo) / 2)) > 140:
             raise SystemExit(f"the {k} is not where the logo's pieces put it")
 
     def piece(k: str, inner: str) -> str:
@@ -227,7 +212,6 @@ def build(fill: str, paths: list[tuple[str, tuple[float, float]]]) -> str:
     b_el = piece("b", f'<path d="{b[0]}"/>')
     p_el = piece("p", f'<path d="{p[0]}"/>')
     s_el = piece("s", f'<path d="{s[0]}"/>')
-    # the i: the stem and the tittle, which hops on its own about its own middle
     i_inner = (
         f'<path d="{stem_d}"/>'
         f'<g transform="translate({fmt(dot_cx)} {fmt(dot_cy)})"><g class="t"><path transform="translate({fmt(-dot_cx)} {fmt(-dot_cy)})" d="{dot_d}"/></g></g>'
@@ -244,10 +228,9 @@ def build(fill: str, paths: list[tuple[str, tuple[float, float]]]) -> str:
             f'<use class="o" href="#o"{flip}/><use class="h" href="#h"{flip}/></g></g></g>'
         )
 
-    # --- the gaze: where the eyes are, and how the letters lean, over the loop
     poses = {n: {side: pose(g[side], REST[side]) for side in "LR"} for n, g in GAZES.items()}
     rest_pose = (0.0, 0.0, 1.0, 1.0)
-    timeline = [  # seconds, gaze name or None for the centre
+    timeline = [
         (0.0, None), (0.7, None), (1.1, "right"), (2.3, "right"), (2.7, "upleft"), (3.8, "upleft"),
         (4.2, "downright"), (4.9, "downright"), (5.3, None), (LOOP, None),
     ]
@@ -258,7 +241,6 @@ def build(fill: str, paths: list[tuple[str, tuple[float, float]]]) -> str:
     lean = {None: 0.0, **{n: g["lean"] for n, g in GAZES.items()}}
     css.append(keyframes("lean", [(t, f"rotate:{fmt(lean[n])}deg") for t, n in timeline]))
 
-    # --- blinks: the element's own 0.155 s; the eye closes to a lid a little wider than itself
     def blink_stops() -> list[tuple[float, str]]:
         shut = "transform:scale(1.15,.14)"
         open_ = "transform:scale(1,1)"
@@ -270,33 +252,28 @@ def build(fill: str, paths: list[tuple[str, tuple[float, float]]]) -> str:
 
     css.append(keyframes("blink", blink_stops()))
 
-    # --- the happy arcs: the ovals cross-fade into them while the word bounces, and back (0.1 s)
     happy_in, happy_out = 5.85, 7.7
     css.append(keyframes("ovals", [(0.0, "opacity:1"), (happy_in, "opacity:1"), (happy_in + 0.1, "opacity:0"), (happy_out, "opacity:0"), (happy_out + 0.1, "opacity:1"), (LOOP, "opacity:1")]))
     css.append(keyframes("arcs", [(0.0, "opacity:0"), (happy_in, "opacity:0"), (happy_in + 0.1, "opacity:1"), (happy_out, "opacity:1"), (happy_out + 0.1, "opacity:0"), (LOOP, "opacity:0")]))
 
-    # --- the bounce: crouch (a wide, flat squash), launch and stretch, land and squash, settle; the element's timings, with
-    # the hop 88 units high (the logo allows 92). Every letter runs the same keyframes 48 ms after the one before it.
     t0 = 5.85
     hop = [
         (0.0, "translate:0 0;scale:1 1"), (t0, "translate:0 0;scale:1 1"),
-        (t0 + 0.12, "translate:0 0;scale:1.14 .87"),   # anticipation: the crouch
-        (t0 + 0.17, "translate:0 -34px;scale:.9 1.13"),  # leaves the ground, stretched
-        (t0 + 0.30, "translate:0 -88px;scale:.91 1.09"),  # the top
+        (t0 + 0.12, "translate:0 0;scale:1.14 .87"),
+        (t0 + 0.17, "translate:0 -34px;scale:.9 1.13"),
+        (t0 + 0.30, "translate:0 -88px;scale:.91 1.09"),
         (t0 + 0.50, "translate:0 -34px;scale:.93 1.07"),
-        (t0 + 0.62, "translate:0 0;scale:1.05 .95"),   # lands: squash
+        (t0 + 0.62, "translate:0 0;scale:1.05 .95"),
         (t0 + 0.72, "translate:0 0;scale:.98 1.02"),
         (t0 + 0.82, "translate:0 0;scale:1 1"), (LOOP, "translate:0 0;scale:1 1"),
     ]
     css.append(keyframes("hop", [(t, d) for t, d in hop]))
-    # the b's own small hop, later, as the element's idle fidget does: the b's keyframes are the bounce and then this
     f0 = 8.1
     fidget = [
         (f0, "translate:0 0;scale:1 1"), (f0 + 0.08, "translate:0 0;scale:1.08 .92"),
         (f0 + 0.2, "translate:0 -60px;scale:.97 1.04"), (f0 + 0.36, "translate:0 0;scale:1.03 .97"), (f0 + 0.46, "translate:0 0;scale:1 1"),
     ]
     css.append(keyframes("hopb", hop[:-1] + fidget + [(LOOP, "translate:0 0;scale:1 1")]))
-    # the tittle lags the stem, then bounces on its own (follow-through)
     css.append(keyframes("tittle", [
         (0.0, "translate:0 0"), (t0 + 0.1, "translate:0 0"), (t0 + 0.2, "translate:0 14px"), (t0 + 0.4, "translate:0 -34px"),
         (t0 + 0.58, "translate:0 8px"), (t0 + 0.7, "translate:0 -9px"), (t0 + 0.84, "translate:0 0"), (LOOP, "translate:0 0"),

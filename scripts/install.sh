@@ -1155,20 +1155,7 @@ end
 BOOPIS_BRAND_ART
 )
 BRAND_AWK=$(cat <<'BOOPIS_BRAND_AWK'
-# The boopis terminal art renderer for POSIX awk (Linux and macOS). It reads packaging/brand/boopis.art on standard
-# input and draws a scene exactly as the host's renderer does (apps/desktop/src-tauri/src/brand.rs): the goldens in
-# packaging/brand/golden/ are what both must print. scripts/embed-brand.sh copies this file into scripts/install.sh.
-#
-#   -v mode=truecolor|256|16|mono   the colour level (mono: no escape codes, the eyes are holes)
-#   -v scene=banner                 the scene to draw
-#   -v frame=-1                     -1: the scene as written, N: animation frame N (counted from 0)
-#   -v play=1                       draw the scene, then play its animation in place (about a second)
-#   -v indent=2                     spaces in front of every line
-#   -v text=compact                 print a text entry instead (the one-line logo)
-#   -v color=moss                   print the SGR parameters of a palette colour as a foreground (the check marks)
-#
-# A cell is 2x2 pixels, drawn with the quadrant blocks. Only POSIX awk is used (no gensub, no length of an array).
-
+# HAZARD: macOS's awk is POSIX only: no gensub, and no length of an array.
 function hexval(h,   i, v, c) {
     v = 0
     for (i = 1; i <= length(h); i++) {
@@ -1180,7 +1167,6 @@ function hexval(h,   i, v, c) {
 function abs(v) { return v < 0 ? -v : v }
 function sq(v) { return v * v }
 
-# the nearest of the xterm 256 palette: the colour cube or the grey ramp, the cube on a tie
 function level(v,   i, best) {
     best = 0
     for (i = 1; i < 6; i++) if (abs(v - cube[i]) < abs(v - cube[best])) best = i
@@ -1206,7 +1192,6 @@ function nearest16(r, g, b,   i, d, best, bd) {
     }
     return best
 }
-# the SGR parameters that set the colour "r,g,b" as foreground (fg=1) or background
 function sgr(rgb, fg,   p, plane, i, base) {
     split(rgb, p, ",")
     plane = fg ? 38 : 48
@@ -1216,7 +1201,7 @@ function sgr(rgb, fg,   p, plane, i, base) {
     base = fg ? 30 : 40
     return sprintf("%d", i < 8 ? base + i : base + 60 + i - 8)
 }
-function rgbof(ci) {          # "r,g,b", or "" for the terminal's own foreground
+function rgbof(ci) {
     if (ci < 0 || !hasrgb[ci]) return ""
     return cr[ci] "," cg[ci] "," cb[ci]
 }
@@ -1247,7 +1232,6 @@ function compose(f,   k, name, sp, dy, j, y, x, c, py, W, H, px) {
     }
 }
 
-# draw the composed canvas into lines[1..nl]
 function draw(   r, c, i, v, em, bm, body, n, ncell, ch1, fg, bg, row, st_fg, st_bg, blank, want_fg, want_bg, need, codes, last) {
     nl = ch / 2
     for (r = 0; r < ch / 2; r++) {

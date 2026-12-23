@@ -6,7 +6,11 @@ The logo's rules and its static SVG files are in `brand/logo`, the app icons in 
 
 The host's `brand.rs` is the reference renderer; `brand/render.awk` and `brand/render.ps1` must print the bytes in `brand/golden/`. `install.sh` and `install.ps1` carry the art between `>>> brand` markers, written by `scripts/embed-brand.sh`.
 
-`server/setup.sh` sets up a rented server over SSH (ADR-0070). The server checks its SHA-256 before it runs, and its standard output is one JSON line per stage and nothing else: the host parses it. The macOS app and `hx` use the hardened runtime and never the App Sandbox (`docs/RELEASING.md`, "macOS").
+`server/setup.sh` sets up a rented server over SSH (ADR-0070). The server checks its SHA-256 before it runs, and its standard output is one JSON line per stage and nothing else: the host parses it. The engine runs there as a user of its own with no password and no sudo, its only way in the app's key, because a gateway ticket goes to the gateway's own user alone and the administrator's login is used for the run only. The script never deletes what it finds in the engine's place, and sets `approvals.timeout` to a year so a bot that asks while nobody looks is not denied.
+
+The macOS app and `hx` use the hardened runtime and never the App Sandbox (`docs/RELEASING.md`, "macOS"). `macos/Info.plist` has a usage sentence for everything the app or a tool it starts may ask macOS for. `macos/boopis.entitlements` has no code-signing exception, because the host needs no JIT and loads only system libraries. `macos/runtime.entitlements` follows Hermes's own desktop app: CPython's JIT and libffi need writable then executable memory, and the engine installs extensions later that library validation would refuse.
+
+In the Arch package `hx` goes under `/usr/lib/boopis`, not `/usr/bin`: `hx` is Helix's command name. `brand/make-readme-terminal.py` replays a real release: its tag, size and hash change only to another real release's.
 
 ## The art format (`boopis.art`)
 One line per record; `#` starts a comment line. A **cell** is 2x2 **pixels**, drawn with the quadrant blocks (`▘▝▀▖▌▞▛▗▚▐▜▄▙▟█`), so a pixel is half a cell wide and half a cell tall.

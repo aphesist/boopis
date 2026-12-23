@@ -32,15 +32,14 @@ from PIL import Image, ImageChops, ImageDraw
 ROOT = Path(__file__).resolve().parents[2]
 STATIC = ROOT / "packaging" / "brand" / "logo" / "static"
 OUT = ROOT / "apps" / "desktop" / "src-tauri" / "icons" / "installer"
-SS = 8  # supersampling
-UNITS_PER_EM = 1000  # the logo's type size is 1000 units (a mark of width W has a type size of W / 1.156)
+SS = 8
+UNITS_PER_EM = 1000
 CURVE_STEPS = 24
 
 TOKEN = re.compile(r"[MLQCZ]|-?\d*\.?\d+(?:e-?\d+)?")
 
 
 def svg(name: str) -> tuple[tuple[float, float, float, float], str, list[tuple[str, float, float]]]:
-    """The viewBox, the fill and the paths (data and `translate`, the only transform the files use) of a static file."""
     text = (STATIC / name).read_text(encoding="utf-8")
     box = tuple(float(v) for v in re.search(r'viewBox="([^"]+)"', text).group(1).split())
     fill = re.search(r'<svg[^>]*\sfill="(#[0-9a-fA-F]{6})"', text).group(1)
@@ -54,7 +53,6 @@ def svg(name: str) -> tuple[tuple[float, float, float, float], str, list[tuple[s
 
 
 def subpaths(d: str) -> list[list[tuple[float, float]]]:
-    """Flatten absolute M, L, Q, C and Z commands into polygons (one per subpath)."""
     tokens = TOKEN.findall(d)
     out: list[list[tuple[float, float]]] = []
     cur: list[tuple[float, float]] = []
@@ -80,7 +78,7 @@ def subpaths(d: str) -> list[list[tuple[float, float]]]:
                 out.append(cur)
             pt = tuple(num(2))  # type: ignore[assignment]
             cur = [pt]
-            cmd = "L"  # further pairs after a move are lines
+            cmd = "L"
         elif cmd == "L":
             pt = tuple(num(2))  # type: ignore[assignment]
             cur.append(pt)
@@ -113,17 +111,14 @@ def hex_rgb(h: str) -> tuple[int, int, int]:
 
 
 def make(size: tuple[int, int], type_size: float, ink_file: str, ground_file: str) -> Image.Image:
-    """The wordmark of `ink_file` at `type_size` px, centred, on the ink of `ground_file`."""
     box, ink, paths = svg(ink_file)
     _, ground, _ = svg(ground_file)
-    scale = type_size / UNITS_PER_EM * SS  # supersampled pixels per unit
+    scale = type_size / UNITS_PER_EM * SS
     width, height = size[0] * SS, size[1] * SS
-    # the viewBox is centred on the image: its own protection area is the margin around the letters
     ox = (width - box[2] * scale) / 2 - box[0] * scale
     oy = (height - box[3] * scale) / 2 - box[1] * scale
     mask = Image.new("L", (width, height), 0)
     for d, tx, ty in paths:
-        # even-odd, so a counter (the b's, the p's) is a hole: each subpath toggles the mask
         for poly in subpaths(d):
             layer = Image.new("L", (width, height), 0)
             ImageDraw.Draw(layer).polygon([((x + tx) * scale + ox, (y + ty) * scale + oy) for x, y in poly], fill=255)
@@ -136,9 +131,7 @@ def make(size: tuple[int, int], type_size: float, ink_file: str, ground_file: st
 
 def images() -> dict[str, Image.Image]:
     return {
-        # dark ink on the light ink: the installer's pages are white
         "nsis-header.bmp": make((150, 57), 30, "boopis-wordmark-dark-ink.svg", "boopis-wordmark-light-ink.svg"),
-        # light ink on the dark ink: the dark app icon's pairing
         "nsis-sidebar.bmp": make((164, 314), 44, "boopis-wordmark-light-ink.svg", "boopis-wordmark-dark-ink.svg"),
     }
 

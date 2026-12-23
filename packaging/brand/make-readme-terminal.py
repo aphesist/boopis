@@ -36,7 +36,6 @@ BRAND = ROOT / "packaging" / "brand"
 INSTALL_SH = ROOT / "scripts" / "install.sh"
 OUT = ROOT / ".github" / "readme"
 
-# A real release: its tag, the AppImage's size in bytes (the release's asset list) and its line in SHA256SUMS.
 RELEASE = {
     "tag": "v0.1.1",
     "artifact": "boopis_0.1.1_amd64.AppImage",
@@ -56,16 +55,14 @@ WINDOW = {
     "faint": "#4a4a4a",
 }
 
-CW, CH = 8, 16  # a terminal cell in px; a pixel of the art is half a cell wide and half a cell tall
+CW, CH = 8, 16
 COLS = 84
 PAD_X, TOP = 28, 44
-LOOP = 20.0  # seconds
-HOLD_UNTIL = 18.0  # the finished screen stays until here, then fades
+LOOP = 20.0
+HOLD_UNTIL = 18.0
 
-QUADS = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█"  # the renderer's q[0..15]: bit 1 top-left, 2 top-right, 4 bottom-left, 8 bottom-right
+QUADS = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█"
 
-
-# ------------------------------------------------------------------------------------------------------ the art ----
 
 
 def art_text() -> str:
@@ -77,13 +74,11 @@ def palette(art: str) -> dict[str, str]:
 
 
 def anim_frames(art: str) -> list[int]:
-    """The banner's animation: the milliseconds of each frame, as the renderer waits before drawing it."""
     block = re.search(r"^anim banner\n(.*?)^end", art, re.M | re.S).group(1)
     return [int(m.group(1)) for m in re.finditer(r"^frame (\d+) ", block, re.M)]
 
 
 def render(frame: int) -> list[str]:
-    """What `render.awk` prints for the banner at truecolor: frame -1 is the scene as written."""
     out = subprocess.run(
         ["awk", "-v", "mode=truecolor", "-v", "scene=banner", "-v", f"frame={frame}", "-v", "indent=0", "-f", str(BRAND / "render.awk")],
         input=art_text(), capture_output=True, text=True, check=True,
@@ -91,11 +86,10 @@ def render(frame: int) -> list[str]:
     return out.split("\n")[:-1] if out.endswith("\n") else out.split("\n")
 
 
-Pix = dict[tuple[int, int], str]  # (pixel x, pixel y) -> colour
+Pix = dict[tuple[int, int], str]
 
 
 def pixels(lines: list[str], ink: str) -> Pix:
-    """The ANSI lines as pixels: each cell is 2 x 2, the background fills it, the foreground draws the block's quadrants."""
     pix: Pix = {}
     for row, line in enumerate(lines):
         fg: str | None = None
@@ -137,7 +131,6 @@ def pixels(lines: list[str], ink: str) -> Pix:
 
 
 def rects(pix: Pix) -> dict[str, str]:
-    """One path per colour: runs along x, merged downwards when the same run repeats on the next row (a pixel is CW/2 x CH/2)."""
     px, py = CW // 2, CH // 2
     runs: dict[str, dict[tuple[int, int], list[int]]] = {}
     by_row: dict[tuple[str, int], list[int]] = {}
@@ -170,11 +163,8 @@ def rects(pix: Pix) -> dict[str, str]:
     return out
 
 
-# ------------------------------------------------------------------------------------------------ the installer ----
-
 
 def installer_words() -> dict[str, object]:
-    """What install.sh says, read from it. A change to any of it stops the generator, so the replay is rebuilt on purpose."""
     sh = INSTALL_SH.read_text(encoding="utf-8")
 
     def need(pattern: str) -> re.Match[str]:
@@ -219,19 +209,14 @@ def short_hash(h: str) -> str:
     return h[:12] + "…" + h[-6:]
 
 
-# ---------------------------------------------------------------------------------------------------------- build ----
-
 
 class Scene:
-    """Elements with the seconds they are visible in, and the CSS that does it."""
-
     def __init__(self) -> None:
         self.body: list[str] = []
         self.kf: dict[tuple, str] = {}
         self.rules: list[str] = []
 
     def reveal(self, t_on: float, t_off: float | None, transient: bool) -> str:
-        """The class of an element shown from t_on to t_off (None: the end of the hold). A transient element is hidden without animation."""
         key = (round(t_on, 3), None if t_off is None else round(t_off, 3), transient)
         if key not in self.kf:
             name = f"v{len(self.kf)}"
@@ -265,7 +250,7 @@ def build() -> str:
     text, strong, dim, faint = WINDOW["text"], WINDOW["strong"], WINDOW["quiet"], WINDOW["faint"]
     hairline = WINDOW["hairline"]
     moss = pal["moss"]
-    ink = strong  # the wordmark takes the terminal's own foreground: on this window, the lightest ink
+    ink = strong
     width = COLS * CW + 2 * PAD_X
 
     sc = Scene()
@@ -277,7 +262,6 @@ def build() -> str:
         return TOP + row * CH
 
     def line(row: int, segs: list[tuple[str, str]], col0: int = 0) -> str:
-        """A line of text: each segment (class, string) at its own absolute column, so the font's own advance cannot shift the next."""
         out, col = [], col0
         for cls, s in segs:
             if s.strip():
@@ -287,7 +271,6 @@ def build() -> str:
 
     parts: list[str] = []
 
-    # --- the command, typed, then "run"
     cmd1, cmd2 = "curl -fsSL \\", "    " + COMMAND_URL + " | bash"
     t = 0.3
     typed = []
@@ -300,7 +283,6 @@ def build() -> str:
     for row, s, a, b in typed:
         prefix = [("d", "$ ")] if row == 0 else [("d", "  ")]
         parts.append(line(row, prefix + [("t", s)]))
-        # the cover: the window's colour over the part not typed yet; a cursor on its edge; both leave when the line is done
         name = f"ty{row}"
         x0 = cx(2 + (0 if row == 0 else 4))
         w_text = (len(s) - (0 if row == 0 else 4)) * CW
@@ -314,7 +296,6 @@ def build() -> str:
             f'<g class="{name}"><rect x="{x0}" y="{ry(row)}" width="{w_text + 2 * CW}" height="{CH}" fill="{bg_win}"/>'
             f'<rect x="{x0}" y="{ry(row) + 2}" width="{CW}" height="{CH - 4}" fill="{text}"/></g>'
         )
-    # --- the banner and the bots
     banner_at = enter_at + 0.4
     base = render(-1)
     base_pix = pixels(base, ink)
@@ -342,7 +323,6 @@ def build() -> str:
             shown.add(f)
     banner_done = banner_at + sum(frames) / 1000 + 0.35
 
-    # --- the steps, as install.sh prints them
     lw = int(words["label_width"])
     steps_row = banner_row + 15
 
@@ -355,7 +335,6 @@ def build() -> str:
     t += 0.45
     parts.append(step(steps_row + 1, "Release", str(RELEASE["tag"]), t))
     t += 0.45
-    # the download: a bar that fills (28 cells), then the finished line
     bw = int(words["bar_width"])
     total = int(RELEASE["total_bytes"])
     stages = [0, 9, 21, 34, 48, 63, 77, 90, 100]
@@ -364,7 +343,6 @@ def build() -> str:
         on = t + k * 0.32
         off = t + (k + 1) * 0.32
         fill = p * bw // 100
-        # "  · Downloading " then the bar, " 63%  " and the sizes
         have = total * p // 100
         txt = line(dl_row, [("t", "  "), ("d", "·"), ("t", " "), ("t", "Downloading".ljust(lw)), ("t", " ")])
         bar_col = 2 + 1 + 1 + lw + 1
@@ -384,7 +362,6 @@ def build() -> str:
     parts.append(step(steps_row + 5, "Registered", str(words["registered"]), t))
     t += 0.7
 
-    # --- the box, sized as install.sh sizes it: the longest line plus two, one blank line on each side of the title
     start, open_, remove = str(words["start"]), str(words["open"]), str(words["remove"])
     lines_ = [
         "",

@@ -1,4 +1,3 @@
-# makepkg's working directories and products, and CI's inputs (the Hermes runtime is built by the runtime job)
 /src/
 /pkg/
 /*.pkg.tar.*

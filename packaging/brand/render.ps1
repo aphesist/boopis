@@ -1,14 +1,3 @@
-# The boopis terminal art renderer for PowerShell (Windows PowerShell 5.1 and PowerShell 7). It draws a scene exactly as
-# the host's renderer does (apps/desktop/src-tauri/src/brand.rs) and as render.awk does: the goldens in
-# packaging/brand/golden/ are what all three print. scripts/embed-brand.sh copies this file into scripts/install.ps1.
-#
-# This file is ASCII on purpose: a script read without a byte-order mark is read as ANSI by Windows PowerShell 5.1.
-# Characters outside ASCII are spelled as code points, and the art's one non-ASCII character is spelled {U+25CF}.
-#
-#   $art  = ConvertFrom-BoopisArt $BoopisArtText
-#   $rows = Get-BoopisScene $art -Scene banner -Frame -1 -Mode truecolor    # -1 is the scene as written; Mode: truecolor, 256, 16, mono
-#   Show-BoopisScene $art -Scene banner -Mode truecolor -Indent 2 -Play     # draw it and play its animation in place
-
 $script:BoopisEsc = [string][char]27
 $script:BoopisQuadrants = @(' ') + @(0x2598, 0x259D, 0x2580, 0x2596, 0x258C, 0x259E, 0x259B, 0x2597, 0x259A, 0x2590, 0x259C, 0x2584, 0x2599, 0x259F, 0x2588 | ForEach-Object { [string][char]$_ })
 $script:BoopisCube = @(0, 95, 135, 175, 215, 255)
@@ -81,7 +70,6 @@ function ConvertFrom-BoopisArt {
     return $art
 }
 
-# The nearest of the xterm 256 palette: the colour cube or the grey ramp, the cube on a tie.
 function Get-BoopisNearest256 {
     param([int]$R, [int]$G, [int]$B)
     $cube = $script:BoopisCube
@@ -106,7 +94,6 @@ function Get-BoopisNearest256 {
     return 232 + $gk
 }
 
-# The nearest of the 16 default colours (the lower on a tie).
 function Get-BoopisNearest16 {
     param([int]$R, [int]$G, [int]$B)
     $best = 0
@@ -119,7 +106,6 @@ function Get-BoopisNearest16 {
     return $best
 }
 
-# The SGR parameters that set the colour "r,g,b" as a foreground (or a background), at a level.
 function Get-BoopisSgrCode {
     param([string]$Rgb, [bool]$Foreground, [string]$Mode)
     $p = $Rgb -split ','
@@ -135,7 +121,6 @@ function Get-BoopisSgrCode {
     return [string]($base + 60 + $i - 8)
 }
 
-# The SGR parameters of a palette colour, as a foreground (the check marks).
 function Get-BoopisColor {
     param($Art, [string]$Name, [string]$Mode)
     foreach ($c in $Art.Colors) {
@@ -144,7 +129,6 @@ function Get-BoopisColor {
     return ''
 }
 
-# The scene as lines of text: frame -1 as written, N the Nth animation frame (from 0).
 function Get-BoopisScene {
     param($Art, [string]$Scene = 'banner', [int]$Frame = -1, [string]$Mode = 'mono', [int]$Indent = 0)
     $esc = $script:BoopisEsc
@@ -231,8 +215,6 @@ function Get-BoopisScene {
     return , $out
 }
 
-# Draw a scene; with -Play, then play its animation in place (about a second): each frame moves the cursor back up over
-# the picture and draws on top of it, clearing to the end of each line.
 function Show-BoopisScene {
     param($Art, [string]$Scene = 'banner', [string]$Mode = 'mono', [int]$Indent = 0, [switch]$Play)
     $esc = $script:BoopisEsc
