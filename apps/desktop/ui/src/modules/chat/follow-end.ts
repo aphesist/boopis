@@ -1,7 +1,7 @@
 import { reduced } from '../../core/dom';
 import { read } from '../../core/frame';
 
-const NEAR = 48, STILL = 2, THEIRS = 700, GLIDE = 700, END = 1e7;
+const NEAR = 48, STILL = 2, THEIRS = 700, GLIDE = 700, PRESS = 1500, END = 1e7;
 const UP_KEYS = new Set(['ArrowUp', 'PageUp', 'Home']);
 
 export interface FollowEnd {
@@ -24,9 +24,11 @@ export function followEnd(sc: HTMLElement, content: Element, o: FollowEndOpts = 
   let glide: ReturnType<typeof setTimeout> | null = null;
   const land = (): void => { if (glide !== null) { clearTimeout(glide); glide = null; } };
   const set = (to: boolean): void => { on = to; sc.toggleAttribute('data-read-up', !to); if (!to) land(); };
+  let press: ReturnType<typeof setTimeout> | null = null;
   const pin = (): void => { sc.scrollTop = END; top = END; };
   const go = (smooth: boolean): void => {
-    if (!smooth || reduced()) { pin(); return; }
+    if (press !== null) return;
+    if (!smooth || reduced() || typeof sc.scrollTo !== 'function') { pin(); return; }
     sc.scrollTo({ top: END, behavior: 'smooth' });
     glide ??= setTimeout(() => { glide = null; if (on) { pin(); o.changed?.(); } }, GLIDE);
   };
@@ -51,6 +53,15 @@ export function followEnd(sc: HTMLElement, content: Element, o: FollowEndOpts = 
     if ((e as WheelEvent).deltaY < 0 || UP_KEYS.has((e as KeyboardEvent).key)) upward = touched;
     else if ((e as WheelEvent).deltaY > 0) upward = -Infinity;
   };
+  const released = (): void => {
+    if (press === null) return;
+    clearTimeout(press); press = null;
+    setTimeout(() => { if (on) { go(false); o.changed?.(); } }, 0);
+  };
+  const pressed = (e: Event): void => { if (e.target !== sc) { if (press !== null) clearTimeout(press); press = setTimeout(released, PRESS); } };
+  const ends = ['pointerup', 'pointercancel'] as const;
+  sc.addEventListener('pointerdown', pressed, { passive: true });
+  for (const e of ends) window.addEventListener(e, released, { passive: true });
   const touches = ['wheel', 'keydown', 'pointerdown', 'touchmove'] as const;
   for (const e of touches) sc.addEventListener(e, touch, { passive: true });
   sc.addEventListener('scroll', onScroll, { passive: true });
@@ -62,6 +73,6 @@ export function followEnd(sc: HTMLElement, content: Element, o: FollowEndOpts = 
     grew: (x) => { if (on) go(!!x?.smooth || glide !== null); o.changed?.(); },
     release: () => { set(false); top = sc.scrollTop; },
     redraw: (draw) => { const at = sc.scrollTop; draw(); if (on) go(false); else { if (sc.scrollTop !== at) sc.scrollTop = at; top = at; } o.changed?.(); },
-    disconnect: () => { land(); ro?.disconnect(); sc.removeEventListener('scroll', onScroll); for (const e of touches) sc.removeEventListener(e, touch); }
+    disconnect: () => { land(); if (press !== null) clearTimeout(press); sc.removeEventListener('pointerdown', pressed); for (const e of ends) window.removeEventListener(e, released); ro?.disconnect(); sc.removeEventListener('scroll', onScroll); for (const e of touches) sc.removeEventListener(e, touch); }
   };
 }

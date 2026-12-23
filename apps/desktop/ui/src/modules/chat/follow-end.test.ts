@@ -45,6 +45,14 @@ describe('a conversation read at its end', () => {
     frames(800);
     expect(sc.scrollTop).toBe(max());
   });
+  it('does not move under a press on something in it, and goes there once the press ends', () => {
+    const was = sc.scrollTop;
+    col.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    g.content += 200; report(); end.grew({ smooth: true });
+    expect(sc.scrollTop).toBe(was);
+    window.dispatchEvent(new Event('pointerup')); frames();
+    expect(sc.scrollTop).toBe(max());
+  });
   it('is brought there again when a hidden pane is shown', () => {
     report(0); g.content += 500; top = 0; report();
     expect(sc.scrollTop).toBe(max());
