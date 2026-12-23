@@ -1,10 +1,15 @@
 use std::path::Path;
 use std::time::Instant;
 
-use super::{EndpointInfo, Supervisor, control};
+use super::{EndpointInfo, GatewayOwner, Supervisor, control};
 use crate::error::{Error, Result};
 
 impl Supervisor {
+    pub(crate) async fn settled_gateway_owner(&self, home: &Path) -> GatewayOwner {
+        let _turn = self.turn.lock().await;
+        self.gateway_owner(home).await
+    }
+
     pub(super) async fn started_since(&self, home: &Path, asked: Instant) -> bool {
         self.launched(home).await.is_some_and(|at| at >= asked) && self.gateway_admitted(home).await
     }
@@ -157,7 +162,7 @@ mod tests {
 
     use super::super::tests::Started;
     use crate::config::Limits;
-    use crate::hermes::{Environment, Supervisor};
+    use crate::hermes::{Environment, GatewayOwner, Supervisor};
     use crate::secrets::PeerPolicy;
 
     const ENGINE: &str = r#"#!/bin/sh
@@ -283,6 +288,22 @@ esac
             ["start>", "<start", "stop>", "<stop", "start>", "<start"]
         );
         assert!(sup.gateway_admitted(&home).await);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn who_runs_the_engine_is_answered_after_a_start_in_progress() {
+        let dir = tempfile::tempdir().unwrap();
+        let (sup, home) = engine(dir.path()).unwrap();
+        let starting = tokio::spawn({
+            let (sup, home) = (sup.clone(), home.clone());
+            async move { sup.ensure_if_needed(&home).await }
+        });
+        while calls(&home).is_empty() {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        assert_eq!(sup.gateway_owner(&home).await, GatewayOwner::Nobody);
+        assert_ne!(sup.settled_gateway_owner(&home).await, GatewayOwner::Nobody);
+        starting.await.unwrap().unwrap();
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

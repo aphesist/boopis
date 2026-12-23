@@ -405,7 +405,7 @@ impl HermesOps for CliOps {
     }
 
     async fn gateway_owner(&self) -> crate::hermes::GatewayOwner {
-        self.sup.gateway_owner(&self.home).await
+        self.sup.settled_gateway_owner(&self.home).await
     }
 
     async fn gateway_admitted(&self) -> bool {
