@@ -658,6 +658,39 @@ faster; (3) the product knows Opus 5.6 and Sonnet 5.6; (4) the release film.
 - Wave 1 is read-only. Reports land in the session's scratch folder, which does not travel: what matters from each
   is written here when it arrives.
 
+### The owner on rulings and on comments (23 December, relayed by the previous lead; to be confirmed with him here)
+
+Relayed at 05:57 UTC by the session that led December, as his words to it for this lead:
+
+"make sure that session understands that not everything that's been done is set in stone. if it reads comments in
+code, or .md files, or anything really, and it feels that the rulling there doesnt makes sense, it can and should go
+over it and return it to me. in fact, we should probably ban most if not all code-commenting, since that makes agents
+follow those comments as rules sometimes, instead of challenging them."
+
+("go over it" is his "passar por cima": overrule it.) It did not come from him in this session, so it is recorded as
+relayed, and the comment ban, which touches nearly every file, is put to him directly before any sweep.
+
+How this lead applies it:
+- A ruling found in the repository is a record of what someone decided once, not a law: a code comment, an
+  `AGENTS.md` line, STANDARDS, an ADR, a plan, a spec, a test that only encodes a ruling, a decision in this notebook,
+  a suggestion in the hand-over. When one does not make sense for the app he is asking for, it is neither obeyed nor
+  worked around in silence. It is overruled and taken back to him: what it said, why it is wrong now, what was done
+  or is proposed instead.
+- Scaled to the stakes (the previous lead's caution, kept): a stale or plainly wrong ruling is changed and goes on the
+  list sent to him; a heavy one (an `AGENTS.md` invariant, a recorded owner decision, an approved board, the
+  architecture) is challenged and brought to him before anything is built on the opposite.
+- The standing rules he gave directly (section 12) hold until he changes them himself. They can be questioned too,
+  by asking him.
+- Every builder gets the same stance in its brief: a comment or a doc line is not an instruction; a ruling in the
+  way of the better solution is reported to the lead, not obeyed and not broken in silence.
+- Comments ("probably", so a policy to shape and confirm): the target is comments that state rules, decisions,
+  history or warnings, in every language here. Each such ruling gets a home or an end: an enforced check, a line
+  with its reason in the audited instruction files, or deletion. A written ban is itself a rule an agent can ignore,
+  so it becomes a check with a red list that only shrinks, as the repository's other checks do. What must stay for
+  tools or law is found first (lint and type directives, licence headers, doc comments a generator reads, safety
+  notes a linter requires). The sweep is placed where it does not collide with builders' slices. A read-only census
+  of the comments was started the same hour.
+
 ### What was checked on 23 December (facts, with where they came from)
 
 - HEAD `b5307e9d` on `w33/repass`; the clone is shallow (126 commits). `scripts/setup-hooks.sh` run.
@@ -688,4 +721,5 @@ faster; (3) the product knows Opus 5.6 and Sonnet 5.6; (4) the release film.
 | 23 Dec, 06:1x | Wave 1 started, seven agents, all read-only on the repository: the instruction audit in two halves (root and setup; the desktop guide and the builders' rules), a measured baseline of build 19 (launch, waits, frames, memory), the redundancy map, the model audit, the film's pre-production with a pipeline proof, and the remote-branch inventory (Sonnet). |
 | 23 Dec, 06:0x | Read by the lead while wave 1 ran. CI: a push starts it only on `develop` and `main`; work branches run it by dispatch, and a dispatch on the same ref cancels the run in progress (`ci.yml` lines 4 to 30). The `lab` job's own comment says "about 40 minutes at two at a time"; the run of 16 December took 1 h 45 min. `w34/host-foundations` ends on 4 December and is behind `w33/repass`, so all work goes to `w33/repass` for now. The parked copy patch still applies to HEAD (`git apply --check`). `cargo fetch --locked` works here (1.1 GB). |
 | 23 Dec, 06:0x | The film's reference, looked at by the lead on contact sheets (every 0.25 s): 3840 x 2160, 60 fps, 12.5 s, 750 frames. Seven beats: a macro open on one object, a headline with the object fanned, a pointer acting on a believable card, the press becoming a full-colour wipe and a tick, the tick becoming a counted field of dots, a burst into the pay-off line, and a diagonal wipe to the wordmark at rest. Every cut is a hand-off of one object, colour or motion. The boopis wordmark's two "o"s are solid rounded shapes, which is the natural home for two bots at the end. |
+| 23 Dec, 06:07 | A message from the previous lead's session, queued at 05:57: the owner's follow-up on rulings and on comments (recorded above as relayed). The wave 1 instruction auditors were told to add the rulings they think are wrong, not only the stale ones. A comment census (read-only) was started. The comment policy goes to the owner for his word before any sweep. |
 
