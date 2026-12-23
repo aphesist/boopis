@@ -33,7 +33,8 @@ fn commands_match_the_capability() {
         .filter_map(|l| {
             let l = l.trim().strip_prefix("places::").unwrap_or(l.trim());
             l.strip_prefix("commands_server::")
-                .or_else(|| l.strip_prefix("commands::"))?
+                .or_else(|| l.strip_prefix("commands::"))
+                .or_else(|| l.strip_prefix("providers::service::keys::"))?
                 .strip_suffix(',')
                 .map(str::to_owned)
         })
