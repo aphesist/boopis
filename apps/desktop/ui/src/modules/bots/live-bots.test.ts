@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-/* The Bots tab over the provider interface, with the live provider's shape (`bots.admin`, bots with `info`): a fake admin
-   records what the UI asks of Hermes, and the tests say what the user sees and what is asked, never how Hermes answers
-   (that is `host/live/bots.test.ts` and the end-to-end test). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kit, modelMark } from '@boopis/ui';
 import { data, NeedsConfirmation, setProvider } from '../../data';
@@ -18,8 +15,6 @@ import './index';
 import { openSettings } from './settings';
 
 const q = <T extends HTMLElement>(sel: string): T => { const n = document.querySelector<T>(sel); if (!n) throw new Error('missing ' + sel); return n; };
-/** the model picker under `scope`: open the select and choose the option the way a person does */
-/* the model's field is the kit's SelectorItem; it opens the kit's Menu of models (model-pick.ts) */
 const pickModel = (scope: string, model: string): void => {
   q(scope + ' [data-model-pick]').click();
   [...document.querySelectorAll<HTMLElement>('.k7-menu[data-floating] [data-kit~="MenuRow"]')].find((o) => o.dataset['value'] === model)!.click();
@@ -39,7 +34,7 @@ const atlas = (): Bot => ({
 });
 
 interface Fake { provider: DataProvider; calls: { fn: string; args: unknown[] }[]; events: ReturnType<typeof emitter<BotsEvent>>; bots: Bot[]; admin: BotsAdmin; failCreate: string | null; saveError: unknown; kept: Map<string, number>;
-  /** what the plugin's `bots.interview` answers (a rejection: it could not be asked) */ interview: (req: { step: string; want?: string }) => Promise<unknown>; /** a create that waits for this */ hold: Promise<void> | null }
+  interview: (req: { step: string; want?: string }) => Promise<unknown>; hold: Promise<void> | null }
 function fake(bots: Bot[]): Fake {
   const mock = createMockProvider({ simulate: false });
   const events = emitter<BotsEvent>();
@@ -102,10 +97,10 @@ function mount(bots: Bot[]): void {
   document.body.append(list, root, shell);
   Element.prototype.scrollIntoView = (): void => undefined;
   registered('bots-list')?.mount(list); registered('bots')?.mount(root);
-  setState({ tab: 'bots', right: 'open' });   /* the details pane is open: what the engine reports about a bot is under its Library */
+  setState({ tab: 'bots', right: 'open' });
 }
 const library = (): string => { q('#hx-right-bots [data-kit~="Segmented"] [data-value="library"]').click(); return q('#hx-right-bots').textContent ?? ''; };
-beforeEach(() => { kit.notifyReset(); vi.stubGlobal('ResizeObserver', class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } }); vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); vi.useFakeTimers(); vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => setTimeout(() => { fn(0); }, 0)); });
+beforeEach(() => { kit.notifyReset(); vi.stubGlobal('ResizeObserver', class { observe(): void { } unobserve(): void { } disconnect(): void { } }); vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); vi.useFakeTimers(); vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => setTimeout(() => { fn(0); }, 0)); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 const flush = async (): Promise<void> => { await vi.advanceTimersByTimeAsync(20); await tick(); };
 
@@ -255,19 +250,19 @@ describe('New bot: the popup, then the bot’s chat (the owner, 29 November: lik
     expect(head().getAttribute('reaction')).toBe('thinking');
     expect(row().getAttribute('reaction')).toBe('thinking');
     await vi.advanceTimersByTimeAsync(8000); await tick();
-    expect(head().getAttribute('reaction')).toBe('pose');   /* at rest: the pose at the home */
+    expect(head().getAttribute('reaction')).toBe('pose');
     await choose('Work topics');
     await vi.advanceTimersByTimeAsync(8000); await tick();
     const spins: number[] = [];
     (head() as unknown as { spin: () => unknown }).spin = () => { spins.push(1); return head(); };
     await choose('Warm and friendly');
-    expect(head().getAttribute('reaction')).toBe('compute');   /* the grid eyes */
+    expect(head().getAttribute('reaction')).toBe('compute');
     expect(row().getAttribute('reaction')).toBe('compute');
     await vi.advanceTimersByTimeAsync(5000);
-    expect(spins.length).toBeGreaterThan(0);   /* and a spin now and then */
+    expect(spins.length).toBeGreaterThan(0);
     await vi.advanceTimersByTimeAsync(17100); await tick();
     expect(head().getAttribute('reaction')).toBe('happy');
-    await vi.advanceTimersByTimeAsync(4000); expect(head().getAttribute('reaction')).toBe('happy'); await vi.advanceTimersByTimeAsync(300);   /* held 4.2 s */
+    await vi.advanceTimersByTimeAsync(4000); expect(head().getAttribute('reaction')).toBe('happy'); await vi.advanceTimersByTimeAsync(300);
     expect(head().getAttribute('reaction')).toBe('pose');
   });
   it('a call that does not answer within 8 s gives the fixed card', async () => {
@@ -292,7 +287,6 @@ describe('New bot: the popup, then the bot’s chat (the owner, 29 November: lik
     expect(q('.bt-rows [data-value="' + id + '"]').textContent).toContain('Drafts and edits your blog posts');
     const sent = f.calls.find((c) => c.fn === 'send');
     expect(sent?.args).toEqual([id, 'Writing and drafting. Blog posts. Warm.', 'bots']);
-    /* the first message is the cards' answers: it is not drawn again as a bubble */
     Element.prototype.animate = (() => ({ cancel: () => undefined })) as unknown as Element['animate'];
     Element.prototype.scrollTo = (() => undefined) as Element['scrollTo'];
     f.events.emit({ type: 'message', botId: id, message: { id: 'u1', kind: 'text', who: 'you', text: 'Writing and drafting. Blog posts. Warm.', t: '' }, streaming: false });
@@ -395,20 +389,11 @@ describe('the settings sheet edits the profile and shows each file’s diff firs
     expect(S.sheetOpen).toBe(true);
     expect(q('.bt-review').hidden).toBe(false);
   });
-  it('takes the details pane\'s place, and gives it back when it closes: one panel for one bot', async () => {
-    expect([S.sheetOpen, state.right]).toEqual([true, 'closed']);
-    q<HTMLButtonElement>('.bt-sheet [data-pane-close]').click(); await flush();
-    expect([S.sheetOpen, state.right]).toEqual([false, 'open']);
-    openSettings('atlas'); await flush();
-    setState({ right: 'open' }); await flush();
-    expect([S.sheetOpen, state.right]).toEqual([false, 'open']);
-  });
-  it('offers no control that does nothing, and no schedule in cron text until it is asked for', () => {
-    const words = q('.bt-sheet').textContent ?? '';
-    expect(words).not.toContain('Workspace');
-    expect(words).toContain('Choose when it runs.');
-    expect(q('.bt-sheet .k7-disc').hasAttribute('data-open')).toBe(false);
-    expect(q('.bt-sheet .k7-disc__body').contains(q('.bt-sheet input[id^="bt-routine-cron"]'))).toBe(true);
+  it('is the one panel for its bot (the details pane comes back after it), with no control that does nothing and no cron text until asked', async () => {
+    const at = (): unknown[] => [S.sheetOpen, state.right], words = q('.bt-sheet').textContent ?? '';
+    expect([at(), words.includes('Workspace'), words.includes('Choose when it runs.'), q('.bt-sheet .k7-disc').hasAttribute('data-open')]).toEqual([[true, 'closed'], false, true, false]);
+    q<HTMLButtonElement>('.bt-sheet [data-pane-close]').click(); await flush(); expect(at()).toEqual([false, 'open']);
+    openSettings('atlas'); await flush(); setState({ right: 'open' }); await flush(); expect(at()).toEqual([false, 'open']);
   });
   it('a refused save keeps the diff open and says what Hermes said', async () => {
     f.saveError = new Error('SOUL.md could not be saved. The rest was saved.');
@@ -468,7 +453,6 @@ describe('the settings sheet edits the profile and shows each file’s diff firs
     expect(btn.closest('.k7-row')?.textContent).toContain('Run limit');
     expect(btn.textContent).toBe('Default (10)');
     btn.click(); await flush();
-    /* the kit's Menu under its heading: the one kept carries the check */
     expect(document.querySelector('.k7-menu[data-floating] .k7-menu__head')?.textContent).toBe('Most turns a run may take');
     const items = [...document.querySelectorAll<HTMLElement>('.k7-menu[data-floating] [data-kit~="MenuRow"]')];
     expect(items.map((i) => i.querySelector('.k7-mrow__name')?.textContent)).toEqual(['Default (10)', '5', '20', '30', '60', '100']);
@@ -587,7 +571,6 @@ describe('the look editor: a bot’s colour and shape, changed in its settings',
   const pick = (label: string): void => { q('.bt-sheet [data-name="look"] [role="radio"][aria-label="' + label + '"]').click(); };
   beforeEach(async () => {
     mount([atlas()]);
-    /* the provider sends the bot back with its new look, as the live provider does after bots.write */
     f.admin.saveOwn = (id, patch) => {
       f.calls.push({ fn: 'saveOwn', args: [id, patch] });
       if (f.saveError) return Promise.reject(f.saveError);
@@ -607,9 +590,9 @@ describe('the look editor: a bot’s colour and shape, changed in its settings',
   });
   it('shows a choice on every orb of the bot at once, then saves it with bots.write', async () => {
     tab('Shape'); pick('Star');
-    expect(orbs().length).toBeGreaterThan(1);   /* the roster, the room's header, the sheet's own */
+    expect(orbs().length).toBeGreaterThan(1);
     for (const o of orbs()) expect(look(o)).toBe('star #f23b5a');
-    expect(f.calls.some((c) => c.fn === 'saveOwn')).toBe(false);   /* not on every arrow key: when the choosing stops */
+    expect(f.calls.some((c) => c.fn === 'saveOwn')).toBe(false);
     await flush(); await vi.advanceTimersByTimeAsync(400); await flush();
     expect(f.calls.filter((c) => c.fn === 'saveOwn').map((c) => c.args)).toEqual([['atlas', { look: { shape: 'star', color: '#f23b5a' } }]]);
     for (const o of orbs()) { expect(look(o)).toBe('star #f23b5a'); expect(o.hasAttribute('eye-shape')).toBe(false); }

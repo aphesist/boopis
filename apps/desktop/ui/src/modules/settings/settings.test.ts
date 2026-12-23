@@ -1,7 +1,3 @@
-/* Settings on the kit (step 7a), driven as a person drives it: the dialog's nav (S39's order, Diagnostics last, a page shown only where
-   its feature is), General's rows writing where today's did, Sessions' two scopes, Approvals' rules list against a scripted host (every
-   action: switch, edit, add, remove and Undo, a draft finished or discarded, an outside change kept or discarded, Restore defaults behind
-   its confirm, the reviewer), Voice and speech (a key goes to the keychain and leaves the page), Appearance, Keyboard and Diagnostics. */
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { on } from '../../core/bus';
@@ -256,14 +252,9 @@ describe('Approvals', () => {
   });
   it('saving an empty rule says so at its field, and saves nothing', async () => {
     await open(rules);
-    q<HTMLButtonElement>('[data-rule-add]').click();
-    q<HTMLButtonElement>('[data-rule-save="new"]').click();
-    await tick(4);
+    q<HTMLButtonElement>('[data-rule-add]').click(); q<HTMLButtonElement>('[data-rule-save="new"]').click(); await tick(4);
     const f = q('[data-rule-editor="new"] .k7-field');
-    expect(f.hasAttribute('data-error')).toBe(true);
-    expect(f.textContent).toContain('Write the rule first.');
-    expect(document.activeElement).toBe(f.querySelector('input'));
-    expect(rules.calls.some((c) => c.startsWith('put'))).toBe(false);
+    expect([f.hasAttribute('data-error'), f.textContent?.includes('Write the rule first.'), document.activeElement === f.querySelector('input'), rules.calls.some((c) => c.startsWith('put'))]).toEqual([true, true, true, false]);
   });
   it('a draft from "Always allow" for every bot heads the page (opened at it): Save rule makes it active, Discard removes it', async () => {
     const DRAFT = { ...KAI_DRAFT, bots: null };
@@ -329,7 +320,6 @@ describe('Approvals', () => {
     expect(page().querySelector('[data-part="allowed"]')).toBeNull();
     expect(page().querySelector('[data-part="built-in"]')?.textContent).toContain('Bots can’t approve for you');
     const line = q('[data-part="own"]');
-    /* the mock: nina asks before deploying, nimbus may never message people; kai has a draft, nina an exception too */
     expect([...line.querySelectorAll('[data-own-bot]')].map((a) => a.textContent)).toEqual(['nina', 'kai', 'nimbus']);
     const seen: string[] = [];
     on('hx:bot-select', (d) => { seen.push('select ' + d.id); });
@@ -362,7 +352,7 @@ describe('Bots', () => {
     expect(q('[data-part="defaults"]').textContent).toContain('Default run limit');
     expect(q('[data-fallback]').textContent).toBe('10 turns');
     expect(botRow('atlas').querySelector('[data-kit~="Avatar"] orb-avatar')).not.toBeNull();
-    expect(botRow('atlas').querySelector('[data-kit~="Avatar"]')?.getAttribute('data-size')).toBe(window.innerWidth < 1200 ? '28' : '36');   /* Automatic: compact under 1200 */
+    expect(botRow('atlas').querySelector('[data-kit~="Avatar"]')?.getAttribute('data-size')).toBe(window.innerWidth < 1200 ? '28' : '36');
     expect(botRow('atlas').textContent).toContain('reviewer');
     expect(botRow('atlas').textContent, 'nothing for a bot that follows your rules').not.toContain('Follows your rules');
     expect(botRow('nina').textContent).toContain('1 rule of its own');
@@ -406,7 +396,6 @@ describe('Bots', () => {
     sure.click();
     await tick(4);
     expect(calls).toContain('remove atlas atlas');
-    /* an archived bot is deleted the same way, from its row */
     q<HTMLButtonElement>('[data-bot-delete="archived--ledger"]').click();
     await tick(6);
     expect(q('[data-part="delete"]').textContent).toContain('Delete ledger for good?');
@@ -457,7 +446,6 @@ describe('Models › Voice and speech', () => {
     expect(document.body.innerHTML).not.toContain('sk_secret');
     expect(s.ready.get()).toBe(true);
     expect(page().querySelector('[data-voice="change-key"]')).not.toBeNull();
-    /* the voice circle: no longer "needs a voice model"; pressed, it says talking comes later */
     expect(voiceSetUp()).toBe(true);
     expect(voiceNeedsSetup()).toBe(false);
     const slot = document.createElement('div');
