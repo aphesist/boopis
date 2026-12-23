@@ -521,7 +521,9 @@ jobs:
       - run: pnpm test:smoke
       - uses: astral-sh/setup-uv@v5
       - name: WebKitGTK, WebKitWebDriver and Xvfb
-        run: sudo apt-get update && sudo apt-get install -y xvfb webkit2gtk-driver libwebkit2gtk-4.1-0
+        run: sudo apt-get update && sudo apt-get install -y xvfb xdotool webkit2gtk-driver libwebkit2gtk-4.1-0
+      - name: a person types in the composer in WebKitGTK (real keys; a mention in a session, the dock, a bot's chat and a room)
+        run: uv run --no-project --python 3.11 python ../../../tests/e2e/composer_webkit.py --dist dist-e2e
       - name: the dock keeps its content in WebKitGTK (hover, leave, a session, a bot, the first bot and the first session)
         run: uv run --no-project --python 3.11 --with pillow python ../../../tests/e2e/dock_webkit.py --dist dist-e2e
       - name: what opens over the app is on top, inside the window and has the keyboard in WebKitGTK

@@ -421,18 +421,20 @@ function buildComposer(slot: HTMLElement): void {
     const line = lineOf(g);
     /* a room that routes through a lead says who answers first (the engine's rule; the "@" list's foot says what a name does) */
     const lead = g.lead ? g.members.find((m) => m.id === g.lead) : undefined;
+    const hadFocus = slot.contains(document.activeElement);
     slot.replaceChildren(kit.composer({ kind: 'room', placeholder: 'Message ' + g.name, label: 'Message ' + g.name, running: g.busy, line, voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), ...(lead ? { hint: lead.name + ' answers first' } : {}), ...(keep ? { text: keep } : {}) }));
     tools.drawn();
     gid = g.id; running = g.busy; sig = JSON.stringify(line) + (lead?.name ?? '');
     text().setAttribute('data-hx-focus', 'composer');
     if (keep) text().dispatchEvent(new Event('input', { bubbles: true }));
+    if (hadFocus) text().focus();
   };
   const api: RoomComposer = {
     get value() { return slot.firstElementChild ? (text().textContent ?? '') : ''; },
     setValue(t) { kit.composerSet(text(), t); },
     insert(t) { kit.composerInsert(text(), t); },
     focus() { text().focus(); },
-    paint(g) { if (g.id !== gid || g.busy !== running || JSON.stringify(lineOf(g)) + ((g.lead ? g.members.find((m) => m.id === g.lead)?.name : '') ?? '') !== sig) draw(g); }
+    paint(g) { if (g.id === gid && g.busy !== running) { running = g.busy; kit.composerRunning(slot, running); } if (g.id !== gid || JSON.stringify(lineOf(g)) + ((g.lead ? g.members.find((m) => m.id === g.lead)?.name : '') ?? '') !== sig) draw(g); }
   };
   /* "@" names a member, or the room: the engine reads the handle; a finished mention is its chip in the text */
   const members = (): Array<MdBot & { handle: string }> => group(S.groupSel)?.members.map((m) => ({ ...mdBot(m), handle: m.handle })) ?? [];

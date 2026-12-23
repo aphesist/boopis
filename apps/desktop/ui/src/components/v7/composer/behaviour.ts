@@ -2,7 +2,7 @@
 import { icon } from '../../icons';
 import { emit } from '../events';
 import { VOICE_SETUP } from './composer';
-import { composerForget, composerRemember, wireComposerEditing } from './editing';
+import { caretTo, composerForget, composerRemember, wireComposerEditing } from './editing';
 
 /** Composer (12.2). Enter sends (queues while it runs, S06 B), ctrl Enter steers, Shift Enter is a new line; the end button is voice
     with no text, send with text, stop while it runs. It fires, each cancelable where an action follows:
@@ -69,16 +69,6 @@ export function wireComposer(c: HTMLElement): void {
 export function composerRunning(c: HTMLElement, on: boolean): void {
   const root = c.matches('.k7-composer') ? c : c.querySelector<HTMLElement>('.k7-composer');
   if (root && root.hasAttribute('data-running') !== on) root.toggleAttribute('data-running', on);
-}
-/** put `text` into a composer at the caret (at the end when the caret is elsewhere), as if typed: the composer's own input handling follows */
-export function composerInsert(c: HTMLElement, text: string): void {
-  const t = c.matches('.k7-composer__text') ? c : c.querySelector<HTMLElement>('.k7-composer__text');
-  if (!t) return;
-  const sel = typeof getSelection === 'function' ? getSelection() : null;
-  const r = sel && sel.rangeCount && t.contains(sel.anchorNode) ? sel.getRangeAt(0) : null;
-  composerRemember(t, 'edit');
-  if (r) { r.deleteContents(); r.insertNode(document.createTextNode(text)); r.collapse(false); } else t.append(text);
-  t.dispatchEvent(new Event('input', { bubbles: true }));
 }
 /** a chip set into a composer's text at the caret (a file added with "+": the kit's InlineChip with `words`), then a space: one unit
     for the caret and Backspace, its words what is sent. `html` is trusted kit markup */
@@ -215,14 +205,14 @@ export interface KitMentions {
 /** "@" in a composer (owner, 25 November: as the composer's lists of boards S31 and S32): typing "@" and a few letters opens the kit's
     Menu over the composer, under its heading, with what matches; choosing a row writes "@value " in place of what was typed, and a
     finished mention is drawn as its chip (`src.chips`); Escape, or a space, closes it. One open menu at a time (the kit's layer) */
-export function composerMentions(c: HTMLElement, src: KitMentions, open: (anchor: HTMLElement, o: { label: string; entries: readonly unknown[]; onSelect(v: string): void }) => HTMLElement | null, close: () => void): void {
+export function composerMentions(c: HTMLElement, src: KitMentions, open: (anchor: HTMLElement, o: { label: string; entries: readonly unknown[]; onSelect(v: string): void; onClose(): void }) => HTMLElement | null, close: () => void): void {
   const t = c.querySelector<HTMLElement>('.k7-composer__text');
   if (!t) return;
   let shown = false, menu: HTMLElement | null = null;   /* the list now open: a list just replaced is still leaving the page, and is never the one chosen from */
   const trigger = src.trigger ?? '@';
   /* the trigger at the text's start or after a space, and what follows it (a path's slashes and a file reference's colon too) */
   const pattern = new RegExp('(^|\\s)' + trigger.replace(/[$^\\/.*+?()[\]{}|]/g, '\\$&') + '([\\w.:/-]*)$');
-  let asked = 0;
+  let asked = 0, dismissed = -1;
   const typing = (): { query: string; node: Text; from: number; to: number } | null => {
     const sel = getSelection();
     const n = sel && sel.rangeCount && sel.isCollapsed ? sel.anchorNode : null;
@@ -237,11 +227,13 @@ export function composerMentions(c: HTMLElement, src: KitMentions, open: (anchor
   t.addEventListener('input', (e) => {
     if (!(e as InputEvent).isComposing) chips();
     const q = typing();
+    if (q?.from !== dismissed) dismissed = -1;
     if (!q) { hide(); return; }
+    if (q.from === dismissed) return;
     if (src.query) {
       /* a source asked each time: the answer is drawn when it comes, if the same word is still being typed */
       const n = ++asked;
-      void src.query(q.query).then((rows) => { if (n === asked && typing()?.query === q.query) show(q, rows); }, () => { if (n === asked) hide(); });
+      void src.query(q.query).then((rows) => { const now = typing(); if (n === asked && now?.query === q.query && now.from !== dismissed) show(now, rows); }, () => { if (n === asked) hide(); });
       return;
     }
     show(q, src.entries().filter((e) => e.value.toLowerCase().startsWith(q.query) || e.label.toLowerCase().startsWith(q.query)));
@@ -251,6 +243,7 @@ export function composerMentions(c: HTMLElement, src: KitMentions, open: (anchor
     if (!rows.length && !none) { hide(); return; }
     const foot = src.foot?.();
     if (shown) { shown = false; close(); }   /* the list is drawn again for what is typed now (the layer would take a second opening on one anchor for a toggle) */
+    const back = (): void => { caretTo(t, q.node, q.to); };
     menu = open(c.querySelector<HTMLElement>('.k7-composer__box') ?? c, {
       label: src.label,
       entries: [{ heading: src.label }, ...rows.map((e) => ({ label: e.label, value: e.value, ...(e.desc ? { desc: e.desc } : {}), ...(e.leadHTML ? { leadHTML: e.leadHTML } : e.icon ? { icon: e.icon } : {}) })), ...(none ? [{ heading: none }] : []), ...(foot ? ['-', { heading: foot }] : [])],
@@ -261,14 +254,18 @@ export function composerMentions(c: HTMLElement, src: KitMentions, open: (anchor
         composerRemember(t, 'edit');   /* a pick is one step for the undo */
         const put = src.write ? src.write(v) : trigger + v + ' ';
         now.node.textContent = text.slice(0, now.from) + put + text.slice(now.to);
-        const r = document.createRange(); r.setStart(now.node, now.from + put.length); r.collapse(true);
-        const sel = getSelection(); sel?.removeAllRanges(); sel?.addRange(r);
-        t.focus();
+        caretTo(t, now.node, now.from + put.length);
         t.dispatchEvent(new Event('input', { bubbles: true }));
+      },
+      onClose: () => {
+        if (!shown) return;
+        shown = false; dismissed = q.from;
+        if (menu?.contains(document.activeElement)) back();
       }
     });
     shown = !!menu;
-    t.focus();   /* typing goes on in the text: the menu is chosen from with the pointer, or with the arrows once it has focus (ArrowDown) */
+    menu?.addEventListener('mousedown', (e) => { if ((e.target as Element).closest('[data-kit~="MenuRow"]')) e.preventDefault(); });
+    menu?.addEventListener('keydown', (e) => { if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'Backspace' || (e.key.length === 1 && e.key !== ' '))) { e.stopImmediatePropagation(); back(); } }, true);
   };
   t.addEventListener('keydown', (e) => {
     if (!shown) return;

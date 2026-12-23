@@ -77,9 +77,9 @@ import { h as modH, LIMITS as MOD_LIMITS, validateTree } from './mod-view/tree';
 import { sanitizeSvg } from './mod-view/svg';
 import { diffView } from './diff-view/diff-view';
 import { composer, COMPOSER_KINDS } from './composer/composer';
-import { composerChips, composerInsert, composerInsertChip, composerMarks, composerMentions, composerRunning } from './composer/behaviour';
+import { composerChips, composerInsertChip, composerMarks, composerMentions, composerRunning } from './composer/behaviour';
 import type { KitMentions } from './composer/behaviour';
-import { composerDictate, composerDictation as micSay, composerDropping, composerSet, composerUndo } from './composer/editing';
+import { composerDictate, composerDictation as micSay, composerDropping, composerSet, composerType, composerUndo } from './composer/editing';
 import type { DictationState } from './composer/editing';
 import { CHROME_RAILS, SEARCH_SHOWS, searchHint, titlePill, windowChrome } from './window-chrome/window-chrome';
 import { page, pageNote, section } from './page/page';
@@ -144,9 +144,9 @@ export const kitVariants = {
 
 /** a Menu opened against an anchor: one open at a time, placed by place.ts, Esc or an outside press closes it and focus returns
     (layer.ts); choosing a row fires ui:select {value} on the menu (cancelable) and closes it, a quick menu's check toggles in place */
-function openMenu(anchor: HTMLElement, o: MenuOpts & { place?: 'above' | 'below'; align?: 'start' | 'end' | 'center'; onSelect?: (value: string) => void }): HTMLElement | null {
+function openMenu(anchor: HTMLElement, o: MenuOpts & { place?: 'above' | 'below'; align?: 'start' | 'end' | 'center'; onSelect?: (value: string) => void; onClose?: () => void; focus?: boolean }): HTMLElement | null {
   const node = wire(frag(menu({ ...o, frame: true, attrs: { ...(o.attrs ?? {}), 'data-floating': '' } })));
-  if (!layer.open(anchor, node, { place: o.place, align: o.align })) return null;
+  if (!layer.open(anchor, node, { place: o.place, align: o.align, onClose: o.onClose })) return null;
   node.addEventListener('click', (e) => {
     const r = (e.target as Element).closest<HTMLElement>('[data-kit~="MenuRow"], [data-kit~="OptionRow"]');
     if (!r || r.getAttribute('aria-disabled') === 'true') return;
@@ -156,7 +156,7 @@ function openMenu(anchor: HTMLElement, o: MenuOpts & { place?: 'above' | 'below'
     if (r.getAttribute('role') === 'menuitemcheckbox') { const on = r.getAttribute('aria-checked') !== 'true'; r.setAttribute('aria-checked', String(on)); const c = r.querySelector('.k7-mrow__check'); if (c) c.innerHTML = on ? glyph('check') : ''; return; }
     layer.close();
   });
-  (node.querySelector<HTMLElement>('[aria-checked="true"]') ?? node.querySelector<HTMLElement>('[data-kit~="MenuRow"], [data-kit~="OptionRow"]'))?.focus({ preventScroll: true });
+  if (o.focus !== false) (node.querySelector<HTMLElement>('[aria-checked="true"]') ?? node.querySelector<HTMLElement>('[data-kit~="MenuRow"], [data-kit~="OptionRow"]'))?.focus({ preventScroll: true });
   tipCutRows(node);
   return node;
 }
@@ -201,7 +201,7 @@ function unsaid(box: HTMLElement): void {
   new MutationObserver(() => { if (box.hasAttribute('aria-expanded')) box.removeAttribute('aria-expanded'); }).observe(box, { attributes: true, attributeFilter: ['aria-expanded'] });
 }
 const mentions = (c: HTMLElement, src: KitMentions): void => {
-  composerMentions(c, src, (anchor, o) => { unsaid(anchor); const m = openMenu(anchor, { label: o.label, entries: o.entries as MenuOpts['entries'], place: 'above', align: 'start', onSelect: o.onSelect }); anchor.removeAttribute('aria-expanded'); return m; }, () => { layer.close(); });
+  composerMentions(c, src, (anchor, o) => { unsaid(anchor); const m = openMenu(anchor, { label: o.label, entries: o.entries as MenuOpts['entries'], place: 'above', align: 'start', onSelect: o.onSelect, onClose: o.onClose, focus: false }); anchor.removeAttribute('aria-expanded'); return m; }, () => { layer.close(); });
 };
 
 setModMenu(openMenu);
@@ -209,7 +209,7 @@ setModMenu(openMenu);
 const modViewCheck = (tree: unknown): { ok: true } | { ok: false; reason: string } => { const v = validateTree(tree); return v.ok ? { ok: true } : v; };
 
 export const kit = {
-  html, ...factories, fitField, setBusy, composerInsert, composerInsertChip, composerChips, composerMarks, composerRunning, composerSet, composerUndo, composerDropping, composerDictation, composerDictate, hoverBeside, hoverActions: actionsMenu, mentions, frameScroller, edgeLook, applyEdgeLook, section, dockGeometry: DOCK_GEOMETRY,
+  html, ...factories, fitField, setBusy, composerInsert: composerType, composerInsertChip, composerChips, composerMarks, composerRunning, composerSet, composerUndo, composerDropping, composerDictation, composerDictate, hoverBeside, hoverActions: actionsMenu, mentions, frameScroller, edgeLook, applyEdgeLook, section, dockGeometry: DOCK_GEOMETRY,
   /** the Dock's parts as markup, for the app's live dock, which keeps its orbs connected and writes each part in place */
   dockParts: { slab: slabPath, slabFor, orb: dockOrb, cap: dockCap, ask: dockAsk, more: dockMore, panel: dockPanel, log: dockLog, shape: notchShape, fit: fitRow, cardHeight, openHeight, place: placeDock, labels: dockLabels, forgetWidths, fontsIn, measureIn, preloadFonts, slotRoomLeft }, wire, wireHold, wireMenu, markReveal, openMenu, openNotice, closeMenu: () => layer.close(), applyTheme, deriveAccent, botFill, notify, notifyText, notifyQueued, notifyDismiss, notifyReset, keyNames, variants: kitVariants, on, emit,
   /** the wrong-entry shake (L-motion-13): a failed submit shakes each wrong field's red-edged part, every time */

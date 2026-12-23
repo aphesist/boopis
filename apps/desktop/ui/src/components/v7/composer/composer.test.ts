@@ -155,7 +155,7 @@ function type(chars: string): void {
     t.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: ch }));
     const s = getSelection();
     let node: Node | null | undefined = s?.anchorNode, off = s?.anchorOffset ?? 0;
-    if (!node || !t.contains(node) || node === t) { const last = t.lastChild; if (last && last.nodeType === 3) { node = last; off = (last.textContent ?? '').length; } else { node = t; off = t.childNodes.length; } }
+    if (!node || !t.contains(node)) { node = t; off = 0; }
     if (node.nodeType === 3) { (node as Text).insertData(off, ch); setAt(node, off + 1); }
     else { const n = document.createTextNode(ch); node.insertBefore(n, node.childNodes[off] ?? null); setAt(n, 1); }
     t.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: ch }));

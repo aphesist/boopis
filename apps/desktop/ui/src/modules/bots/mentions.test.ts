@@ -36,8 +36,7 @@ describe('the kit\'s composer: mentions as chips in the text', () => {
     for (const ch of chars) {
       const s = getSelection();
       let node: Node | null | undefined = s?.anchorNode, off = s?.anchorOffset ?? 0;
-      /* the caret is at the end of the text when the selection is elsewhere (jsdom drops it when the list takes the focus for a moment) */
-      if (!node || !t.contains(node) || node === t) { const last = t.lastChild; if (last && last.nodeType === 3) { node = last; off = (last.textContent ?? '').length; } else { node = t; off = t.childNodes.length; } }
+      if (!node || !t.contains(node)) { node = t; off = 0; }
       if (node.nodeType === 3) { (node as Text).insertData(off, ch); setAt(node, off + 1); }
       else { const n = document.createTextNode(ch); node.insertBefore(n, node.childNodes[off] ?? null); setAt(n, 1); }
       t.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: o.composing ? 'insertCompositionText' : 'insertText', data: ch, isComposing: !!o.composing }));
@@ -68,6 +67,36 @@ describe('the kit\'s composer: mentions as chips in the text', () => {
     typeK('n');
     await settleK();   /* the list is drawn again for what was typed; the one before it has left */
     expect([...(kmenu()?.querySelectorAll('.k7-mrow__name') ?? [])].map((x) => x.textContent)).toEqual(['nina']);
+  });
+  it('the list never takes the focus from the text, so the letters after the "@" go where the caret stood', () => {
+    const left = vi.fn();
+    t.addEventListener('blur', left);
+    typeK('hey @ka');
+    expect(t.textContent).toBe('hey @ka');
+    expect(left).not.toHaveBeenCalled();
+  });
+  it('Escape closes the list for that word: more letters do not bring it back, Enter then sends, and the next "@" opens it again', async () => {
+    const send = vi.fn();
+    k.addEventListener('ui:send', (e) => { send((e as CustomEvent<{ text: string }>).detail.text); });
+    const press = (key: string, on: Element = t): void => { on.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); };
+    typeK('hey @k'); press('Escape'); await settleK();
+    typeK('a'); await settleK();
+    expect(kmenu()).toBeNull();
+    typeK(' @n');
+    expect(kmenu()).not.toBeNull();
+    press('Escape'); press('Enter');
+    expect(send).toHaveBeenCalledWith('hey @ka @n');
+  });
+  it('from inside the list, Escape and a typed letter give the text its caret back', async () => {
+    const press = (key: string, on: Element): void => { on.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); };
+    typeK('hey @'); press('ArrowDown', t);
+    expect(kmenu()?.contains(document.activeElement)).toBe(true);
+    press('n', document.activeElement as Element);
+    expect(document.activeElement).toBe(t);
+    typeK('n'); press('ArrowDown', t); press('Escape', document.activeElement as Element); await settleK();
+    expect(document.activeElement).toBe(t);
+    typeK('i');
+    expect(t.textContent).toBe('hey @ni');
   });
   it('opens nothing for an "@" inside a word, and closes when what follows names nobody', async () => {
     typeK('me@');

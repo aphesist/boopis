@@ -61,6 +61,15 @@ function placeCaret(t: HTMLElement, units: number): void {
   if (set) r.collapse(true); else { r.selectNodeContents(t); r.collapse(false); }
   sel.removeAllRanges(); sel.addRange(r);
 }
+export function caretTo(t: HTMLElement, node: Node, at: number): void {
+  t.focus({ preventScroll: true });
+  getSelection()?.collapse(node, Math.min(at, (node.textContent ?? '').length));
+}
+const STOOD = new WeakMap<HTMLElement, number>();
+if (typeof document !== 'undefined') document.addEventListener('selectionchange', () => {
+  const at = getSelection()?.anchorNode, t = (at instanceof Element ? at : at?.parentElement)?.closest<HTMLElement>(TEXT);
+  if (t) STOOD.set(t, caretUnits(t));
+});
 /** what the text says, however it is drawn: its words, and a chip that carries no words (a file that rides with the message) by its mark */
 function said(t: HTMLElement): string {
   let out = '';
@@ -395,6 +404,9 @@ export function wireComposerEditing(c: HTMLElement): void {
     if (it === 'historyUndo' || it === 'historyRedo') { e.preventDefault(); composerUndo(t, it === 'historyUndo'); return; }
     if (ie.isComposing || it === 'insertCompositionText') return;
     composerRemember(t, it === 'insertText' && !!ie.data && !/\s/.test(ie.data) ? 'type' : /^delete(Content|Word|Soft)/.test(it) ? 'delete' : 'edit');
+  });
+  t.addEventListener('focus', () => {
+    if (t.hasChildNodes() && !t.contains(getSelection()?.anchorNode ?? null)) placeCaret(t, STOOD.get(t) ?? Number.MAX_SAFE_INTEGER);
   });
   t.addEventListener('compositionstart', () => { composerRemember(t, 'edit'); });
   t.addEventListener('keydown', (e) => {

@@ -32,7 +32,7 @@
    the black ground's text colours (--text-quiet on #000 is 5:1) */
 .k7-composer[data-kind="dock"] .k7-composer__box { --sq-bg: var(--bg-2); --sq-line: var(--line-strong); --sq-shadow: none; align-items: center; min-height: calc(var(--ctl-s) + 2 * var(--gap-s)); padding: var(--gap-s) var(--gap-s) var(--gap-s) calc(var(--ctl-s) / 2 + var(--gap-s) + var(--sp-1)); gap: var(--sp-1); border-radius: var(--r-pill); }
 .k7-composer[data-kind="dock"] .k7-composer__box:focus-within { --sq-line: var(--line-field); }
-.k7-composer[data-kind="dock"] .k7-composer__text { min-height: var(--ctl-s); max-height: var(--ctl-s); padding: var(--sp-1) 0; font-size: var(--fs-s); line-height: var(--lh-s); white-space: nowrap; overflow: hidden; }
+.k7-composer[data-kind="dock"] .k7-composer__text { min-height: var(--ctl-s); max-height: var(--ctl-s); padding: var(--sp-1) 0; font-size: var(--fs-s); line-height: var(--lh-s); white-space: pre; overflow: hidden; }
 .k7-composer[data-kind="notch"] .k7-composer__box { min-height: var(--ctl); padding: var(--gap-s); gap: var(--gap-s); border-radius: var(--r-bubble); }
 .k7-composer[data-kind="notch"] .k7-composer__box > .k7-ib { width: var(--notch-ctl); height: var(--notch-ctl); }
 .k7-composer[data-kind="notch"] .k7-composer__text { min-height: var(--notch-ctl); padding-block: var(--gap-hair); }

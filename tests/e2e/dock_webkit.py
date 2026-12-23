@@ -133,7 +133,7 @@ class Static(http.server.SimpleHTTPRequestHandler):
 class Page:
     """One WebKitWebDriver session under Xvfb, and a static server for the UI's build."""
 
-    def __init__(self, dist: Path, frames: Path | None) -> None:
+    def __init__(self, dist: Path, frames: Path | None, own_screen: bool = True) -> None:
         self.frames = frames
         self.n = 0
         handler = functools.partial(Static, directory=str(dist))
@@ -143,10 +143,7 @@ class Page:
         env = {**os.environ, "GDK_BACKEND": "x11", "LIBGL_ALWAYS_SOFTWARE": "1"}
         self.driver = subprocess.Popen(
             [
-                "xvfb-run",
-                "-a",
-                "-s",
-                "-screen 0 1440x900x24",
+                *(["xvfb-run", "-a", "-s", "-screen 0 1440x900x24"] if own_screen else []),
                 "WebKitWebDriver",
                 f"--port={self.port}",
             ],

@@ -51,7 +51,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => setTimeout(() => { fn(0); }, 0));
 });
-afterEach(() => { vi.advanceTimersByTime(100); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { kit.closeMenu(); vi.advanceTimersByTime(100); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 
 describe('groups in the list', () => {
@@ -172,6 +172,7 @@ describe('a group’s thread', () => {
     expect(item.textContent).toBe('3 members');
     item.click();
     expect(text().textContent).toBe('@');
+    expect(document.querySelector('.k7-menu[data-floating] .k7-menu__head')?.textContent).toBe('Members');
   });
   it('says a draft’s "@kai." names nobody, and leaves it as text', async () => {
     const g = provider.groups.snapshot().groups[0]!, h = g.members[0]!.handle;
@@ -339,6 +340,16 @@ describe('a message written while the members are working', () => {
     expect(stopButton().getAttribute('aria-label')).toBe('Stop');
     type('and the changelog?');
     expect(endButton().getAttribute('aria-label')).toBe('Queue');
+    const here = text();
+    here.focus();
+    const { onGroupsEvent } = await import('./group-room');
+    Object.assign(S.groups[0]!, { working: [], busy: false });
+    onGroupsEvent({ type: 'group', group: { ...first(), working: [], busy: false } });
+    expect(text()).toBe(here);
+    expect(document.activeElement).toBe(here);
+    await Promise.resolve();
+    expect(endButton().getAttribute('aria-label')).toBe('Send');
+    await busyWith();
     type('');
     expect(endButton().getAttribute('aria-label')).toBe('Talk needs a voice model');   /* the voice circle again: no voice model is set up in the mock */
   });
