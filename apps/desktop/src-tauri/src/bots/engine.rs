@@ -45,6 +45,19 @@ impl super::Engine for CliEngine {
         self.ops(home).set_each(writes).await
     }
 
+    fn code(&self) -> Option<String> {
+        let env = self.sup.environment();
+        env.bundled.as_ref()?;
+        let binary = crate::hermes::discover::find_binary(env)?;
+        let stamp = crate::hermes::discover::read_stamp(&binary, &env.hermes_root())?;
+        Some(format!("{} {}", stamp.commit?, env!("CARGO_PKG_VERSION")))
+    }
+
+    async fn write_together(&self, home: &Path, writes: &[(String, Value)]) -> bool {
+        let held = self.sup.write_settings(home, writes).await;
+        held.iter().all(|h| *h)
+    }
+
     async fn config_unset(&self, home: &Path, key: &str) -> Result<()> {
         self.ops(home).config_unset(key).await
     }

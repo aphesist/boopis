@@ -44,6 +44,7 @@ pub mod soul;
 #[cfg(test)]
 mod tests;
 pub mod toolsets;
+mod toolsets_given;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -99,6 +100,14 @@ pub trait Engine: Send + Sync {
             said.push(self.config_set(home, key, &as_text(value)).await);
         }
         said
+    }
+    /// Which engine this is, exactly; `None` when that is not known.
+    fn code(&self) -> Option<String> {
+        None
+    }
+    /// Set every value in one request to the running engine; `false` when not all of them are in.
+    async fn write_together(&self, _home: &Path, _writes: &[(String, Value)]) -> bool {
+        false
     }
     /// Remove one value (`hermes config unset`).
     async fn config_unset(&self, home: &Path, key: &str) -> Result<()>;
@@ -788,7 +797,7 @@ pub async fn prepare(
             .push(done_problem("the skill for handing work over", &e)),
     }
     // 6. its toolsets
-    give_toolsets(engine, &layout.root, name, ask, &mut done).await;
+    give_toolsets(engine, &layout.root, &home, name, ask, &mut done).await;
     done.soul_missing = soul::check(&home);
     Ok(done)
 }
@@ -798,6 +807,7 @@ pub async fn prepare(
 async fn give_toolsets(
     engine: &dyn Engine,
     root: &Path,
+    home: &Path,
     name: &str,
     ask: Ask,
     done: &mut Prepared,
@@ -813,12 +823,25 @@ async fn give_toolsets(
         done.toolsets_given = ask.toolsets_first;
         return;
     }
-    let params = json!({"name": name, "on": on, "off": off});
-    match engine
-        .call(root, "plugin.boopis.bots.toolsets", params)
-        .await
-    {
-        Ok(_) => {
+    let question = toolsets_given::Question::of(engine, root, home, &on, &off);
+    let known = match &question {
+        Some(q) => q.give_known_answer(engine).await,
+        None => false,
+    };
+    let switched = if known {
+        Ok(())
+    } else {
+        let params = json!({"name": name, "on": on, "off": off});
+        let said = engine
+            .call(root, "plugin.boopis.bots.toolsets", params)
+            .await;
+        if let (Ok(_), Some(q)) = (&said, &question) {
+            q.keep_answer();
+        }
+        said.map(|_| ())
+    };
+    match switched {
+        Ok(()) => {
             done.toolsets_given = ask.toolsets_first;
             done.kanban_given = kanban;
             done.toolsets_on = on;
