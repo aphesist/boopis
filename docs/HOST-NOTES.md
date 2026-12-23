@@ -17,6 +17,8 @@ someone time to learn. What the code does is in the code. When a fact stops bein
   `config.yaml` and written with `PUT /api/config` on the running gateway, as Hermes Desktop does: one start of its command line costs
   0.6 s, and a first run needed 107. That route answers `ok` even for a key it dropped, so the file is read back and what is not
   there goes through `hermes config set`.
+- A command with no secret channel (`boopis team apply`) knows this install's engine by its lock folder. That proof is for writing
+  settings and reading boards only, never for the secret store or the host-ops channel; look at it again before a credential goes there.
 - The engine reads YAML 1.1, where a bare `off`, `010` or `1:30` is not text. A file that holds one is left to the engine to read.
 - The engine asks for `hx` while it starts and keeps the answer for 30 s, so `hx_path` is written before it starts.
 - The plugin looks for a sign-in every 30 s. Asked for an account's models before that, the engine answers with an offline list that
