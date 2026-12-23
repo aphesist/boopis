@@ -151,11 +151,12 @@ def test_mcp_items_hash_values_but_show_only_names() -> None:
             transport="http",
             url="https://x",
             headers={"Authorization": token},
+            env={"TOKEN": token},
         )
 
     a, b = mcp_item(server("Bearer one"), "project:.mcp.json"), mcp_item(server("Bearer two"), "project:.mcp.json")
     assert a.content_hash != b.content_hash
-    assert a.detail["header_names"] == ["Authorization"]
+    assert a.detail["header_names"] == ["Authorization"] and a.detail["env_names"] == ["TOKEN"]
     assert "Bearer one" not in json.dumps(a.to_dict())
 
 

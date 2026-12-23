@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -17,6 +18,8 @@ from boopis.compat import register
 from boopis.compat.hooks.grants import consume_allow
 from boopis.compat.hooks.grants import reset as reset_grants
 from boopis.compat.registry import CALLBACKS, HOOKS
+from boopis.compat.trust import KIND_PLUGINS
+from boopis.config.trust import TrustStore
 from compat_support import RecordingCtx, approve_all, hook_settings, make_bridge, make_env
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="the hooks run through sh")
@@ -690,6 +693,11 @@ def test_a_plugin_hook_runs_with_the_plugin_root_once_the_plugin_is_enabled_and_
     got = make_bridge(ctx, env).pre_tool_call(tool_name="terminal", args={"command": "ls"}, **PRE)
     assert got == {"action": "block", "message": "plugin says no"}
     assert f"CLAUDE_PLUGIN_ROOT={root}" in dump.read_text().splitlines()
+    TrustStore(profile_home).revoke(project, KIND_PLUGINS)
+    unapproved = make_bridge(ctx, env)
+    assert unapproved.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **PRE) is None
+    assert [e.state for e in unapproved.snapshot("s1").entries] == ["disabled"]
+    approve_all(env)
     disabled = make_env(project, profile_home, env.user_home, plugin_enabled=lambda _slug: False)
     assert (
         make_bridge(ctx, disabled).pre_tool_call(tool_name="terminal", args={"command": "ls"}, **PRE) is None
@@ -792,3 +800,77 @@ def test_session_open_and_reset_do_not_build_a_snapshot_because_they_carry_no_cw
     assert bridge.pre_llm_call(session_id="s1", user_message="x", is_first_turn=False) == {"context": "noted"}
     assert built == [str(env.cwd)]
     assert bridge.pre_llm_call(session_id="s2", user_message="x", is_first_turn=True) == {"context": "noted"}  # clear
+
+
+def test_an_if_that_is_no_rule_runs_the_hook(write: Write, env: Any, ctx: RecordingCtx, project: Path) -> None:
+    marker = project / "ran"
+    setup(write, env, {"PreToolUse": [{"if": "Bash(git commit", "command": f"touch {marker}"}]})
+    make_bridge(ctx, env).pre_tool_call(tool_name="terminal", args={"command": "ls"}, **PRE)
+    assert marker.exists()
+
+
+def test_a_rewrite_callback_that_fails_blocks_the_call(
+    write: Write, env: Any, ctx: RecordingCtx, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bridge = make_bridge(ctx, env)
+
+    def broken(_session_id: str) -> Any:
+        raise RuntimeError("no snapshot")
+
+    monkeypatch.setattr(bridge, "existing", broken)
+    got = bridge.pre_tool_call_modify(tool_name="terminal", args={"command": "ls"}, **PRE)
+    assert got is not None and got["action"] == "block"
+
+
+def test_an_http_hook_follows_no_redirect_and_opens_only_http(tmp_path: Path) -> None:
+    import http.server
+    import threading
+
+    from boopis.compat.hooks.runner import HookEnv, run_hook
+    from boopis.compat.model.items import Hook, HookHandler, Source
+
+    asked: list[str] = []
+
+    class Server(http.server.BaseHTTPRequestHandler):
+        def _answer(self) -> None:
+            asked.append(self.path)
+            self.send_response(302 if self.path == "/hook" else 200)
+            self.send_header("Location", "/elsewhere")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        do_POST = do_GET = _answer
+
+        def log_message(self, *_a: Any) -> None: ...
+
+    def hook(url: str) -> Hook:
+        handler = HookHandler(type="http", url=url, raw={"type": "http", "url": url})
+        source = Source("claude", "project", "/p/.claude/settings.json")
+        return Hook(source=source, raw={}, event="PreToolUse", matcher="", handler=handler)
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Server)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        moved = run_hook(hook(f"http://127.0.0.1:{server.server_port}/hook"), "h", {}, HookEnv(tmp_path), 5)
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert asked == ["/hook"] and moved.stderr == "HTTP 302"
+    (tmp_path / "answer.json").write_text("{}")
+    local = run_hook(hook((tmp_path / "answer.json").as_uri()), "h", {}, HookEnv(tmp_path), 5)
+    assert local.exit_code is None and "url scheme" in local.error
+
+
+def test_the_transcript_a_hook_reads_is_this_user_s_alone(tmp_path: Path) -> None:
+    from boopis.compat.hooks.transcript import write as write_transcript
+
+    path = tmp_path / "t" / "s1.jsonl"
+    write_transcript(path, [{"type": "user"}])
+    assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_a_plugin_is_not_enabled_while_the_engine_cannot_say(monkeypatch: pytest.MonkeyPatch) -> None:
+    from boopis.compat.scan import hermes_plugin_enabled
+
+    monkeypatch.setitem(sys.modules, "hermes_cli.config", None)
+    assert hermes_plugin_enabled("demo") is False
