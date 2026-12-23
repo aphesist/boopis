@@ -1,281 +1,121 @@
 {
- "a-blocked-task-and-long-titles@bone": {
-  "sha": "b4cf32cc5f6aba901daedcdef1add4e5d1941ef0",
-  "w": 808,
-  "h": 856
- },
- "a-blocked-task-and-long-titles@catalog": {
+ "a-blocked-task-and-long-titles@dark": {
   "sha": "df48121f17f08ad47e18e03bfc90aeb4025a1d4b",
   "w": 808,
   "h": 856
  },
- "a-blocked-task-and-long-titles@graphite": {
-  "sha": "07118632ce42180e57babb5a154b59e7273ce195",
+ "a-blocked-task-and-long-titles@light": {
+  "sha": "b4cf32cc5f6aba901daedcdef1add4e5d1941ef0",
   "w": 808,
   "h": 856
  },
- "a-blocked-task-and-long-titles@typewriter": {
-  "sha": "0a92e0b42a7c6058b5f1c74d324f70f732af8d64",
+ "a-long-group-name@dark": {
+  "sha": "a51f33fd47d1bb5bb7b132adf379f02a9e590c7b",
   "w": 808,
   "h": 856
  },
- "a-long-group-name@bone": {
+ "a-long-group-name@light": {
   "sha": "6e3f8337e8cc7fa30961aee4d2a1565404b8714f",
   "w": 808,
   "h": 856
  },
- "a-long-group-name@catalog": {
-  "sha": "a51f33fd47d1bb5bb7b132adf379f02a9e590c7b",
-  "w": 808,
-  "h": 856
- },
- "a-long-group-name@graphite": {
-  "sha": "a51f33fd47d1bb5bb7b132adf379f02a9e590c7b",
-  "w": 808,
-  "h": 856
- },
- "a-long-group-name@typewriter": {
-  "sha": "a51f33fd47d1bb5bb7b132adf379f02a9e590c7b",
-  "w": 808,
-  "h": 856
- },
- "a-task-hovered@bone": {
-  "sha": "50d7be94e0de200f2fd756771e6dc3ee04100584",
-  "w": 808,
-  "h": 856
- },
- "a-task-hovered@catalog": {
+ "a-task-hovered@dark": {
   "sha": "522711a24f415302473471da4ca75eaa0b87f62c",
   "w": 808,
   "h": 856
  },
- "a-task-hovered@graphite": {
-  "sha": "83c49108d15cebb115014af5389e698211ad0453",
+ "a-task-hovered@light": {
+  "sha": "50d7be94e0de200f2fd756771e6dc3ee04100584",
   "w": 808,
   "h": 856
  },
- "a-task-hovered@typewriter": {
-  "sha": "89c064243768d2773b8638fc7ca6d32df6e27309",
-  "w": 808,
-  "h": 856
- },
- "columns-and-their-tasks@bone": {
-  "sha": "51a635ec7a7244b0abeb2134af9fe182fa237c40",
-  "w": 808,
-  "h": 856
- },
- "columns-and-their-tasks@catalog": {
+ "columns-and-their-tasks@dark": {
   "sha": "66b148f0e9f86187ad01334add58c6ab9fbda5e1",
   "w": 808,
   "h": 856
  },
- "columns-and-their-tasks@graphite": {
-  "sha": "2553e793bcf977fed483ab18b6865385e35ef9b6",
+ "columns-and-their-tasks@light": {
+  "sha": "51a635ec7a7244b0abeb2134af9fe182fa237c40",
   "w": 808,
   "h": 856
  },
- "columns-and-their-tasks@typewriter": {
-  "sha": "62198573fa00727318af4a331bc6a92fc7dfa3d9",
-  "w": 808,
-  "h": 856
- },
- "forty-tasks-scrolling@bone": {
-  "sha": "2224541bf431f52c8cf7cffb4411bc341bdad047",
-  "w": 808,
-  "h": 856
- },
- "forty-tasks-scrolling@catalog": {
+ "forty-tasks-scrolling@dark": {
   "sha": "405cc2e34541d82f174548e46977a377c70e7eb1",
   "w": 808,
   "h": 856
  },
- "forty-tasks-scrolling@graphite": {
-  "sha": "20bea2b4ba01df5f7118949f56be556e3425bfa2",
+ "forty-tasks-scrolling@light": {
+  "sha": "2224541bf431f52c8cf7cffb4411bc341bdad047",
   "w": 808,
   "h": 856
  },
- "forty-tasks-scrolling@typewriter": {
-  "sha": "fc52681d0079220e3d34a147704b596f315add75",
+ "no-board-named-like-the-group@dark": {
+  "sha": "b12c125154e24f369f1d5e8431fa7f2319c7f38d",
   "w": 808,
   "h": 856
  },
- "no-board-named-like-the-group@bone": {
+ "no-board-named-like-the-group@light": {
   "sha": "607b817578eaa7cfa604e361f8f480f66818a8f2",
   "w": 808,
   "h": 856
  },
- "no-board-named-like-the-group@catalog": {
-  "sha": "b12c125154e24f369f1d5e8431fa7f2319c7f38d",
+ "nothing-on-the-board-yet@dark": {
+  "sha": "8130f4875173ae638c363aaf3571418be7e9e800",
   "w": 808,
   "h": 856
  },
- "no-board-named-like-the-group@graphite": {
-  "sha": "b12c125154e24f369f1d5e8431fa7f2319c7f38d",
-  "w": 808,
-  "h": 856
- },
- "no-board-named-like-the-group@typewriter": {
-  "sha": "b12c125154e24f369f1d5e8431fa7f2319c7f38d",
-  "w": 808,
-  "h": 856
- },
- "nothing-on-the-board-yet@bone": {
+ "nothing-on-the-board-yet@light": {
   "sha": "2c7ea17dc9966b6a0079c45dafb8199c7d6bbb62",
   "w": 808,
   "h": 856
  },
- "nothing-on-the-board-yet@catalog": {
-  "sha": "8130f4875173ae638c363aaf3571418be7e9e800",
+ "reading-the-board@dark": {
+  "sha": "230f927861d890ceecd40877428c12fcf334aac6",
   "w": 808,
   "h": 856
  },
- "nothing-on-the-board-yet@graphite": {
-  "sha": "8130f4875173ae638c363aaf3571418be7e9e800",
-  "w": 808,
-  "h": 856
- },
- "nothing-on-the-board-yet@typewriter": {
-  "sha": "b65d1f98d1389040991952ce1f7350d2883c3189",
-  "w": 808,
-  "h": 856
- },
- "reading-the-board@bone": {
+ "reading-the-board@light": {
   "sha": "b65d3b9a224cad427e55f89b63befb3fd5868557",
   "w": 808,
   "h": 856
  },
- "reading-the-board@catalog": {
-  "sha": "230f927861d890ceecd40877428c12fcf334aac6",
+ "the-board-could-not-be-read@dark": {
+  "sha": "41b0fe5b004ec7b1b0046e596678016fe9669d62",
   "w": 808,
   "h": 856
  },
- "reading-the-board@graphite": {
-  "sha": "230f927861d890ceecd40877428c12fcf334aac6",
-  "w": 808,
-  "h": 856
- },
- "reading-the-board@typewriter": {
-  "sha": "230f927861d890ceecd40877428c12fcf334aac6",
-  "w": 808,
-  "h": 856
- },
- "the-board-button-focus@bone": {
-  "sha": "f328840d2f38cc721a2aca47aa7a71324682f463",
-  "w": 1196,
-  "h": 872
- },
- "the-board-button-focus@catalog": {
-  "sha": "4a83c3d8076184ef203e48c0bc481b655ce22cde",
-  "w": 1196,
-  "h": 872
- },
- "the-board-button-focus@graphite": {
-  "sha": "58b8e9c8b29fa22f461c1de6242150fe7434e1ee",
-  "w": 1196,
-  "h": 872
- },
- "the-board-button-focus@typewriter": {
-  "sha": "836d98567f9e10f460a118805ea5a9fdb003fe64",
-  "w": 1196,
-  "h": 872
- },
- "the-board-button-hover@bone": {
-  "sha": "43c9369ebcb1de1807f456e16a71effcf22c6b99",
-  "w": 1196,
-  "h": 872
- },
- "the-board-button-hover@catalog": {
-  "sha": "fe69fa62883c1f79bcbdb98f84ae5fa247d401c0",
-  "w": 1196,
-  "h": 872
- },
- "the-board-button-hover@graphite": {
-  "sha": "b4078c2c863273f8f9028444204488e5955fc98d",
-  "w": 1196,
-  "h": 872
- },
- "the-board-button-hover@typewriter": {
-  "sha": "8a2ddc0dda4364fe180c8c44d0dec7676009d5dd",
-  "w": 1196,
-  "h": 872
- },
- "the-board-could-not-be-read@bone": {
+ "the-board-could-not-be-read@light": {
   "sha": "be70403ac9b90fb02ce72fbfdbaeb89c04c8ac59",
   "w": 808,
   "h": 856
  },
- "the-board-could-not-be-read@catalog": {
-  "sha": "41b0fe5b004ec7b1b0046e596678016fe9669d62",
+ "the-boards-could-not-be-listed@dark": {
+  "sha": "82f9e2efa1d5f37cc824c3624bcad2c0d55234fc",
   "w": 808,
   "h": 856
  },
- "the-board-could-not-be-read@graphite": {
-  "sha": "41b0fe5b004ec7b1b0046e596678016fe9669d62",
-  "w": 808,
-  "h": 856
- },
- "the-board-could-not-be-read@typewriter": {
-  "sha": "41b0fe5b004ec7b1b0046e596678016fe9669d62",
-  "w": 808,
-  "h": 856
- },
- "the-boards-could-not-be-listed@bone": {
+ "the-boards-could-not-be-listed@light": {
   "sha": "a7cdbafbd8d821db9cee4b092039e5160045c941",
   "w": 808,
   "h": 856
  },
- "the-boards-could-not-be-listed@catalog": {
-  "sha": "82f9e2efa1d5f37cc824c3624bcad2c0d55234fc",
+ "the-engine-has-no-board@dark": {
+  "sha": "c819784bdb574ac32ac6cca2d36c2c9ccf4b347e",
   "w": 808,
   "h": 856
  },
- "the-boards-could-not-be-listed@graphite": {
-  "sha": "82f9e2efa1d5f37cc824c3624bcad2c0d55234fc",
-  "w": 808,
-  "h": 856
- },
- "the-boards-could-not-be-listed@typewriter": {
-  "sha": "82f9e2efa1d5f37cc824c3624bcad2c0d55234fc",
-  "w": 808,
-  "h": 856
- },
- "the-engine-has-no-board@bone": {
+ "the-engine-has-no-board@light": {
   "sha": "48bdab6711accd5488609ec7076342fa18ca0051",
   "w": 808,
   "h": 856
  },
- "the-engine-has-no-board@catalog": {
-  "sha": "c819784bdb574ac32ac6cca2d36c2c9ccf4b347e",
+ "this-build-cannot-read-boards@dark": {
+  "sha": "99de5fbb47d982a54ec140064c4ffdf1374a98fd",
   "w": 808,
   "h": 856
  },
- "the-engine-has-no-board@graphite": {
-  "sha": "c819784bdb574ac32ac6cca2d36c2c9ccf4b347e",
-  "w": 808,
-  "h": 856
- },
- "the-engine-has-no-board@typewriter": {
-  "sha": "c819784bdb574ac32ac6cca2d36c2c9ccf4b347e",
-  "w": 808,
-  "h": 856
- },
- "this-build-cannot-read-boards@bone": {
+ "this-build-cannot-read-boards@light": {
   "sha": "0f1cdf9e74faca5b8243cd829814b00625589fa9",
-  "w": 808,
-  "h": 856
- },
- "this-build-cannot-read-boards@catalog": {
-  "sha": "99de5fbb47d982a54ec140064c4ffdf1374a98fd",
-  "w": 808,
-  "h": 856
- },
- "this-build-cannot-read-boards@graphite": {
-  "sha": "99de5fbb47d982a54ec140064c4ffdf1374a98fd",
-  "w": 808,
-  "h": 856
- },
- "this-build-cannot-read-boards@typewriter": {
-  "sha": "99de5fbb47d982a54ec140064c4ffdf1374a98fd",
   "w": 808,
   "h": 856
  }

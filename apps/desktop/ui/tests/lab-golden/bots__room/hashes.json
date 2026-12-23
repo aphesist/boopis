@@ -1,361 +1,171 @@
 {
- "a-long-name@bone": {
-  "sha": "aad25194b2cb102b851a1c0d8ee199ec1cccc7f4",
-  "w": 1152,
-  "h": 856
- },
- "a-long-name@catalog": {
+ "a-long-name@dark": {
   "sha": "9182ead601dba5d39d4180defb56d2941a4dd590",
   "w": 1152,
   "h": 856
  },
- "a-long-name@graphite": {
-  "sha": "d3b5acd68daf6704aa0b4a3af294f189e4701eb6",
+ "a-long-name@light": {
+  "sha": "aad25194b2cb102b851a1c0d8ee199ec1cccc7f4",
   "w": 1152,
   "h": 856
  },
- "a-long-name@typewriter": {
-  "sha": "deeea1b0d329c50e7a467644eac9495b7ef2f49a",
-  "w": 1152,
-  "h": 856
- },
- "a-reply-in-markdown-lists-a-quote-code-a-path-a-mention@bone": {
-  "sha": "73ea4434a6b11812184d1bd389d0e8f183190fc7",
-  "w": 1152,
-  "h": 856
- },
- "a-reply-in-markdown-lists-a-quote-code-a-path-a-mention@catalog": {
+ "a-reply-in-markdown-lists-a-quote-code-a-path-a-mention@dark": {
   "sha": "7457f95cd8590799a15e93232ce4eee9f20bc2e5",
   "w": 1152,
   "h": 856
  },
- "a-reply-in-markdown-lists-a-quote-code-a-path-a-mention@graphite": {
-  "sha": "c198f56d678c31a2cecea323ed75376ae010ece8",
+ "a-reply-in-markdown-lists-a-quote-code-a-path-a-mention@light": {
+  "sha": "73ea4434a6b11812184d1bd389d0e8f183190fc7",
   "w": 1152,
   "h": 856
  },
- "a-reply-in-markdown-lists-a-quote-code-a-path-a-mention@typewriter": {
-  "sha": "11746da7954b35237e546f2793cbc3404051d862",
-  "w": 1152,
-  "h": 856
- },
- "a-reply-under-way-the-presence-entry@bone": {
-  "sha": "76c86b7185e7c8b81ff02fc04c1f14f442a0f60a",
-  "w": 1196,
-  "h": 872
- },
- "a-reply-under-way-the-presence-entry@catalog": {
-  "sha": "2cc3e6808c3198657b0992015f23590f89055c4b",
-  "w": 1196,
-  "h": 872
- },
- "a-reply-under-way-the-presence-entry@graphite": {
-  "sha": "9087377fcb2b1bf752a0ac7d5e22a19818b2f2b6",
-  "w": 1196,
-  "h": 872
- },
- "a-reply-under-way-the-presence-entry@typewriter": {
-  "sha": "eecc5c2503a02e21486b1cb84183fca507ae51f2",
-  "w": 1196,
-  "h": 872
- },
- "a-reply-under-way-the-status-line@bone": {
-  "sha": "b25ad00b617d89edb057b02d3df65f464e3d679f",
-  "w": 1152,
-  "h": 856
- },
- "a-reply-under-way-the-status-line@catalog": {
+ "a-reply-under-way-the-status-line@dark": {
   "sha": "fa414c7dab70c11dfd50de63f47a58bda224c76f",
   "w": 1152,
   "h": 856
  },
- "a-reply-under-way-the-status-line@graphite": {
-  "sha": "583cfc39718fa870b8c649ffc13ef4240876953d",
+ "a-reply-under-way-the-status-line@light": {
+  "sha": "b25ad00b617d89edb057b02d3df65f464e3d679f",
   "w": 1152,
   "h": 856
  },
- "a-reply-under-way-the-status-line@typewriter": {
-  "sha": "47872dcd76d3f2893dcc4210259e7f51c2b150a3",
-  "w": 1152,
-  "h": 856
- },
- "also-running-a-kanban-task@bone": {
-  "sha": "1b52d7528714f4074a73667d9da533424b1ea98f",
-  "w": 1152,
-  "h": 856
- },
- "also-running-a-kanban-task@catalog": {
+ "also-running-a-kanban-task@dark": {
   "sha": "94c50e2951d315566f0df7d477ba1f1ae99a32a1",
   "w": 1152,
   "h": 856
  },
- "also-running-a-kanban-task@graphite": {
-  "sha": "e46ecf6535089a4df0b403f7440b76dfc9e71503",
+ "also-running-a-kanban-task@light": {
+  "sha": "1b52d7528714f4074a73667d9da533424b1ea98f",
   "w": 1152,
   "h": 856
  },
- "also-running-a-kanban-task@typewriter": {
-  "sha": "53827b895e70bc0b79643d72a32f190b838f7ca6",
+ "atlas-a-thread@dark": {
+  "sha": "430b687fb06f2b691b5a22b4388e9b984b255018",
   "w": 1152,
   "h": 856
  },
- "atlas-a-thread@bone": {
+ "atlas-a-thread@light": {
   "sha": "e2a68d6f26d9a97309a91ca6c3cddf803b913390",
   "w": 1152,
   "h": 856
  },
- "atlas-a-thread@catalog": {
-  "sha": "430b687fb06f2b691b5a22b4388e9b984b255018",
-  "w": 1152,
-  "h": 856
- },
- "atlas-a-thread@graphite": {
-  "sha": "5377d89b2b796bf13ebb86379f86c4fc5c51d135",
-  "w": 1152,
-  "h": 856
- },
- "atlas-a-thread@typewriter": {
-  "sha": "430b687fb06f2b691b5a22b4388e9b984b255018",
-  "w": 1152,
-  "h": 856
- },
- "composer-attach-tooltip@bone": {
-  "sha": "40e3c2de97eff8c4434ab94c15755c2137699a1e",
-  "w": 1152,
-  "h": 856
- },
- "composer-attach-tooltip@catalog": {
+ "composer-attach-tooltip@dark": {
   "sha": "630856eec9c5e1842ab28d1dc93597921d3da580",
   "w": 1152,
   "h": 856
  },
- "composer-attach-tooltip@graphite": {
-  "sha": "8d29ca5bbf26b2252520a7bcdebbbefebac2a7cf",
+ "composer-attach-tooltip@light": {
+  "sha": "40e3c2de97eff8c4434ab94c15755c2137699a1e",
   "w": 1152,
   "h": 856
  },
- "composer-attach-tooltip@typewriter": {
-  "sha": "eb06dfd004ce78a14ea9834d76bd8857a48f6411",
-  "w": 1152,
-  "h": 856
- },
- "composer-send-hover@bone": {
-  "sha": "2bde44c91240b5b2ed908f6604fa41365056bd41",
-  "w": 1152,
-  "h": 856
- },
- "composer-send-hover@catalog": {
+ "composer-send-hover@dark": {
   "sha": "7a6bcb0a4c31ada696e5878180d5f7f0bfaf88d5",
   "w": 1152,
   "h": 856
  },
- "composer-send-hover@graphite": {
-  "sha": "07ef0c09a8db201830b8b18e558175fad16b76ac",
+ "composer-send-hover@light": {
+  "sha": "2bde44c91240b5b2ed908f6604fa41365056bd41",
   "w": 1152,
   "h": 856
  },
- "composer-send-hover@typewriter": {
-  "sha": "06e8af59dbff317ed7003b4e64d787e1c5b9884d",
-  "w": 1152,
-  "h": 856
- },
- "kai-its-record-read-after-the-roster@bone": {
-  "sha": "5dc5a99260691e2b6ee8d44a3b2a6b0a2f2368f2",
-  "w": 1152,
-  "h": 856
- },
- "kai-its-record-read-after-the-roster@catalog": {
+ "kai-its-record-read-after-the-roster@dark": {
   "sha": "9e47f5c26615a7e5ed14c163bd046668a1b06e3a",
   "w": 1152,
   "h": 856
  },
- "kai-its-record-read-after-the-roster@graphite": {
-  "sha": "3c4d9e7105429176ef2442046c8d1662b3e8a67d",
+ "kai-its-record-read-after-the-roster@light": {
+  "sha": "5dc5a99260691e2b6ee8d44a3b2a6b0a2f2368f2",
   "w": 1152,
   "h": 856
  },
- "kai-its-record-read-after-the-roster@typewriter": {
-  "sha": "8b3590a1750417c461be4c1ef2ed1126b511b6a4",
-  "w": 1152,
-  "h": 856
- },
- "kai-no-thread-yet@bone": {
-  "sha": "bab64fa49f0c593f96dbc8cd7ae8b083582a98dd",
-  "w": 1152,
-  "h": 856
- },
- "kai-no-thread-yet@catalog": {
+ "kai-no-thread-yet@dark": {
   "sha": "1ddb4770c16a70f74b7bd242c0bae3c58e7314f1",
   "w": 1152,
   "h": 856
  },
- "kai-no-thread-yet@graphite": {
-  "sha": "58c9873c030210a00431ae80b0cc5fe0c461e10b",
+ "kai-no-thread-yet@light": {
+  "sha": "bab64fa49f0c593f96dbc8cd7ae8b083582a98dd",
   "w": 1152,
   "h": 856
  },
- "kai-no-thread-yet@typewriter": {
-  "sha": "58c9873c030210a00431ae80b0cc5fe0c461e10b",
-  "w": 1152,
-  "h": 856
- },
- "live-bot-a-long-name@bone": {
-  "sha": "027bfb18d41ef79ff88ca0c6af4d7a7f30e39fe6",
-  "w": 1152,
-  "h": 856
- },
- "live-bot-a-long-name@catalog": {
+ "live-bot-a-long-name@dark": {
   "sha": "c370e7ca15bc8da200dd2af2642e3e49cbde5f35",
   "w": 1152,
   "h": 856
  },
- "live-bot-a-long-name@graphite": {
-  "sha": "54d5f833e4aeb6921953a44a8924cdee607d2c43",
+ "live-bot-a-long-name@light": {
+  "sha": "027bfb18d41ef79ff88ca0c6af4d7a7f30e39fe6",
   "w": 1152,
   "h": 856
  },
- "live-bot-a-long-name@typewriter": {
-  "sha": "378c371e8064323ad0aa769bff614632eaf82d42",
+ "live-bot-a-session-open-with-a-line-the-app-says@dark": {
+  "sha": "fbc3388c9c6a27d0270853cc0da97f510bccabe9",
   "w": 1152,
   "h": 856
  },
- "live-bot-a-session-open-with-a-line-the-app-says@bone": {
+ "live-bot-a-session-open-with-a-line-the-app-says@light": {
   "sha": "8dfb0806340caddd5ace7c3e5521ae8a6750a7de",
   "w": 1152,
   "h": 856
  },
- "live-bot-a-session-open-with-a-line-the-app-says@catalog": {
-  "sha": "fbc3388c9c6a27d0270853cc0da97f510bccabe9",
-  "w": 1152,
-  "h": 856
- },
- "live-bot-a-session-open-with-a-line-the-app-says@graphite": {
-  "sha": "fbc3388c9c6a27d0270853cc0da97f510bccabe9",
-  "w": 1152,
-  "h": 856
- },
- "live-bot-a-session-open-with-a-line-the-app-says@typewriter": {
-  "sha": "fbc3388c9c6a27d0270853cc0da97f510bccabe9",
-  "w": 1152,
-  "h": 856
- },
- "live-bot-recent-sessions-and-a-live-composer@bone": {
-  "sha": "df3d14341a9751373680a224e0fbb779a416870b",
-  "w": 1152,
-  "h": 856
- },
- "live-bot-recent-sessions-and-a-live-composer@catalog": {
+ "live-bot-recent-sessions-and-a-live-composer@dark": {
   "sha": "4ebad3195f2f7f09d3a4fde050c0e128bc873298",
   "w": 1152,
   "h": 856
  },
- "live-bot-recent-sessions-and-a-live-composer@graphite": {
-  "sha": "8902c3fc73667705fdf7a276ed26544eeb2eb468",
+ "live-bot-recent-sessions-and-a-live-composer@light": {
+  "sha": "df3d14341a9751373680a224e0fbb779a416870b",
   "w": 1152,
   "h": 856
  },
- "live-bot-recent-sessions-and-a-live-composer@typewriter": {
-  "sha": "8902c3fc73667705fdf7a276ed26544eeb2eb468",
+ "made-outside-boopis@dark": {
+  "sha": "2238f4023e30c0da5522e0107efedf8fec1b118b",
   "w": 1152,
   "h": 856
  },
- "made-outside-boopis@bone": {
+ "made-outside-boopis@light": {
   "sha": "5028088ea71d19f460ad4a7dcdb53f5c7aaa4450",
   "w": 1152,
   "h": 856
  },
- "made-outside-boopis@catalog": {
-  "sha": "2238f4023e30c0da5522e0107efedf8fec1b118b",
+ "nina-an-approval@dark": {
+  "sha": "c3d8052ceac7ddacc2fd798d87cba77faa270e7a",
   "w": 1152,
   "h": 856
  },
- "made-outside-boopis@graphite": {
-  "sha": "f1abb38f72e3bd6ed4e48ae4f7bb40d3c36eb501",
-  "w": 1152,
-  "h": 856
- },
- "made-outside-boopis@typewriter": {
-  "sha": "2238f4023e30c0da5522e0107efedf8fec1b118b",
-  "w": 1152,
-  "h": 856
- },
- "nina-an-approval@bone": {
+ "nina-an-approval@light": {
   "sha": "cec7ed3e8d2cf6b5647672dd3bd66d9745cc45a1",
   "w": 1152,
   "h": 856
  },
- "nina-an-approval@catalog": {
-  "sha": "c3d8052ceac7ddacc2fd798d87cba77faa270e7a",
+ "no-bots-at-all@dark": {
+  "sha": "2c59d506f5a81c28eabb741360fef3d896dc3c5d",
   "w": 1152,
   "h": 856
  },
- "nina-an-approval@graphite": {
-  "sha": "812d2c3682ad37a75e474786d8baa9f6a4db588b",
-  "w": 1152,
-  "h": 856
- },
- "nina-an-approval@typewriter": {
-  "sha": "c3d8052ceac7ddacc2fd798d87cba77faa270e7a",
-  "w": 1152,
-  "h": 856
- },
- "no-bots-at-all@bone": {
+ "no-bots-at-all@light": {
   "sha": "53549b9e803dac490e33ebe4ca24cfd3867edb71",
   "w": 1152,
   "h": 856
  },
- "no-bots-at-all@catalog": {
-  "sha": "2c59d506f5a81c28eabb741360fef3d896dc3c5d",
-  "w": 1152,
-  "h": 856
- },
- "no-bots-at-all@graphite": {
-  "sha": "2c59d506f5a81c28eabb741360fef3d896dc3c5d",
-  "w": 1152,
-  "h": 856
- },
- "no-bots-at-all@typewriter": {
-  "sha": "2c59d506f5a81c28eabb741360fef3d896dc3c5d",
-  "w": 1152,
-  "h": 856
- },
- "the-composer-a-teammate-drawn-as-a-chip@bone": {
-  "sha": "0458cd313be40b00edf08d39dbf3c70d403af127",
-  "w": 1152,
-  "h": 856
- },
- "the-composer-a-teammate-drawn-as-a-chip@catalog": {
+ "the-composer-a-teammate-drawn-as-a-chip@dark": {
   "sha": "5c58e7804ee04be45bb5b9f56663cd7300a944eb",
   "w": 1152,
   "h": 856
  },
- "the-composer-a-teammate-drawn-as-a-chip@graphite": {
-  "sha": "bcbed5a5b5205d66775dbd1777c8615a30c3ffed",
+ "the-composer-a-teammate-drawn-as-a-chip@light": {
+  "sha": "0458cd313be40b00edf08d39dbf3c70d403af127",
   "w": 1152,
   "h": 856
  },
- "the-composer-a-teammate-drawn-as-a-chip@typewriter": {
-  "sha": "2d45c0ad8565a3e25164139277fd70a9cede76e6",
-  "w": 1152,
-  "h": 856
- },
- "the-composer-names-a-teammate@bone": {
-  "sha": "30648e5e2d1b2f83cb439cf61539bc84713879f2",
-  "w": 1152,
-  "h": 856
- },
- "the-composer-names-a-teammate@catalog": {
+ "the-composer-names-a-teammate@dark": {
   "sha": "51828514256d81abc90f624dd603372666f67b26",
   "w": 1152,
   "h": 856
  },
- "the-composer-names-a-teammate@graphite": {
-  "sha": "db0daacb3c41c62cd2b5d657d458decdf50cf1c2",
-  "w": 1152,
-  "h": 856
- },
- "the-composer-names-a-teammate@typewriter": {
-  "sha": "97223ac733c92cd698e361de2dd827a3e91d20b4",
+ "the-composer-names-a-teammate@light": {
+  "sha": "30648e5e2d1b2f83cb439cf61539bc84713879f2",
   "w": 1152,
   "h": 856
  }

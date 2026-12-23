@@ -1,61 +1,31 @@
 {
- "filtered@bone": {
-  "sha": "c6343b2f4e4f8543cfd36a0fa9687fd5851aab04",
-  "w": 924,
-  "h": 664
- },
- "filtered@catalog": {
+ "filtered@dark": {
   "sha": "cd00200cdc84d18b9fdc3ce36f049c928c668656",
   "w": 924,
   "h": 664
  },
- "filtered@graphite": {
-  "sha": "ccc9e082f4f39a7f28bd36307dd4c069fb52d09a",
+ "filtered@light": {
+  "sha": "c6343b2f4e4f8543cfd36a0fa9687fd5851aab04",
   "w": 924,
   "h": 664
  },
- "filtered@typewriter": {
-  "sha": "dfc7ad6fc105f97a655d6aa58dfebac95eb261e3",
+ "no-matches@dark": {
+  "sha": "00faa85d27f66c02210dfa5e55591c9237aad876",
   "w": 924,
   "h": 664
  },
- "no-matches@bone": {
+ "no-matches@light": {
   "sha": "f5e424cf683ac55cf8152d826f4417470f5ad577",
   "w": 924,
   "h": 664
  },
- "no-matches@catalog": {
-  "sha": "00faa85d27f66c02210dfa5e55591c9237aad876",
-  "w": 924,
-  "h": 664
- },
- "no-matches@graphite": {
-  "sha": "00faa85d27f66c02210dfa5e55591c9237aad876",
-  "w": 924,
-  "h": 664
- },
- "no-matches@typewriter": {
-  "sha": "00faa85d27f66c02210dfa5e55591c9237aad876",
-  "w": 924,
-  "h": 664
- },
- "open@bone": {
-  "sha": "eea6c63ef4d6f4f471426c513c389f4a10ece652",
-  "w": 924,
-  "h": 664
- },
- "open@catalog": {
+ "open@dark": {
   "sha": "a35e9757f769c7a30eedeab68194fa78c56569d9",
   "w": 924,
   "h": 664
  },
- "open@graphite": {
-  "sha": "37543cfc003882c73ee08cd87aae1991c9443cf0",
-  "w": 924,
-  "h": 664
- },
- "open@typewriter": {
-  "sha": "8759d493740c0ac83a6fcdb6a8c2cfff1516ee9d",
+ "open@light": {
+  "sha": "eea6c63ef4d6f4f471426c513c389f4a10ece652",
   "w": 924,
   "h": 664
  }

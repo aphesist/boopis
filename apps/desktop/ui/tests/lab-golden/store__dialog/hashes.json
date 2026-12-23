@@ -1,281 +1,141 @@
 {
- "an-item-s-page@bone": {
-  "sha": "0ed16855cde0a5904d8451057e5b0a2097e044e4",
-  "w": 924,
-  "h": 664
- },
- "an-item-s-page@catalog": {
+ "an-item-s-page@dark": {
   "sha": "24b6d09937ea683d96ca8cf27602bd865c2daf1b",
   "w": 924,
   "h": 664
  },
- "an-item-s-page@graphite": {
-  "sha": "9b5b19a601890bb8d1f55e9838556254b38e728f",
+ "an-item-s-page@light": {
+  "sha": "0ed16855cde0a5904d8451057e5b0a2097e044e4",
   "w": 924,
   "h": 664
  },
- "an-item-s-page@typewriter": {
-  "sha": "8bf6081789894219d1d3d9378b93999ad04881a4",
-  "w": 924,
-  "h": 664
- },
- "browse-connectors@bone": {
-  "sha": "ce20d92e711618c0654091a1b43d15140c664666",
-  "w": 924,
-  "h": 664
- },
- "browse-connectors@catalog": {
+ "browse-connectors@dark": {
   "sha": "f721ebae41aeb2e24de4f43299426a4d483a3639",
   "w": 924,
   "h": 664
  },
- "browse-connectors@graphite": {
-  "sha": "1e182602d3d3b92c06ac440a9784755835fa56ab",
+ "browse-connectors@light": {
+  "sha": "ce20d92e711618c0654091a1b43d15140c664666",
   "w": 924,
   "h": 664
  },
- "browse-connectors@typewriter": {
-  "sha": "bbfa96fcfcf9692fb4768a081d02f28d319609f2",
-  "w": 924,
-  "h": 664
- },
- "browse-long-names@bone": {
-  "sha": "9934d97dc70a1795625864141bba5bfeac4013ab",
-  "w": 924,
-  "h": 664
- },
- "browse-long-names@catalog": {
+ "browse-long-names@dark": {
   "sha": "041e517ed5e11dd464754caa97c776d6a5ef8209",
   "w": 924,
   "h": 664
  },
- "browse-long-names@graphite": {
-  "sha": "8073912dd1a6e352df91b818088eaf6186459129",
+ "browse-long-names@light": {
+  "sha": "9934d97dc70a1795625864141bba5bfeac4013ab",
   "w": 924,
   "h": 664
  },
- "browse-long-names@typewriter": {
-  "sha": "8073912dd1a6e352df91b818088eaf6186459129",
-  "w": 924,
-  "h": 664
- },
- "browse-many-items@bone": {
-  "sha": "15078a3e98e17001e5a9d1240068e12af00fa6fe",
-  "w": 924,
-  "h": 664
- },
- "browse-many-items@catalog": {
+ "browse-many-items@dark": {
   "sha": "0c38ec3e2cdd5ed8430d327a8929acb9cecb5226",
   "w": 924,
   "h": 664
  },
- "browse-many-items@graphite": {
-  "sha": "f987130e0c5a677aa3f696955a0de93220ea97bf",
+ "browse-many-items@light": {
+  "sha": "15078a3e98e17001e5a9d1240068e12af00fa6fe",
   "w": 924,
   "h": 664
  },
- "browse-many-items@typewriter": {
-  "sha": "6746878dc3547b370b4056b2d5775ca1f6ae5132",
-  "w": 924,
-  "h": 664
- },
- "browse-sources-that-could-not-be-read@bone": {
-  "sha": "5e2365fca57f20430f8d9db138dc61697de53205",
-  "w": 924,
-  "h": 664
- },
- "browse-sources-that-could-not-be-read@catalog": {
+ "browse-sources-that-could-not-be-read@dark": {
   "sha": "193f22f5efe224ad23e0e71502e2e5304c0c4671",
   "w": 924,
   "h": 664
  },
- "browse-sources-that-could-not-be-read@graphite": {
-  "sha": "099a805de6f75e4a08b60b2809a2068b8da290ef",
+ "browse-sources-that-could-not-be-read@light": {
+  "sha": "5e2365fca57f20430f8d9db138dc61697de53205",
   "w": 924,
   "h": 664
  },
- "browse-sources-that-could-not-be-read@typewriter": {
-  "sha": "099a805de6f75e4a08b60b2809a2068b8da290ef",
-  "w": 924,
-  "h": 664
- },
- "browse-the-front-page@bone": {
-  "sha": "6b62013916254dad9d976dff8249c7c877ae2721",
-  "w": 924,
-  "h": 664
- },
- "browse-the-front-page@catalog": {
+ "browse-the-front-page@dark": {
   "sha": "151fc8b48e5153aa1c20adb02870f3a450c8c006",
   "w": 924,
   "h": 664
  },
- "browse-the-front-page@graphite": {
-  "sha": "558f12249ddec2da76b3f43f3de2917c342abbfd",
+ "browse-the-front-page@light": {
+  "sha": "6b62013916254dad9d976dff8249c7c877ae2721",
   "w": 924,
   "h": 664
  },
- "browse-the-front-page@typewriter": {
-  "sha": "c55fca1c2cb2d6d6c428e916b6fd015d42f3b958",
-  "w": 924,
-  "h": 664
- },
- "browse-the-list-is-out-of-date-and-says-why@bone": {
-  "sha": "78ddc2d43d2095c6040ce400b4c1063b15879747",
-  "w": 924,
-  "h": 664
- },
- "browse-the-list-is-out-of-date-and-says-why@catalog": {
+ "browse-the-list-is-out-of-date-and-says-why@dark": {
   "sha": "f9255de8d41cc0fd6234aa2d73e4743daad0665f",
   "w": 924,
   "h": 664
  },
- "browse-the-list-is-out-of-date-and-says-why@graphite": {
-  "sha": "99664a84c92de5752650552de3d761e09cc6cef3",
+ "browse-the-list-is-out-of-date-and-says-why@light": {
+  "sha": "78ddc2d43d2095c6040ce400b4c1063b15879747",
   "w": 924,
   "h": 664
  },
- "browse-the-list-is-out-of-date-and-says-why@typewriter": {
-  "sha": "2708694000117e8cecc5d7920016cb63c0485caf",
-  "w": 924,
-  "h": 664
- },
- "browse-the-sources-being-read-one-by-one@bone": {
-  "sha": "46bdf079ffbd1e4cf93ca4c38061985cef3cfb9d",
-  "w": 924,
-  "h": 664
- },
- "browse-the-sources-being-read-one-by-one@catalog": {
+ "browse-the-sources-being-read-one-by-one@dark": {
   "sha": "59ae965c55534dcd51ad059746627f21e3fb3da6",
   "w": 924,
   "h": 664
  },
- "browse-the-sources-being-read-one-by-one@graphite": {
-  "sha": "16355f9d5a05be0355bba86048be6e34c68ba8f4",
+ "browse-the-sources-being-read-one-by-one@light": {
+  "sha": "46bdf079ffbd1e4cf93ca4c38061985cef3cfb9d",
   "w": 924,
   "h": 664
  },
- "browse-the-sources-being-read-one-by-one@typewriter": {
-  "sha": "3e7be5373c8a5f8b1558c06eeaa9d7c12bcf8fa9",
-  "w": 924,
-  "h": 664
- },
- "browse-the-sources-being-read@bone": {
-  "sha": "6aeea033ccea3864a91bcb638620c0cd1d00cbcf",
-  "w": 924,
-  "h": 664
- },
- "browse-the-sources-being-read@catalog": {
+ "browse-the-sources-being-read@dark": {
   "sha": "3b327cedde0d180ef1e9984d2e89521e23a3ca33",
   "w": 924,
   "h": 664
  },
- "browse-the-sources-being-read@graphite": {
-  "sha": "1ee6d40bff789ee9695465dbf634187a6a2791cb",
+ "browse-the-sources-being-read@light": {
+  "sha": "6aeea033ccea3864a91bcb638620c0cd1d00cbcf",
   "w": 924,
   "h": 664
  },
- "browse-the-sources-being-read@typewriter": {
-  "sha": "44266668f1bf8046be93e15034ca266d38f41533",
-  "w": 924,
-  "h": 664
- },
- "browse-up-to-date-after-a-read@bone": {
-  "sha": "bfd2a79ee37c7ef6ef987d3103407b1a94a55acb",
-  "w": 924,
-  "h": 664
- },
- "browse-up-to-date-after-a-read@catalog": {
+ "browse-up-to-date-after-a-read@dark": {
   "sha": "6ebc659cd1189c788ec913e6edba0ebf9da2c087",
   "w": 924,
   "h": 664
  },
- "browse-up-to-date-after-a-read@graphite": {
-  "sha": "04b23f3068e802d780f719b7137fb25d7f0cc83c",
+ "browse-up-to-date-after-a-read@light": {
+  "sha": "bfd2a79ee37c7ef6ef987d3103407b1a94a55acb",
   "w": 924,
   "h": 664
  },
- "browse-up-to-date-after-a-read@typewriter": {
-  "sha": "bd3dff1ac413eac039d176bb064d1c07836e7ef1",
-  "w": 924,
-  "h": 664
- },
- "sources-being-read@bone": {
-  "sha": "233835e7c5bec3381408f30d88655dcdcec7cda9",
-  "w": 924,
-  "h": 664
- },
- "sources-being-read@catalog": {
+ "sources-being-read@dark": {
   "sha": "08bf69024c911e838e7d1577547937f35d2ac223",
   "w": 924,
   "h": 664
  },
- "sources-being-read@graphite": {
-  "sha": "ce4ef8a74c2bdc6c7030d074610b96aa4c6b6e0a",
+ "sources-being-read@light": {
+  "sha": "233835e7c5bec3381408f30d88655dcdcec7cda9",
   "w": 924,
   "h": 664
  },
- "sources-being-read@typewriter": {
-  "sha": "ce4ef8a74c2bdc6c7030d074610b96aa4c6b6e0a",
+ "sources-every-state@dark": {
+  "sha": "6e9c6837ad04403cbefa4547707dca7883520ed3",
   "w": 924,
   "h": 664
  },
- "sources-every-state@bone": {
+ "sources-every-state@light": {
   "sha": "473b98fd8e995df29a82c0988be016c9d25534b3",
   "w": 924,
   "h": 664
  },
- "sources-every-state@catalog": {
-  "sha": "6e9c6837ad04403cbefa4547707dca7883520ed3",
-  "w": 924,
-  "h": 664
- },
- "sources-every-state@graphite": {
-  "sha": "6e9c6837ad04403cbefa4547707dca7883520ed3",
-  "w": 924,
-  "h": 664
- },
- "sources-every-state@typewriter": {
-  "sha": "6e9c6837ad04403cbefa4547707dca7883520ed3",
-  "w": 924,
-  "h": 664
- },
- "sources@bone": {
-  "sha": "ec211694878934a4247650ca07ba000e754e4c25",
-  "w": 924,
-  "h": 664
- },
- "sources@catalog": {
+ "sources@dark": {
   "sha": "122b01633a19724404c796b898600cb330c289f6",
   "w": 924,
   "h": 664
  },
- "sources@graphite": {
-  "sha": "9999093a64ae3aa77a7d438ac90e36f732279221",
+ "sources@light": {
+  "sha": "ec211694878934a4247650ca07ba000e754e4c25",
   "w": 924,
   "h": 664
  },
- "sources@typewriter": {
-  "sha": "73b4247e5e2d04c4807d2337290d1cefb8bdf9c5",
-  "w": 924,
-  "h": 664
- },
- "the-review-card@bone": {
-  "sha": "a2da746543ece8ce92aa6234c5ed624ce78502f5",
-  "w": 924,
-  "h": 664
- },
- "the-review-card@catalog": {
+ "the-review-card@dark": {
   "sha": "312566294d12aa997b9c0dfb4e0e073e4932ac3d",
   "w": 924,
   "h": 664
  },
- "the-review-card@graphite": {
-  "sha": "2f157632c2ba0d2204fca6a351261cb368618069",
-  "w": 924,
-  "h": 664
- },
- "the-review-card@typewriter": {
-  "sha": "d22439744013d71b3de733011b371cfc3018b73f",
+ "the-review-card@light": {
+  "sha": "a2da746543ece8ce92aa6234c5ed624ce78502f5",
   "w": 924,
   "h": 664
  }

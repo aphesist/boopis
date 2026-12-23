@@ -558,15 +558,5 @@
   "sha": "fab20fa1fae53fe01f3eddc6a50d2127e03e1dcc",
   "w": 744,
   "h": 104
- },
- "voice-not-built-no-primary-circle-until-there-is-text@dark": {
-  "sha": "ad95975e2061974126550d0df5994a350880851e",
-  "w": 744,
-  "h": 156
- },
- "voice-not-built-no-primary-circle-until-there-is-text@light": {
-  "sha": "19214485608e48ec2036e8764483066387495523",
-  "w": 744,
-  "h": 156
  }
 }

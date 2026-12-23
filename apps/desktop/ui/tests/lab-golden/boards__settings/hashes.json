@@ -1,41 +1,21 @@
 {
- "14-settings-general@bone": {
-  "sha": "4a699fe1f97f2ac71c4c990e5be3ce3867ce5d56",
-  "w": 1440,
-  "h": 900
- },
- "14-settings-general@catalog": {
+ "14-settings-general@dark": {
   "sha": "edf4a2a0f9d9d8014c5b2f2cdc19b1fdf4a6e33b",
   "w": 1440,
   "h": 900
  },
- "14-settings-general@graphite": {
-  "sha": "6e261cdd5f67fa8de52ddc7556dd953c63931530",
+ "14-settings-general@light": {
+  "sha": "4a699fe1f97f2ac71c4c990e5be3ce3867ce5d56",
   "w": 1440,
   "h": 900
  },
- "14-settings-general@typewriter": {
-  "sha": "5d8fac6c8c1725727388ff8b1195a77b2969ab82",
-  "w": 1440,
-  "h": 900
- },
- "s39-settings-sessions@bone": {
-  "sha": "c8a2659e8414f1759e38e1a1e2e0e6d871b9c5ce",
-  "w": 1440,
-  "h": 900
- },
- "s39-settings-sessions@catalog": {
+ "s39-settings-sessions@dark": {
   "sha": "c9ed988b9e3845da4e7bacb69230e4e5d3e53e49",
   "w": 1440,
   "h": 900
  },
- "s39-settings-sessions@graphite": {
-  "sha": "08d92e07b7adbe12263bfe52ffe26a716bef616e",
-  "w": 1440,
-  "h": 900
- },
- "s39-settings-sessions@typewriter": {
-  "sha": "4cf63c1412358c5b11d9df1bf9f18c94f66ec57c",
+ "s39-settings-sessions@light": {
+  "sha": "c8a2659e8414f1759e38e1a1e2e0e6d871b9c5ce",
   "w": 1440,
   "h": 900
  }

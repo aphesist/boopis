@@ -1,241 +1,91 @@
 {
- "dock-session-send-hover@bone": {
-  "sha": "edc46bc73072b600f6a7014f7262367f80523bd7",
-  "w": 1440,
-  "h": 900
- },
- "dock-session-send-hover@catalog": {
+ "dock-session-send-hover@dark": {
   "sha": "70b6311f1141ba2e74355bdbd1fc1c61722b9529",
   "w": 1440,
   "h": 900
  },
- "dock-session-send-hover@graphite": {
-  "sha": "a75231e14fa2c572744218cc46c888850ed23044",
+ "dock-session-send-hover@light": {
+  "sha": "edc46bc73072b600f6a7014f7262367f80523bd7",
   "w": 1440,
   "h": 900
  },
- "dock-session-send-hover@typewriter": {
-  "sha": "4cfb1138a1ae4bc9eccf10a962dba57512abb5e3",
-  "w": 1440,
-  "h": 900
- },
- "dock-session@bone": {
-  "sha": "909ea1a4865c614e445bd5d93723d31b745a0868",
-  "w": 1440,
-  "h": 900
- },
- "dock-session@catalog": {
+ "dock-session@dark": {
   "sha": "03be91d25a24d89293d3a7ddc5550aa1eb822256",
   "w": 1440,
   "h": 900
  },
- "dock-session@graphite": {
-  "sha": "d7237cb21d44a04e73422faa3005ef026e821f17",
+ "dock-session@light": {
+  "sha": "909ea1a4865c614e445bd5d93723d31b745a0868",
   "w": 1440,
   "h": 900
  },
- "dock-session@typewriter": {
-  "sha": "64f66ce937cabdb00b3af50d6f6b59c2bf1aa1e4",
-  "w": 1440,
-  "h": 900
+ "session-add-hover@dark": {
+  "sha": "46ccd70eb4698ee131378ba78cf974f9df0f8399",
+  "w": 744,
+  "h": 116
  },
- "session-add-hover@bone": {
+ "session-add-hover@light": {
   "sha": "955944daea7b2612562830ea8365aaf2b775e598",
   "w": 744,
   "h": 116
  },
- "session-add-hover@catalog": {
-  "sha": "46ccd70eb4698ee131378ba78cf974f9df0f8399",
+ "session-empty@dark": {
+  "sha": "a9ebcfa8df2169df1a9c4226a5f165547e9d7f8f",
   "w": 744,
-  "h": 116
+  "h": 96
  },
- "session-add-hover@graphite": {
-  "sha": "46ccd70eb4698ee131378ba78cf974f9df0f8399",
-  "w": 744,
-  "h": 116
- },
- "session-add-hover@typewriter": {
-  "sha": "46ccd70eb4698ee131378ba78cf974f9df0f8399",
-  "w": 744,
-  "h": 116
- },
- "session-attach-hover@bone": {
-  "sha": "b9374369a07c12540a438c4e971ab079e00ec68d",
-  "w": 744,
-  "h": 149
- },
- "session-attach-hover@catalog": {
-  "sha": "732c99975b9303625af104f81078f3eafb9fe92c",
-  "w": 744,
-  "h": 149
- },
- "session-attach-hover@graphite": {
-  "sha": "d82e23b01e357b141ed9af21329fbab4229033e0",
-  "w": 744,
-  "h": 133
- },
- "session-attach-hover@typewriter": {
-  "sha": "43dd6a29dbff039e6c8e365b22dd1a504361f571",
-  "w": 744,
-  "h": 155
- },
- "session-attach-menu@bone": {
-  "sha": "163ecb5d4d2e6e486a303bfed8d5f599d8268a33",
-  "w": 746,
-  "h": 389
- },
- "session-attach-menu@catalog": {
-  "sha": "8a543c29d2538c462a54613ab08df8ed0c252111",
-  "w": 746,
-  "h": 389
- },
- "session-attach-menu@graphite": {
-  "sha": "f529c3f40df521ae5dbaf3424ee05b90ef5da9b2",
-  "w": 746,
-  "h": 373
- },
- "session-attach-menu@typewriter": {
-  "sha": "74ce1aa945fb9c6b29c3c980b6d7b0af31a08d3d",
-  "w": 744,
-  "h": 395
- },
- "session-attach-tooltip@bone": {
-  "sha": "bb7da4c1e183b7459e89287cbd2a7417ca4e7c6e",
-  "w": 777,
-  "h": 159
- },
- "session-attach-tooltip@catalog": {
-  "sha": "6ca57021679d4ceb784f40e470dfcf25b195c9af",
-  "w": 777,
-  "h": 159
- },
- "session-attach-tooltip@graphite": {
-  "sha": "8f8535e2023eb3321603ffc76f2c91ecb645806c",
-  "w": 776,
-  "h": 143
- },
- "session-attach-tooltip@typewriter": {
-  "sha": "5b3d13890b78854084db65086bffc9c4b5e96cf9",
-  "w": 774,
-  "h": 165
- },
- "session-empty@bone": {
+ "session-empty@light": {
   "sha": "e25827c07edb0b82b303fa0115abf4e87885b727",
   "w": 744,
   "h": 96
  },
- "session-empty@catalog": {
-  "sha": "a9ebcfa8df2169df1a9c4226a5f165547e9d7f8f",
+ "session-send-hover@dark": {
+  "sha": "66266c1bd25ea8dd5546d946f04bc749771a683a",
   "w": 744,
-  "h": 96
+  "h": 116
  },
- "session-empty@graphite": {
-  "sha": "a9ebcfa8df2169df1a9c4226a5f165547e9d7f8f",
-  "w": 744,
-  "h": 96
- },
- "session-empty@typewriter": {
-  "sha": "a9ebcfa8df2169df1a9c4226a5f165547e9d7f8f",
-  "w": 744,
-  "h": 96
- },
- "session-send-hover@bone": {
+ "session-send-hover@light": {
   "sha": "1fc3efcc1ff455cdafa40a2eea496a885c3a7056",
   "w": 744,
   "h": 116
  },
- "session-send-hover@catalog": {
-  "sha": "66266c1bd25ea8dd5546d946f04bc749771a683a",
+ "session-the-add-menu@dark": {
+  "sha": "6a1aee07e2f19e1983a9057984a7d0da147eb728",
   "w": 744,
   "h": 116
  },
- "session-send-hover@graphite": {
-  "sha": "66266c1bd25ea8dd5546d946f04bc749771a683a",
-  "w": 744,
-  "h": 116
- },
- "session-send-hover@typewriter": {
-  "sha": "690e3066f0dec3f0c7c27b0efdcf25156f27f723",
-  "w": 744,
-  "h": 116
- },
- "session-the-add-menu@bone": {
+ "session-the-add-menu@light": {
   "sha": "5d8723c5cd961610232b0d6ce0e714711b6910c9",
   "w": 744,
   "h": 116
  },
- "session-the-add-menu@catalog": {
-  "sha": "6a1aee07e2f19e1983a9057984a7d0da147eb728",
-  "w": 744,
-  "h": 116
- },
- "session-the-add-menu@graphite": {
-  "sha": "6a1aee07e2f19e1983a9057984a7d0da147eb728",
-  "w": 744,
-  "h": 116
- },
- "session-the-add-menu@typewriter": {
-  "sha": "eba431476b0062e5299dd6756be275835f05adfe",
-  "w": 744,
-  "h": 116
- },
- "session-the-quick-menu@bone": {
-  "sha": "1a14a18bcd4071b765b26613e507918140d78006",
-  "w": 744,
-  "h": 116
- },
- "session-the-quick-menu@catalog": {
+ "session-the-quick-menu@dark": {
   "sha": "4f9b359569f52e7efb5d06d9c77fc0ddccf24496",
   "w": 744,
   "h": 116
  },
- "session-the-quick-menu@graphite": {
-  "sha": "50c1b40092579ce6f7ebc7c3d3c09ce92f9355cb",
+ "session-the-quick-menu@light": {
+  "sha": "1a14a18bcd4071b765b26613e507918140d78006",
   "w": 744,
   "h": 116
  },
- "session-the-quick-menu@typewriter": {
-  "sha": "460250d81eed1cfdad88d99f913067993cbfebfd",
+ "session-who-answers-next@dark": {
+  "sha": "5c306e2ad45d6c96033256fa0268971be91f09aa",
   "w": 744,
   "h": 116
  },
- "session-who-answers-next@bone": {
+ "session-who-answers-next@light": {
   "sha": "12cc7f0b395948d46f35041c54c09409c514d358",
   "w": 744,
   "h": 116
  },
- "session-who-answers-next@catalog": {
-  "sha": "5c306e2ad45d6c96033256fa0268971be91f09aa",
+ "session@dark": {
+  "sha": "fbdb82b51fbe96d338bfeb371d224d68b4d4948d",
   "w": 744,
   "h": 116
  },
- "session-who-answers-next@graphite": {
-  "sha": "5c306e2ad45d6c96033256fa0268971be91f09aa",
-  "w": 744,
-  "h": 116
- },
- "session-who-answers-next@typewriter": {
-  "sha": "5c306e2ad45d6c96033256fa0268971be91f09aa",
-  "w": 744,
-  "h": 116
- },
- "session@bone": {
+ "session@light": {
   "sha": "de76fbbaba56a7e5949795c7f2affdc6c964ae6b",
-  "w": 744,
-  "h": 116
- },
- "session@catalog": {
-  "sha": "fbdb82b51fbe96d338bfeb371d224d68b4d4948d",
-  "w": 744,
-  "h": 116
- },
- "session@graphite": {
-  "sha": "fbdb82b51fbe96d338bfeb371d224d68b4d4948d",
-  "w": 744,
-  "h": 116
- },
- "session@typewriter": {
-  "sha": "cbad20e4c75f56df027d6a7714114462339030e3",
   "w": 744,
   "h": 116
  }

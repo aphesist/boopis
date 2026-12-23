@@ -1,161 +1,81 @@
 {
- "at-work-done@bone": {
+ "at-work-done@dark": {
+  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
+  "w": 1416,
+  "h": 68
+ },
+ "at-work-done@light": {
   "sha": "e26397d27802346f9a296efc81155d99c704a9b3",
   "w": 1416,
   "h": 68
  },
- "at-work-done@catalog": {
+ "at-work-idle@dark": {
   "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
   "w": 1416,
   "h": 68
  },
- "at-work-done@graphite": {
-  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
-  "w": 1416,
-  "h": 68
- },
- "at-work-done@typewriter": {
-  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
-  "w": 1416,
-  "h": 68
- },
- "at-work-idle@bone": {
+ "at-work-idle@light": {
   "sha": "e26397d27802346f9a296efc81155d99c704a9b3",
   "w": 1416,
   "h": 68
  },
- "at-work-idle@catalog": {
+ "at-work-thinking@dark": {
   "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
   "w": 1416,
   "h": 68
  },
- "at-work-idle@graphite": {
-  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
-  "w": 1416,
-  "h": 68
- },
- "at-work-idle@typewriter": {
-  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
-  "w": 1416,
-  "h": 68
- },
- "at-work-thinking@bone": {
+ "at-work-thinking@light": {
   "sha": "e26397d27802346f9a296efc81155d99c704a9b3",
   "w": 1416,
   "h": 68
  },
- "at-work-thinking@catalog": {
+ "at-work-working@dark": {
   "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
   "w": 1416,
   "h": 68
  },
- "at-work-thinking@graphite": {
-  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
-  "w": 1416,
-  "h": 68
- },
- "at-work-thinking@typewriter": {
-  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
-  "w": 1416,
-  "h": 68
- },
- "at-work-working@bone": {
+ "at-work-working@light": {
   "sha": "e26397d27802346f9a296efc81155d99c704a9b3",
   "w": 1416,
   "h": 68
  },
- "at-work-working@catalog": {
-  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
+ "long@dark": {
+  "sha": "8467feef2d451989f01043e7d10930297dfd0748",
   "w": 1416,
-  "h": 68
+  "h": 52
  },
- "at-work-working@graphite": {
-  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
-  "w": 1416,
-  "h": 68
- },
- "at-work-working@typewriter": {
-  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
-  "w": 1416,
-  "h": 68
- },
- "long@bone": {
+ "long@light": {
   "sha": "6700e22142f14515711b8b3b7e5697583b2cf1fc",
   "w": 1416,
   "h": 52
  },
- "long@catalog": {
-  "sha": "8467feef2d451989f01043e7d10930297dfd0748",
-  "w": 1416,
-  "h": 52
- },
- "long@graphite": {
-  "sha": "8467feef2d451989f01043e7d10930297dfd0748",
-  "w": 1416,
-  "h": 52
- },
- "long@typewriter": {
-  "sha": "8467feef2d451989f01043e7d10930297dfd0748",
-  "w": 1416,
-  "h": 52
- },
- "on-the-dock@bone": {
+ "on-the-dock@dark": {
   "sha": "a95112f0089ad68ac239593344c1fc4fde21ae13",
   "w": 1416,
   "h": 64
  },
- "on-the-dock@catalog": {
+ "on-the-dock@light": {
   "sha": "a95112f0089ad68ac239593344c1fc4fde21ae13",
   "w": 1416,
   "h": 64
  },
- "on-the-dock@graphite": {
-  "sha": "a95112f0089ad68ac239593344c1fc4fde21ae13",
-  "w": 1416,
+ "states@dark": {
+  "sha": "5ee8fc0a25210325d718e83657b02f65ba6b5114",
+  "w": 744,
   "h": 64
  },
- "on-the-dock@typewriter": {
-  "sha": "a95112f0089ad68ac239593344c1fc4fde21ae13",
-  "w": 1416,
-  "h": 64
- },
- "states@bone": {
+ "states@light": {
   "sha": "0594570f75d9abdfb370d4279e048e71f136a5ac",
   "w": 744,
   "h": 64
  },
- "states@catalog": {
-  "sha": "5ee8fc0a25210325d718e83657b02f65ba6b5114",
-  "w": 744,
+ "with-a-flag@dark": {
+  "sha": "100ad58f61c08ee4c45ad6f526bd833cd01255b6",
+  "w": 1416,
   "h": 64
  },
- "states@graphite": {
-  "sha": "5ee8fc0a25210325d718e83657b02f65ba6b5114",
-  "w": 744,
-  "h": 64
- },
- "states@typewriter": {
-  "sha": "5ee8fc0a25210325d718e83657b02f65ba6b5114",
-  "w": 744,
-  "h": 64
- },
- "with-a-flag@bone": {
+ "with-a-flag@light": {
   "sha": "bcc9960105d70d44fda0861b805ee2032867d38a",
-  "w": 1416,
-  "h": 64
- },
- "with-a-flag@catalog": {
-  "sha": "100ad58f61c08ee4c45ad6f526bd833cd01255b6",
-  "w": 1416,
-  "h": 64
- },
- "with-a-flag@graphite": {
-  "sha": "100ad58f61c08ee4c45ad6f526bd833cd01255b6",
-  "w": 1416,
-  "h": 64
- },
- "with-a-flag@typewriter": {
-  "sha": "100ad58f61c08ee4c45ad6f526bd833cd01255b6",
   "w": 1416,
   "h": 64
  }

@@ -109,16 +109,6 @@
   "w": 1440,
   "h": 900
  },
- "o-b07-the-approval-rules@dark": {
-  "sha": "d93ea5841cc25a47274b8007f24fe4c0d3e4a990",
-  "w": 1440,
-  "h": 900
- },
- "o-b07-the-approval-rules@light": {
-  "sha": "6bd26a6f281a9ebf2afbcfc8021ae24cab3c766c",
-  "w": 1440,
-  "h": 900
- },
  "o-b08-the-build@dark": {
   "sha": "d04699229b1eed5775def0f660dfbff927fec5da",
   "w": 1440,
@@ -159,16 +149,6 @@
   "w": 1440,
   "h": 900
  },
- "o-s01-add-a-folder@dark": {
-  "sha": "65be95dd6fc2ff216fbb9195e9759fa1c2a29976",
-  "w": 1440,
-  "h": 900
- },
- "o-s01-add-a-folder@light": {
-  "sha": "a4b14807a749e17de399b7a861ad50c72491db36",
-  "w": 1440,
-  "h": 900
- },
  "o-s03-how-careful@dark": {
   "sha": "b0a9796520d00187d5818576d7543ffd2615f556",
   "w": 1440,
@@ -186,6 +166,16 @@
  },
  "o-s04-ready@light": {
   "sha": "18b8afbd5e4fb51531b26bafe792fa68b2e4c08f",
+  "w": 1440,
+  "h": 900
+ },
+ "o-x01-in-the-boopis-bot-s-chat-the-plan-and-the-name-chosen@dark": {
+  "sha": "3314a711ee30c21eff5f7940bb854e6fa6e492e2",
+  "w": 1440,
+  "h": 900
+ },
+ "o-x01-in-the-boopis-bot-s-chat-the-plan-and-the-name-chosen@light": {
+  "sha": "f61090b839115356bef455e062ea57c9f389bc65",
   "w": 1440,
   "h": 900
  },
@@ -216,16 +206,6 @@
  },
  "o-x04-back-for-your-bots@light": {
   "sha": "fa51cc5792948b286c550b5a12a28e4a5e379544",
-  "w": 1440,
-  "h": 900
- },
- "o-x01-in-the-boopis-bot-s-chat-the-plan-and-the-name-chosen@dark": {
-  "sha": "3314a711ee30c21eff5f7940bb854e6fa6e492e2",
-  "w": 1440,
-  "h": 900
- },
- "o-x01-in-the-boopis-bot-s-chat-the-plan-and-the-name-chosen@light": {
-  "sha": "f61090b839115356bef455e062ea57c9f389bc65",
   "w": 1440,
   "h": 900
  }

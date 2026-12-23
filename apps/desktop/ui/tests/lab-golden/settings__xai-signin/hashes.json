@@ -1,241 +1,121 @@
 {
- "a-long-page-and-code@bone": {
+ "a-long-page-and-code@dark": {
+  "sha": "3928d9fd24b36a35cc44d1b516dd40fef7f257b4",
+  "w": 504,
+  "h": 158
+ },
+ "a-long-page-and-code@light": {
   "sha": "16a44784e1f296c8afaebc913e588e83edd4bd37",
   "w": 504,
   "h": 158
  },
- "a-long-page-and-code@catalog": {
-  "sha": "3928d9fd24b36a35cc44d1b516dd40fef7f257b4",
+ "cancelled@dark": {
+  "sha": "5e0c4d5ccce1534657a8a7a54956a66af5fd87aa",
   "w": 504,
-  "h": 158
+  "h": 86
  },
- "a-long-page-and-code@graphite": {
-  "sha": "3928d9fd24b36a35cc44d1b516dd40fef7f257b4",
-  "w": 504,
-  "h": 158
- },
- "a-long-page-and-code@typewriter": {
-  "sha": "3928d9fd24b36a35cc44d1b516dd40fef7f257b4",
-  "w": 504,
-  "h": 158
- },
- "cancelled@bone": {
+ "cancelled@light": {
   "sha": "c0f42dcbb88062ef65c794998db6565b59a57afd",
   "w": 504,
   "h": 86
  },
- "cancelled@catalog": {
-  "sha": "5e0c4d5ccce1534657a8a7a54956a66af5fd87aa",
+ "declined-on-xai-s-page@dark": {
+  "sha": "26450f30e83f79efbeaefe20cf54f05ec4667a54",
   "w": 504,
   "h": 86
  },
- "cancelled@graphite": {
-  "sha": "5e0c4d5ccce1534657a8a7a54956a66af5fd87aa",
-  "w": 504,
-  "h": 86
- },
- "cancelled@typewriter": {
-  "sha": "5e0c4d5ccce1534657a8a7a54956a66af5fd87aa",
-  "w": 504,
-  "h": 86
- },
- "declined-on-xai-s-page@bone": {
+ "declined-on-xai-s-page@light": {
   "sha": "20970a748121ec284b860a8488abd13fd4f84521",
   "w": 504,
   "h": 86
  },
- "declined-on-xai-s-page@catalog": {
-  "sha": "26450f30e83f79efbeaefe20cf54f05ec4667a54",
+ "drawn-again-while-a-code-waits@dark": {
+  "sha": "b28d0e9246bc9b61400131016dd6227dd3bc2c10",
   "w": 504,
-  "h": 86
+  "h": 158
  },
- "declined-on-xai-s-page@graphite": {
-  "sha": "26450f30e83f79efbeaefe20cf54f05ec4667a54",
-  "w": 504,
-  "h": 86
- },
- "declined-on-xai-s-page@typewriter": {
-  "sha": "26450f30e83f79efbeaefe20cf54f05ec4667a54",
-  "w": 504,
-  "h": 86
- },
- "drawn-again-while-a-code-waits@bone": {
+ "drawn-again-while-a-code-waits@light": {
   "sha": "6210ece7545f18491b37c9b635b8815816c6318a",
   "w": 504,
   "h": 158
  },
- "drawn-again-while-a-code-waits@catalog": {
-  "sha": "b28d0e9246bc9b61400131016dd6227dd3bc2c10",
+ "getting-a-code@dark": {
+  "sha": "0d2aac48ad5ff2fd996ae30ab6364e00794b253d",
   "w": 504,
-  "h": 158
+  "h": 60
  },
- "drawn-again-while-a-code-waits@graphite": {
-  "sha": "b28d0e9246bc9b61400131016dd6227dd3bc2c10",
-  "w": 504,
-  "h": 158
- },
- "drawn-again-while-a-code-waits@typewriter": {
-  "sha": "b28d0e9246bc9b61400131016dd6227dd3bc2c10",
-  "w": 504,
-  "h": 158
- },
- "getting-a-code@bone": {
+ "getting-a-code@light": {
   "sha": "8e1eb35c28354cbb7af6fc35d0d36c1ddf4d19a5",
   "w": 504,
   "h": 60
  },
- "getting-a-code@catalog": {
-  "sha": "0d2aac48ad5ff2fd996ae30ab6364e00794b253d",
+ "its-button@dark": {
+  "sha": "0a427d7a25842a63439f8bc6b4c6e13b0448afb5",
   "w": 504,
   "h": 60
  },
- "getting-a-code@graphite": {
-  "sha": "0d2aac48ad5ff2fd996ae30ab6364e00794b253d",
-  "w": 504,
-  "h": 60
- },
- "getting-a-code@typewriter": {
-  "sha": "0d2aac48ad5ff2fd996ae30ab6364e00794b253d",
-  "w": 504,
-  "h": 60
- },
- "its-button@bone": {
+ "its-button@light": {
   "sha": "6fdd65d6db4140c199a1eae9aed2c79a92ed8deb",
   "w": 504,
   "h": 60
  },
- "its-button@catalog": {
-  "sha": "0a427d7a25842a63439f8bc6b4c6e13b0448afb5",
+ "long-message@dark": {
+  "sha": "52f83bfa12ffdf692f9b7d35a2b2dddae287bd5c",
   "w": 504,
-  "h": 60
+  "h": 139
  },
- "its-button@graphite": {
-  "sha": "0a427d7a25842a63439f8bc6b4c6e13b0448afb5",
-  "w": 504,
-  "h": 60
- },
- "its-button@typewriter": {
-  "sha": "0a427d7a25842a63439f8bc6b4c6e13b0448afb5",
-  "w": 504,
-  "h": 60
- },
- "long-message@bone": {
+ "long-message@light": {
   "sha": "fa11074bd3df98ca56f25202e3ed90f9e13a0499",
   "w": 504,
   "h": 139
  },
- "long-message@catalog": {
-  "sha": "52f83bfa12ffdf692f9b7d35a2b2dddae287bd5c",
+ "no-code-rate-limited@dark": {
+  "sha": "e517ca2a51e269d56535b174e0570ffdbe8c9029",
   "w": 504,
-  "h": 139
+  "h": 86
  },
- "long-message@graphite": {
-  "sha": "52f83bfa12ffdf692f9b7d35a2b2dddae287bd5c",
-  "w": 504,
-  "h": 139
- },
- "long-message@typewriter": {
-  "sha": "52f83bfa12ffdf692f9b7d35a2b2dddae287bd5c",
-  "w": 504,
-  "h": 139
- },
- "no-code-rate-limited@bone": {
+ "no-code-rate-limited@light": {
   "sha": "e65df7fa2ed175801e60de506fcfe2540389303d",
   "w": 504,
   "h": 86
  },
- "no-code-rate-limited@catalog": {
-  "sha": "e517ca2a51e269d56535b174e0570ffdbe8c9029",
+ "refused-xai-s-tier-gate@dark": {
+  "sha": "1352d1765f49d2be4ed3b1d657ea1a2fc26fc330",
   "w": 504,
-  "h": 86
+  "h": 104
  },
- "no-code-rate-limited@graphite": {
-  "sha": "e517ca2a51e269d56535b174e0570ffdbe8c9029",
-  "w": 504,
-  "h": 86
- },
- "no-code-rate-limited@typewriter": {
-  "sha": "e517ca2a51e269d56535b174e0570ffdbe8c9029",
-  "w": 504,
-  "h": 86
- },
- "refused-xai-s-tier-gate@bone": {
+ "refused-xai-s-tier-gate@light": {
   "sha": "3f5038079c08eebd639dcff2a5b35e3bd2a3a36a",
   "w": 504,
   "h": 104
  },
- "refused-xai-s-tier-gate@catalog": {
-  "sha": "1352d1765f49d2be4ed3b1d657ea1a2fc26fc330",
+ "signed-in@dark": {
+  "sha": "2fcd426115d3c98902620150b1a3b5d6ddf4bbbf",
   "w": 504,
-  "h": 104
+  "h": 42
  },
- "refused-xai-s-tier-gate@graphite": {
-  "sha": "1352d1765f49d2be4ed3b1d657ea1a2fc26fc330",
-  "w": 504,
-  "h": 104
- },
- "refused-xai-s-tier-gate@typewriter": {
-  "sha": "1352d1765f49d2be4ed3b1d657ea1a2fc26fc330",
-  "w": 504,
-  "h": 104
- },
- "signed-in@bone": {
+ "signed-in@light": {
   "sha": "c123fab431f47f6a9d6af2b79500481f462eca57",
   "w": 504,
   "h": 42
  },
- "signed-in@catalog": {
-  "sha": "2fcd426115d3c98902620150b1a3b5d6ddf4bbbf",
+ "the-code-and-the-page@dark": {
+  "sha": "b28d0e9246bc9b61400131016dd6227dd3bc2c10",
   "w": 504,
-  "h": 42
+  "h": 158
  },
- "signed-in@graphite": {
-  "sha": "2fcd426115d3c98902620150b1a3b5d6ddf4bbbf",
-  "w": 504,
-  "h": 42
- },
- "signed-in@typewriter": {
-  "sha": "2fcd426115d3c98902620150b1a3b5d6ddf4bbbf",
-  "w": 504,
-  "h": 42
- },
- "the-code-and-the-page@bone": {
+ "the-code-and-the-page@light": {
   "sha": "6210ece7545f18491b37c9b635b8815816c6318a",
   "w": 504,
   "h": 158
  },
- "the-code-and-the-page@catalog": {
-  "sha": "b28d0e9246bc9b61400131016dd6227dd3bc2c10",
+ "the-code-lapsed@dark": {
+  "sha": "70fed15729069ba9305cce43b407de38f83ada66",
   "w": 504,
-  "h": 158
+  "h": 86
  },
- "the-code-and-the-page@graphite": {
-  "sha": "b28d0e9246bc9b61400131016dd6227dd3bc2c10",
-  "w": 504,
-  "h": 158
- },
- "the-code-and-the-page@typewriter": {
-  "sha": "b28d0e9246bc9b61400131016dd6227dd3bc2c10",
-  "w": 504,
-  "h": 158
- },
- "the-code-lapsed@bone": {
+ "the-code-lapsed@light": {
   "sha": "008ca0f3a1379b04dcfbeffa31c44f69c8f61107",
-  "w": 504,
-  "h": 86
- },
- "the-code-lapsed@catalog": {
-  "sha": "70fed15729069ba9305cce43b407de38f83ada66",
-  "w": 504,
-  "h": 86
- },
- "the-code-lapsed@graphite": {
-  "sha": "70fed15729069ba9305cce43b407de38f83ada66",
-  "w": 504,
-  "h": 86
- },
- "the-code-lapsed@typewriter": {
-  "sha": "70fed15729069ba9305cce43b407de38f83ada66",
   "w": 504,
   "h": 86
  }

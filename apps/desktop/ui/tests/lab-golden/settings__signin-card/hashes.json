@@ -1,541 +1,271 @@
 {
- "chatgpt-a-failure-inside-boopis@bone": {
+ "chatgpt-a-failure-inside-boopis@dark": {
+  "sha": "013fb9aebaf3d17a0b3c13e6a7ae82180c3b67ec",
+  "w": 1416,
+  "h": 104
+ },
+ "chatgpt-a-failure-inside-boopis@light": {
   "sha": "0a38f856b8a934ac58f2b789de871892dfc85f71",
   "w": 1416,
   "h": 104
  },
- "chatgpt-a-failure-inside-boopis@catalog": {
-  "sha": "013fb9aebaf3d17a0b3c13e6a7ae82180c3b67ec",
+ "chatgpt-a-long-address@dark": {
+  "sha": "86d1b35ef5c648e3473ee300ffb78d82a7a137ca",
   "w": 1416,
-  "h": 104
+  "h": 114
  },
- "chatgpt-a-failure-inside-boopis@graphite": {
-  "sha": "013fb9aebaf3d17a0b3c13e6a7ae82180c3b67ec",
-  "w": 1416,
-  "h": 104
- },
- "chatgpt-a-failure-inside-boopis@typewriter": {
-  "sha": "013fb9aebaf3d17a0b3c13e6a7ae82180c3b67ec",
-  "w": 1416,
-  "h": 104
- },
- "chatgpt-a-long-address@bone": {
+ "chatgpt-a-long-address@light": {
   "sha": "fee28ede8c928c6373542f141e27ae8902fc108b",
   "w": 1416,
   "h": 114
  },
- "chatgpt-a-long-address@catalog": {
-  "sha": "86d1b35ef5c648e3473ee300ffb78d82a7a137ca",
+ "chatgpt-at-its-button@dark": {
+  "sha": "849e8ee242d902864efd44748af8595b3999c530",
   "w": 1416,
-  "h": 114
+  "h": 60
  },
- "chatgpt-a-long-address@graphite": {
-  "sha": "86d1b35ef5c648e3473ee300ffb78d82a7a137ca",
-  "w": 1416,
-  "h": 114
- },
- "chatgpt-a-long-address@typewriter": {
-  "sha": "86d1b35ef5c648e3473ee300ffb78d82a7a137ca",
-  "w": 1416,
-  "h": 114
- },
- "chatgpt-at-its-button@bone": {
+ "chatgpt-at-its-button@light": {
   "sha": "9fb24f7fdfcb763a8f85f2021aa3b6881c10d4de",
   "w": 1416,
   "h": 60
  },
- "chatgpt-at-its-button@catalog": {
-  "sha": "849e8ee242d902864efd44748af8595b3999c530",
+ "chatgpt-cancel-focus@dark": {
+  "sha": "25beee3a6f7c93637d7b7d4c29242ea1a62e14e2",
   "w": 1416,
-  "h": 60
+  "h": 114
  },
- "chatgpt-at-its-button@graphite": {
-  "sha": "849e8ee242d902864efd44748af8595b3999c530",
-  "w": 1416,
-  "h": 60
- },
- "chatgpt-at-its-button@typewriter": {
-  "sha": "849e8ee242d902864efd44748af8595b3999c530",
-  "w": 1416,
-  "h": 60
- },
- "chatgpt-cancel-focus@bone": {
+ "chatgpt-cancel-focus@light": {
   "sha": "5587e36e57d489e6d15fdecaa8911fa0e85241de",
   "w": 1416,
   "h": 114
  },
- "chatgpt-cancel-focus@catalog": {
-  "sha": "25beee3a6f7c93637d7b7d4c29242ea1a62e14e2",
+ "chatgpt-cancelled@dark": {
+  "sha": "1f4711fbf6a6d03e22096516cc51789e3190f3f5",
   "w": 1416,
-  "h": 114
+  "h": 86
  },
- "chatgpt-cancel-focus@graphite": {
-  "sha": "25beee3a6f7c93637d7b7d4c29242ea1a62e14e2",
-  "w": 1416,
-  "h": 114
- },
- "chatgpt-cancel-focus@typewriter": {
-  "sha": "25beee3a6f7c93637d7b7d4c29242ea1a62e14e2",
-  "w": 1416,
-  "h": 114
- },
- "chatgpt-cancelled@bone": {
+ "chatgpt-cancelled@light": {
   "sha": "725a529465d639c8350d5c80256387a2f9f20270",
   "w": 1416,
   "h": 86
  },
- "chatgpt-cancelled@catalog": {
-  "sha": "1f4711fbf6a6d03e22096516cc51789e3190f3f5",
+ "chatgpt-could-not-reach-openai@dark": {
+  "sha": "ff4ec8fc5d9e0b21998e7525a4baa48d947a2a35",
   "w": 1416,
-  "h": 86
+  "h": 104
  },
- "chatgpt-cancelled@graphite": {
-  "sha": "1f4711fbf6a6d03e22096516cc51789e3190f3f5",
-  "w": 1416,
-  "h": 86
- },
- "chatgpt-cancelled@typewriter": {
-  "sha": "1f4711fbf6a6d03e22096516cc51789e3190f3f5",
-  "w": 1416,
-  "h": 86
- },
- "chatgpt-could-not-reach-openai@bone": {
+ "chatgpt-could-not-reach-openai@light": {
   "sha": "193c328cafcec6b51b64b7b6f8c88a3fd5efad04",
   "w": 1416,
   "h": 104
  },
- "chatgpt-could-not-reach-openai@catalog": {
-  "sha": "ff4ec8fc5d9e0b21998e7525a4baa48d947a2a35",
+ "chatgpt-could-not-start@dark": {
+  "sha": "46e85491703cde740727ab5ae1c5d91eb1ee7c43",
   "w": 1416,
   "h": 104
  },
- "chatgpt-could-not-reach-openai@graphite": {
-  "sha": "ff4ec8fc5d9e0b21998e7525a4baa48d947a2a35",
-  "w": 1416,
-  "h": 104
- },
- "chatgpt-could-not-reach-openai@typewriter": {
-  "sha": "ff4ec8fc5d9e0b21998e7525a4baa48d947a2a35",
-  "w": 1416,
-  "h": 104
- },
- "chatgpt-could-not-start@bone": {
+ "chatgpt-could-not-start@light": {
   "sha": "3066ef4cfa2bb2642fafce883a0e6bc06d9d8172",
   "w": 1416,
   "h": 104
  },
- "chatgpt-could-not-start@catalog": {
-  "sha": "46e85491703cde740727ab5ae1c5d91eb1ee7c43",
+ "chatgpt-declined-plan-use@dark": {
+  "sha": "a1dabd84cc8c71fb9d5df687a9cf8f2d6fb1189b",
   "w": 1416,
-  "h": 104
+  "h": 86
  },
- "chatgpt-could-not-start@graphite": {
-  "sha": "46e85491703cde740727ab5ae1c5d91eb1ee7c43",
-  "w": 1416,
-  "h": 104
- },
- "chatgpt-could-not-start@typewriter": {
-  "sha": "46e85491703cde740727ab5ae1c5d91eb1ee7c43",
-  "w": 1416,
-  "h": 104
- },
- "chatgpt-declined-plan-use@bone": {
+ "chatgpt-declined-plan-use@light": {
   "sha": "398c0a816d6200dfff8a3302cc7c0f1b203f68ca",
   "w": 1416,
   "h": 86
  },
- "chatgpt-declined-plan-use@catalog": {
-  "sha": "a1dabd84cc8c71fb9d5df687a9cf8f2d6fb1189b",
+ "chatgpt-open-button-hover@dark": {
+  "sha": "fb86b3a84a3214c8d8cd2108d45f0c71d963be50",
   "w": 1416,
-  "h": 86
+  "h": 114
  },
- "chatgpt-declined-plan-use@graphite": {
-  "sha": "a1dabd84cc8c71fb9d5df687a9cf8f2d6fb1189b",
-  "w": 1416,
-  "h": 86
- },
- "chatgpt-declined-plan-use@typewriter": {
-  "sha": "a1dabd84cc8c71fb9d5df687a9cf8f2d6fb1189b",
-  "w": 1416,
-  "h": 86
- },
- "chatgpt-open-button-hover@bone": {
+ "chatgpt-open-button-hover@light": {
   "sha": "d6c8bd99486ef8166c1fc267b9028863d7512b86",
   "w": 1416,
   "h": 114
  },
- "chatgpt-open-button-hover@catalog": {
-  "sha": "fb86b3a84a3214c8d8cd2108d45f0c71d963be50",
+ "chatgpt-opening-the-page@dark": {
+  "sha": "3cdaeac1ebed61b09e0b260ae347966f1094d3a3",
   "w": 1416,
-  "h": 114
+  "h": 60
  },
- "chatgpt-open-button-hover@graphite": {
-  "sha": "fb86b3a84a3214c8d8cd2108d45f0c71d963be50",
-  "w": 1416,
-  "h": 114
- },
- "chatgpt-open-button-hover@typewriter": {
-  "sha": "fb86b3a84a3214c8d8cd2108d45f0c71d963be50",
-  "w": 1416,
-  "h": 114
- },
- "chatgpt-opening-the-page@bone": {
+ "chatgpt-opening-the-page@light": {
   "sha": "2f0a90d431f827c46e25ef8ea3da47f3da8e3c38",
   "w": 1416,
   "h": 60
  },
- "chatgpt-opening-the-page@catalog": {
-  "sha": "3cdaeac1ebed61b09e0b260ae347966f1094d3a3",
+ "chatgpt-signed-in@dark": {
+  "sha": "0db555ad564b6efa5a8312673977de80c61d0b48",
   "w": 1416,
-  "h": 60
+  "h": 42
  },
- "chatgpt-opening-the-page@graphite": {
-  "sha": "3cdaeac1ebed61b09e0b260ae347966f1094d3a3",
-  "w": 1416,
-  "h": 60
- },
- "chatgpt-opening-the-page@typewriter": {
-  "sha": "3cdaeac1ebed61b09e0b260ae347966f1094d3a3",
-  "w": 1416,
-  "h": 60
- },
- "chatgpt-signed-in@bone": {
+ "chatgpt-signed-in@light": {
   "sha": "9e4008f0c8283dfa46d9bc300d60e75bc9081e92",
   "w": 1416,
   "h": 42
  },
- "chatgpt-signed-in@catalog": {
-  "sha": "0db555ad564b6efa5a8312673977de80c61d0b48",
+ "chatgpt-start-pressed@dark": {
+  "sha": "d1898453369ef7a2b126a57f69c2576924ba257b",
   "w": 1416,
-  "h": 42
+  "h": 60
  },
- "chatgpt-signed-in@graphite": {
-  "sha": "0db555ad564b6efa5a8312673977de80c61d0b48",
-  "w": 1416,
-  "h": 42
- },
- "chatgpt-signed-in@typewriter": {
-  "sha": "0db555ad564b6efa5a8312673977de80c61d0b48",
-  "w": 1416,
-  "h": 42
- },
- "chatgpt-start-pressed@bone": {
+ "chatgpt-start-pressed@light": {
   "sha": "806d9298d7be6c8d6a3711152ebd7da2ab5c6032",
   "w": 1416,
   "h": 60
  },
- "chatgpt-start-pressed@catalog": {
-  "sha": "d1898453369ef7a2b126a57f69c2576924ba257b",
+ "chatgpt-the-computer-s-clock-is-wrong@dark": {
+  "sha": "9d6cb403025499ea82876cecaa040d88282d44be",
   "w": 1416,
-  "h": 60
+  "h": 104
  },
- "chatgpt-start-pressed@graphite": {
-  "sha": "d1898453369ef7a2b126a57f69c2576924ba257b",
-  "w": 1416,
-  "h": 60
- },
- "chatgpt-start-pressed@typewriter": {
-  "sha": "d1898453369ef7a2b126a57f69c2576924ba257b",
-  "w": 1416,
-  "h": 60
- },
- "chatgpt-the-computer-s-clock-is-wrong@bone": {
+ "chatgpt-the-computer-s-clock-is-wrong@light": {
   "sha": "d8c59dcc03db5a7a1a7ff8ebf55afa250f6107b6",
   "w": 1416,
   "h": 104
  },
- "chatgpt-the-computer-s-clock-is-wrong@catalog": {
-  "sha": "9d6cb403025499ea82876cecaa040d88282d44be",
+ "chatgpt-timed-out@dark": {
+  "sha": "ba4e7811f03a2f98c3ef273bca1a072bb2f43de9",
   "w": 1416,
   "h": 104
  },
- "chatgpt-the-computer-s-clock-is-wrong@graphite": {
-  "sha": "9d6cb403025499ea82876cecaa040d88282d44be",
-  "w": 1416,
-  "h": 104
- },
- "chatgpt-the-computer-s-clock-is-wrong@typewriter": {
-  "sha": "9d6cb403025499ea82876cecaa040d88282d44be",
-  "w": 1416,
-  "h": 104
- },
- "chatgpt-timed-out@bone": {
+ "chatgpt-timed-out@light": {
   "sha": "4184fb3293dc4dc48f0f89ac8f22564e282f76e6",
   "w": 1416,
   "h": 104
  },
- "chatgpt-timed-out@catalog": {
-  "sha": "ba4e7811f03a2f98c3ef273bca1a072bb2f43de9",
+ "chatgpt-waiting-on-openai-s-page@dark": {
+  "sha": "86d1b35ef5c648e3473ee300ffb78d82a7a137ca",
   "w": 1416,
-  "h": 104
+  "h": 114
  },
- "chatgpt-timed-out@graphite": {
-  "sha": "ba4e7811f03a2f98c3ef273bca1a072bb2f43de9",
-  "w": 1416,
-  "h": 104
- },
- "chatgpt-timed-out@typewriter": {
-  "sha": "ba4e7811f03a2f98c3ef273bca1a072bb2f43de9",
-  "w": 1416,
-  "h": 104
- },
- "chatgpt-waiting-on-openai-s-page@bone": {
+ "chatgpt-waiting-on-openai-s-page@light": {
   "sha": "fee28ede8c928c6373542f141e27ae8902fc108b",
   "w": 1416,
   "h": 114
  },
- "chatgpt-waiting-on-openai-s-page@catalog": {
-  "sha": "86d1b35ef5c648e3473ee300ffb78d82a7a137ca",
+ "copilot-at-its-button@dark": {
+  "sha": "6080e07489e61c28e749104895408ca1d5220a32",
   "w": 1416,
-  "h": 114
+  "h": 60
  },
- "chatgpt-waiting-on-openai-s-page@graphite": {
-  "sha": "86d1b35ef5c648e3473ee300ffb78d82a7a137ca",
-  "w": 1416,
-  "h": 114
- },
- "chatgpt-waiting-on-openai-s-page@typewriter": {
-  "sha": "86d1b35ef5c648e3473ee300ffb78d82a7a137ca",
-  "w": 1416,
-  "h": 114
- },
- "copilot-at-its-button@bone": {
+ "copilot-at-its-button@light": {
   "sha": "722cd7c0890a3820e3e9c18788f725547d6b1860",
   "w": 1416,
   "h": 60
  },
- "copilot-at-its-button@catalog": {
-  "sha": "6080e07489e61c28e749104895408ca1d5220a32",
+ "copilot-code-copied@dark": {
+  "sha": "8c809d70710fbc5c7063e89ef55cd00a5f42964c",
   "w": 1416,
-  "h": 60
+  "h": 158
  },
- "copilot-at-its-button@graphite": {
-  "sha": "6080e07489e61c28e749104895408ca1d5220a32",
-  "w": 1416,
-  "h": 60
- },
- "copilot-at-its-button@typewriter": {
-  "sha": "6080e07489e61c28e749104895408ca1d5220a32",
-  "w": 1416,
-  "h": 60
- },
- "copilot-code-copied@bone": {
+ "copilot-code-copied@light": {
   "sha": "485beb43786479ecaf354befc0aecfb063802575",
   "w": 1416,
   "h": 158
  },
- "copilot-code-copied@catalog": {
-  "sha": "8c809d70710fbc5c7063e89ef55cd00a5f42964c",
+ "copilot-code-expired@dark": {
+  "sha": "af651fc69865d79010cfeb44d567dd113269396f",
   "w": 1416,
-  "h": 158
+  "h": 86
  },
- "copilot-code-copied@graphite": {
-  "sha": "8c809d70710fbc5c7063e89ef55cd00a5f42964c",
-  "w": 1416,
-  "h": 158
- },
- "copilot-code-copied@typewriter": {
-  "sha": "8c809d70710fbc5c7063e89ef55cd00a5f42964c",
-  "w": 1416,
-  "h": 158
- },
- "copilot-code-expired@bone": {
+ "copilot-code-expired@light": {
   "sha": "7b7541796d40528b85eccb1c5620d3aed2176d80",
   "w": 1416,
   "h": 86
  },
- "copilot-code-expired@catalog": {
-  "sha": "af651fc69865d79010cfeb44d567dd113269396f",
+ "copilot-copy-hover@dark": {
+  "sha": "3bcc80eba8c67fec95e49942a144e9124766fc42",
   "w": 1416,
-  "h": 86
+  "h": 158
  },
- "copilot-code-expired@graphite": {
-  "sha": "af651fc69865d79010cfeb44d567dd113269396f",
-  "w": 1416,
-  "h": 86
- },
- "copilot-code-expired@typewriter": {
-  "sha": "af651fc69865d79010cfeb44d567dd113269396f",
-  "w": 1416,
-  "h": 86
- },
- "copilot-copy-hover@bone": {
+ "copilot-copy-hover@light": {
   "sha": "7cabfb5253560adb1572ea0c80a2214abcbff068",
   "w": 1416,
   "h": 158
  },
- "copilot-copy-hover@catalog": {
-  "sha": "3bcc80eba8c67fec95e49942a144e9124766fc42",
+ "copilot-declined-on-github@dark": {
+  "sha": "bbb648527f078f328be0bef20f9214237268cb0b",
   "w": 1416,
-  "h": 158
+  "h": 86
  },
- "copilot-copy-hover@graphite": {
-  "sha": "3bcc80eba8c67fec95e49942a144e9124766fc42",
-  "w": 1416,
-  "h": 158
- },
- "copilot-copy-hover@typewriter": {
-  "sha": "3bcc80eba8c67fec95e49942a144e9124766fc42",
-  "w": 1416,
-  "h": 158
- },
- "copilot-declined-on-github@bone": {
+ "copilot-declined-on-github@light": {
   "sha": "f15f43412670499ad00da9eeaf560d5af2a2a30a",
   "w": 1416,
   "h": 86
  },
- "copilot-declined-on-github@catalog": {
-  "sha": "bbb648527f078f328be0bef20f9214237268cb0b",
+ "copilot-getting-a-code@dark": {
+  "sha": "132df4b0124de6985978403fb111f50a05856504",
   "w": 1416,
-  "h": 86
+  "h": 60
  },
- "copilot-declined-on-github@graphite": {
-  "sha": "bbb648527f078f328be0bef20f9214237268cb0b",
-  "w": 1416,
-  "h": 86
- },
- "copilot-declined-on-github@typewriter": {
-  "sha": "bbb648527f078f328be0bef20f9214237268cb0b",
-  "w": 1416,
-  "h": 86
- },
- "copilot-getting-a-code@bone": {
+ "copilot-getting-a-code@light": {
   "sha": "96f64d34dea8f5cef8b216141a02d2e3b77527bd",
   "w": 1416,
   "h": 60
  },
- "copilot-getting-a-code@catalog": {
-  "sha": "132df4b0124de6985978403fb111f50a05856504",
+ "copilot-no-copilot-plan-a-long-reason@dark": {
+  "sha": "37bcc7823668c6227428bbec116177ad59242a57",
   "w": 1416,
-  "h": 60
+  "h": 121
  },
- "copilot-getting-a-code@graphite": {
-  "sha": "132df4b0124de6985978403fb111f50a05856504",
-  "w": 1416,
-  "h": 60
- },
- "copilot-getting-a-code@typewriter": {
-  "sha": "132df4b0124de6985978403fb111f50a05856504",
-  "w": 1416,
-  "h": 60
- },
- "copilot-no-copilot-plan-a-long-reason@bone": {
+ "copilot-no-copilot-plan-a-long-reason@light": {
   "sha": "56e8e2af00206c1e839cbeb10b649b8116e77df6",
   "w": 1416,
   "h": 121
  },
- "copilot-no-copilot-plan-a-long-reason@catalog": {
-  "sha": "37bcc7823668c6227428bbec116177ad59242a57",
+ "copilot-open-focus@dark": {
+  "sha": "a2ef16682dd72e518eddd66701f7eaeca3b91673",
   "w": 1416,
-  "h": 121
+  "h": 158
  },
- "copilot-no-copilot-plan-a-long-reason@graphite": {
-  "sha": "37bcc7823668c6227428bbec116177ad59242a57",
-  "w": 1416,
-  "h": 121
- },
- "copilot-no-copilot-plan-a-long-reason@typewriter": {
-  "sha": "37bcc7823668c6227428bbec116177ad59242a57",
-  "w": 1416,
-  "h": 121
- },
- "copilot-open-focus@bone": {
+ "copilot-open-focus@light": {
   "sha": "afc05c7cc5d48ab0ccae13dc962b514d8fbe3d8c",
   "w": 1416,
   "h": 158
  },
- "copilot-open-focus@catalog": {
-  "sha": "a2ef16682dd72e518eddd66701f7eaeca3b91673",
+ "copilot-rate-limited@dark": {
+  "sha": "1e66bd76d3156615d974a2d79ad50443b642c9cd",
   "w": 1416,
-  "h": 158
+  "h": 86
  },
- "copilot-open-focus@graphite": {
-  "sha": "a2ef16682dd72e518eddd66701f7eaeca3b91673",
-  "w": 1416,
-  "h": 158
- },
- "copilot-open-focus@typewriter": {
-  "sha": "a2ef16682dd72e518eddd66701f7eaeca3b91673",
-  "w": 1416,
-  "h": 158
- },
- "copilot-rate-limited@bone": {
+ "copilot-rate-limited@light": {
   "sha": "2edcaa9b1b60592aeaa766980d4e0505b1c3c361",
   "w": 1416,
   "h": 86
  },
- "copilot-rate-limited@catalog": {
-  "sha": "1e66bd76d3156615d974a2d79ad50443b642c9cd",
+ "copilot-signed-in@dark": {
+  "sha": "8f3e5abb65247cab7e2d7f66f0964b861addad82",
   "w": 1416,
-  "h": 86
+  "h": 42
  },
- "copilot-rate-limited@graphite": {
-  "sha": "1e66bd76d3156615d974a2d79ad50443b642c9cd",
-  "w": 1416,
-  "h": 86
- },
- "copilot-rate-limited@typewriter": {
-  "sha": "1e66bd76d3156615d974a2d79ad50443b642c9cd",
-  "w": 1416,
-  "h": 86
- },
- "copilot-signed-in@bone": {
+ "copilot-signed-in@light": {
   "sha": "30311f90a09672d80ae730f478ed17a5cbaefbca",
   "w": 1416,
   "h": 42
  },
- "copilot-signed-in@catalog": {
-  "sha": "8f3e5abb65247cab7e2d7f66f0964b861addad82",
+ "copilot-the-network-answered-instead@dark": {
+  "sha": "5bad10a1bb8c7687e1f2d263ade3d2ffdf7dc687",
   "w": 1416,
-  "h": 42
+  "h": 104
  },
- "copilot-signed-in@graphite": {
-  "sha": "8f3e5abb65247cab7e2d7f66f0964b861addad82",
-  "w": 1416,
-  "h": 42
- },
- "copilot-signed-in@typewriter": {
-  "sha": "8f3e5abb65247cab7e2d7f66f0964b861addad82",
-  "w": 1416,
-  "h": 42
- },
- "copilot-the-network-answered-instead@bone": {
+ "copilot-the-network-answered-instead@light": {
   "sha": "556c7d8319c21a404268d722544571eb25237230",
   "w": 1416,
   "h": 104
  },
- "copilot-the-network-answered-instead@catalog": {
-  "sha": "5bad10a1bb8c7687e1f2d263ade3d2ffdf7dc687",
+ "copilot-waiting-with-the-code@dark": {
+  "sha": "3de73004e23833279269c1790c38f40a588d0571",
   "w": 1416,
-  "h": 104
+  "h": 158
  },
- "copilot-the-network-answered-instead@graphite": {
-  "sha": "5bad10a1bb8c7687e1f2d263ade3d2ffdf7dc687",
-  "w": 1416,
-  "h": 104
- },
- "copilot-the-network-answered-instead@typewriter": {
-  "sha": "5bad10a1bb8c7687e1f2d263ade3d2ffdf7dc687",
-  "w": 1416,
-  "h": 104
- },
- "copilot-waiting-with-the-code@bone": {
+ "copilot-waiting-with-the-code@light": {
   "sha": "e779581e844c419d2b30c88eaa48ed4cd14ee975",
-  "w": 1416,
-  "h": 158
- },
- "copilot-waiting-with-the-code@catalog": {
-  "sha": "3de73004e23833279269c1790c38f40a588d0571",
-  "w": 1416,
-  "h": 158
- },
- "copilot-waiting-with-the-code@graphite": {
-  "sha": "3de73004e23833279269c1790c38f40a588d0571",
-  "w": 1416,
-  "h": 158
- },
- "copilot-waiting-with-the-code@typewriter": {
-  "sha": "3de73004e23833279269c1790c38f40a588d0571",
   "w": 1416,
   "h": 158
  }

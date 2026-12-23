@@ -1,161 +1,81 @@
 {
- "a-connector-with-a-key@bone": {
-  "sha": "8c9b08d02716a881518fb7323593a08b51201c9f",
-  "w": 1416,
-  "h": 664
- },
- "a-connector-with-a-key@catalog": {
+ "a-connector-with-a-key@dark": {
   "sha": "382bbe9815be2316fad90e0933d1bcf6d2ca95fc",
   "w": 1416,
   "h": 664
  },
- "a-connector-with-a-key@graphite": {
-  "sha": "32cac235b18c301acfab42e9b5535e2e597704c6",
+ "a-connector-with-a-key@light": {
+  "sha": "8c9b08d02716a881518fb7323593a08b51201c9f",
   "w": 1416,
   "h": 664
  },
- "a-connector-with-a-key@typewriter": {
-  "sha": "624a8e41accd2a49147e08dbeaf7c41f47b3a018",
-  "w": 1416,
-  "h": 664
- },
- "a-hosted-connector-standing-caution@bone": {
-  "sha": "a87a99f78597a3b0142b7d06ea2b14f196a3bbb8",
-  "w": 1416,
-  "h": 664
- },
- "a-hosted-connector-standing-caution@catalog": {
+ "a-hosted-connector-standing-caution@dark": {
   "sha": "9e3b083def34e4a1cd7f24985a9563d2729ea93e",
   "w": 1416,
   "h": 664
  },
- "a-hosted-connector-standing-caution@graphite": {
-  "sha": "3359c9637e8c1c66ac02e62bff397e07034192ff",
+ "a-hosted-connector-standing-caution@light": {
+  "sha": "a87a99f78597a3b0142b7d06ea2b14f196a3bbb8",
   "w": 1416,
   "h": 664
  },
- "a-hosted-connector-standing-caution@typewriter": {
-  "sha": "8fefec740010b0ce30a67b390c3f988659aef394",
+ "an-engine-plugin-strong-warning@dark": {
+  "sha": "5f41f4e0893e5912ee6efc620b34dc5b8bf6f4be",
   "w": 1416,
   "h": 664
  },
- "an-engine-plugin-strong-warning@bone": {
+ "an-engine-plugin-strong-warning@light": {
   "sha": "a9071008a5a4ba4e994f86d471de1e04d1142e0b",
   "w": 1416,
   "h": 664
  },
- "an-engine-plugin-strong-warning@catalog": {
-  "sha": "5f41f4e0893e5912ee6efc620b34dc5b8bf6f4be",
-  "w": 1416,
-  "h": 664
- },
- "an-engine-plugin-strong-warning@graphite": {
-  "sha": "5f41f4e0893e5912ee6efc620b34dc5b8bf6f4be",
-  "w": 1416,
-  "h": 664
- },
- "an-engine-plugin-strong-warning@typewriter": {
-  "sha": "5f41f4e0893e5912ee6efc620b34dc5b8bf6f4be",
-  "w": 1416,
-  "h": 664
- },
- "an-update-with-its-diff@bone": {
-  "sha": "b72bee75f866a0de668a69481739b2a798686efa",
-  "w": 1416,
-  "h": 664
- },
- "an-update-with-its-diff@catalog": {
+ "an-update-with-its-diff@dark": {
   "sha": "11658e6f77e2c04fb83006e6489a0951e9ee8e1f",
   "w": 1416,
   "h": 664
  },
- "an-update-with-its-diff@graphite": {
-  "sha": "551c0a37f644c02c2c71338cc333f0a5e0f76450",
+ "an-update-with-its-diff@light": {
+  "sha": "b72bee75f866a0de668a69481739b2a798686efa",
   "w": 1416,
   "h": 664
  },
- "an-update-with-its-diff@typewriter": {
-  "sha": "9f4b5a5c99b2972331e48b30dc6e92ca8a052ea2",
-  "w": 1416,
-  "h": 664
- },
- "could-not-be-checked@bone": {
-  "sha": "354ec6ba4ebeee57a97ad078c3a2666679846e7f",
-  "w": 1416,
-  "h": 664
- },
- "could-not-be-checked@catalog": {
+ "could-not-be-checked@dark": {
   "sha": "504a684029ab4df8d9b2f97744da2ea4d46ad5f7",
   "w": 1416,
   "h": 664
  },
- "could-not-be-checked@graphite": {
-  "sha": "e393afea6cbfc79f19590a0e9059cd6fd3fccb7a",
+ "could-not-be-checked@light": {
+  "sha": "354ec6ba4ebeee57a97ad078c3a2666679846e7f",
   "w": 1416,
   "h": 664
  },
- "could-not-be-checked@typewriter": {
-  "sha": "e393afea6cbfc79f19590a0e9059cd6fd3fccb7a",
-  "w": 1416,
-  "h": 664
- },
- "in-a-project-scope-choice@bone": {
-  "sha": "9afab28a8a9df9a76303d7f430b32561009b64db",
-  "w": 1416,
-  "h": 664
- },
- "in-a-project-scope-choice@catalog": {
+ "in-a-project-scope-choice@dark": {
   "sha": "1524877a1c81d113269d2efca2fa478ea38f64f3",
   "w": 1416,
   "h": 664
  },
- "in-a-project-scope-choice@graphite": {
-  "sha": "ddaba654e1ae9d52216c1760326be4a92a298834",
+ "in-a-project-scope-choice@light": {
+  "sha": "9afab28a8a9df9a76303d7f430b32561009b64db",
   "w": 1416,
   "h": 664
  },
- "in-a-project-scope-choice@typewriter": {
-  "sha": "0e5904509f61fb1161e77fe713ce55f94a3885ac",
-  "w": 1416,
-  "h": 664
- },
- "long-name@bone": {
-  "sha": "2a0a02b8ea405a1261362d6bca2e991779333906",
-  "w": 1416,
-  "h": 664
- },
- "long-name@catalog": {
+ "long-name@dark": {
   "sha": "89ac9a3094a171cebcc3214f02a9e3aa292611ff",
   "w": 1416,
   "h": 664
  },
- "long-name@graphite": {
-  "sha": "d018e23994b4fa526f23e17ad99948a872ed3ce7",
+ "long-name@light": {
+  "sha": "2a0a02b8ea405a1261362d6bca2e991779333906",
   "w": 1416,
   "h": 664
  },
- "long-name@typewriter": {
-  "sha": "786e0990b01b15c5627727dd6de8f1ae2b893cb5",
-  "w": 1416,
-  "h": 664
- },
- "not-reviewed-strong-warning@bone": {
-  "sha": "b7303d3726f1d859a894b306c821e8aac5330b1e",
-  "w": 1416,
-  "h": 664
- },
- "not-reviewed-strong-warning@catalog": {
+ "not-reviewed-strong-warning@dark": {
   "sha": "bb04d70d3efae3e6098216138a5b9bced24d3c80",
   "w": 1416,
   "h": 664
  },
- "not-reviewed-strong-warning@graphite": {
-  "sha": "1cf2bc47d5334b7f84219a6ddb161f4493374a8b",
-  "w": 1416,
-  "h": 664
- },
- "not-reviewed-strong-warning@typewriter": {
-  "sha": "b842738bf0426a4fae5e672fbb3d643c64574057",
+ "not-reviewed-strong-warning@light": {
+  "sha": "b7303d3726f1d859a894b306c821e8aac5330b1e",
   "w": 1416,
   "h": 664
  }

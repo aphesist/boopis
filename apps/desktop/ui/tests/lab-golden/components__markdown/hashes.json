@@ -1,161 +1,81 @@
 {
- "a-mention-of-nobody@bone": {
+ "a-mention-of-nobody@dark": {
+  "sha": "9ab86cb6a3b7bd99b7223209cf98b5127db3cd29",
+  "w": 624,
+  "h": 42
+ },
+ "a-mention-of-nobody@light": {
   "sha": "23e0441c48f399831a674fa37e77f908629fdb9a",
   "w": 624,
   "h": 42
  },
- "a-mention-of-nobody@catalog": {
-  "sha": "9ab86cb6a3b7bd99b7223209cf98b5127db3cd29",
+ "a-path-the-host-found@dark": {
+  "sha": "9cb0851202f77b96c031270b2fb7f58f214fe65b",
   "w": 624,
   "h": 42
  },
- "a-mention-of-nobody@graphite": {
-  "sha": "9ab86cb6a3b7bd99b7223209cf98b5127db3cd29",
-  "w": 624,
-  "h": 42
- },
- "a-mention-of-nobody@typewriter": {
-  "sha": "9ab86cb6a3b7bd99b7223209cf98b5127db3cd29",
-  "w": 624,
-  "h": 42
- },
- "a-path-the-host-found@bone": {
+ "a-path-the-host-found@light": {
   "sha": "8bf5986832f5dcf2461df6fbe71b17762cb894cb",
   "w": 624,
   "h": 42
  },
- "a-path-the-host-found@catalog": {
-  "sha": "9cb0851202f77b96c031270b2fb7f58f214fe65b",
-  "w": 624,
-  "h": 42
+ "a-table@dark": {
+  "sha": "3280ff35d6f019b7b682c5a7f6c32517227c9263",
+  "w": 444,
+  "h": 165
  },
- "a-path-the-host-found@graphite": {
-  "sha": "9cb0851202f77b96c031270b2fb7f58f214fe65b",
-  "w": 624,
-  "h": 42
- },
- "a-path-the-host-found@typewriter": {
-  "sha": "9cb0851202f77b96c031270b2fb7f58f214fe65b",
-  "w": 624,
-  "h": 42
- },
- "a-table@bone": {
+ "a-table@light": {
   "sha": "f5f626120de69afbe920a053bcae966954bf21af",
   "w": 444,
   "h": 165
  },
- "a-table@catalog": {
-  "sha": "3280ff35d6f019b7b682c5a7f6c32517227c9263",
-  "w": 444,
-  "h": 165
+ "empty@dark": {
+  "sha": "dcd6b5d1f0328d4a8d863f9bcf43af65daec24a0",
+  "w": 624,
+  "h": 24
  },
- "a-table@graphite": {
-  "sha": "3280ff35d6f019b7b682c5a7f6c32517227c9263",
-  "w": 444,
-  "h": 165
- },
- "a-table@typewriter": {
-  "sha": "3280ff35d6f019b7b682c5a7f6c32517227c9263",
-  "w": 444,
-  "h": 165
- },
- "empty@bone": {
+ "empty@light": {
   "sha": "bd4a540f168f473c89cfa452666eef0287ef9255",
   "w": 624,
   "h": 24
  },
- "empty@catalog": {
-  "sha": "dcd6b5d1f0328d4a8d863f9bcf43af65daec24a0",
+ "fenced-code-folded@dark": {
+  "sha": "994f1a6b64f746c33e68bf8fcf6ba8dfa7a2a6db",
   "w": 624,
-  "h": 24
+  "h": 318
  },
- "empty@graphite": {
-  "sha": "dcd6b5d1f0328d4a8d863f9bcf43af65daec24a0",
-  "w": 624,
-  "h": 24
- },
- "empty@typewriter": {
-  "sha": "dcd6b5d1f0328d4a8d863f9bcf43af65daec24a0",
-  "w": 624,
-  "h": 24
- },
- "fenced-code-folded@bone": {
+ "fenced-code-folded@light": {
   "sha": "1adabfd89cac9eec9697f1fc4f3e28b787c38e42",
   "w": 624,
   "h": 318
  },
- "fenced-code-folded@catalog": {
-  "sha": "994f1a6b64f746c33e68bf8fcf6ba8dfa7a2a6db",
+ "fenced-code-short@dark": {
+  "sha": "3b5c7b6480db617d118ba5714aff58b1d33c3419",
   "w": 624,
-  "h": 318
+  "h": 98
  },
- "fenced-code-folded@graphite": {
-  "sha": "994f1a6b64f746c33e68bf8fcf6ba8dfa7a2a6db",
-  "w": 624,
-  "h": 318
- },
- "fenced-code-folded@typewriter": {
-  "sha": "994f1a6b64f746c33e68bf8fcf6ba8dfa7a2a6db",
-  "w": 624,
-  "h": 318
- },
- "fenced-code-short@bone": {
+ "fenced-code-short@light": {
   "sha": "5f69a82a8f40eb7326358ddf79b0d8274a39952e",
   "w": 624,
   "h": 98
  },
- "fenced-code-short@catalog": {
-  "sha": "3b5c7b6480db617d118ba5714aff58b1d33c3419",
-  "w": 624,
-  "h": 98
+ "long@dark": {
+  "sha": "b251464066130a6e0e594b2a7fff1aea13272014",
+  "w": 344,
+  "h": 182
  },
- "fenced-code-short@graphite": {
-  "sha": "3b5c7b6480db617d118ba5714aff58b1d33c3419",
-  "w": 624,
-  "h": 98
- },
- "fenced-code-short@typewriter": {
-  "sha": "3b5c7b6480db617d118ba5714aff58b1d33c3419",
-  "w": 624,
-  "h": 98
- },
- "long@bone": {
+ "long@light": {
   "sha": "a84f248abf7247e6b5d220757a8d7475f323c5aa",
   "w": 344,
   "h": 182
  },
- "long@catalog": {
-  "sha": "b251464066130a6e0e594b2a7fff1aea13272014",
-  "w": 344,
-  "h": 182
+ "typical@dark": {
+  "sha": "19e42b69f3e9f0d0f9bbf9876470692cfc511b61",
+  "w": 624,
+  "h": 238
  },
- "long@graphite": {
-  "sha": "b251464066130a6e0e594b2a7fff1aea13272014",
-  "w": 344,
-  "h": 182
- },
- "long@typewriter": {
-  "sha": "b251464066130a6e0e594b2a7fff1aea13272014",
-  "w": 344,
-  "h": 182
- },
- "typical@bone": {
+ "typical@light": {
   "sha": "92f58c5bf99e6c50c8597a8c8acbeddf3e577096",
-  "w": 624,
-  "h": 238
- },
- "typical@catalog": {
-  "sha": "19e42b69f3e9f0d0f9bbf9876470692cfc511b61",
-  "w": 624,
-  "h": 238
- },
- "typical@graphite": {
-  "sha": "19e42b69f3e9f0d0f9bbf9876470692cfc511b61",
-  "w": 624,
-  "h": 238
- },
- "typical@typewriter": {
-  "sha": "19e42b69f3e9f0d0f9bbf9876470692cfc511b61",
   "w": 624,
   "h": 238
  }

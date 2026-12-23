@@ -1,161 +1,51 @@
 {
- "a-long-reason@bone": {
-  "sha": "5f6aa2811e5474ab49bc01b7eeb1425c39bbe041",
-  "w": 1440,
-  "h": 900
- },
- "a-long-reason@catalog": {
-  "sha": "5f6aa2811e5474ab49bc01b7eeb1425c39bbe041",
-  "w": 1440,
-  "h": 900
- },
- "a-long-reason@graphite": {
-  "sha": "5f6aa2811e5474ab49bc01b7eeb1425c39bbe041",
-  "w": 1440,
-  "h": 900
- },
- "a-long-reason@typewriter": {
-  "sha": "5f6aa2811e5474ab49bc01b7eeb1425c39bbe041",
-  "w": 1440,
-  "h": 900
- },
- "close-minimize-zoom-macos@bone": {
+ "close-minimize-zoom-macos@dark": {
   "sha": "bbb556a0a670e60d1e203429c2542bd6097122c7",
   "w": 1440,
   "h": 900
  },
- "close-minimize-zoom-macos@catalog": {
+ "close-minimize-zoom-macos@light": {
   "sha": "bbb556a0a670e60d1e203429c2542bd6097122c7",
   "w": 1440,
   "h": 900
  },
- "close-minimize-zoom-macos@graphite": {
-  "sha": "bbb556a0a670e60d1e203429c2542bd6097122c7",
-  "w": 1440,
-  "h": 900
- },
- "close-minimize-zoom-macos@typewriter": {
-  "sha": "bbb556a0a670e60d1e203429c2542bd6097122c7",
-  "w": 1440,
-  "h": 900
- },
- "close-only-a-tiling-desktop@bone": {
+ "close-only-a-tiling-desktop@dark": {
   "sha": "ecfcb9649f8eab338a7941045cc5ebe73028d827",
   "w": 1440,
   "h": 900
  },
- "close-only-a-tiling-desktop@catalog": {
+ "close-only-a-tiling-desktop@light": {
   "sha": "ecfcb9649f8eab338a7941045cc5ebe73028d827",
   "w": 1440,
   "h": 900
  },
- "close-only-a-tiling-desktop@graphite": {
-  "sha": "ecfcb9649f8eab338a7941045cc5ebe73028d827",
+ "no-engine-on-this-computer@dark": {
+  "sha": "4c98ab57c7546a6ba9afcf0d0185640e4a131e68",
   "w": 1440,
   "h": 900
  },
- "close-only-a-tiling-desktop@typewriter": {
-  "sha": "ecfcb9649f8eab338a7941045cc5ebe73028d827",
-  "w": 1440,
-  "h": 900
- },
- "no-engine-on-this-computer@bone": {
+ "no-engine-on-this-computer@light": {
   "sha": "bc53823a25890b2110fd08d880d59e7e28a9d9cf",
   "w": 1440,
   "h": 900
  },
- "no-engine-on-this-computer@catalog": {
-  "sha": "4c98ab57c7546a6ba9afcf0d0185640e4a131e68",
-  "w": 1440,
-  "h": 900
- },
- "no-engine-on-this-computer@graphite": {
-  "sha": "4c98ab57c7546a6ba9afcf0d0185640e4a131e68",
-  "w": 1440,
-  "h": 900
- },
- "no-engine-on-this-computer@typewriter": {
-  "sha": "4c98ab57c7546a6ba9afcf0d0185640e4a131e68",
-  "w": 1440,
-  "h": 900
- },
- "the-details-open@bone": {
-  "sha": "4d4d5ca22716293e35b0298e462aec2084c06379",
-  "w": 1440,
-  "h": 900
- },
- "the-details-open@catalog": {
-  "sha": "4d4d5ca22716293e35b0298e462aec2084c06379",
-  "w": 1440,
-  "h": 900
- },
- "the-details-open@graphite": {
-  "sha": "4d4d5ca22716293e35b0298e462aec2084c06379",
-  "w": 1440,
-  "h": 900
- },
- "the-details-open@typewriter": {
-  "sha": "4d4d5ca22716293e35b0298e462aec2084c06379",
-  "w": 1440,
-  "h": 900
- },
- "the-engine-did-not-answer@bone": {
+ "the-engine-did-not-answer@dark": {
   "sha": "496fab6eabc3260b446daa5cd0fafb44e0be78be",
   "w": 1440,
   "h": 900
  },
- "the-engine-did-not-answer@catalog": {
+ "the-engine-did-not-answer@light": {
   "sha": "496fab6eabc3260b446daa5cd0fafb44e0be78be",
   "w": 1440,
   "h": 900
  },
- "the-engine-did-not-answer@graphite": {
-  "sha": "496fab6eabc3260b446daa5cd0fafb44e0be78be",
-  "w": 1440,
-  "h": 900
- },
- "the-engine-did-not-answer@typewriter": {
-  "sha": "496fab6eabc3260b446daa5cd0fafb44e0be78be",
-  "w": 1440,
-  "h": 900
- },
- "title-bar-close-hovered@bone": {
+ "title-bar-close-hovered@dark": {
   "sha": "48c4cef84859fa11947eada3bde745c3c996a3e5",
   "w": 1440,
   "h": 900
  },
- "title-bar-close-hovered@catalog": {
+ "title-bar-close-hovered@light": {
   "sha": "48c4cef84859fa11947eada3bde745c3c996a3e5",
-  "w": 1440,
-  "h": 900
- },
- "title-bar-close-hovered@graphite": {
-  "sha": "48c4cef84859fa11947eada3bde745c3c996a3e5",
-  "w": 1440,
-  "h": 900
- },
- "title-bar-close-hovered@typewriter": {
-  "sha": "48c4cef84859fa11947eada3bde745c3c996a3e5",
-  "w": 1440,
-  "h": 900
- },
- "without-a-code@bone": {
-  "sha": "5ba6573dbc842016de4ba1136cf37003f9a52e16",
-  "w": 1440,
-  "h": 900
- },
- "without-a-code@catalog": {
-  "sha": "1860dd1e5b37728832b752951e3da1e043d73e0d",
-  "w": 1440,
-  "h": 900
- },
- "without-a-code@graphite": {
-  "sha": "5ba6573dbc842016de4ba1136cf37003f9a52e16",
-  "w": 1440,
-  "h": 900
- },
- "without-a-code@typewriter": {
-  "sha": "1860dd1e5b37728832b752951e3da1e043d73e0d",
   "w": 1440,
   "h": 900
  }
