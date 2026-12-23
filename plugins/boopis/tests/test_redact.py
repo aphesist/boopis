@@ -193,3 +193,56 @@ def test_hxs_redactor_is_the_one_used() -> None:
         assert redact_or_withhold(client, "plain text") == "plain text"
     finally:
         client.close()
+
+
+def test_what_a_cell_printed_before_its_kernel_died_is_redacted_too(make_kit: MakeKit) -> None:
+    kit = make_kit()
+    out = kit.run(f"import asyncio, os\nprint('{KEY}')\nawait asyncio.sleep(0.5)\nos._exit(1)")
+    assert out["status"] == "dead"
+    assert KEY not in repr(out) and "[REDACTED:api_key]" in out["stdout"]
+
+
+def test_the_gate_s_output_is_redacted_before_it_is_cut_so_a_split_key_is_still_known() -> None:
+    from boopis._vendor.contraprova.sandbox import MAX_OUTPUT_BYTES
+    from boopis.ship.sandboxrun import _clean
+
+    def redact(text: str) -> str:
+        return text.replace(KEY, "[REDACTED]")
+
+    for tail in range(MAX_OUTPUT_BYTES - len(KEY) - 20, MAX_OUTPUT_BYTES, 7):
+        shown = _clean("x" * 100 + KEY + "\n" + "y" * tail, redact)
+        assert KEY[-12:] not in shown, tail
+
+
+def test_a_diff_pack_shows_passes_the_redactor(tmp_path: Path) -> None:
+    import subprocess
+
+    from boopis.tools.gitview import GitItem, run_diff, run_log
+    from exec_support import FakeRedactingHx
+
+    def git(*args: str) -> None:
+        identity = ["-c", "user.name=x", "-c", "user.email=x@example.com"]
+        subprocess.run(["git", *identity, *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-q")
+    (tmp_path / "a.txt").write_text("one\n")
+    git("add", "-A")
+    git("commit", "-qm", f"use {KEY}")
+    (tmp_path / "a.txt").write_text(f"{KEY}\n")
+    for text in (
+        run_diff(tmp_path, GitItem("diff"), FakeRedactingHx()),  # type: ignore[arg-type]
+        run_log(tmp_path, GitItem("log"), FakeRedactingHx()),  # type: ignore[arg-type]
+    ):
+        assert "[REDACTED:api_key]" in text and KEY not in text
+    assert KEY not in run_diff(tmp_path, GitItem("diff"), None)
+
+
+def test_a_ledger_event_hx_could_not_redact_is_not_written(make_kit: MakeKit) -> None:
+    from boopis.errors import LedgerError
+
+    kit = make_kit()
+    before = len(kit.ledger())
+    kit.rt.hx_client = lambda: Down()  # noqa: PLW0108  # type: ignore[method-assign,assignment,return-value]
+    with pytest.raises(LedgerError, match="could not be redacted"):
+        kit.rt.ledger(kit.state).append("blank.opened", "plugin", {"blank_id": "b", "question": KEY, "options": []})
+    assert len(kit.ledger()) == before
