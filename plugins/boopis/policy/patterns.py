@@ -172,13 +172,17 @@ def covers(wanted: Sequence[Name], place: Sequence[str]) -> bool:
     return True
 
 
-def expand(base: str, wanted: Sequence[Name], tick: Callable[[], None], *, deep: bool) -> Iterator[str]:
+def expand(
+    base: str, wanted: Sequence[Name], tick: Callable[[], None], *, deep: bool, inside: str = ""
+) -> Iterator[str]:
     here: dict[str, None] = {base: None}
     for k, name in enumerate(wanted):
         last = k == len(wanted) - 1
         found: dict[str, None] = {}
         for folder in here:
             tick()
+            if inside and folder != inside and not folder.startswith(inside.rstrip("/") + "/"):
+                continue
             if not name.wild:
                 found[os.path.realpath(os.path.join(folder, name.text))] = None
                 continue
@@ -186,10 +190,10 @@ def expand(base: str, wanted: Sequence[Name], tick: Callable[[], None], *, deep:
                 found[folder] = None
             queue = [folder]
             while queue:
-                for path, inside, link in _listed(queue.pop(), name, tick):
-                    if inside or last:
+                for path, is_folder, link in _listed(queue.pop(), name, tick):
+                    if is_folder or last:
                         found[path] = None
-                    if name.folders and deep and not last and inside and not link:
+                    if name.folders and deep and not last and is_folder and not link:
                         queue.append(path)
         here = found
     for path in here:

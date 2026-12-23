@@ -3,9 +3,10 @@ from __future__ import annotations
 import sys
 import types
 from pathlib import Path
+from typing import Any
 
 import pytest
-from boopis.bots.engine_config import on_own_computer
+from boopis.bots.engine_config import on_own_computer, shell_elsewhere
 from boopis.rules.data import load
 
 from .test_rules_engine import FakeLlm, doc, judge
@@ -123,3 +124,36 @@ def test_an_edited_default_is_the_person_s_own_rule_and_still_asks_a_bot_on_its_
         "terminal", {"command": "sudo apt install x"}, rules=doc(*edited, defaults=False), llm=llm, own_computer=True
     )
     assert d.kind == "approve" and "default.root_packages" in d.rule_key
+
+
+@pytest.mark.parametrize(
+    ("terminal", "elsewhere"),
+    [
+        ("{}", False),
+        ("{backend: local}", False),
+        ("{backend: docker}", True),
+        ("{backend: docker, docker_volumes: ['/srv:/srv']}", True),
+        ("{backend: ssh, ssh_host: build.example}", True),
+        ("{backend: ssh, ssh_host: localhost}", False),
+        ("{backend: ssh}", False),
+        ("[broken", False),
+    ],
+)
+def test_where_the_shell_runs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, terminal: str, elsewhere: bool) -> None:
+    yaml = pytest.importorskip("ruamel.yaml").YAML(typ="safe")
+    fake = types.ModuleType("hermes_yaml")
+    fake.safe_load = yaml.load  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "hermes_yaml", fake)
+    (tmp_path / "config.yaml").write_text(f"terminal: {terminal}\n")
+    assert shell_elsewhere(tmp_path) is elsewhere
+
+
+def test_a_session_knows_where_its_shell_runs(make_runtime: Any, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = types.ModuleType("hermes_yaml")
+    fake.safe_load = lambda text: {"terminal": {"backend": "docker"}}  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "hermes_yaml", fake)
+    rt, _ = make_runtime()
+    where = rt.policy_for(rt.caller("local-test-1")).shell_elsewhere
+    assert where is not None and where() is False
+    (home / "config.yaml").write_text("terminal: {backend: docker}\n")
+    assert where() is True

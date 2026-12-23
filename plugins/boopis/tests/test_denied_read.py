@@ -606,6 +606,42 @@ def test_an_entry_that_cannot_be_looked_at_does_not_hide_the_others(work: Path) 
         assert_denied(run(work, "terminal", {"command": f"cat {share}/boopis/{name}"}))
 
 
+def _never_list(*_a: Any, **_k: Any) -> Any:
+    raise AssertionError("a folder of this computer was listed")
+
+
+@pytest.mark.parametrize("known_by", ["own_computer", "shell_elsewhere"])
+def test_a_shell_on_another_computer_is_not_answered_from_this_one(
+    work: Path, monkeypatch: pytest.MonkeyPatch, known_by: str
+) -> None:
+    elsewhere: dict[str, Any] = (
+        {"own_computer": True} if known_by == "own_computer" else {"shell_elsewhere": lambda: True}
+    )
+    (work / "kept" / "boopis").mkdir(parents=True)
+    (work / "kept" / "boopis" / "host-channel.json").write_text("")
+    monkeypatch.setattr(os, "scandir", _never_list)
+    answers = set()
+    for command in ("cat kept/*/h?st*", "cat k*/n*", "cat z*/n*", "cd k*pt && ls", "cd z*pt && ls"):
+        answers.add(run(work, "terminal", {"command": command}, **elsewhere).kind)
+    answers.add(run(work, "read_file", {"path": "kept/boopis/h?st-channel.json"}, **elsewhere).kind)
+    assert answers == {"allow"}
+    assert_denied(run(work, "terminal", {"command": "cat ~/.hermes/boopis/h?st-channel.json"}, **elsewhere))
+    assert_denied(run(work, "terminal", {"command": "ls ~/.h*"}, **elsewhere))
+
+
+def test_a_tool_s_pattern_is_answered_from_the_project_alone(work: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (work / "kept" / "boopis").mkdir(parents=True)
+    (work / "kept" / "boopis" / "host-channel.json").write_text("")
+    (work / "out").symlink_to(work.parent)
+    for elsewhere in ({}, {"own_computer": True}):
+        assert_denied(run(work, "pack", {"paths": ["k*/boopis/h?st*"]}, **elsewhere))
+    real, asked = os.scandir, []
+    monkeypatch.setattr(os, "scandir", lambda path: (asked.append(os.path.realpath(path)), real(path))[1])
+    for pattern in (f"{work.parent}/h*/h*", "../h*/h*", "k*/../../h*/h*", "out/h*/h*", "o*/h*/h*"):
+        run(work, "pack", {"paths": [pattern]})
+    assert all(p == str(work) or p.startswith(f"{work}/") for p in asked), asked
+
+
 def test_a_variable_that_is_printed_is_not_a_pattern_over_the_folder(work: Path) -> None:
     (hermes(work) / "gateway.sock").write_text("")
     call = ToolCall("terminal", {"command": 'echo "$count"'}, "s1", "c1")

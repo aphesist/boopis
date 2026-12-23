@@ -4,6 +4,7 @@ import hashlib
 import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -290,6 +291,7 @@ class Runtime:
             mounts=engine_config.mounts_of(self.home) if bot is not None else (),
             own_computer=bot is not None
             and engine_config.on_own_computer(self.home, rules_tables().own_computer_backends),
+            shell_elsewhere=partial(engine_config.shell_elsewhere, self.home),
         )
         if caller.link is None:
             return replace(base, mode="ungoverned") if caller.state.track.active else base

@@ -150,6 +150,16 @@ def on_own_computer(profile: Path, backends: frozenset[str]) -> bool:
     return all(_mounts_project(entry) for entry in volumes)  # pyright: ignore[reportUnknownVariableType]
 
 
+def shell_elsewhere(profile: Path) -> bool:
+    terminal = _terminal(profile)
+    if isinstance(terminal, str):
+        return False
+    backend = _backend(terminal)
+    if backend == "ssh":
+        return str(terminal.get("ssh_host") or "").strip().lower() not in _HERE
+    return backend != "local"
+
+
 PROJECT_MOUNT = "/project"
 
 

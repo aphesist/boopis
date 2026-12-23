@@ -88,4 +88,5 @@ class SessionPolicy:
     careful: str = ""
     mounts: tuple[str, ...] = ()
     own_computer: bool = False
+    shell_elsewhere: Callable[[], bool] | None = None
     surface: str = "cli"

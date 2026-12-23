@@ -138,6 +138,8 @@ class PathScan:
         self._folders: dict[tuple[str, str], str] = {}
         self._named_folders: dict[tuple[str, str], str] = {}
         self.by_pattern = False
+        self._tool = ""
+        self._elsewhere: bool | None = None
         self._until = time.monotonic() + CHECK_SECONDS
 
     def _locations(self) -> tuple[str, ...]:
@@ -148,6 +150,7 @@ class PathScan:
 
     def call(self, call: ToolCall) -> bool:
         d = self._defaults
+        self._tool = call.tool
         mod_read = call.principal.startswith("mod:") and call.capability == "fs.read" and call.subject
         if mod_read and self._named(call.subject):
             return True
@@ -213,11 +216,11 @@ class PathScan:
         if self._covers(folder, wanted):
             return True
         likely = self._may_be_named(wanted[-1])
-        if tool and not likely:
+        if (tool and not likely) or not self._read_here(tool=tool):
             return False
         deep = likely and wanted[-1].has_a_fixed_sign
         whole = any(name.unknown for name in wanted)
-        found = patterns.expand(folder, wanted, self._tick, deep=deep)
+        found = patterns.expand(folder, wanted, self._tick, deep=deep, inside=self._real_root if tool else "")
         return any(self._hit(path) or (not whole and self._ancestor(path)) for path in found)
 
     def _split(self, pattern: str, base: str) -> tuple[str, list[patterns.Name]] | None:
@@ -230,6 +233,14 @@ class PathScan:
             return None
         folder = "/" if first and not head else resolve_path(head or ".", base).absolute
         return folder, [n for n in names[first:] if n.text not in ("", ".")]
+
+    def _read_here(self, *, tool: bool) -> bool:
+        if tool and self._tool not in _own_computer_tools():
+            return bool(self._real_root)
+        s = self._session
+        if self._elsewhere is None:
+            self._elsewhere = s.own_computer or (s.shell_elsewhere is not None and s.shell_elsewhere())
+        return not self._elsewhere
 
     def _covers(self, folder: str, wanted: Sequence[patterns.Name]) -> bool:
         start = folder.lower().rstrip("/") + "/"
@@ -366,7 +377,7 @@ class PathScan:
         target = resolve_path(text, cwd).absolute
         if os.path.isdir(target):
             return target
-        for pattern in shellread.patterns(named):
+        for pattern in shellread.patterns(named) if self._read_here(tool=False) else ():
             split = self._split(pattern, cwd)
             found = sorted(patterns.expand(*split, self._tick, deep=False)) if split else ()
             for path in found:
@@ -394,6 +405,12 @@ class PathScan:
             for body in reading.heredocs:
                 yield from self._words(shellread.read(body, depth + 1), start, depth + 1)
         return cwd
+
+
+def _own_computer_tools() -> frozenset[str]:
+    from ..rules.data import load
+
+    return load().own_computer_tools
 
 
 def _pathlike(text: str) -> bool:
