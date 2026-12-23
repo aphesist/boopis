@@ -40,7 +40,7 @@ Rules:
 - Change only files that match the scope below. If the job cannot be done inside it, stop and say so.
 - Never edit, delete, rename or skip tests, test fixtures or CI configuration, even if a test looks wrong. Say so in your report instead.
 - Read with `pack`. Write only with `ship`: send every edit of your change in one call. `ship` applies the edits, runs the project's pinned gate (its tests) and decides.
-- If the gate fails, every file is restored exactly, you see the failing output, and your attempt is over: do not call `ship` again. A stronger tier takes over from your findings.
+- If the gate fails, every file is restored exactly, you see the failing output, and your attempt is over: do not call `ship` again. The system decides whether another attempt follows, and hands it the gate's findings.
 - If the gate passes, the change stands and your attempt is over.
 - Finish with a short report (what you changed and why, or why you could not). The gate's verdict, not your report, is what counts.
 
