@@ -3,12 +3,13 @@
    check. The page module places them; nothing here draws a look of its own. */
 import { kit } from '@boopis/ui';
 import type { RowOpts, SegItem } from '@boopis/ui';
+import { esc } from '../../core/dom';
 
 type MenuEntry = Parameters<typeof kit.openMenu>[1]['entries'][number];
 
 export type { RowOpts };
 
-export const esc = (t: string): string => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export { esc };
 const attrsOf = (a?: Record<string, string>): string => Object.entries(a ?? {}).map(([k, v]) => ' ' + k + '="' + esc(v) + '"').join('');
 
 /** a section: its head (4 in from the card) and its card of rows; `attrs` name the card */

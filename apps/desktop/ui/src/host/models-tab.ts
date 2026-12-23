@@ -4,6 +4,7 @@
    forms. Everything shown is read now, from the host; what could not be read is said so, never filled in. The rows are the kit's
    settings Cards (board 14), each tier of the ladder a row. */
 import { kit, modelMark } from '@boopis/ui';
+import { esc } from '../core/dom';
 import type { RowOpts } from '@boopis/ui';
 import { changeModels } from './change-models';
 import { currentPlan } from './free-tier';
@@ -44,8 +45,6 @@ export const realModelsDeps = (closeSettings: () => void): ModelsDeps => ({
   chatgpt: tauriChatgptBridge(), setHeavy, providers: tauriProvidersBridge(),
   login: async (provider) => (await import('./connectors-bridge')).tauriConnectorsBridge().login(provider)
 });
-
-const esc = (t: string): string => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
 
 /** a tier's second line: its name, and when governed mode will not run it, that, or that it is a heavy model the user chose (ADR-0037) */
 const tierRule = (view: ModelsView, t: { name: string; model: string }): string => {

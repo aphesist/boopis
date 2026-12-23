@@ -13,7 +13,7 @@
    - The person named and looked at this bot, so leaving its chat before an answer keeps it (it used to be removed silently, when it was
      made without being asked for). */
 import { emit } from '../../core/bus';
-import { reduced, tokenMs } from '../../core/dom';
+import { esc, reduced, tokenMs } from '../../core/dom';
 import { reasonOf } from '../../core/reason';
 import { announce, DONE_HOLD_MS, kit, oc, repaintLook, rollLook } from '@boopis/ui';
 import { data } from '../../data';
@@ -179,7 +179,6 @@ function head(f: Flow): string {
   return '<div class="hx-ob__head bt-iv-head"><button class="k7-reset bt-iv-orb" type="button" data-iv-roll aria-label="Roll a new look" data-tip="Roll a new look">' +
     kit.html.avatar({ bot: b as never, size: 64 }) + '</button><p class="k7-type-l hx-ob__name" data-iv-name>' + esc(f.name) + '</p></div>';
 }
-const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c] as string);
 function cardHTML(f: Flow, i: number): string {
   const c = f.cards[i] as Flow['cards'][number];
   const ack = c.card.ack ? say(c.card.ack) : '';
