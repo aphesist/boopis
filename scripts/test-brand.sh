@@ -30,6 +30,24 @@ done
 
 "$root/scripts/embed-brand.sh" --check || fail=1
 
+copy=$(mktemp -d)
+trap 'rm -rf "$copy"' EXIT
+for file in scripts/install.sh scripts/install.ps1 packaging/arch/boopis.install; do
+  for marker in '>>>' '<<<'; do
+    rm -rf "${copy:?}"/*
+    mkdir -p "$copy/scripts"
+    cp "$root"/scripts/embed-brand.sh "$root"/scripts/install.sh "$root"/scripts/install.ps1 "$copy/scripts/"
+    cp -R "$root/packaging" "$copy/packaging"
+    grep -v "^# $marker \(brand\|banner\)" "$root/$file" >"$copy/$file"
+    if "$copy/scripts/embed-brand.sh" --check >/dev/null 2>&1; then
+      echo "FAIL embed-brand.sh --check passes when $file has lost its '$marker' marker" >&2
+      fail=1
+    else
+      echo "ok   $file without its '$marker' marker is refused"
+    fi
+  done
+done
+
 # ADR-0031: boopis is the product and its engine is invisible. What the installers print or write for a person (their
 # output, the menu entry, the package's description and install messages) never names the engine. Comments, and the
 # engine's licence file in the PKGBUILD (a legal notice), are not text a person reads in the app.

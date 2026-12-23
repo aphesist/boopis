@@ -21,6 +21,14 @@ check=0
 # Put the text of $2 between the markers of $1 ($3 names them: brand or banner).
 splice() {
   local file=$1 block=$2 name=$3
+  if ! awk -v name="$name" '
+    $0 ~ "^# >>> " name { opened++; if (closed) wrong = 1 }
+    $0 ~ "^# <<< " name { closed++; if (!opened) wrong = 1 }
+    END { exit !(opened == 1 && closed == 1 && !wrong) }
+  ' "$file"; then
+    echo "no block to compare in ${file#"$root"/}: it needs one '# >>> $name' line and one '# <<< $name' line after it" >&2
+    exit 1
+  fi
   awk -v blockfile="$block" -v name="$name" '
     $0 ~ "^# >>> " name { print; while ((getline line < blockfile) > 0) print line; skip = 1; next }
     $0 ~ "^# <<< " name { skip = 0 }
