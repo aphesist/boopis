@@ -752,6 +752,8 @@ pub struct ProjectPolicy {
     pub governed: bool,
     pub explicit: Option<bool>,
     pub effective: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unreadable: bool,
 }
 
 #[cfg(test)]

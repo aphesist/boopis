@@ -3,7 +3,7 @@
    is said as unknown, and the engine is never named (an item's own text is data, marked `data-store-item` where it is drawn). */
 import type { ItemRef } from '@boopis/ui';
 import type {
-  FormSpec, InstallPlan, InstallReceipt, StoreBrowse, StoreCodeRun, StoreComponent, StoreError, StoreFilter, StoreHosts, StoreItem, StoreKind, StorePin, StoreScanVerdict, StoreSource, StoreTier, UpdateDiff
+  FormSpec, InstallPlan, InstallReceipt, StoreBrowse, StoreCodeRun, StoreComponent, StoreError, StoreFilter, StoreHosts, StoreItem, StoreKind, StorePin, StoreRepair, StoreScanVerdict, StoreSource, StoreTier, UpdateDiff
 } from '../../data';
 import { cap1 } from '../../core/dom';
 import type { FormReview } from '../../data/form-review';
@@ -228,6 +228,7 @@ export interface ReviewOpts {
   project?: string | null;
   verified?: string | null;
 }
+export const repairedWords = (r: StoreRepair): string => `${plural(r.restored.length, 'item')} listed again, engine plugins are not.`;
 const HOOKS_STOP = 'Any hooks stop now, the rest from the next session.';
 const mayHook = (kind: StoreKind): boolean => kind === 'plugin' || kind === 'mod';
 export const goneWords = (kind: StoreKind): string => mayHook(kind) ? HOOKS_STOP : 'Gone from the next session.';

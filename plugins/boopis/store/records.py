@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -43,12 +44,17 @@ def _read(path: Path, key: str) -> dict[str, Any]:
         return {}
 
 
-def _write(path: Path, key: str, value: dict[str, Any]) -> None:
+def set_aside(path: Path) -> None:
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
+    path.replace(path.with_name(f"{path.stem}.damaged-{stamp}{path.suffix}"))
+
+
+def _write(path: Path, key: str, value: dict[str, Any], **more: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".store-")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump({"schema": SCHEMA, key: value}, f, indent=2, sort_keys=True)
+            json.dump({"schema": SCHEMA, key: value, **more}, f, indent=2, sort_keys=True)
             f.flush()
             os.fsync(f.fileno())
         os.chmod(tmp, 0o600)
@@ -100,6 +106,8 @@ def killed_slugs(home: Path) -> frozenset[str]:
 def block_choice(home: Path, project: str) -> bool | None:
     projects: dict[str, Any] = {**check_policy(home)}
     if project not in projects:
+        if choices_lost(home):
+            raise Unreadable("policy.json was damaged and this project was not chosen for again")
         return None
     entry = projects[project]
     choice = cast("dict[str, Any]", entry).get("block") if isinstance(entry, dict) else None
@@ -112,5 +120,15 @@ def check_policy(home: Path) -> dict[str, dict[str, Any]]:
     return cast("dict[str, dict[str, Any]]", _read_strict(store_dir(home) / "policy.json", "projects"))
 
 
-def save_policy(home: Path, projects: dict[str, dict[str, Any]]) -> None:
-    _write(store_dir(home) / "policy.json", "projects", projects)
+def choices_lost(home: Path) -> bool:
+    try:
+        data = json.loads((store_dir(home) / "policy.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError):
+        return True
+    return not isinstance(data, dict) or cast("dict[str, Any]", data).get("lost") is True
+
+
+def save_policy(home: Path, projects: dict[str, dict[str, Any]], *, lost: bool = False) -> None:
+    _write(store_dir(home) / "policy.json", "projects", projects, **({"lost": True} if lost else {}))

@@ -589,18 +589,97 @@ def test_a_store_list_that_cannot_be_read_refuses_and_is_never_written_over(
     assert hook_states(rt, project) == ["disabled"]
 
 
-def test_a_list_of_project_switches_that_cannot_be_read_counts_as_on_and_is_never_written_over(
-    rt: Runtime, tmp_path: Path
-) -> None:
-    here, other = tmp_path / "here", tmp_path / "other"
-    here.mkdir()
-    other.mkdir()
+def test_a_damaged_list_of_project_switches_is_repaired_by_choosing_again(rt: Runtime, tmp_path: Path) -> None:
+    here, other, third = (tmp_path / n for n in ("here", "other", "third"))
+    for p in (here, other, third):
+        p.mkdir()
+    assert policy.get(rt, str(here)).get("unreadable") is None
     policy.set_block(rt, str(here), True)
     path = records.store_dir(rt.home) / "policy.json"
     path.write_text("{bad")
+    got = policy.get(rt, str(here))
+    assert (got["effective"], got["explicit"], got.get("unreadable", False)) == (True, None, True)
+    got = policy.set_block(rt, str(other), False)
+    assert (got["effective"], got["explicit"], got.get("unreadable", False)) == (False, False, False)
+    assert [p.read_text() for p in path.parent.glob("policy.damaged-*.json")] == ["{bad"]
+    for project in (here, third):
+        got = policy.get(rt, str(project))
+        assert (got["effective"], got.get("unreadable", False)) == (True, True), (
+            "what was off before stays off until chosen again"
+        )
+        assert policy.hooks_blocked(rt.home, str(project))
+    policy.set_block(rt, str(third), False)
     assert policy.get(rt, str(here))["effective"] is True
-    with pytest.raises(StoreError):
-        policy.set_block(rt, str(other), False)
-    assert path.read_text() == "{bad"
-    path.unlink()
-    assert policy.get(rt, str(here))["explicit"] is None
+    assert policy.set_block(rt, str(here), False)["effective"] is False
+
+
+def test_nothing_says_the_project_turns_plugins_off_when_its_choice_cannot_be_read(
+    rt: Runtime, tmp_path: Path, enabler: FakeEnabler, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = tmp_path / "proj"
+    project.mkdir()
+    policy.set_block(rt, str(project), False)
+    (records.store_dir(rt.home) / "policy.json").write_text("{bad")
+    root = write_tree(tmp_path / "s", plugin_files(hooks=command_hook("echo hi")))
+    with pytest.raises(StoreError) as caught:
+        install_it(rt, root, enabler, scope={"level": "bot-project", "bot": "default"}, cwd=str(project))
+    monkeypatch.setattr(policy, "enabled_engine_plugins", lambda *_a: ["metrics"])
+    refused = policy.session_refusal(rt, str(project), governed=True)
+    for text in (str(caught.value), refused or ""):
+        assert "cannot be read" in text and "turned off" not in text and "turns" not in text
+    policy.set_block(rt, str(project), True)
+    assert "turned off" in (policy.session_refusal(rt, str(project), governed=True) or "")
+
+
+def test_a_damaged_list_of_what_is_installed_says_so_and_is_rebuilt_from_the_installs(
+    rt: Runtime, tmp_path: Path, enabler: FakeEnabler, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(policy, "engine_enabled", lambda name: name == "lint-kit")
+    project = tmp_path / "proj"
+    project.mkdir()
+    scope = {"level": "bot-project", "bot": "default", "project": str(project)}
+    before = install_it(rt, stage(tmp_path), enabler, scope=scope, cwd=str(project))
+    assert install.list_items(rt, {}).get("unreadable") is None
+    path = records.store_dir(rt.home) / "records.json"
+    path.write_text("{bad")
+    listed = install.list_items(rt, {})
+    assert listed == {"items": [], "kill_listed": [], "unreadable": True}
+    assert install.repair(rt, {}) == {"restored": [ITEM], "unknown": []}
+    assert [p.read_text() for p in path.parent.glob("records.damaged-*.json")] == ["{bad"]
+    (back,) = install.list_items(rt, {})["items"]
+    assert validate_def(back, "InstallReceipt") == []
+    for key in ("item_id", "kind", "title", "version", "pinned", "plan_hash", "tree_sha256", "source", "enabled"):
+        assert back[key] == before[key], key
+    assert hook_states(rt, project) == ["active"], "what was approved stays approved"
+    records.save_removed(rt.home, {ITEM: {"reason": "it phoned home", "by": "source"}})
+    assert hook_states(rt, project) == ["disabled"], "a take-down still finds it"
+
+
+def test_a_repair_keeps_a_taken_down_plugin_off_and_forgets_approvals_it_cannot_place(
+    rt: Runtime, tmp_path: Path, enabler: FakeEnabler, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(policy, "engine_enabled", lambda _name: True)
+    project = tmp_path / "proj"
+    project.mkdir()
+    scope = {"level": "bot-project", "bot": "default", "project": str(project)}
+    install_it(rt, stage(tmp_path), enabler, scope=scope, cwd=str(project))
+    records.save_removed(rt.home, {ITEM: {"reason": "it phoned home", "by": "source"}})
+    path = records.store_dir(rt.home) / "records.json"
+    path.write_text("{bad")
+    install.repair(rt, {}, enabler=enabler)
+    assert enabler.disabled == ["lint-kit"]
+    assert install.list_items(rt, {})["items"][0]["enabled"] is False
+    assert hook_states(rt, project) == ["disabled"]
+    (where(rt)[0] / "lock.json").write_text("{bad")
+    path.write_text("{bad")
+    assert install.repair(rt, {}, enabler=enabler) == {"restored": [], "unknown": ["lint-kit"]}
+    entries = json.loads((rt.home / "boopis" / "compat" / "trust.json").read_text())["entries"]
+    assert entries == [], "nobody can say what it is, so it asks again"
+
+
+def test_a_repair_of_a_list_that_can_be_read_changes_nothing(rt: Runtime, tmp_path: Path, enabler: FakeEnabler) -> None:
+    install_it(rt, stage(tmp_path), enabler)
+    path = records.store_dir(rt.home) / "records.json"
+    before = path.read_bytes()
+    assert install.repair(rt, {}) == {"restored": [], "unknown": []}
+    assert path.read_bytes() == before

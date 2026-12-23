@@ -5,7 +5,8 @@ import type { ProjectPolicy, StoreProvider } from '../../data';
 import { errorText } from './model';
 
 export const POLICY_LABEL = 'No engine plugins and no plugin hooks';
-export function policyHint(_p: ProjectPolicy): string {
+export function policyHint(p: ProjectPolicy): string {
+  if (p.unreadable) return 'Your saved choice cannot be read, choose again.';
   return 'Plugins and hooks run outside the sandbox.';
 }
 

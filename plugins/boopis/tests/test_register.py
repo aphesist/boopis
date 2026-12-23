@@ -99,6 +99,7 @@ def test_register_wires_hooks_rpc_and_the_prompt_section() -> None:
         "store.rollback",
         "store.set_enabled",
         "store.list",
+        "store.repair",
         "store.removed.set",
         "store.policy.get",
         "store.policy.set",

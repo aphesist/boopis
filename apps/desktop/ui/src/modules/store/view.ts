@@ -17,7 +17,7 @@ import '../cards';
 import { useFormsHost } from '../cards/forms-host';
 import {
   errorCode, ENGINE_PLUGIN_NOTE, REMOTE_WORDS, isRemote, KIND_FILTERS, KIND_GROUP, KIND_LABEL, KIND_SHORT, STATE_WORDS, TIER_TIPS, TIER_WORDS, ageWords, byKind, countsWords, endWord, errorText, filterOf, goneWords, hostsWords, isFront, licenseWords, pinWords, plural,
-  markRef, outOfDate, readingWords, reviewSpec, scanWords, sourceState, stateOf, takenDownWords
+  markRef, outOfDate, readingWords, repairedWords, reviewSpec, scanWords, sourceState, stateOf, takenDownWords
 } from './model';
 import { projectSwitch } from './policy';
 import { keepFresh, readerFor } from './reading';
@@ -100,7 +100,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
   const head = (id: string, title: string, count?: string): string => kit.html.sectionHead({ title, ...(count ? { count } : {}), attrs: { id } });
   /* the head's end: on Browse how many are installed, on Installed the way to Sources */
   const drawEnd = (): void => {
-    const go = screen === 'browse' ? { label: plural(store.installed.get().length, 'installed', 'installed'), to: 'installed' as const }
+    const go = screen === 'browse' ? { label: store.installedUnreadable.get() ? 'Installed' : plural(store.installed.get().length, 'installed', 'installed'), to: 'installed' as const }
       : screen === 'installed' ? { label: 'Sources', to: 'sources' as const } : null;
     end.replaceChildren(...(go ? [kit.button({ label: go.label, size: 28, variant: 'ghost', iconEnd: 'chevron', attrs: { 'data-store-go': go.to } })] : []));
     end.querySelector('[data-store-go]')?.addEventListener('click', () => { came = screen; show(go?.to ?? 'browse'); });
@@ -428,6 +428,14 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     const byId = new Map(ups.map((d) => [d.item_id, d]));
     const blocks: Node[] = [];
     const killed = list.filter((r) => r.kill_listed);
+    const unreadable = store.installedUnreadable.get();
+    if (unreadable) {
+      const n = make(kit.html.notice({ tone: 'owe', text: 'The list of what is installed cannot be read.', actions: [{ label: 'Rebuild it', value: 'repair' }], attrs: { 'data-store-damaged': '' } }));
+      n.querySelector('[data-value="repair"]')?.addEventListener('click', () => {
+        store.repairInstalled().then(async (r) => { await drawInstalled(); say(repairedWords(r)); }).catch((e: unknown) => { say(errorText(e)); });
+      });
+      blocks.push(n);
+    }
     /* taken down by their source: one Notice, the one action on it when there is one item */
     const k0 = killed[0];
     if (killed.length === 1 && k0) {
@@ -444,9 +452,9 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
         endHTML: word + kit.html.switch({ checked: r.enabled, label: name + (r.enabled ? ' is on' : ' is off'), attrs: { 'data-store-switch': r.item_id } }), attrs: { [STORE_ITEM]: '', 'data-store-item-row': r.item_id } });
     });
     const have = el('section', { class: 'hx-store__group', 'aria-labelledby': 'hx-store-have' });
-    have.innerHTML = head('hx-store-have', 'Installed', list.length ? String(list.length) : undefined) + (list.length ? '<div class="hx-store__grid" data-one role="list" aria-labelledby="hx-store-have">' + rows.join('') + '</div>' : kit.html.emptyState({ text: 'Nothing installed yet.' }));
+    have.innerHTML = head('hx-store-have', 'Installed', list.length ? String(list.length) : undefined) + (list.length ? '<div class="hx-store__grid" data-one role="list" aria-labelledby="hx-store-have">' + rows.join('') + '</div>' : unreadable ? '' : kit.html.emptyState({ text: 'Nothing installed yet.' }));
     kit.wire(have);
-    blocks.push(have);
+    if (list.length || !unreadable) blocks.push(have);
     const check = kit.button({ label: 'Check for updates', size: 28, variant: 'tint', attrs: { 'data-store-check': '' } });
     check.addEventListener('click', () => {
       store.checkUpdates().then((f) => { say(f.length ? `${plural(f.length, 'update')} found.` : 'Everything is up to date.'); }).then(() => drawInstalled()).catch((e: unknown) => { say(errorText(e)); });
@@ -536,6 +544,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
   }
   const keep = (fn: () => void) => (): void => { if (root.isConnected && main.querySelector('[data-store-status]') && !main.querySelector('hx-card[data-kind="form"]')) fn(); };
   store.installed.subscribe(keep(() => { if (screen === 'installed' && !main.querySelector('.hx-store__hero')) void drawInstalled(); else if (screen === 'browse') drawEnd(); }));
+  store.installedUnreadable.subscribe(keep(() => { if (screen === 'installed' && !main.querySelector('.hx-store__hero')) void drawInstalled(); else if (screen === 'browse') drawEnd(); }));
   store.sources.subscribe(keep(() => { if (screen === 'sources') void drawSources(); }));
   reader.state.subscribe(keep(() => { if (screen === 'sources') void drawSources(); }));
   show('browse');

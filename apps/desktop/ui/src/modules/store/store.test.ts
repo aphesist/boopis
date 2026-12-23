@@ -67,6 +67,20 @@ describe('the store view', () => {
     expect(text(root)).toContain('runs in the engine in every session, outside the sandbox');
     expect(text(root)).toContain('outside the sandbox');
   });
+  it('a list that cannot be read says so, never that nothing is installed, and is rebuilt on a press', async () => {
+    const { root, view } = mount({ damaged: true }, '~/w');
+    await tick(20);
+    expect(root.querySelector('[data-store-go="installed"]')?.textContent).toBe('Installed');
+    view.show('installed'); await tick(20);
+    const notice = root.querySelector('[data-store-damaged]');
+    expect(notice?.textContent).toContain('The list of what is installed cannot be read.');
+    expect(text(root)).not.toContain('Nothing installed yet');
+    expect(root.querySelector('[data-store-policy]')?.textContent).toContain('Your saved choice cannot be read, choose again.');
+    notice?.querySelector<HTMLElement>('[data-value="repair"]')?.click(); await tick(30);
+    expect(root.querySelector('[data-store-damaged]')).toBeNull();
+    expect(root.querySelectorAll('[data-store-item-row]').length).toBe(2);
+    expect(text(root)).toContain('2 items listed again, engine plugins are not.');
+  });
   it('a removed item and an unpinned one cannot be installed', async () => {
     const { root, view } = mount();
     view.show('browse', 'engine-plugins:example-old-sync'); await tick(20);

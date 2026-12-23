@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING, Any
 from ..config.trust import project_id
 from ..util.log import get_logger
 from . import records
-from .errors import StoreError
 
 if TYPE_CHECKING:
     from ..session import Runtime
@@ -54,18 +53,20 @@ def governed_by_default(rt: Runtime) -> bool:
 def effective(home: Path, cwd: str, *, governed: bool | None) -> dict[str, Any]:
     is_governed = bool(governed)
     explicit: bool | None = None
+    unreadable = False
     switch = is_governed
     try:
         explicit = records.block_choice(home, project_id(cwd))
         switch = is_governed if explicit is None else explicit
     except records.Unreadable as exc:
         _log.warning("the project's switch counts as on: %s", exc)
-        switch = True
+        switch = unreadable = True
     return {
         "project": os.path.realpath(cwd),
         "governed": is_governed,
         "explicit": explicit,
         "effective": switch,
+        **({"unreadable": True} if unreadable else {}),
     }
 
 
@@ -76,18 +77,17 @@ def get(rt: Runtime, cwd: str) -> dict[str, Any]:
 def set_block(rt: Runtime, cwd: str, block: bool) -> dict[str, Any]:
     try:
         projects = records.check_policy(rt.home)
-    except records.Unreadable as exc:
-        raise StoreError(
-            "hx.store.install_failed",
-            "the list of project switches cannot be read",
-            data={"layer": "plugin", "step": "check"},
-        ) from exc
+        lost = records.choices_lost(rt.home)
+    except records.Unreadable:
+        _log.warning("the project switches were damaged; each project's stays on until it is chosen again")
+        records.set_aside(records.store_dir(rt.home) / "policy.json")
+        projects, lost = {}, True
     projects[project_id(cwd)] = {
         "block": block,
         "cwd": os.path.realpath(cwd),
         "decided_at": datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
     }
-    records.save_policy(rt.home, projects)
+    records.save_policy(rt.home, projects, lost=lost)
     return get(rt, cwd)
 
 
@@ -124,11 +124,18 @@ def enabled_engine_plugins(home: Path, enabled: EngineEnabled | None = None) -> 
 def session_refusal(rt: Runtime, cwd: str, *, governed: bool, enabled: EngineEnabled | None = None) -> str | None:
     if not governed or not cwd:
         return None
-    if not effective(rt.home, cwd, governed=True)["effective"]:
+    switch = effective(rt.home, cwd, governed=True)
+    if not switch["effective"]:
         return None
     plugins = enabled_engine_plugins(rt.home, enabled)
     if not plugins:
         return None
+    if "unreadable" in switch:
+        return (
+            "hx.store.governed_refused: this project's choice about engine plugins cannot be read, and this bot has "
+            f"{_names(plugins)} on. Choose again in Settings, Sessions, This project, or switch the plugin off for "
+            "this bot, then send the message again."
+        )
     return (
         f"hx.store.governed_refused: this project is governed and has engine plugins and plugin hooks turned off, "
         f"but this bot has {_names(plugins)} on, and an engine plugin runs in every session of the bot outside the "

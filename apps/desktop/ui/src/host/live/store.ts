@@ -4,7 +4,7 @@
 import { logger } from '../../core/log';
 import { store } from '../../data/store';
 import type { StoreProvider } from '../../data/provider';
-import type { InstallReceipt, InstallPlan, InstallRequest, ProjectPolicy, StageResult, StoreError, StoreScope, StoreSource, UpdateDiff } from '../../data/types';
+import type { InstallReceipt, InstallPlan, InstallRequest, ProjectPolicy, StageResult, StoreError, StoreRepair, StoreScope, StoreSource, UpdateDiff } from '../../data/types';
 import { unlessEngine } from '../errors';
 import type { StoreBridge } from '../store-bridge';
 
@@ -31,6 +31,7 @@ export function createLiveStore(opts: LiveStoreOptions): StoreProvider & { settl
   const { bridge, plugin } = opts;
   const sources = store<readonly StoreSource[]>([]);
   const installed = store<readonly InstallReceipt[]>([]);
+  const installedUnreadable = store(false);
   const updates = store<readonly UpdateDiff[]>([]);
   /** stages made by `reviewUpdate`: their install is `store_update` */
   const updateStages = new Map<string, string>();
@@ -38,7 +39,11 @@ export function createLiveStore(opts: LiveStoreOptions): StoreProvider & { settl
   const track = <T>(p: Promise<T>): Promise<T> => { pending.add(p); void p.finally(() => pending.delete(p)).catch(() => undefined); return p; };
   const need = (): StoreBridge => { if (!bridge) throw noHost; return bridge; };
   const loadSources = async (): Promise<void> => { try { sources.set(await need().sources()); } catch (e) { log.warn('the sources were not read', e); } };
-  const loadInstalled = async (): Promise<void> => { try { installed.set(await need().installed()); } catch (e) { log.warn('the installed list was not read', e); } };
+  const loadHealth = async (): Promise<void> => {
+    if (!plugin) return;
+    try { installedUnreadable.set((await plugin('store.list', {}) as { unreadable?: unknown } | null)?.unreadable === true); } catch (e) { log.warn('whether the installed list can be read is not known', e); }
+  };
+  const loadInstalled = async (): Promise<void> => { try { installed.set(await need().installed()); } catch (e) { log.warn('the installed list was not read', e); } await loadHealth(); };
   if (bridge) { void track(loadSources()); void track(loadInstalled()); }
 
   const run = async <T>(fn: (b: StoreBridge) => Promise<T>): Promise<T> => {
@@ -56,7 +61,11 @@ export function createLiveStore(opts: LiveStoreOptions): StoreProvider & { settl
 
   return {
     can: bridge ? { install: true } : { install: false, reason: noHost.message },
-    sources, installed, updates,
+    sources, installed, installedUnreadable, updates,
+    async repairInstalled() {
+      if (!plugin) return fail(noHost);
+      try { const r = await plugin('store.repair', {}) as StoreRepair; await loadInstalled(); return r; } catch (e) { return fail(e); }
+    },
     browse: (filter, cursor) => run((b) => b.catalogList(filter, cursor ?? null)),
     search: (query, filter, cursor) => run((b) => b.search(query, filter, cursor ?? null)),
     detail: (id) => run((b) => b.itemDetail(id)),

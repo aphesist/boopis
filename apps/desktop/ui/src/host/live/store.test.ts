@@ -65,11 +65,23 @@ describe('the live store', () => {
     expect(e.code).toBe('hx.engine.refused');
     expect(e.message).not.toMatch(/hermes/i);
   });
+  it('asks the plugin whether its list can be read, and repairs it', async () => {
+    let damaged = true;
+    const plugin = vi.fn((m: string) => {
+      if (m === 'store.repair') { damaged = false; return Promise.resolve({ restored: ['a:b'], unknown: [] }); }
+      return Promise.resolve({ items: [], kill_listed: [], ...(damaged ? { unreadable: true } : {}) });
+    });
+    const s = createLiveStore({ bridge: bridge(), plugin });
+    await s.settled();
+    expect(s.installedUnreadable.get()).toBe(true);
+    expect(await s.repairInstalled()).toEqual({ restored: ['a:b'], unknown: [] });
+    expect(s.installedUnreadable.get()).toBe(false);
+  });
   it('reads and sets a project\'s switch through the plugin\'s RPCs', async () => {
     const plugin = vi.fn((_m: string, p: Record<string, unknown>) => Promise.resolve({ project: p['cwd'], governed: true, explicit: p['block'] ?? null, effective: p['block'] ?? true }));
     const s = createLiveStore({ bridge: bridge(), plugin });
     expect((await s.projectPolicy('~/w')).effective).toBe(true);
     expect((await s.setProjectPolicy('~/w', false)).effective).toBe(false);
-    expect(plugin.mock.calls.map((c) => c[0])).toEqual(['store.policy.get', 'store.policy.set']);
+    expect(plugin.mock.calls.map((c) => c[0]).filter((m) => m !== 'store.list')).toEqual(['store.policy.get', 'store.policy.set']);
   });
 });

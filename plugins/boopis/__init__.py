@@ -84,6 +84,7 @@ RPC_METHODS = (
     "store.rollback",
     "store.set_enabled",
     "store.list",
+    "store.repair",
     "store.removed.set",
     "store.policy.get",
     "store.policy.set",

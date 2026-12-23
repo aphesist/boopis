@@ -12,6 +12,7 @@ from ..compat.scan import ScanEnv, scan
 from ..compat.trust import Trust, tree_hash
 from ..config.trust import TrustStore
 from ..errors import InvalidParamsError
+from ..util.log import get_logger
 from . import analyse, engine, generate, policy, records
 from . import plan as planner
 from .enable import Enabler, EngineCli
@@ -21,6 +22,7 @@ if TYPE_CHECKING:
     from ..session import Runtime
 
 LOCK_SCHEMA = 1
+_log = get_logger("store.install")
 MARKER = ".boopis-store"
 make_enabler: Callable[[Path], Enabler] = EngineCli
 
@@ -208,6 +210,15 @@ def _publish(rt: Runtime, found: analyse.Found, source: Path, undo: _Undo) -> ge
     return generate.Generated(live, out.skills, out.skipped)
 
 
+def _files_of(rt: Runtime, slug: str) -> list[str]:
+    dest, live = _dirs(rt, slug)
+    return [
+        planner.display_path(dest / "source") + "/",
+        planner.display_path(dest / "lock.json"),
+        planner.display_path(live) + "/",
+    ]
+
+
 def _receipt(
     rt: Runtime,
     params: Mapping[str, Any],
@@ -220,7 +231,6 @@ def _receipt(
     previous: dict[str, Any] | None,
     trusted: list[str],
 ) -> dict[str, Any]:
-    dest, live = _dirs(rt, found.slug)
     receipt: dict[str, Any] = {
         "item_id": params["item_id"],
         "kind": found.kind,
@@ -233,11 +243,7 @@ def _receipt(
         "tree_sha256": plan["tree_sha256"],
         "installed_at": _now(),
         "scope": params["scope"],
-        "files": [
-            planner.display_path(dest / "source") + "/",
-            planner.display_path(dest / "lock.json"),
-            planner.display_path(live) + "/",
-        ],
+        "files": _files_of(rt, found.slug),
         "enabled": enabled,
         "effective": "next-session",
         "trusted_projects": trusted,
@@ -350,7 +356,14 @@ def confirm(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None =
 def _refuse_if_blocked(rt: Runtime, found: analyse.Found, cwd: str) -> None:
     if not cwd or not (found.plugin and found.plugin.hooks):
         return
-    if policy.get(rt, cwd)["effective"]:
+    switch = policy.get(rt, cwd)
+    if "unreadable" in switch:
+        raise StoreError(
+            "hx.store.governed_refused",
+            "this project's choice about plugin hooks cannot be read; choose again, or install it for the bot only",
+            data={"cwd": cwd},
+        )
+    if switch["effective"]:
         raise StoreError(
             "hx.store.governed_refused",
             "this project turns engine plugins and plugin hooks off, so its hooks cannot be approved here; "
@@ -622,14 +635,93 @@ def _change(kind: str, comp: Mapping[str, Any]) -> dict[str, Any]:
 
 def list_items(rt: Runtime, params: Mapping[str, Any]) -> dict[str, Any]:
     gone = records.load_removed(rt.home)
+    try:
+        items = records.check_items(rt.home)
+    except records.Unreadable:
+        return {"items": [], "kill_listed": [], "unreadable": True}
     out: list[dict[str, Any]] = []
-    for item_id, entry in sorted(records.load_items(rt.home).items()):
+    for item_id, entry in sorted(items.items()):
         receipt = dict(entry["receipt"])
         if item_id in gone:
             receipt["enabled"] = False
             receipt["kill_listed"] = {k: v for k, v in gone[item_id].items() if k in ("reason", "by", "date")}
         out.append(receipt)
-    return {"items": out, "kill_listed": sorted(i for i in gone if i in records.load_items(rt.home))}
+    return {"items": out, "kill_listed": sorted(i for i in gone if i in items)}
+
+
+def _from_lock(rt: Runtime, dest: Path) -> dict[str, Any]:
+    lock = json.loads((dest / "lock.json").read_text(encoding="utf-8"))
+    enabled = policy.engine_enabled(dest.name) is True
+    receipt = {
+        "item_id": str(lock["item_id"]),
+        "kind": lock["kind"],
+        "title": lock["name"],
+        "source": lock["store_source"],
+        "layer": "plugin",
+        "version": lock["version"],
+        "pinned": lock["pinned"],
+        "plan_hash": lock["plan_hash"],
+        "tree_sha256": lock["tree_sha256"],
+        "installed_at": lock["installed_at"],
+        "scope": _scope({}, rt),
+        "files": _files_of(rt, dest.name),
+        "enabled": enabled,
+        "effective": "next-session",
+        "trusted_projects": [],
+        "previous": None,
+        "steps": [],
+        "notes": [] if enabled else ["It is installed but off."],
+    }
+    name = str(lock.get("plugin_manifest_name") or lock["name"])
+    return {
+        "kind": lock["kind"],
+        "slug": dest.name,
+        "name": name,
+        "receipt": receipt,
+        "trusted_cwds": [],
+        "previous": None,
+    }
+
+
+def _manifest_name(dest: Path) -> str:
+    try:
+        manifest = json.loads((dest / "source" / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        return str(manifest["name"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return dest.name
+
+
+def repair(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None = None) -> dict[str, Any]:
+    try:
+        records.check_items(rt.home)
+    except records.Unreadable:
+        _log.warning("the list of installed items was damaged; it is rebuilt from the installs")
+    else:
+        return {"restored": [], "unknown": []}
+    items: dict[str, dict[str, Any]] = {}
+    unknown: list[str] = []
+    folder = _dirs(rt, "x")[0].parent
+    for dest in sorted(p for p in folder.iterdir() if p.is_dir()) if folder.is_dir() else ():
+        try:
+            entry = _from_lock(rt, dest)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            unknown.append(dest.name)
+            revoke_everywhere(rt, dest.name, _manifest_name(dest))
+            continue
+        items[entry["receipt"]["item_id"]] = entry
+    _take_down(items, records.load_removed(rt.home), enabler or make_enabler(rt.home))
+    records.set_aside(records.store_dir(rt.home) / "records.json")
+    records.save_items(rt.home, items)
+    return {"restored": sorted(items), "unknown": unknown}
+
+
+def _take_down(items: Mapping[str, dict[str, Any]], gone: Mapping[str, Mapping[str, str]], off: Enabler) -> None:
+    for item_id, entry in items.items():
+        if item_id not in gone or entry["kind"] == "engine-plugin":
+            continue
+        off.disable(str(entry["slug"]))
+        entry["receipt"]["enabled"] = False
+        entry["receipt"]["notes"] = [*entry["receipt"].get("notes", []), f"switched off: {gone[item_id]['reason']}"]
 
 
 def removed_set(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None = None) -> dict[str, Any]:
@@ -645,12 +737,6 @@ def removed_set(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | No
     items = planner.installed_items(rt)
     flagged = sorted(i for i in new if i in items)
     off = enabler or make_enabler(rt.home)
-    for item_id in flagged:
-        entry = items[item_id]
-        if item_id in before or entry["kind"] == "engine-plugin":
-            continue
-        off.disable(str(entry["slug"]))
-        entry["receipt"]["enabled"] = False
-        entry["receipt"]["notes"] = [*entry["receipt"].get("notes", []), f"switched off: {new[item_id]['reason']}"]
+    _take_down({i: items[i] for i in flagged if i not in before}, new, off)
     records.save_items(rt.home, items)
     return {"flagged": flagged}

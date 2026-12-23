@@ -1624,6 +1624,10 @@
         },
         "effective": {
           "type": "boolean"
+        },
+        "unreadable": {
+          "type": "boolean",
+          "description": "Set when the saved choice cannot be read: the switch counts as on until it is chosen again."
         }
       }
     },

@@ -13,7 +13,7 @@ import type { AddConnector, ConnectorInstalled, PlacesSource, ScreenSource } fro
 import type {
   ApprovalTier, ArchivedBot, Turn, Bot, LimitNotice, BotCatalog, BotDraft, BotConfig, BotInfo, Change, ConversationEvent, Conversation, Connector, ContextUsage, DiffFile, Environment, ArchivedGroup,
   Attached, KanbanBoardInfo, KanbanView, DetailsCan, DetailsNotes, FieldSchema, FileCompletions, SlashCompletions, FormCan, FormOutcome, ModSession, ModsEvent, PickerItem, PickerKind, GovernanceState, LedgerStats, ProviderInfo, RunSnapshot, Schedule, SendMeta, SessionSummary, ThreadMessage, Todo, User, Wait, WaitOutcome, ModelChoice, CouncilSource, Group, GroupMessage,
-  InstallPlan, InstallReceipt, TeamPlansSource, ParkedSource, InstallRequest, ProjectPolicy, StageResult, StoreBrowse, StoreDetail, StoreFilter, StoreScope, StoreSource, UninstallResult, UpdateDiff
+  InstallPlan, InstallReceipt, TeamPlansSource, ParkedSource, InstallRequest, ProjectPolicy, StageResult, StoreBrowse, StoreDetail, StoreFilter, StoreRepair, StoreScope, StoreSource, UninstallResult, UpdateDiff
 } from './types';
 export type Unsubscribe = () => void;
 /** an answer to a bot's approval card: once, deny, or a rules card's two standing answers */
@@ -324,6 +324,8 @@ export interface StoreProvider {
   sources: Watch<readonly StoreSource[]>;
   /** what is installed for the followed bot, one receipt each; a new value on every install, update, rollback and removal */
   installed: Watch<readonly InstallReceipt[]>;
+  installedUnreadable: Watch<boolean>;
+  repairInstalled(): Promise<StoreRepair>;
   /** updates found by the last check, one diff per item that changed; empty until a check ran */
   updates: Watch<readonly UpdateDiff[]>;
   /** a page of the catalogue (the front page when unfiltered), from the cache */

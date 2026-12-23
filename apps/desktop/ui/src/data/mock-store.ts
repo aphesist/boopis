@@ -34,6 +34,7 @@ function mockHash(text: string): string {
 export interface MockStoreOptions {
   /** start with nothing installed */
   empty?: boolean;
+  damaged?: boolean;
   /** pretend the network is down: the cache is served, `offline` is set, refreshes reject with `hx.store.offline` */
   offline?: boolean;
   /** more items, after the fixture's (the lab's long lists) */
@@ -63,7 +64,8 @@ export function createMockStore(opts: MockStoreOptions = {}): StoreProvider {
     const read = !unread || !refreshable;
     return { ...clone(s), enabled: s.default_on, refreshed_at: read ? stamp() : null, items: read ? count(s.id) : 0, error: null, refreshable, stale: !read && s.default_on };
   }));
-  const installed = store<readonly InstallReceipt[]>(opts.empty ? [] : FX.receipts.map(clone));
+  const installed = store<readonly InstallReceipt[]>(opts.empty || opts.damaged ? [] : FX.receipts.map(clone));
+  const installedUnreadable = store(!!opts.damaged);
   const updates = store<readonly UpdateDiff[]>([]);
   const staged = new Map<string, InstallPlan>();
   const policy = new Map<string, boolean | null>();
@@ -153,12 +155,17 @@ export function createMockStore(opts: MockStoreOptions = {}): StoreProvider {
   }
   const policyOf = (project: string): ProjectPolicy => {
     const governed = GOVERNED.has(project); const explicit = policy.get(project) ?? null;
-    return { project, governed, explicit, effective: explicit ?? governed };
+    return { project, governed, explicit, effective: explicit ?? (opts.damaged ? true : governed), ...(opts.damaged && explicit === null ? { unreadable: true } : {}) };
   };
 
   return {
     can: { install: true },
-    sources, installed, updates,
+    sources, installed, installedUnreadable, updates,
+    repairInstalled() {
+      installed.set(FX.receipts.map(clone));
+      installedUnreadable.set(false);
+      return Promise.resolve({ restored: FX.receipts.map((r) => r.item_id), unknown: [] });
+    },
     browse: (filter, cursor) => Promise.resolve(page(searched(filter), cursor, !filter || Object.keys(filter).length === 0)),
     search(query, filter, cursor) {
       const words = query.toLowerCase().split(/\s+/).filter(Boolean);

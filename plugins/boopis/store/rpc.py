@@ -64,6 +64,12 @@ def store_list(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
     return list_items(_rt(), params)
 
 
+def store_repair(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
+    from .install import repair
+
+    return repair(_rt(), params)
+
+
 def store_removed_set(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
     from .install import removed_set
 
@@ -93,6 +99,7 @@ HANDLERS = {
     "store.diff": store_diff,
     "store.rollback": store_rollback,
     "store.list": store_list,
+    "store.repair": store_repair,
     "store.removed.set": store_removed_set,
     "store.policy.get": store_policy_get,
     "store.policy.set": store_policy_set,
