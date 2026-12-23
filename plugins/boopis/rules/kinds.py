@@ -25,7 +25,7 @@ def schema(kinds: tuple[str, ...]) -> dict[str, Any]:
         "type": "object",
         "additionalProperties": False,
         "required": ["kinds"],
-        "properties": {"kinds": {"type": "array", "items": {"type": "string", "enum": list(kinds)}, "maxItems": 12}},
+        "properties": {"kinds": {"type": "array", "items": {"type": "string", "enum": list(kinds)}}},
     }
 
 

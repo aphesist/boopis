@@ -43,14 +43,9 @@ NEXT_SCHEMA: dict[str, Any] = {
     "additionalProperties": False,
     "required": ["ack", "ask", "choices"],
     "properties": {
-        "ack": {"type": "string", "maxLength": ACK_CHARS},
-        "ask": {"type": "string", "maxLength": ASK_CHARS},
-        "choices": {
-            "type": "array",
-            "minItems": 3,
-            "maxItems": 4,
-            "items": {"type": "string", "maxLength": CHOICE_CHARS},
-        },
+        "ack": {"type": "string"},
+        "ask": {"type": "string"},
+        "choices": {"type": "array", "items": {"type": "string"}},
     },
 }
 WRITE_SCHEMA: dict[str, Any] = {
@@ -58,8 +53,8 @@ WRITE_SCHEMA: dict[str, Any] = {
     "additionalProperties": False,
     "required": ["description", "instructions"],
     "properties": {
-        "description": {"type": "string", "maxLength": DESCRIPTION_CHARS},
-        "instructions": {"type": "string", "maxLength": INSTRUCTIONS_CHARS},
+        "description": {"type": "string"},
+        "instructions": {"type": "string"},
     },
 }
 

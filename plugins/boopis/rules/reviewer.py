@@ -53,7 +53,7 @@ SCHEMA: dict[str, Any] = {
                 "properties": {
                     "id": {"type": "string"},
                     "applies": {"type": "boolean"},
-                    "why": {"type": "string", "maxLength": 160},
+                    "why": {"type": "string"},
                 },
             },
         }

@@ -48,7 +48,7 @@ SCHEMA: dict[str, Any] = {
                 "properties": {
                     "id": _STR,
                     "text": _STR,
-                    "occurrence": {"type": "integer", "minimum": 1},
+                    "occurrence": {"type": "integer"},
                     "kind": {"type": "string", "enum": list(KINDS)},
                     "reading": _STR,
                     "question": _STR,
@@ -62,7 +62,7 @@ SCHEMA: dict[str, Any] = {
                         },
                     },
                     "guess": _STR,
-                    "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+                    "confidence": {"type": "number"},
                     "free": {"type": "boolean"},
                 },
             },
