@@ -169,7 +169,7 @@ Read in the engine (v0.23.2): a plugin card goes through `request_tool_approval`
 - `docs/LOCAL-API.md`: section "Security" gains the owner-voice rule and its refusal code; the approvals section gains `session` and `always` as in section 7; a "What a bot cannot do" paragraph says it is defence in depth.
 - New refusal code: `403 owner_surface_unproven`.
 - `docs/PROTOCOL.md` section 6 (error codes): `hx.policy.denied` gains reasons `governance_write`, `approvals_off`; new `hx.host.owner_grant_required` (plugin RPC called without a valid grant).
-- Host environment for the gateway launch: `BOOPIS_ENGINE_LAUNCH` (non-secret, documented in `apps/desktop/AGENTS.md`).
+- Host environment for the gateway launch: `BOOPIS_ENGINE_LAUNCH` (non-secret; section 6 says what it is for).
 
 ## 13. What w30/governed-bots already does, and what remains
 
