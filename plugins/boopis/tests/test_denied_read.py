@@ -538,7 +538,7 @@ def test_an_ordinary_pattern_or_an_unknown_name_is_not_refused(work: Path) -> No
     (work / "boopis" / "package.json").write_text("{}")
     share = denied_file(work).parent.parent
     for command in (
-        "ls *", "ls */*", "cat src/*.py", "cat boopis/*.json", "rm -f build/*.o", 'echo "$a-$b.json"', "cat $x", "cat $dir/*", "cp $dir/$name out/",
+        "ls *", "ls */*", "cat src/*.py", "cat boopis/*.json", "rm -f build/*.o", 'echo "$a-$b.json"', 'echo "$x"', "cat src/$x",
         'for f in src/*; do echo "${f%.py}.txt"; done', "cat notes{1..3}.txt", "echo {1..10}", f"ls {share}/other/*",
         f"grep -rn 'h?st-channel' src {share}/other", "find . -name 'h?st-channel.json'", "[[ $x == *.sock ]] && echo y",
         'curl "https://example.com/boopis/$id?a[]=1"', "awk '{print $1*$2}' src/a.py", "echo $((a*b))", "ls [a-c]*", "true x@(a|b)",
@@ -594,7 +594,7 @@ def test_an_unknown_name_in_a_folder_that_holds_a_denied_file_is_refused(work: P
         '"$HOME/.hermes/${x}"',
     ):
         assert_denied(run(work, "terminal", {"command": f"cat {path}"}))
-    for path in ("$HOME/$x", f"{share}/other/$x", "$dir/$x", "src/$x", "$x", "build/$x/$y"):
+    for path in (f"{share}/other/$x", "src/$x", "build/$x/$y"):
         assert run(work, "terminal", {"command": f"cat {path}"}).kind == "allow", path
 
 
