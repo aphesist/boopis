@@ -29,17 +29,19 @@ function random(): Case {
 
 describe('children that change together', () => {
   it('never share a place: whatever comes, goes, grows and moves, in every frame of the way', () => {
+    let wrong: string | undefined;
     for (let n = 0; n < 3000; n++) {
       const c = random(), { at } = play(c);
       for (let p = 0; p <= 1.0001; p += 0.05) {
         let floor = -Infinity;
         for (const b of at(p)) {
           if (b.bottom - b.top < 0.01) continue;
-          expect(b.top, JSON.stringify(c) + ' ' + b.id + ' at ' + p.toFixed(2)).toBeGreaterThanOrEqual(floor - 0.01);
+          if (b.top < floor - 0.01) wrong ??= JSON.stringify(c) + ' ' + b.id + ' at ' + p.toFixed(2);
           floor = b.bottom;
         }
       }
     }
+    expect(wrong).toBeUndefined();
   });
   it('a thing taken from the top and put at the end is one that left and one that came: it crosses nothing', () => {
     expect([...stayedInOrder(['card', 'a', 'b'], ['a', 'b', 'card'])].sort()).toEqual(['a', 'b']);
