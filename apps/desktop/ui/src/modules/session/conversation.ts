@@ -72,7 +72,6 @@ export function rove(t: HTMLElement | undefined, focus?: boolean): void {
 const follow = (was: boolean): void => { if (was && VIEW.scroll) VIEW.scroll.scrollTop = VIEW.scroll.scrollHeight; };
 const sticks = (): boolean => !VIEW.scroll || atEnd(VIEW.scroll, 80);
 
-/** a turn's wrapper: its parts are the kit's, laid out by the kit's session thread */
 function turnEl(kind: 'user' | 'agent', id: string, label: string): HTMLElement {
   return el('div', { class: 'ss-turn k7-thread', 'data-kind': 'session', 'data-turn': kind, 'data-turn-id': id, 'data-hx-turn': '', role: 'article', tabindex: '-1', 'aria-label': label });
 }
@@ -270,9 +269,10 @@ function filesCard(files: Array<{ path: string; add: number; del: number }>): HT
   c.querySelector('[data-files]')?.addEventListener('click', () => { openDiff(); });
   return c;
 }
-function retryLast(): void {
+function retryLast(under: string | null = null): void {
   if (isRunning(VIEW.current)) return;
-  const asked = [...conv().snapshot().turns].reverse().find((t): t is UserTurn => t.role === 'user');
+  const turns = conv().snapshot().turns, at = turns.findIndex((t) => t.id === under);
+  const asked = turns.slice(0, at < 0 ? turns.length : at + 1).reverse().find((t): t is UserTurn => t.role === 'user');
   if (!asked) return;
   const gv = data().details.governance.get();
   sessions().send(VIEW.current, asked.text, { governed: gv.governed, smart: gv.smart, model: gv.model, assume: [], attachments: asked.attachments ?? [] });
@@ -390,7 +390,7 @@ function editFrom(id: string): void {
 const syncFeet = (): void => { for (const id of TURNS.keys()) drawAgent(id); };
 function placeLine(col: HTMLElement, l: ThreadLine): void {
   col.querySelector('.ss-s0-line[data-line-id="' + l.id + '"]')?.remove();
-  const unsent = l.kind === 'failed' ? l.unsent : undefined, again = (): void => { if (!unsent || !sessions().resend?.(VIEW.current, unsent)) retryLast(); };
+  const unsent = l.kind === 'failed' ? l.unsent : undefined, again = (): void => { if (!unsent || !sessions().resend?.(VIEW.current, unsent)) retryLast(l.afterTurn); };
   const node = lineEl(l, (ship) => { void undoRewind(ship); }, () => { void openFolder().then((chosen) => { if (chosen && unsent) again(); }); }, again, (a) => { openCarefulFor(a, 'above'); });
   const after = l.afterTurn ? col.querySelector<HTMLElement>('[data-turn-id="' + l.afterTurn + '"]') : null;
   if (!after) { if (l.afterTurn) col.append(node); else (col.querySelector('.k7-time') ?? col).after(node); if (!node.isConnected) col.prepend(node); return; }

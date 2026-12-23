@@ -1172,7 +1172,7 @@
   "apps/desktop/ui/src/modules/session/children.ts": 20,
   "apps/desktop/ui/src/modules/session/composer.ts": 71,
   "apps/desktop/ui/src/modules/session/conversation.test.ts": 20,
-  "apps/desktop/ui/src/modules/session/conversation.ts": 111,
+  "apps/desktop/ui/src/modules/session/conversation.ts": 110,
   "apps/desktop/ui/src/modules/session/council.test.ts": 2,
   "apps/desktop/ui/src/modules/session/council.ts": 29,
   "apps/desktop/ui/src/modules/session/details-cold.test.ts": 4,
