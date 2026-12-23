@@ -116,7 +116,7 @@ class PathScan:
         self._root = session.cwd
         self._session = session
         self._defaults = defaults
-        self._seen: set[tuple[str, str]] = set()
+        self._seen: set[tuple[str, str, bool]] = set()
         self._places: tuple[str, ...] | None = None
 
     def _locations(self) -> tuple[str, ...]:
@@ -166,9 +166,9 @@ class PathScan:
         text = raw.strip()
         if not text:
             return False
-        if (base, text) in self._seen:
+        if (base, text, folder) in self._seen:
             return False
-        self._seen.add((base, text))
+        self._seen.add((base, text, folder))
         if "\0" in text:
             raise Unchecked(_NUL_VALUE)
         if text.lower().startswith("file://"):

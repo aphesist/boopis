@@ -469,3 +469,9 @@ def test_the_control_socket_s_fallback_is_denied_without_its_pointer(work: Path)
         assert_denied(run(work, "read_file", {"path": path}))
         assert_denied(run(work, "terminal", {"command": f"nc -U {path}"}))
     assert run(work, "read_file", {"path": "/tmp/other/control.sock"}).kind == "allow"
+
+
+def test_a_folder_named_first_in_a_loose_argument_is_still_judged_as_a_folder(work: Path) -> None:
+    folder = str(denied_file(work).parent)
+    assert_denied(run(work, "some_new_tool", {"path": folder}))
+    assert_denied(run(work, "some_new_tool", {"note": folder, "path": folder}))
