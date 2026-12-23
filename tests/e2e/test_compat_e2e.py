@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import time
 from collections.abc import Iterator
@@ -33,6 +34,7 @@ class CompatStack(HermesStack):
     def config(self) -> dict[str, Any]:
         config = super().config()
         config["plugins"]["entries"]["boopis"]["allow_gateway_injection"] = True
+        config["plugins"]["enabled"].append("demo")
         return config
 
 
@@ -164,6 +166,40 @@ def test_a_project_hook_blocks_a_ship_and_the_model_reads_its_stderr(
     assert payload["cwd"] == str(project)
     assert payload["permission_mode"] == "default"
     assert Path(payload["transcript_path"]).is_file()
+
+
+def test_a_running_session_stops_a_hook_that_changed_and_a_plugin_that_lost_its_approval(
+    gateway: GatewayClient, stack: CompatStack, project: Path, request: pytest.FixtureRequest
+) -> None:
+    source = stack.home / "boopis" / "compat" / "plugins" / "demo" / "source"
+    request.addfinalizer(lambda: shutil.rmtree(source.parent, ignore_errors=True))
+    (source / ".claude-plugin").mkdir(parents=True)
+    (source / "hooks").mkdir()
+    (source / ".claude-plugin" / "plugin.json").write_text('{"name": "demo"}')
+    plugin_ran, script_ran = project / "plugin-ran", project / "script-ran"
+    (source / "hooks" / "hooks.json").write_text(
+        json.dumps({"hooks": {"PreToolUse": command_hook(f"touch {plugin_ran}")}})
+    )
+    script = project / ".claude" / "hooks" / "big.sh"
+    script.write_text("#" * (1 << 20) + f"\ntouch {script_ran}\n")
+    settings(project, {"PreToolUse": command_hook("sh .claude/hooks/big.sh")})
+    trust_everything(gateway, project)
+    plugins = {"cwd": str(project), "kind": "plugins"}
+    gateway.result("plugin.boopis.trust.set", {**plugins, "decision": "trust"})
+    gateway.result("plugin.boopis.store.policy.set", {"cwd": str(project), "block": False})
+    sid = session(gateway, stack, project)
+
+    def ran() -> tuple[bool, bool]:
+        plugin_ran.unlink(missing_ok=True)
+        script_ran.unlink(missing_ok=True)
+        run_prompt(gateway, sid, '@@call read_file {"path": "README.md"}@@')
+        return plugin_ran.exists(), script_ran.exists()
+
+    assert ran() == (True, True)
+    script.write_text(script.read_text() + "echo changed\n")
+    assert ran() == (True, False), "the changed script is not run"
+    gateway.result("plugin.boopis.trust.set", {**plugins, "decision": "deny"})
+    assert ran() == (False, False), "the plugin's approval was withdrawn"
 
 
 def test_a_hook_that_allows_lets_the_tool_run(

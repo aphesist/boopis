@@ -14,8 +14,9 @@ from boopis.compat.data import limit
 from boopis.compat.hooks.grants import consume_allow
 from boopis.compat.hooks.grants import reset as reset_grants
 from boopis.compat.registry import CALLBACKS, HOOKS
-from boopis.compat.trust import KIND_PLUGINS
+from boopis.compat.trust import KIND_HOOKS, KIND_PLUGINS
 from boopis.config.trust import TrustStore
+from boopis.store import records
 from compat_support import RecordingCtx, approve_all, hook_settings, make_bridge, make_env
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="the hooks run through sh")
@@ -678,6 +679,87 @@ def test_a_plugin_hook_runs_with_the_plugin_root_once_the_plugin_is_enabled_and_
     approve_all(env)
     disabled = make_env(project, profile_home, env.user_home, plugin_enabled=lambda _slug: False)
     assert make_bridge(ctx, disabled).pre_tool_call(tool_name="terminal", args={"command": "ls"}, **PRE) is None
+
+
+@pytest.fixture
+def running_plugin(
+    write: Write, env: Any, ctx: RecordingCtx, profile_home: Path, project: Path
+) -> tuple[Callable[[], bool], Any]:
+    root = profile_home / "boopis" / "compat" / "plugins" / "demo" / "source"
+    marker = project / "ran"
+    write(".claude-plugin/plugin.json", {"name": "Demo"}, root=root)
+    write("hooks/hooks.json", hook_settings({"PreToolUse": [{"command": f"touch {marker}"}]}), root=root)
+    approve_all(env)
+    bridge = make_bridge(ctx, env)
+
+    def ran() -> bool:
+        marker.unlink(missing_ok=True)
+        assert bridge.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **PRE) is None
+        return marker.exists()
+
+    assert ran(), "the approved plugin's hook runs"
+    return ran, bridge
+
+
+def _revoke_plugin(home: Path, project: Path) -> None:
+    TrustStore(home).revoke(project, KIND_PLUGINS)
+
+
+def _revoke_hook(home: Path, project: Path) -> None:
+    TrustStore(home).revoke(project, KIND_HOOKS)
+
+
+def _decline_plugin(home: Path, project: Path) -> None:
+    from boopis.compat.rpc import trust_set
+
+    assert trust_set({"cwd": str(project), "decision": "deny", "kind": KIND_PLUGINS}, home=home)["updated"] == 1
+
+
+def _turn_the_projects_switch_on(home: Path, project: Path) -> None:
+    from boopis.config.trust import project_id
+
+    records.save_policy(home, {project_id(project): {"block": True}})
+
+
+def _take_the_plugin_down(home: Path, project: Path) -> None:
+    records.save_items(home, {"anthropic:demo": {"slug": "demo"}})
+    records.save_removed(home, {"anthropic:demo": {"reason": "malware", "by": "boopis"}})
+
+
+@pytest.mark.parametrize(
+    "withdraw", [_revoke_plugin, _revoke_hook, _decline_plugin, _turn_the_projects_switch_on, _take_the_plugin_down]
+)
+def test_a_plugin_that_is_no_longer_allowed_stops_at_the_next_event_of_a_running_session(
+    withdraw: Callable[[Path, Path], None], running_plugin: Any, profile_home: Path, project: Path
+) -> None:
+    ran, _bridge = running_plugin
+    withdraw(profile_home, project)
+    assert not ran()
+
+
+def test_an_approval_of_one_plugin_does_not_cover_another_of_the_same_name(
+    running_plugin: Any, write: Write, env: Any, profile_home: Path, project: Path
+) -> None:
+    root = profile_home / "boopis" / "compat" / "plugins" / "other" / "source"
+    write(".claude-plugin/plugin.json", {"name": "Demo"}, root=root)
+    write("hooks/hooks.json", hook_settings({"PreToolUse": [{"command": "touch other"}]}), root=root)
+    approve_all(env)
+    TrustStore(profile_home).revoke(project, KIND_PLUGINS, "other")
+    _ran, _bridge = running_plugin
+    entries = make_bridge(RecordingCtx(), env).snapshot("s2").entries
+    assert {Path(e.hook.plugin_root).parent.name: e.state for e in entries}["other"] == "disabled"
+
+
+def test_a_plugins_files_are_not_hashed_again_on_every_event(
+    running_plugin: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ran, _bridge = running_plugin
+
+    def hashed(_root: Path) -> str:
+        raise AssertionError("the whole plugin was hashed on an event")
+
+    monkeypatch.setattr("boopis.compat.trust.tree_hash", hashed)
+    assert ran()
 
 
 def test_a_bridge_that_cannot_build_its_snapshot_blocks_tool_calls_and_lets_prompts_through(

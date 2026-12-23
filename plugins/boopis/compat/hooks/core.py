@@ -8,7 +8,7 @@ from typing import Any
 
 from ...hermes_api import PluginCtx, hermes_home
 from ...util.log import get_logger
-from ..activation import HookEntry
+from ..activation import HookEntry, plugin_allowed
 from ..snapshot import Snapshot, build
 from ..trust import UncheckableScript, hook_item
 from . import payload as pl
@@ -142,8 +142,10 @@ class Core:
                 return str(exc)
             if now.content_hash != entry.item.content_hash:
                 return "changed since it was approved"
-            if not entry.hook.source.plugin and not snap.trust.is_trusted(entry.item):
+            if not snap.trust.is_trusted(entry.item):
                 return "no longer approved"
+            if entry.hook.source.plugin and (entry.plugin is None or not plugin_allowed(entry.plugin, snap.trust)):
+                return "its plugin is no longer allowed in this project"
             return ""
 
         return refusal

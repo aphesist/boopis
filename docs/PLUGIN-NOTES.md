@@ -132,4 +132,4 @@ The host's setup applies three, without a question (ADR-0014, amended 29 Novembe
 - An engine plugin's plan cannot be rebuilt from the engine's report, so `prepare` keeps the hash it gave and `confirm` accepts only that one.
 - An install undoes every step on a failure, and the earlier version comes back. If the engine refuses to switch the plugin on, it stays installed and off, and the receipt says so.
 - An update withdraws every project's approval, because the content changed. A rollback gives back what that version was approved for.
-- `compat/activation.plugin_flags` is where the store's switch and the kill list make a plugin's hooks inert, even when the engine still says enabled.
+- `compat/activation.plugin_allowed` is where the store's switch, the kill list and the approval decide whether a plugin's hooks run, even when the engine still says enabled. It is asked at the start of a session and again before each hook runs. It does not read the plugin's files again: only the script a hook runs is checked then.

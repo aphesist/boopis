@@ -22,6 +22,7 @@ class HookEntry:
     state: HookState
     reason: str
     item: TrustItem | None
+    plugin: TrustItem | None = None
 
     @property
     def active(self) -> bool:
@@ -43,8 +44,7 @@ def classify(
     project_dir: Path,
     env: Mapping[str, str],
     trust: Trust,
-    *,
-    plugin_ok: Mapping[str, bool] | None = None,
+    plugins: Mapping[str, TrustItem],
 ) -> HookEntry:
     events = table("hook_events")
     label = _label_path(hook, project_dir)
@@ -62,7 +62,8 @@ def classify(
         item = hook_item(hook, project_dir, env, label)
     except UncheckableScript as exc:
         return HookEntry(hook, ident, "invalid", str(exc), None)
-    if hook.source.plugin and plugin_ok is not None and not plugin_ok.get(hook.source.plugin, False):
+    plugin = plugins.get(hook.plugin_root) if hook.source.plugin else None
+    if hook.source.plugin and plugin is None:
         return HookEntry(
             hook,
             item.item_id,
@@ -72,34 +73,37 @@ def classify(
         )
     state = trust.state(item)
     if state == "trusted":
-        return HookEntry(hook, item.item_id, "active", "approved", item)
+        return HookEntry(hook, item.item_id, "active", "approved", item, plugin)
     return HookEntry(
         hook, item.item_id, state, "declined by the user" if state == "denied" else "awaiting approval", item
     )
 
 
-def plugin_flags(result: ScanResult, trust: Trust) -> dict[str, bool]:
+def plugin_allowed(plugin: TrustItem, trust: Trust) -> bool:
     from ..store import policy, records
 
-    blocked = policy.hooks_blocked(trust.store.home, trust.cwd)
-    killed = records.killed_slugs(trust.store.home)
-    ok: dict[str, bool] = {}
+    return (
+        not policy.hooks_blocked(trust.store.home, trust.cwd)
+        and plugin.item_id not in records.killed_slugs(trust.store.home)
+        and trust.is_trusted(plugin)
+    )
+
+
+def allowed_plugins(result: ScanResult, trust: Trust) -> dict[str, TrustItem]:
+    allowed: dict[str, TrustItem] = {}
     for plugin in result.plugins:
-        slug = plugin.slug or plugin.name
-        ok[plugin.name] = (
-            not blocked
-            and slug not in killed
-            and slug in result.plugins_enabled
-            and trust.is_trusted(plugin_item(plugin, Path(plugin.root)))
-        )
-    return ok
+        if (plugin.slug or plugin.name) in result.plugins_enabled:
+            item = plugin_item(plugin, Path(plugin.root))
+            if plugin_allowed(item, trust):
+                allowed[plugin.root] = item
+    return allowed
 
 
 def classify_all(
     hooks: Sequence[Hook], project_dir: Path, env: Mapping[str, str], trust: Trust, result: ScanResult
 ) -> tuple[HookEntry, ...]:
-    flags = plugin_flags(result, trust)
-    return tuple(classify(h, project_dir, env, trust, plugin_ok=flags) for h in hooks)
+    plugins = allowed_plugins(result, trust)
+    return tuple(classify(h, project_dir, env, trust, plugins) for h in hooks)
 
 
 def all_hooks(result: ScanResult) -> tuple[Hook, ...]:
