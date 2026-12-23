@@ -1,6 +1,7 @@
 import { composited } from './moves';
 
-const FRAME = 1000 / 60, MOST = 32, HEAVY = 2;
+const FRAME = 1000 / 60, HEAVY = 2, LONG = 250;
+const mostOf = (ms: number): number => (ms > LONG ? 56 : 32);
 interface Run { a: Animation; at: number; ms: number; steps: number; own: boolean }
 const runs = new Set<Run>();
 let last = 0, asked = false, watching = false;
@@ -14,7 +15,7 @@ function tick(now: number): void {
   last = now;
   for (const r of runs) {
     if (r.a.playState !== 'paused' || Math.abs(Number(r.a.currentTime) - r.at) > 1) { runs.delete(r); continue; }
-    r.at += Math.min(gap, r.steps < HEAVY ? FRAME : MOST);
+    r.at += Math.min(gap, r.steps < HEAVY ? FRAME : mostOf(r.ms));
     r.steps++;
     if (r.at >= endOf(r)) { runs.delete(r); r.a.finish(); continue; }
     r.a.currentTime = r.at;

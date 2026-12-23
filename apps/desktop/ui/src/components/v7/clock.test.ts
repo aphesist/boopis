@@ -36,21 +36,23 @@ describe('the motion clock', () => {
     await frames(1, 180);
     expect(a.currentTime).toBeCloseTo(3 * F);
   });
-  it('a slow frame later takes at most 32 ms of the motion, and a quick one its own time', async () => {
+  it('a slow frame later takes at most 56 ms of a slide and 32 of a fade, and a quick one its own time', async () => {
     paint('cpu');
-    const a = slide();
+    const a = slide(), el = document.createElement('i');
+    motion.dipFade(el, 160);
     await frames(2);
     await frames(1, 100);
-    expect(a.currentTime).toBeCloseTo(3 * F + 32);
+    expect([a.currentTime, animsOf(el)[0]?.currentTime]).toEqual([expect.closeTo(3 * F + 56), expect.closeTo(3 * F + 32)]);
     await frames(1, 8);
-    expect(a.currentTime).toBeCloseTo(3 * F + 40);
+    expect(a.currentTime).toBeCloseTo(3 * F + 64);
   });
-  it('at 100 ms a frame a slide still shows many places', async () => {
+  it('at 150 ms a frame a slide still shows many places, and is over within two seconds', async () => {
     paint('cpu');
     const a = slide(), seen = new Set<number>();
-    for (let i = 0; i < 60 && a.playState === 'paused'; i++) { seen.add(a.currentTime); await frames(1, 100); }
+    for (let i = 0; i < 60 && a.playState === 'paused'; i++) { seen.add(a.currentTime); await frames(1, 150); }
     expect(a.playState).toBe('finished');
-    expect(seen.size).toBeGreaterThan(15);
+    expect(seen.size).toBeGreaterThanOrEqual(10);
+    expect(seen.size * 150).toBeLessThan(2000);
   });
   it('the compositor takes over once the heavy frames are painted; a motion added to the element\'s own stays here', async () => {
     const a = slide(), added = slide('add');
