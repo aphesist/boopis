@@ -198,7 +198,7 @@ def test_an_npm_package_whose_package_json_cannot_be_read_is_not_installed(
     with pytest.raises(StoreError) as caught:
         planner.build(rt, params)
     assert caught.value.code == "hx.store.invalid_manifest"
-    assert str(caught.value).endswith("the package's package.json cannot be read")
+    assert str(caught.value).endswith("this package's description cannot be read")
 
 
 @pytest.mark.parametrize(

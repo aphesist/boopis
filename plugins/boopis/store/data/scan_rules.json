@@ -7,7 +7,7 @@
     {"id": "reverse-shell", "pattern": "(?:/dev/tcp/|\\bnc\\b[^\\n;|]*\\s-e\\s|\\bncat\\b[^\\n;|]*\\s-e\\s|bash\\s+-i\\s*>&)", "text": "opens a shell for someone else on the network"},
     {"id": "wipe-home", "pattern": "\\brm\\s+(?:-[a-zA-Z]*[rf][a-zA-Z]*\\s+)+(?:/|~|\\$HOME|\\$\\{HOME\\})(?:\\s|/?$|\\*)", "text": "deletes the root or the home folder"},
     {"id": "ssh-keys", "pattern": "(?:~|\\$HOME|\\$\\{HOME\\})/\\.(?:ssh|gnupg|aws)\\b", "text": "reads or writes the folder of your keys"},
-    {"id": "persistence", "pattern": "(?:crontab\\s+-|/etc/cron|\\.bashrc|\\.zshrc|\\.profile|LaunchAgents|systemctl\\s+(?:--user\\s+)?enable)", "text": "installs itself to run again later"}
+    {"id": "persistence", "pattern": "(?:crontab\\s+-|/etc/cron|\\.bashrc|\\.zshrc|(?:/|>\\s*|tee\\s+(?:-a\\s+)?)\\.profile\\b|LaunchAgents|systemctl\\s+(?:--user\\s+)?enable)", "text": "installs itself to run again later"}
   ],
   "caution": [
     {"id": "network-tool", "pattern": "\\b(?:curl|wget|nc|ncat|scp|rsync|ssh|ftp)\\b", "text": "uses a network tool"},

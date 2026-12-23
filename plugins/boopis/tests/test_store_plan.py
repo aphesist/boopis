@@ -196,6 +196,16 @@ def test_a_script_too_big_to_read_whole_is_never_called_safe(tmp_path: Path) -> 
     assert scan_tree(root)["verdict"] == "safe", "it is not a script"
 
 
+def test_a_word_that_ends_like_a_shell_file_is_not_an_attempt_to_stay(tmp_path: Path) -> None:
+    root = tmp_path / "s"
+    for text in ("a(user.profile)", "a?.profile", "$('.profile').show()", "x().profile", ".profile{color:red}"):
+        write_tree(root, {"dist/index.js": text + ";" + "f(1);" * 300_000})
+        assert [f["text"] for f in scan_tree(root)["findings"]] == ["dist/index.js: is too big to check in full"], text
+    for text in ("echo x >> ~/.profile", 'cat a >> "$HOME/.profile"', "echo x >>.profile", "echo x | tee -a .profile"):
+        write_tree(root, {"dist/index.js": text})
+        assert scan_tree(root)["verdict"] == "dangerous", text
+
+
 def test_a_file_or_folder_the_scan_cannot_read_is_never_called_safe(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

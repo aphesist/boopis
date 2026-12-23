@@ -99,7 +99,7 @@ def same_pin(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
 
 
 def _unreadable_package() -> StoreError:
-    return StoreError("hx.store.invalid_manifest", "the package's package.json cannot be read")
+    return StoreError("hx.store.invalid_manifest", "this package's description cannot be read")
 
 
 def refuse_install_scripts(root: Any, pin: Mapping[str, Any]) -> None:
