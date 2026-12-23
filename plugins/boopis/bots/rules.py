@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import re
-import threading
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -24,10 +23,6 @@ class BotRules:
     problem: str = ""
 
 
-_CACHE: dict[str, tuple[tuple[int, int] | None, BotRules]] = {}
-_LOCK = threading.Lock()
-
-
 def bot_name(home: Path, root: Path) -> str | None:
     try:
         here, base = home.resolve(), root.resolve()
@@ -42,24 +37,8 @@ def rules_for(home: Path, root: Path) -> BotRules | None:
     name = bot_name(home, root)
     if name is None:
         return None
-    path = store.record_path(home)
-    try:
-        info = path.stat()
-        stamp: tuple[int, int] | None = (info.st_mtime_ns, info.st_size)
-    except FileNotFoundError:
-        stamp = None
-    except OSError as exc:
-        return BotRules(name, problem=f"bot.json could not be read: {exc}")
-    key = str(path)
-    with _LOCK:
-        hit = _CACHE.get(key)
-        if hit is not None and hit[0] == stamp:
-            return hit[1]
     record, problem = store.read(home)
-    rules = from_record(name, record, problem)
-    with _LOCK:
-        _CACHE[key] = (stamp, rules)
-    return rules
+    return from_record(name, record, problem)
 
 
 def tier_of(value: Any) -> Tier:
@@ -96,8 +75,3 @@ def from_record(name: str, record: Mapping[str, Any] | None, problem: str | None
         parallel=settings.get("parallel") == "on",
         preset=preset if isinstance(preset, str) else "",
     )
-
-
-def forget_cache() -> None:
-    with _LOCK:
-        _CACHE.clear()

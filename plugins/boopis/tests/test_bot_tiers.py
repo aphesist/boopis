@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from boopis import hooks, policy
-from boopis.bots import rules, store
+from boopis.bots import store
 from boopis.bots.rules import BotRules, from_record
 from boopis.errors import InvalidParamsError
 from boopis.hermes_api import bind
@@ -207,7 +207,6 @@ def bot_runtime(tmp_path: Path, project: Path) -> Runtime:
     home = root / "profiles" / "kai"
     home.mkdir(parents=True)
     store.update(home, approvals={"delete": "block", "network": "ask"})
-    rules.forget_cache()
     ctx = FakeCtx({"mode": "ungoverned"}, cwd=str(project))
     bind(ctx)
     rt = Runtime(ctx, home=home, root=root)

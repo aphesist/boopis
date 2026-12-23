@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -281,3 +282,54 @@ def test_h2_a_redirection_that_names_the_file_by_its_bare_name_after_a_cd_is_ref
     elsewhere.mkdir(parents=True)
     d = judge(root, "terminal", {"command": f"cd {elsewhere} && echo x > config.yaml"})
     assert (d.kind, d.reason) == ("block", "governance_write")
+
+
+def keep_time_and_size(path: Path, text: str) -> None:
+    before = path.stat()
+    assert len(text.encode()) == before.st_size
+    path.write_text(text)
+    os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+    assert path.stat().st_mtime_ns == before.st_mtime_ns
+
+
+def test_h7_settings_changed_under_the_same_time_and_size_are_read_again(tmp_path: Path) -> None:
+    path = tmp_path / "config.yaml"
+    path.write_text("approvals:\n  mode: ask\n")
+    assert approvals_problem(tmp_path, yaml) == ""
+    keep_time_and_size(path, "approvals:\n  mode: off\n")
+    assert approvals_problem(tmp_path, yaml) == "approvals.mode is off"
+
+
+def test_h7_settings_that_did_not_change_are_parsed_once(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text("approvals:\n  mode: smart\n")
+    parsed: list[str] = []
+
+    def loader(text: str) -> Any:
+        parsed.append(text)
+        return yaml(text)
+
+    assert [approvals_problem(tmp_path, loader) for _ in range(3)] == ["", "", ""]
+    assert len(parsed) == 1
+
+
+def test_a_bots_rules_and_the_rules_list_changed_under_the_same_time_and_size_are_read_again(tmp_path: Path) -> None:
+    from boopis.bots import rules, store
+    from boopis.rules import store as rules_store
+
+    profile = tmp_path / "profiles" / "kai"
+    record = store.record_path(profile)
+    record.parent.mkdir(parents=True)
+    record.write_text('{"schema_version": 1, "approvals": {"push": "block"}}')
+    first = rules.rules_for(profile, tmp_path)
+    assert first is not None and first.approvals == {"push": "block"}
+    keep_time_and_size(record, '{"schema_version": 1, "approvals": {"push": "allow"}}')
+    second = rules.rules_for(profile, tmp_path)
+    assert second is not None and second.approvals == {"push": "allow"}
+
+    listed = rules_store.path_of(tmp_path)
+    listed.parent.mkdir(parents=True)
+    row = '{"schema_version": 1, "rules": [{"id": "a", "type": "ask", "text": "x", "enabled": %s}]}'
+    listed.write_text(row % "true ")
+    assert [r.enabled for r in rules_store.read(tmp_path).rules] == [True]
+    keep_time_and_size(listed, row % "false")
+    assert [r.enabled for r in rules_store.read(tmp_path).rules] == [False]

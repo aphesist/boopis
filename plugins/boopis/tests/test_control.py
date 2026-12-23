@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 from boopis import budget, control, hooks
-from boopis.bots import homes, rules, store
+from boopis.bots import homes, store
 from boopis.control import rpc as control_rpc
 from boopis.errors import InvalidParamsError
 from boopis.hermes_api import bind
@@ -33,7 +33,6 @@ def make(root: Path, project: Path) -> Make:
         home = root / "profiles" / "kai" if bot else root
         if record is not None:
             store.update(home, settings=record.get("settings"), approvals=record.get("approvals"))
-        rules.forget_cache()
         ctx = FakeCtx({"mode": "ungoverned", **({"permissions": {"ask": [ask]}} if ask else {})}, cwd=str(project))
         bind(ctx)
         runtime = Runtime(ctx, home=home, root=root)

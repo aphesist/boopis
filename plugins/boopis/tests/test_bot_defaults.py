@@ -139,7 +139,6 @@ def test_the_roster_read_gives_them(root: Path) -> None:
 
 def test_a_bot_s_own_turn_gives_them_too(root: Path, project: Path) -> None:
     home = bot(root, "kai")
-    rules.forget_cache()
     ctx = FakeCtx({"mode": "ungoverned"})
     bind(ctx)
     rt = Runtime(ctx, home=home, root=root)

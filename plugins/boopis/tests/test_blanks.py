@@ -12,7 +12,7 @@ from boopis import hooks, rpc
 from boopis.blanks import text
 from boopis.blanks.service import BlankService, Timing, load_timing, service
 from boopis.blanks.tool import leave_blank_handler
-from boopis.bots import rules, store
+from boopis.bots import store
 from boopis.errors import InvalidParamsError, PolicyError
 from boopis.hermes_api import bind
 from boopis.policy import SessionPolicy, ToolCall, check
@@ -254,7 +254,6 @@ def test_a_bots_session_cannot_ask_or_answer_whatever_its_toolsets_say(tmp_path:
     home = root / "profiles" / "kai"
     home.mkdir(parents=True)
     store.update(home, approvals={})
-    rules.forget_cache()
     ctx = FakeCtx({"mode": "ungoverned"}, cwd=str(project))
     ctx.inject_message = no_injection  # type: ignore[attr-defined]
     bind(ctx)

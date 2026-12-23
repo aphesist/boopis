@@ -111,7 +111,7 @@ class _GovernanceScan(PathScan):
 
 
 YamlLoad = Callable[[str], Any]
-_CACHE: dict[str, tuple[tuple[int, int] | None, str]] = {}
+_CACHE: dict[str, tuple[bytes, str]] = {}
 _LOCK = threading.Lock()
 _APPROVING = {"mode": ("off",), "cron_mode": ("approve",), "unattended_mode": ("approve",)}
 
@@ -125,8 +125,7 @@ def _hermes_yaml() -> YamlLoad:
 def approvals_problem(home: Path, loader: YamlLoad | None = None) -> str:
     path = home / "config.yaml"
     try:
-        info = path.stat()
-        stamp: tuple[int, int] | None = (info.st_mtime_ns, info.st_size)
+        data = path.read_bytes()
     except FileNotFoundError:
         return ""
     except OSError:
@@ -134,18 +133,18 @@ def approvals_problem(home: Path, loader: YamlLoad | None = None) -> str:
     key = str(path)
     with _LOCK:
         hit = _CACHE.get(key)
-        if hit is not None and hit[0] == stamp:
+        if hit is not None and hit[0] == data:
             return hit[1]
-    problem = _read_problem(path, loader)
+    problem = _read_problem(data, loader)
     with _LOCK:
-        _CACHE[key] = (stamp, problem)
+        _CACHE[key] = (data, problem)
     return problem
 
 
-def _read_problem(path: Path, loader: YamlLoad | None) -> str:
+def _read_problem(data: bytes, loader: YamlLoad | None) -> str:
     try:
         load = loader or _hermes_yaml()
-        doc = load(path.read_text(encoding="utf-8"))
+        doc = load(data.decode("utf-8"))
     except Exception:  # noqa: BLE001 - unreadable settings fail closed
         return "its engine settings cannot be read"
     if doc is None:

@@ -36,7 +36,6 @@ def make(root: Path, project: Path) -> Make:
         home = root / "profiles" / "kai" if bot else root
         if record is not None:
             store.update(home, settings=record.get("settings"), approvals=record.get("approvals"))
-        rules.forget_cache()
         ctx = FakeCtx(dict(CONFIG, **(config or {})), cwd=str(project))
         bind(ctx)
         runtime = Runtime(ctx, home=home, root=root)
@@ -228,7 +227,6 @@ def test_a_bot_whose_record_cannot_be_read_does_not_run(make: Make, root: Path) 
     make()
     (root / "profiles" / "kai" / "boopis").mkdir(parents=True, exist_ok=True)
     (root / "profiles" / "kai" / "boopis" / "bot.json").write_text("{not json", encoding="utf-8")
-    rules.forget_cache()
     refused = start()
     assert refused is not None and refused["action"] == "block"
     assert "boopis did not run kai: its rules could not be read" in refused["message"]

@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from boopis import hooks, policy
-from boopis.bots import origin, rules, store
+from boopis.bots import origin, store
 from boopis.bots.rules import from_record
 from boopis.hermes_api import bind
 from boopis.policy import SessionPolicy, ToolCall
@@ -88,7 +88,6 @@ def moss(tmp_path: Path, project: Path) -> Runtime:
     home = root / "profiles" / "moss"
     home.mkdir(parents=True)
     store.update(home, settings={"cap": "0.20"}, approvals={"network": "ask", "commands": "allow"})
-    rules.forget_cache()
     ctx = FakeCtx({"mode": "ungoverned", "prices": {"overrides": {"anthropic/m": {"input": 1000.0, "output": 2000.0}}}})
     bind(ctx)
     rt = Runtime(ctx, home=home, root=root)

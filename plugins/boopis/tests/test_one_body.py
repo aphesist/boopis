@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from boopis import hooks, policy
-from boopis.bots import claims, origin, rules, store
+from boopis.bots import claims, origin, store
 from boopis.bots.boards import BoardFolders
 from boopis.bots.rules import from_record
 from boopis.hermes_api import bind
@@ -147,7 +147,6 @@ def kai(tmp_path: Path, project: Path) -> Runtime:
     home = root / "profiles" / "kai"
     home.mkdir(parents=True)
     store.update(home, settings={"workspace": "worktree"})
-    rules.forget_cache()
     ctx = FakeCtx({"mode": "ungoverned"})
     bind(ctx)
     rt = Runtime(ctx, home=home, root=root)

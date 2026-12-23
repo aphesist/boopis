@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import threading
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -136,10 +135,6 @@ def parse(doc: Any, tables: Tables | None = None) -> RulesDoc:
         return RulesDoc(problem=f"rules.json is not a rules file: {exc}")
 
 
-_CACHE: dict[str, tuple[tuple[int, int] | None, RulesDoc]] = {}
-_LOCK = threading.Lock()
-
-
 def path_of(root: Path) -> Path:
     return root.joinpath(*FILE)
 
@@ -147,24 +142,10 @@ def path_of(root: Path) -> Path:
 def read(root: Path) -> RulesDoc:
     path = path_of(root)
     try:
-        info = path.stat()
-        stamp: tuple[int, int] | None = (info.st_mtime_ns, info.st_size)
+        return parse(json.loads(path.read_text(encoding="utf-8")))
     except FileNotFoundError:
-        stamp = None
+        return shipped()
     except OSError as exc:
         return RulesDoc(problem=f"rules.json cannot be read: {exc.strerror or exc}")
-    key = str(path)
-    with _LOCK:
-        hit = _CACHE.get(key)
-        if hit is not None and hit[0] == stamp:
-            return hit[1]
-    if stamp is None:
-        doc = shipped()
-    else:
-        try:
-            doc = parse(json.loads(path.read_text(encoding="utf-8")))
-        except (OSError, ValueError) as exc:
-            doc = RulesDoc(problem=f"rules.json cannot be read: {exc}")
-    with _LOCK:
-        _CACHE[key] = (stamp, doc)
-    return doc
+    except ValueError as exc:
+        return RulesDoc(problem=f"rules.json cannot be read: {exc}")
