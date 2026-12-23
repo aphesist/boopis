@@ -37,7 +37,7 @@ function stateOf(order: readonly CheckpointWire[], shipId: string | null): strin
   for (let n = order.length; n > 0 && at !== null; n--) {
     const e = order.find((x) => x.ship_id === at);
     if (e?.kind !== 'rewind') break;
-    at = e.rewind_to === 'base' ? null : e.rewind_to ?? null;
+    at = targetOf(e.rewind_to);
   }
   return at;
 }
@@ -57,6 +57,12 @@ export function keptByTurn(turns: readonly Turn[], entries: readonly CheckpointW
 }
 
 /** the words for where a rewind went: "after turn 3", "before this session's changes"; a ship no turn here kept is "an earlier change" */
+const targetOf = (rewindTo: string | null | undefined): string | null => (rewindTo === 'base' ? null : rewindTo ?? null);
+
+export function undoesRewind(earlier: readonly CheckpointWire[], target: string | null): boolean {
+  return earlier.at(-1)?.kind === 'rewind' && earlier.length > 1 && earlier.at(-2)?.ship_id === target;
+}
+
 export function rewindLabel(turns: readonly Turn[], target: string | null, order: readonly CheckpointWire[] = []): string {
   const shipId = stateOf(order, target);
   if (shipId === null) return 'before this session\'s changes';
@@ -69,19 +75,17 @@ export function rewindLabel(turns: readonly Turn[], target: string | null, order
 export function rewindLines(turns: readonly Turn[], entries: readonly CheckpointWire[]): ThreadLine[] {
   const byEngine = new Map(agents(turns).filter((t) => t.engineTurn).map((t) => [t.engineTurn as string, t.id]));
   const lines: ThreadLine[] = [];
-  let head: string | null = null, before: string | null = null, rewound = false;
+  let head: string | null = null;
   entries.forEach((e, i) => {
     if (e.kind === 'rewind') {
-      const to = e.rewind_to === 'base' || e.rewind_to == null ? null : e.rewind_to;
-      const undone = rewound && to === before;
+      const to = targetOf(e.rewind_to);
+      const undone = undoesRewind(entries.slice(0, i), to);
       lines.push({
         kind: 'checkpoint', id: 'rw-' + e.ship_id, afterTurn: e.turn_id ? byEngine.get(e.turn_id) ?? null : null, at: e.ts ?? '',
         action: undone ? 'undone' : 'rewound', to: { shipId: to, label: rewindLabel(turns, to, entries) }, files: e.files?.length ?? 0,
         rewindShipId: e.ship_id, undoShipId: i === entries.length - 1 ? head : null
       });
     }
-    before = head;
-    rewound = e.kind === 'rewind';
     head = e.ship_id;
   });
   return lines;

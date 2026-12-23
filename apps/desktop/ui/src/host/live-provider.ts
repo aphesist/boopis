@@ -60,7 +60,7 @@ import type { RpcMethods } from '../vendor/hermes-shared/gateway-contract.genera
 import { bindTurn, loadTurnBook } from './live/attribution';
 import { createControls } from './live/session-controls';
 import type { LiveControls } from './live/session-controls';
-import { beforeOf, checkpointsFrom, headOf, keptByTurn, rewindLabel, rewindLines, unsavedByTurn, unsavedFrom } from './live/checkpoints';
+import { beforeOf, checkpointsFrom, headOf, keptByTurn, rewindLabel, rewindLines, undoesRewind, unsavedByTurn, unsavedFrom } from './live/checkpoints';
 import type { CheckpointWire } from './live/checkpoints';
 import { onShip } from './live/ship-events';
 import type { CarefulStep, NewLine, ThreadLine } from '../data/session-s0';
@@ -603,16 +603,12 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     const files = Array.isArray(p['files']) ? p['files'].length : 0;
     const undo = (p['undo'] as { ship_id?: unknown } | undefined)?.ship_id;
     const was = c.head;
-    const to = typeof p['to_ship'] === 'string' ? p['to_ship'] : pendingTarget.get(id) ?? null;
-    pendingTarget.delete(id);
-    const undone = undoing.delete(id);
+    const to = typeof p['rewind_to'] === 'string' && p['rewind_to'] !== 'base' ? p['rewind_to'] : null, undone = undoesRewind(c.order, to);
     c.head = id;
     c.order.push({ ship_id: id, kind: 'rewind', rewind_to: to ?? 'base' });
     spendUndo(c);
     addLine(c, { kind: 'checkpoint', at: clock(now()), action: undone ? 'undone' : 'rewound', to: { shipId: to, label: rewindLabel(c.turns, to, c.order) }, files, rewindShipId: id, undoShipId: typeof undo === 'string' ? undo : was } as NewLine);
   }
-  const pendingTarget = new Map<string, string | null>();
-  const undoing = new Set<string>();
   async function loadCheckpoints(c: Convo, gw: string): Promise<void> {
     let entries: ReturnType<typeof checkpointsFrom> = [], lost: ReturnType<typeof unsavedFrom> = [];
     try { const res = await client.requestRaw('plugin.boopis.checkpoint.list', { session_id: gw, chain: true }); entries = checkpointsFrom(res); lost = unsavedFrom(res); }
@@ -670,11 +666,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   const rewindControl = controls.rewind;
   controls.rewind = async (uiId, shipId, o = {}) => {
     const r = await rewindControl(uiId, shipId, o);
-    if (r.status === 'rewound' && r.rewindShipId) {
-      if (o.undo) undoing.add(r.rewindShipId);
-      pendingTarget.set(r.rewindShipId, shipId);
-      onRewound(convo(uiId), { rewind_ship_id: r.rewindShipId, files: r.files, to_ship: shipId, ...(r.undo ? { undo: { ship_id: r.undo.shipId } } : {}) });
-    }
+    if (r.status === 'rewound' && r.rewindShipId) onRewound(convo(uiId), { rewind_ship_id: r.rewindShipId, files: r.files, rewind_to: shipId ?? 'base', ...(r.undo ? { undo: { ship_id: r.undo.shipId } } : {}) });
     return r;
   };
 

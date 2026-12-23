@@ -342,6 +342,7 @@ def _apply(
         "status": "rewound",
         **result,
         "rewind_ship_id": ship_id,
+        "rewind_to": rewind_to,
         "undo": {"ship_id": head["ship_id"]},
     }
     _notice(state, root, rewind_to, result)

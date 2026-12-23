@@ -120,8 +120,7 @@ export interface SessionControls {
       while one runs). Resolves with why not, or null; a started session's thread gets its line ("Effort changed to High") */
   setEffort(effort: string): Promise<string | null>;
   /** checkpoint.rewind, dry run or for real; never rejects for a refusal (`status: refused`, `why`) */
-  /** `undo`: this rewind undoes the last one (its line says "Rewind undone") */
-  rewind(sessionId: string, shipId: string | null, o?: { dryRun?: boolean; expectHead?: string; undo?: boolean }): Promise<RewindResult>;
+  rewind(sessionId: string, shipId: string | null, o?: { dryRun?: boolean; expectHead?: string }): Promise<RewindResult>;
   /** the head ship of the session (what a rewind expects), null when none is kept */
   head(sessionId: string): string | null;
   before(sessionId: string, shipId: string): string | null | undefined;

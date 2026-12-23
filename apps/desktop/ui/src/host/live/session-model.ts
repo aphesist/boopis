@@ -95,6 +95,7 @@ export function applyEvent(m: SessionModel, ev: GatewayEvent, nowMs: number): Pa
       return ['run', 'usage', 'stats', 'cascade', 'diff'];
     }
     case 'plugin.boopis.ship.completed': if ((p as { status?: string }).status === 'restored') m.turnFailed = true; m.output = capLines([...m.output, ...shipLine(p as unknown as ShipWire)]); return ['output', 'diff'];
+    case 'plugin.boopis.checkpoint.rewound': return ['diff'];
     case 'plugin.boopis.cascade.updated': return ['cascade', 'stats'];
     case 'plugin.boopis.ledger.appended': return ['stats'];
     case 'session.updated':

@@ -414,7 +414,7 @@ async function undoRewind(shipId: string): Promise<void> {
   const c = controls(), id = VIEW.current;
   if (!c) return;
   const head = c.head(id) ?? undefined;
-  const r = await c.rewind(id, shipId, { undo: true, ...(head ? { expectHead: head } : {}) });
+  const r = await c.rewind(id, shipId, head ? { expectHead: head } : {});
   if (r.status === 'refused') { sheet?.close(); sheet = rewindSheet(r, 'Undo the rewind', { onConfirm: () => undefined }); showSheet(sheet); }
   else { announce('Rewind undone'); syncFeet(); }
 }

@@ -206,11 +206,16 @@ describe('rewind', () => {
     expect(provider.sessionControls?.head(OLD)).toBe('s3');
     expect(seen.some((e) => e.type === 'turn-kept')).toBe(true);
   });
-  it('an undo is said as one', async () => {
-    checkpoints = [{ ship_id: 's1', kind: 'ship', turn_id: 'T1', files: ['a.ts'] }];
+  it('the event that comes before the answer says where the files went, an undo is said as one, and the diff is read again', async () => {
+    checkpoints = [{ ship_id: 's1', kind: 'ship', turn_id: 'T1', files: ['a.ts'] }, { ship_id: 's2', kind: 'ship', turn_id: 'T1', files: ['a.ts'] }];
     await open();
-    await provider.sessionControls?.rewind(OLD, 's1', { undo: true });
-    expect((provider.sessions.conversation(OLD).snapshot().lines ?? [])[0]).toMatchObject({ action: 'undone' });
+    const lines = (): unknown[] => (provider.sessions.conversation(OLD).snapshot().lines ?? []).map((l) => (l.kind === 'checkpoint' ? [l.action, l.to.shipId, l.undoShipId] : l.kind));
+    host.event('plugin.boopis.checkpoint.rewound', OLD, { rewind_ship_id: 'r1', rewind_to: 's1', files: [{ path: 'a.ts' }], undo: { ship_id: 's2' } });
+    const reads = calls('plugin.boopis.checkpoint.diff').length;
+    host.event('plugin.boopis.checkpoint.rewound', OLD, { rewind_ship_id: 'r2', rewind_to: 's2', files: [{ path: 'a.ts' }], undo: { ship_id: 'r1' } });
+    expect(lines()).toEqual([['rewound', 's1', null], ['undone', 's2', 'r1']]);
+    await new Promise((done) => { setTimeout(done, 600); });
+    expect(calls('plugin.boopis.checkpoint.diff').length).toBeGreaterThan(reads);
   });
   it('a refusal comes back as words, never as an exception', async () => {
     await open();
