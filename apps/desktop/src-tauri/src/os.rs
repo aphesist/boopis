@@ -1,13 +1,11 @@
-//! OS integration that is pure enough to test: the external-URL allowlist, home-relative folder paths, and the
+//! OS integration that is pure enough to test: the external-URL allowlist, the path of a picked folder, and the
 //! bounds on notifications. The Tauri calls themselves are in `commands.rs`.
 
 use std::path::Path;
 
-use serde::Serialize;
-use specta::Type;
 use url::Url;
 
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, kept};
 
 /// Validate a URL before handing it to the OS opener: `http` or `https`, a host, no credentials, bounded.
 ///
@@ -37,38 +35,17 @@ pub fn validate_external_url(raw: &str) -> Result<Url> {
     Ok(url)
 }
 
-/// A folder the user picked, in the form the local endpoint uses.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct PickedFolder {
-    /// `~/projects/x` for a folder under the user's home, the absolute path otherwise.
-    pub path: String,
-    /// Whether `path` is relative to the home (starts with `~/`).
-    pub home_relative: bool,
+pub fn picked_folder(picked: &Path) -> Result<String> {
+    picked
+        .to_str()
+        .filter(|_| picked.is_absolute())
+        .map(str::to_owned)
+        .ok_or_else(|| Error::InvalidInput("not a folder boopis can work in".into()))
 }
 
-/// Express `picked` relative to `home` (`~/...`, with `/` separators on every OS), or absolute when outside it.
 #[must_use]
-pub fn to_home_relative(picked: &Path, home: &Path) -> PickedFolder {
-    match picked.strip_prefix(home) {
-        Ok(rel) if rel.as_os_str().is_empty() => PickedFolder {
-            path: "~".into(),
-            home_relative: true,
-        },
-        Ok(rel) => {
-            let parts: Vec<String> = rel
-                .components()
-                .map(|c| c.as_os_str().to_string_lossy().into_owned())
-                .collect();
-            PickedFolder {
-                path: format!("~/{}", parts.join("/")),
-                home_relative: true,
-            }
-        }
-        Err(_) => PickedFolder {
-            path: picked.to_string_lossy().into_owned(),
-            home_relative: false,
-        },
-    }
+pub fn did_not_open(why: &str, said: &impl std::fmt::Display) -> Error {
+    kept(Error::Os(why.to_owned()), said.to_string())
 }
 
 /// Bound a notification's text.
@@ -109,25 +86,23 @@ mod tests {
     }
 
     #[test]
-    fn folders_under_home_are_home_relative() {
-        let home = Path::new("/home/u");
+    fn a_picked_folder_is_handed_over_whole() {
         assert_eq!(
-            to_home_relative(Path::new("/home/u/projects/x"), home),
-            PickedFolder {
-                path: "~/projects/x".into(),
-                home_relative: true
-            }
+            picked_folder(Path::new("/home/u/projects/x")).unwrap(),
+            "/home/u/projects/x"
         );
-        assert_eq!(to_home_relative(Path::new("/home/u"), home).path, "~");
-        let outside = to_home_relative(Path::new("/mnt/data/x"), home);
         assert_eq!(
-            (outside.path.as_str(), outside.home_relative),
-            ("/mnt/data/x", false)
+            picked_folder(Path::new("/mnt/data/x")).unwrap(),
+            "/mnt/data/x"
         );
-        assert!(
-            !to_home_relative(Path::new("/home/user2/x"), home).home_relative,
-            "a sibling prefix is not under home"
-        );
+        assert!(picked_folder(Path::new("~/projects/x")).is_err());
+    }
+
+    #[test]
+    fn what_a_launcher_said_never_reaches_the_person() {
+        let said = "Launcher \"gio\" \"open\" \"/home/u/x/NOTES.md\" failed with ExitStatus(512)";
+        let shown = crate::error::shown(did_not_open("No app opened that file.", &said));
+        assert_eq!(shown, "No app opened that file.");
     }
 
     #[test]

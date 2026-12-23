@@ -59,8 +59,9 @@ pub fn check_project(folder: &str, keep: &[&Path], home: Option<&Path>) -> Resul
     if !colon_free(folder) {
         return Err(refused("That is not a folder boopis can give a bot."));
     }
-    let path =
-        canon(Path::new(folder)).ok_or_else(|| refused("That folder is not on this computer."))?;
+    let path = crate::paths::expand(folder, home)
+        .and_then(|p| canon(&p))
+        .ok_or_else(|| refused("That folder is not on this computer."))?;
     if !path.is_dir() {
         return Err(refused("That is not a folder."));
     }

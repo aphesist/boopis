@@ -77,8 +77,8 @@ export const commands = {
 	appSettingsSet: (settings: AppSettings_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_settings_set", { settings }, options),
 	/**  Show a desktop notification. */
 	notify: (title: string, body: string, action: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("notify", { title, body, action }, options),
-	/**  Ask the user for a folder. Returns it home-relative when it is under the user's home; `None` when cancelled. */
-	pickFolder: (options?: InvokeOptions) => __TAURI_INVOKE<PickedFolder | null>("pick_folder", undefined, options),
+	/**  Ask the user for a folder. Returns its absolute path; `None` when cancelled. */
+	pickFolder: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("pick_folder", undefined, options),
 	/**  Open an `http` or `https` link in the user's browser. */
 	openExternal: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_external", { url }, options),
 	/**
@@ -2551,14 +2551,6 @@ export type Phase =
 "degraded" | 
 /**  The gateway cannot be used (too old, wrong protocol); the host stops until told to retry. */
 "incompatible";
-
-/**  A folder the user picked, in the form the local endpoint uses. */
-export type PickedFolder = {
-	/**  `~/projects/x` for a folder under the user's home, the absolute path otherwise. */
-	path: string,
-	/**  Whether `path` is relative to the home (starts with `~/`). */
-	home_relative: boolean,
-};
 
 /**  A place changed: added, trusted, tested, removed, a bot moved, or the container's download moved on. */
 export type PlaceChangedEvent = {

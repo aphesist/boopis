@@ -65,6 +65,16 @@ fn nothing_of_boopis_s_own_data_folder_is_ever_a_project() {
 }
 
 #[test]
+fn a_folder_written_from_the_home_is_given_whole_and_guarded_the_same() {
+    let m = machine();
+    let want = m.home.join("work").to_string_lossy().into_owned();
+    assert_eq!(check(&m, Path::new("~/work")).unwrap(), want);
+    for no in ["~", "~/.ssh", "~/missing", "~someone/work"] {
+        assert!(check(&m, Path::new(no)).is_err(), "{no}");
+    }
+}
+
+#[test]
 fn the_home_what_holds_it_logins_and_the_runtime_s_socket_are_refused() {
     let m = machine();
     for no in [

@@ -211,8 +211,7 @@ export function createFormsHost(opts: FormsOptions): FormsHost {
 /** the host's own folder dialog, in the desktop app only */
 export async function tauriPickFolder(): Promise<string | null> {
   const { commands } = await import('../bindings');
-  const picked = await commands.pickFolder();
-  return picked ? picked.path : null;
+  return commands.pickFolder();
 }
 /** the free-tier limit notice's "choose another model": ask setup's models question again (`change-models.ts`, the same thing
     Settings > Models does). "wait" changes nothing. */

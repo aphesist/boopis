@@ -105,7 +105,7 @@ fn bounded(s: &str) -> Result<()> {
 }
 
 /// `~` and `~/x` under `home`; everything else as written.
-fn expand(p: &str, home: Option<&Path>) -> Option<PathBuf> {
+pub(crate) fn expand(p: &str, home: Option<&Path>) -> Option<PathBuf> {
     if p == "~" {
         return home.map(Path::to_path_buf);
     }

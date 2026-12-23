@@ -185,15 +185,15 @@ def main() -> int:
         # the app starts the engine itself (`--app-gateway`): a cold start of its gateway comes first
         wait_for(lambda: find("#hx-btn-new"), "the UI to load (the host connected to Hermes)", 180)
         print("ui loaded; connected to the gateway")
-        # A Session tab session works in a project folder the person picked (ADR-0057: `session.create` carries `cwd`,
-        # and nothing starts without one). The folder chooser is the system's own dialog, which a driver cannot answer,
-        # so the pick is the one the app remembers from last time (`hx.v7.sessionLaunch`): the stack's work folder.
-        remember = {"v": 1, "folder": info["workdir"]}
-        call(
-            "POST",
-            f"{s}/execute/sync",
-            {"script": "localStorage.setItem('hx.v7.sessionLaunch', arguments[0])", "args": [json.dumps(remember)]},
-        )
+        project = Path(info["env"].get("HOME", str(Path.home()))) / "projects" / "calc"
+        project.mkdir(parents=True, exist_ok=True)
+        by_hand = shutil.which("xdotool") is not None
+        if not by_hand:
+            remember = {"v": 1, "folder": "~/projects/calc"}
+            keep = "localStorage.setItem('hx.v7.sessionLaunch', arguments[0]); location.reload()"
+            call("POST", f"{s}/execute/sync", {"script": keep, "args": [json.dumps(remember)]})
+            time.sleep(3)
+            wait_for(lambda: find("#hx-btn-new"), "the UI to load again", 60)
         # The sidebar button may sit in a collapsed rail at this window size: click it from the page, as a user's
         # pointer or the keyboard shortcut would.
         call("POST", f"{s}/execute/sync", {"script": "document.querySelector('#hx-btn-new').click()", "args": []})
@@ -237,6 +237,9 @@ def main() -> int:
             return next(iter(v.values())) if isinstance(v, dict) and v else None
 
         composer = wait_for(composer_or_setup, "the composer", 180)
+        if by_hand:
+            pick_project(s, display_file, project)
+            composer = wait_for(composer_or_setup, "the composer, with a project", 30)
         # a word before the directive: a typed "@" at the text's start opens the composer's mention list, which the
         # app's own gateway now fills (the main bot is a teammate from the first start) and which swallows the keys
         call("POST", f"{s}/element/{composer}/value", {"text": f"go@@reply {REPLY}@@"})
@@ -298,6 +301,33 @@ def main() -> int:
         if stack.stdin:
             stack.stdin.close()
         stack.wait(60)
+
+
+def pick_project(s: str, display_file: Path, project: Path) -> None:
+    display, _, auth = display_file.read_text().strip().partition(" ")
+    env = {**os.environ, "DISPLAY": display, **({"XAUTHORITY": auth} if auth else {})}
+
+    def tool(*args: str) -> str:
+        return subprocess.run(["xdotool", *args], env=env, capture_output=True, text=True, check=False).stdout
+
+    def named() -> bool:
+        script = "return document.querySelector('.ss-new__h')?.textContent ?? ''"
+        return project.name in call("POST", f"{s}/execute/sync", {"script": script, "args": []})["value"]
+
+    before = set(tool("search", "--onlyvisible", "--name", ".").split())
+    press = "document.querySelector('[data-launch=\"folder\"]').click()"
+    call("POST", f"{s}/execute/sync", {"script": press, "args": []})
+    opened = wait_for(
+        lambda: set(tool("search", "--onlyvisible", "--name", ".").split()) - before, "the folder dialog", 20
+    )
+    tool("windowfocus", "--sync", max(opened))
+    tool("key", "ctrl+l")
+    time.sleep(0.5)
+    tool("type", "--delay", "15", str(project))
+    time.sleep(0.5)
+    tool("key", "Return")
+    wait_for(named, "the picked project in the window", 20)
+    print("a project under the home folder was picked in the system's dialog")
 
 
 def invoke(s: str, command: str, args: dict | None = None, timeout: float = 240, refused: bool = False) -> object:

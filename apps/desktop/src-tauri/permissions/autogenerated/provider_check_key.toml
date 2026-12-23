@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-provider-check-key"
+description = "Enables the provider_check_key command without any pre-configured scope."
+commands.allow = ["provider_check_key"]
+
+[[permission]]
+identifier = "deny-provider-check-key"
+description = "Denies the provider_check_key command without any pre-configured scope."
+commands.deny = ["provider_check_key"]

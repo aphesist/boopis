@@ -25,7 +25,7 @@ use crate::gateway::reconnect::Phase;
 use crate::gateway::{ConnectionId, FrameSink, ProxyStats};
 use crate::hermes::install::{self, InstallReport};
 use crate::hermes::{HermesStatus, Supervisor};
-use crate::os::{self, PickedFolder};
+use crate::os::{self, did_not_open};
 use crate::renderer::RendererReport;
 use crate::runtime::{EngineView, Plan, Source};
 use crate::secrets::SecretStore;
@@ -625,16 +625,15 @@ pub fn notify(
     Ok(())
 }
 
-/// Ask the user for a folder. Returns it home-relative when it is under the user's home; `None` when cancelled.
+/// Ask the user for a folder. Returns its absolute path; `None` when cancelled.
 #[tauri::command]
 #[specta::specta]
-pub async fn pick_folder(app: AppHandle) -> std::result::Result<Option<PickedFolder>, HostError> {
+pub async fn pick_folder(app: AppHandle) -> std::result::Result<Option<String>, HostError> {
     use tauri_plugin_dialog::DialogExt;
-    let home = app
+    let start = app
         .path()
         .home_dir()
         .map_err(|e| Error::Os(e.to_string()))?;
-    let start = home.clone();
     let picked = tokio::task::spawn_blocking(move || {
         app.dialog()
             .file()
@@ -647,7 +646,7 @@ pub async fn pick_folder(app: AppHandle) -> std::result::Result<Option<PickedFol
         return Ok(None);
     };
     let path = picked.into_path().map_err(|e| Error::Os(e.to_string()))?;
-    Ok(Some(os::to_home_relative(&path, &home)))
+    Ok(Some(os::picked_folder(&path)?))
 }
 
 /// The window as the title bar needs it: the desktop the host found at start, and the window's state now.
@@ -831,7 +830,7 @@ pub async fn path_open(
             .ok_or_else(|| Error::InvalidInput("that editor is not on this computer".into()))?;
         app.opener()
             .open_path(target, Some(program.to_string_lossy().into_owned()))
-            .map_err(|e| Error::Os(e.to_string()))?;
+            .map_err(|e| did_not_open("That editor did not start.", &e))?;
     } else {
         if crate::paths::runs_something(&abs) {
             return Err(Error::InvalidInput(
@@ -841,7 +840,7 @@ pub async fn path_open(
         }
         app.opener()
             .open_path(target, None::<&str>)
-            .map_err(|e| Error::Os(e.to_string()))?;
+            .map_err(|e| did_not_open("No app on this computer opened that file.", &e))?;
     }
     Ok(())
 }
@@ -854,7 +853,7 @@ pub fn path_reveal(app: AppHandle, path: String) -> std::result::Result<(), Host
     let (abs, _kind) = crate::paths::existing(&path)?;
     app.opener()
         .reveal_item_in_dir(abs)
-        .map_err(|e| Error::Os(e.to_string()))?;
+        .map_err(|e| did_not_open("Your file manager did not open.", &e))?;
     Ok(())
 }
 
