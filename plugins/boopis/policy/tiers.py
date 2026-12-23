@@ -19,10 +19,8 @@ if TYPE_CHECKING:
 
 _FILE = Path(__file__).with_name("bot_tiers.json")
 _ORDER = {"allow": 0, "ask": 1, "block": 2}
-_WRAPPERS = ("sudo", "env", "nohup", "time", "exec", "doas", "command", "builtin", "nice", "timeout", "stdbuf")
 _TOKENS = re.compile(r"[\s;|&()`$<>{}'\"]+")
 _MAX_TOKENS = 400
-_EXEC = ("-exec", "-execdir", "-ok", "-okdir")
 UNKNOWN = "unknown"
 MCP_PREFIX = "mcp__"
 
@@ -106,14 +104,6 @@ def tool_tier(bot: BotRules, tool: str) -> str | None:
     return None
 
 
-def _program(words: Sequence[str]) -> tuple[str, ...]:
-    out = shellcmd.strip_wrappers(tuple(words), _WRAPPERS, (), strip_all_env=True)
-    while out and "/" in out[0]:
-        out = (os.path.basename(out[0]), *out[1:])
-        out = shellcmd.strip_wrappers(out, _WRAPPERS, (), strip_all_env=True)
-    return out
-
-
 def _matches(words: Sequence[str], pattern: Sequence[str]) -> bool:
     if not words or not pattern or words[0] != pattern[0]:
         return False
@@ -165,7 +155,7 @@ def simple_commands(command: str, *, programs: frozenset[str] | None = None) -> 
             out.extend(scan(text))
             return
         for part in parts:
-            program = _program(part.words)
+            program = shellcmd.program(part.words)
             inner = shellread.expand_shell_c(program)
             if inner:
                 read(inner, " ".join(program))
@@ -176,14 +166,10 @@ def simple_commands(command: str, *, programs: frozenset[str] | None = None) -> 
 
     out: list[tuple[str, ...]] = []
     read(shellread.plain(command), command)
-    for words in shellread.each_command(command):
-        program = _program(shellread.bare(words))
+    for _, program, handed_on in shellcmd.programs(command):
         out.append(program)
-        if program[:1] == ("xargs",) or " ".join(program[:1]).startswith("-"):
-            out.extend(scan(" ".join(words)))
-        elif program[:1] == ("find",):
-            at = next((i for i, w in enumerate(program) if w in _EXEC), len(program))
-            out.extend(scan(" ".join(program[at + 1 :])))
+        if handed_on:
+            out.extend(scan(" ".join(handed_on)))
     return list(dict.fromkeys(c for c in out if c))
 
 

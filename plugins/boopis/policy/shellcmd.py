@@ -1,8 +1,14 @@
 from __future__ import annotations
 
+import os
 import re
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from typing import Any
+
+from . import shellread
+
+WRAPPERS = ("sudo", "env", "nohup", "time", "exec", "doas", "command", "builtin", "nice", "timeout", "stdbuf")
+_EXEC = ("-exec", "-execdir", "-ok", "-okdir")
 
 
 def _is_assignment(word: str) -> bool:
@@ -47,6 +53,28 @@ def strip_wrappers(
         else:
             break
     return tuple(words[i:])
+
+
+def program(words: Sequence[str]) -> tuple[str, ...]:
+    out = strip_wrappers(tuple(words), WRAPPERS, (), strip_all_env=True)
+    while out and "/" in out[0]:
+        out = (os.path.basename(out[0]), *out[1:])
+        out = strip_wrappers(out, WRAPPERS, (), strip_all_env=True)
+    return out
+
+
+def programs(text: str) -> Iterator[tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]]:
+    for words in shellread.each_command(text):
+        run = tuple(shellread.bare(words))
+        found = program(run)
+        head = found[0] if found else ""
+        if head == "xargs" or head.startswith("-"):
+            yield run, found, found[1:]
+        elif head == "find":
+            at = next((i for i, word in enumerate(found) if word in _EXEC), len(found))
+            yield run, found, found[at + 1 :]
+        else:
+            yield run, found, ()
 
 
 def violates_flags(words: tuple[str, ...], spec: Mapping[str, Any]) -> bool:

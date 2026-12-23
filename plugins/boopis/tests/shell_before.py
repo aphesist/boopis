@@ -5,6 +5,8 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from boopis.policy.data import Defaults
+from boopis.policy.rules import Rule, _command_regex  # pyright: ignore[reportPrivateUsage]
 from boopis.policy.shellcmd import has_dynamic_text, strip_wrappers
 
 _OPERATORS = ("&&", "||", "|&", ";", "|", "&", "\n")
@@ -175,3 +177,43 @@ def simple_commands(command: str, programs: frozenset[str]) -> list[tuple[str, .
     out: list[tuple[str, ...]] = []
     read(split(command), command)
     return [c for c in out if c]
+
+
+def _command_parts(command: str, defaults: Defaults, *, deny_like: bool) -> list[str] | None:
+    parsed = split(command)
+    if parsed is None:
+        return None
+    queue = list(parsed)
+    out: list[str] = []
+    depth = 0
+    while queue:
+        item = queue.pop(0)
+        words = strip_wrappers(
+            item.words,
+            defaults.command_wrappers,
+            defaults.safe_env,
+            strip_all_env=deny_like,
+            extra=("env", "sudo") if deny_like else (),
+        )
+        if deny_like:
+            inner = expand_shell_c(words)
+            if inner is None:
+                return None
+            if inner:
+                depth += 1
+                if depth > 8:
+                    return None
+                queue.extend(inner)
+                continue
+        if words:
+            out.append(" ".join(words))
+    return out
+
+
+def rule_matches(rule: Rule, command: str, defaults: Defaults) -> bool:
+    parts = _command_parts(command, defaults, deny_like=True)
+    if parts is None:
+        return True
+    assert rule.spec is not None
+    regex = _command_regex(rule.spec)
+    return any(regex.match(part) for part in parts)

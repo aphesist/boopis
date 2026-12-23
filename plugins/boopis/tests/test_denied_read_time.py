@@ -24,7 +24,8 @@ tool = {"path": "read_file", "command": "terminal"}.get(key, "some_tool")
 args = {key: text.split("\\0")} if key == "paths" else {key: text}
 began = time.monotonic()
 bot = from_record("kai", {"approvals": {}}, None) if key == "command" else None
-session = SessionPolicy(mode="ungoverned", cwd=work, hermes_home=home, hermes_root=home, bot=bot, rules=store.shipped() if bot else None)
+deny = ("Bash(zz *)", "Bash(git *zz)", "Bash(* zz)") if bot else ()
+session = SessionPolicy(mode="ungoverned", deny=deny, cwd=work, hermes_home=home, hermes_root=home, bot=bot, rules=store.shipped() if bot else None)
 kind = check(ToolCall(tool, args), session).kind
 print(json.dumps([kind, time.monotonic() - began]))
 """
@@ -55,7 +56,7 @@ PATHS = (
     "${x:-",
 )
 COMMANDS = (
-    "sh ", "bash x ", "sh -x ", "sh;", "eval;", "sh <<A\nA\n", "x!(a) ", "{a,b}}", "}", "{a}", "find -exec ", "find . -exec git x \\;", "xargs a;",
+    "xargs -n1 git ", "xargs git git;", "-x git ", "find -exec git ", "sh ", "bash x ", "sh -x ", "sh;", "eval;", "sh <<A\nA\n", "x!(a) ", "{a,b}}", "}", "{a}", "find -exec ", "find . -exec git x \\;", "xargs a;",
     "$x/$y ", "a\\\n", "&>", ">&", "<<A\nA\n", "if ", "A=1 ", "sudo ", "a{b,c}{", "timeout 1 ", "cd /u;", "\\\\\n", "-c ", "bash -c x ",
     "$(('(('))", "$((", "$((1+(2)", "((",     "$(", "`", "'", '"', "\\", "[", "[a]", "{a,b}", "{", "{a,", "<<A ", "<<'", "(", ")", "$HOME/",
     "/*/*/*/* ", "/**/*k ", "**/", "[[:", "[[:a:]", "$x", "${x:-", "${x:-a}", "$x*", "{a..", "{a..b}", "x@(", "?", "a?/", "*a", "/*/../", "[a-z]*",

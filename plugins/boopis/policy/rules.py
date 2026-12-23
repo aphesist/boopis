@@ -6,11 +6,12 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
+from functools import lru_cache
 from urllib.parse import urlsplit
 
 from ..util.globs import compile_glob
 from . import shellcmd, shellread
-from .data import Defaults
+from .data import Defaults, load_defaults
 from .types import ToolCall
 
 
@@ -236,19 +237,56 @@ def _command_parts(command: str, defaults: Defaults, *, deny_like: bool) -> list
     return out
 
 
+@lru_cache(maxsize=2)
+def _refusable(command: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
+    defaults = load_defaults()
+    parts = _command_parts(command, defaults, deny_like=True)
+    if parts is None:
+        return None
+    whole, inside = dict.fromkeys(parts), dict[str, None]()
+    try:
+        for words, _, handed_on in shellcmd.programs(command):
+            bare = shellcmd.strip_wrappers(
+                words, defaults.command_wrappers, defaults.safe_env, strip_all_env=True, extra=shellcmd.WRAPPERS
+            )
+            whole.update({" ".join(words): None, " ".join(bare): None})
+            if handed_on:
+                inside[" ".join(handed_on)] = None
+    except shellread.Unreadable:
+        return None
+    return tuple(whole), tuple(inside)
+
+
 def _match_command(rule: Rule, call: ToolCall, defaults: Defaults, *, deny_like: bool) -> Match:
     command = call.args.get("command")
     if not isinstance(command, str):
         return Match.UNKNOWN
-    parts = _command_parts(command, defaults, deny_like=deny_like)
-    if parts is None:
-        return Match.UNKNOWN
     assert rule.spec is not None
     regex = _command_regex(rule.spec)
-    hits = [bool(regex.match(p)) for p in parts]
-    if not hits:
-        return Match.NO
-    return Match.YES if (any(hits) if deny_like else all(hits)) else Match.NO
+    if deny_like:
+        found = _refusable(command)
+        if found is None:
+            return Match.UNKNOWN
+        whole, inside = found
+        hit = any(regex.match(text) for text in whole) or any(_starts_inside(rule.spec, regex, t) for t in inside)
+        return Match.YES if hit else Match.NO
+    parts = _command_parts(command, defaults, deny_like=False)
+    if parts is None:
+        return Match.UNKNOWN
+    return Match.YES if parts and all(regex.match(p) for p in parts) else Match.NO
+
+
+def _starts_inside(spec: str, regex: re.Pattern[str], text: str) -> bool:
+    head, star, _ = spec.strip().removesuffix(":*").removesuffix(" *").partition("*")
+    start = 0
+    while 0 <= start < len(text):
+        if text.startswith(head, start):
+            if regex.match(text[start:]):
+                return True
+            if star:
+                return False
+        start = text.find(" ", start) + 1 or -1
+    return False
 
 
 def _match_domain(spec: str, call: ToolCall) -> Match:
