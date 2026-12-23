@@ -8,6 +8,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from hypothesis import settings
+
+_fresh = os.environ.get("BOOPIS_FRESH_EXAMPLES")
+settings.register_profile("same every time", derandomize=True)
+settings.register_profile("fresh", derandomize=False, max_examples=int(_fresh) if _fresh else 100)
+settings.load_profile("fresh" if _fresh else "same every time")
 
 sys.path.insert(0, str(Path(__file__).parent))
 

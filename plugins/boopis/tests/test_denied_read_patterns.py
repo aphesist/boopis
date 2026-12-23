@@ -94,7 +94,11 @@ SHAPES = (
     "bash <<EOF\ncat {p}\nEOF",
     "cat <<EOF\n$(cat {p})\nEOF",
 )
-quick = settings(deadline=None, max_examples=300, suppress_health_check=[HealthCheck.function_scoped_fixture])
+quick = settings(
+    deadline=None,
+    max_examples=max(300, settings.default.max_examples),
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
 
 
 @quick

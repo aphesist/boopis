@@ -55,7 +55,7 @@ pytest tests/<file>                 # while working; pytest tests once at the en
 hermes plugins validate .           # with a Hermes install
 ```
 
-A skipped test proves nothing: say which skipped. Copy `hx` before you point tests at it, because another worktree building into the same target folder replaces it. The end-to-end tests (`../../tests/e2e`) start a real gateway against a fake model and need `HX_E2E_HERMES_ENV`, the folder `scripts/install-hermes-e2e.sh` made. `HX_HERMES_SRC`, a Hermes source tree, turns on the tests that read frontmatter. Keep `TMPDIR` short: a socket path over 107 bytes fails.
+The property tests draw the same examples every time, so a rare find does not land on someone else's change. `BOOPIS_FRESH_EXAMPLES=3000 pytest tests/test_denied_read_patterns.py` draws new ones, that many: run it when you change the reader or the denied-read check. A skipped test proves nothing: say which skipped. Copy `hx` before you point tests at it, because another worktree building into the same target folder replaces it. The end-to-end tests (`../../tests/e2e`) start a real gateway against a fake model and need `HX_E2E_HERMES_ENV`, the folder `scripts/install-hermes-e2e.sh` made. `HX_HERMES_SRC`, a Hermes source tree, turns on the tests that read frontmatter. Keep `TMPDIR` short: a socket path over 107 bytes fails.
 
 ## Where to look
 
