@@ -12,6 +12,8 @@ import { isUnknownMethod } from './wire';
 const log = logger('live.thread');
 const PAGE = 500, PAGES = 20;
 
+const gone = (e: unknown): boolean => (e as { code?: unknown } | null)?.code === 'hx.engine.unavailable';
+
 async function rowsOf(client: GatewayClient, session: string): Promise<TranscriptMessage[]> {
   const out: TranscriptMessage[] = [];
   let cursor: string | null = null;
@@ -29,14 +31,18 @@ async function earlierParts(client: GatewayClient, session: string): Promise<str
   try {
     const res = (await client.requestRaw('plugin.boopis.continue.chain', { session_id: session })) as { chain?: { session_id?: string }[] } | null;
     return (res?.chain ?? []).map((p) => p.session_id ?? '').filter((id) => id && id !== session);
-  } catch (e) { if (!isUnknownMethod(e)) log.warn('what a session continues could not be read', e); return []; }
+  } catch (e) {
+    if (gone(e)) throw e;
+    if (!isUnknownMethod(e)) log.warn('what a session continues could not be read', e);
+    return [];
+  }
 }
 
 export async function earlierTurns(client: GatewayClient, session: string, idPrefix: string): Promise<Turn[]> {
   const out: Turn[] = [];
   for (const [i, part] of (await earlierParts(client, session)).entries()) {
     try { out.push(...transcriptToTurns(await rowsOf(client, part), idPrefix + 'p' + i + ':', await loadTurnBook(client, part))); }
-    catch (e) { log.warn('an earlier part of the thread could not be read', e); }
+    catch (e) { if (gone(e)) throw e; log.warn('an earlier part of the thread could not be read', e); }
   }
   return out;
 }
@@ -77,6 +83,6 @@ const answers = (turns: readonly Turn[]): string[] => turns.flatMap((t) => (t.ro
 export function newerThread(ours: readonly Turn[], theirs: readonly Turn[], unsent: ReadonlySet<string>): Turn[] | null {
   const a = answers(ours), b = answers(theirs), last = b.at(-1);
   const whole = !ours.some((t) => t.role === 'assistant' && t.status === 'running');
-  if (whole && ours.length && (last === undefined || a.includes(last))) return null;
+  if (whole && ours.length && (last === undefined || (a.includes(last) && b.length <= a.length))) return null;
   return [...theirs, ...ours.filter((t) => unsent.has(t.id))];
 }

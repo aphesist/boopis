@@ -49,7 +49,7 @@ describe('the engine dies under an open session', () => {
     const { id, gw } = await started();
     p.sessions.send(id, 'take your time', META); await tick();
     engine.event('message.start', gw); await tick();
-    engine.pending = [{ admission_id: 'a1', status: 'unknown', generation: 2 }];
+    engine.pending = [{ admission_id: 'a1', status: 'unknown', execution_generation: 2 }];
     engine.die(); await tick(); engine.back(); await tick();
     expect(engine.resolved).toEqual([{ session_id: gw, admission_id: 'a1', execution_generation: 2 }]);
     expect(failures(p, id)).toMatchObject([{ text: 'boopis\'s engine stopped before this was answered.', action: 'retry' }]);
@@ -136,6 +136,17 @@ describe('a session switched across the Full access line', () => {
     const arm = engine.last('plugin.boopis.continue.arm')?.['params'] as { rows: { text: string }[] };
     expect(arm.rows.map((r) => r.text)).toEqual(['one', 'first answer', 'two', 'second answer']);
     expect(rows()).toEqual(['my work']);
+  });
+  it('opened while the engine restarts under the app, it is whole once the engine is back', async () => {
+    await started('one', 'first answer');
+    expect(await p.sessionControls?.setCareful('full')).toBeNull();
+    const child = [...engine.rows.keys()].at(-1) as string;
+    (engine.rows.get(child) as { messages: unknown[] }).messages = [{ role: 'user', text: 'two', row_id: 1 }, { role: 'assistant', text: 'second answer', row_id: 2 }];
+    p = await live(engine);
+    engine.chainFails = true;
+    p.sessions.conversation(child); p.details.follow(child); await tick(30);
+    engine.chainFails = false; engine.die(); await tick(); engine.back(); await tick(30);
+    expect(texts(p, child)).toEqual(['one', 'first answer', 'two', 'second answer']);
   });
   it('a renamed session keeps the new name in the engine', async () => {
     const { id, gw } = await started();

@@ -47,6 +47,10 @@ def submit(gw: GatewayClient, sid: str, text: str) -> JsonObject:
     return gw.call("prompt.submit", {"session_id": sid, "text": text, "submission_id": f"sub-{time.time_ns()}"})
 
 
+def call_exec(code: str) -> str:
+    return f"@@call exec {json.dumps({'code': code})}@@ @@reply lost@@"
+
+
 def turn(gw: GatewayClient, sid: str, text: str) -> None:
     start = len(gw.events)
     answer = submit(gw, sid, text)
@@ -129,3 +133,27 @@ def test_a_continued_thread_is_still_whole_after_the_engine_was_killed(stack: He
         chain = gw.result("plugin.boopis.continue.chain", {"session_id": second})["chain"]
         assert [p["session_id"] for p in chain] == [first, second]
         assert chain[-1]["because"] == ["Full access"]
+
+
+def test_a_turn_the_kill_cut_off_is_acknowledged_by_its_generation(stack: HermesStack, project: Path) -> None:
+    with open_gateway(stack, stack.root / "cut.jsonl") as gw:
+        sid = create(gw, str(project), "full")["session_id"]
+        turn(gw, sid, "@@reply one@@")
+        start = len(gw.events)
+        submit(gw, sid, call_exec("import time; time.sleep(30)"))
+        gw.wait_event(lambda e: e.get("type") == "tool.start" and e.get("session_id") == sid, 60, start)
+        pid = json.loads((stack.home / "gateway.pid").read_text())["pid"]
+        assert pid > 1
+        os.kill(pid, signal.SIGKILL)
+    with open_gateway(stack, stack.root / "cut2.jsonl") as gw:
+        pending = gw.result("session.resume", {"session_id": sid})["pending"]
+        assert [p["status"] for p in pending] == ["unknown"]
+        gw.result(
+            "prompt.resolve_unknown",
+            {
+                "session_id": sid,
+                "admission_id": pending[0]["admission_id"],
+                "execution_generation": pending[0]["execution_generation"],
+            },
+        )
+        turn(gw, sid, "@@reply two@@")

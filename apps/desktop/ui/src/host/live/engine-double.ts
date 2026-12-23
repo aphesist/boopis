@@ -10,9 +10,10 @@ interface Row { id: string; title: string; hidden: boolean; started_at: number; 
 export class EngineDouble extends FakeHost {
   rows = new Map<string, Row>();
   attached = new Set<string>();
-  pending: { admission_id: string; status: string; generation: number }[] = [];
+  pending: { admission_id: string; status: string; execution_generation: number }[] = [];
   resolved: unknown[] = [];
   gate = true;
+  chainFails = false;
   private made = 0;
 
   constructor() {
@@ -55,10 +56,10 @@ export class EngineDouble extends FakeHost {
         if (!this.attached.has(sid) || !row) { this.refuse(id, 'permission_denied'); return; }
         row.messages.push({ role: 'user', text: String(p['text']), row_id: row.messages.length + 1 });
         this.result(id, { status: 'queued' }); return;
-      case 'prompt.resolve_unknown': this.resolved.push(p); this.pending = []; this.result(id, { status: 'terminal' }); return;
+      case 'prompt.resolve_unknown': if (p['execution_generation'] !== this.pending[0]?.execution_generation) { this.refuse(id, 'stale_generation'); return; } this.resolved.push(p); this.pending = []; this.result(id, { status: 'terminal' }); return;
       case 'plugin.boopis.mode.set': if (row) row.careful = String(p['careful']); this.result(id, {}); return;
       case 'plugin.boopis.continue.arm': if (row) row.parent = String(p['parent_session_id']); this.result(id, { armed: true, tokens_est: 127 }); return;
-      case 'plugin.boopis.continue.chain': { const chain: { session_id: string }[] = []; for (let r = row; r; r = r.parent ? this.rows.get(r.parent) : undefined) chain.unshift({ session_id: r.id }); this.result(id, { chain }); return; }
+      case 'plugin.boopis.continue.chain': { if (this.chainFails) { this.error(id, -32000, 'the link was lost', { code: 'hx.engine.unavailable' }); return; } const chain: { session_id: string }[] = []; for (let r = row; r; r = r.parent ? this.rows.get(r.parent) : undefined) chain.unshift({ session_id: r.id }); this.result(id, { chain }); return; }
       case 'plugin.boopis.describe': this.result(id, row ? { session: { session_id: sid, mode: row.careful === 'full' ? 'ungoverned' : 'governed', careful: row.careful, surface: 'session', cwd: '/work/proj' } } : typeof p['cwd'] === 'string' ? { folder: { cwd: p['cwd'], gate: { command: this.gate, trusted: this.gate } }, sandbox: { ok: true } } : {}); return;
       default: if (method.startsWith('plugin.boopis.')) this.result(id, {}); else this.error(id, -32601, 'unknown method: ' + method, { reason: 'unknown_method' });
     }
