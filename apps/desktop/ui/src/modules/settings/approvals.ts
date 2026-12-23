@@ -98,9 +98,16 @@ export function approvalsPage(rules: RulesSource | undefined = data().rules): Pa
   };
   const textOf = (sel: string): string => (body.querySelector<HTMLInputElement>(sel)?.value ?? '').trim();
   const rule = (id: string): Rule | undefined => view?.rules.find((r) => r.id === id);
+  const wrong = (key: string, words: string): void => {
+    const f = body.querySelector<HTMLElement>('[data-rule-editor="' + CSS.escape(key) + '"] .k7-field, [data-draft="' + CSS.escape(key) + '"] .k7-field'), input = f?.querySelector<HTMLInputElement>('input');
+    if (!f || !input) { kit.notify(words); return; }
+    const hint = f.querySelector<HTMLElement>('.k7-field__hint');
+    if (hint) { hint.textContent = words + '.'; hint.setAttribute('role', 'alert'); }
+    f.setAttribute('data-error', ''); input.setAttribute('aria-invalid', 'true'); input.focus();
+  };
   const saveText = (r: Rule | null, text: string, extra: Partial<Rule> = {}): void => {
     const limit = ruleLimit(text);
-    if (limit) { kit.notify(limit); return; }
+    if (limit) { wrong(r?.id ?? 'new', limit); return; }
     run(async (rev) => {
       const read = r && text === r.text ? { kinds: r.kinds } : await src.kinds(text).catch(() => ({ kinds: null }));
       const kinds = read.kinds ?? r?.kinds ?? [];

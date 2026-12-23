@@ -29,7 +29,7 @@ type Change = { what: string; undo: () => Promise<unknown> };
 
 export function botsPage(): Page {
   const { el, body } = pageEl('bots', 'Bots');
-  let rules: readonly Rule[] | null = null, fallback: number | null = null, last: Change | null = null, deleting: string | null = null, busy = false;
+  let rules: readonly Rule[] | null = null, fallback: number | null = null, last: Change | null = null, deleting: string | null = null, leaving: string | null = null, busy = false;
   const bots = (): Bot[] => data().bots.snapshot().bots.filter((b) => b.id !== BOOPIS_ID);
   const archived = (): readonly ArchivedBot[] => data().bots.archived.get();
   const admin = (): BotsAdmin | undefined => data().bots.admin;
@@ -46,7 +46,7 @@ export function botsPage(): Page {
     const defaults = list.length && fallback !== null
       ? section('Defaults', [{ label: 'Default run limit', sub: 'Each bot can set its own.', control: valueHTML(fallback + ' turns', { 'data-fallback': '' }) }], { 'data-part': 'defaults' }) : '';
     const yours = list.length
-      ? section('Your bots', list.map((b) => ({ label: b.name, sub: botLine(b, rules), leadHTML: orb(b),
+      ? section('Your bots', list.map((b) => ({ label: b.name, sub: leaving === b.id ? 'Archiving' : botLine(b, rules), leadHTML: orb(b),
         control: actionsHTML(buttonHTML('Open', { attrs: { 'data-bot-open': b.id, 'aria-label': 'Open ' + b.name + '’s settings' } }),
           kit.html.iconButton({ icon: 'more', label: 'More for ' + b.name, variant: 'ghost', attrs: { 'data-bot-menu': b.id, 'aria-haspopup': 'menu' } })),
         attrs: { 'data-bot': b.id } })), { 'data-part': 'bots' })
@@ -72,12 +72,13 @@ export function botsPage(): Page {
   function archive(id: string): void {
     if (busy) return;
     const a = admin(), name = nameOf(id);
-    busy = true;
+    busy = true; leaving = id; draw();
     const done: Promise<() => Promise<void>> = a
       ? a.archive(id).then((r) => () => r.undo())
       : Promise.resolve().then(() => { data().bots.archive(id); return () => { const back = archived().find((x) => x.was === id); return back ? data().bots.restore(back.id) : Promise.reject(new Error(name + ' is no longer archived')); }; });
     done.then((undo) => { last = { what: 'Archived ' + name, undo }; }, (e: unknown) => { kit.notify(name + ' was not archived: ' + said(e)); })
-      .finally(() => { busy = false; void read().then(() => { draw(); body.querySelector('[data-last]')?.scrollIntoView?.({ block: 'center' }); }); });   /* the line with Undo is where the eye is */
+      
+      .finally(() => { busy = false; leaving = null; draw(); void read().then(() => { draw(); body.querySelector('[data-last]')?.scrollIntoView?.({ block: 'center' }); }); });   /* the line with Undo is where the eye is */
   }
   body.addEventListener('click', (e) => {
     const t = e.target as Element;
