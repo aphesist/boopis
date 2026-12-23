@@ -262,8 +262,12 @@ class PathScan:
 
     def _shell(self, text: str) -> bool:
         cwd = resolve_path(".", self._root).absolute
+        seen: set[tuple[str, str]] = set()
         try:
             for word, base in self._words(shellread.read(text), cwd, 0):
+                if (word, base) in seen:
+                    continue
+                seen.add((word, base))
                 for choice in shellread.choices(word):
                     for piece in dict.fromkeys((choice, choice.partition("=")[2])):
                         if piece and self._path(piece, folder=True, base=base):

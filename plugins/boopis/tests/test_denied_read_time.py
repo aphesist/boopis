@@ -73,5 +73,17 @@ def test_no_path_or_text_holds_the_check_up(place: tuple[Path, Path], key: str) 
     assert slow(place, key, PATHS, (95 * KIB, MIB, 16 * MIB)) == []
 
 
+def test_a_word_that_comes_back_at_every_depth_is_judged_once(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from boopis.policy import SessionPolicy, ToolCall, check, shellread
+
+    asked: list[str] = []
+    real = shellread.choices
+    monkeypatch.setattr(shellread, "choices", lambda word: (asked.append(word), real(word))[1])
+    check(
+        ToolCall("terminal", {"command": "eval " * 10 + "ls src"}), SessionPolicy(mode="ungoverned", cwd=str(tmp_path))
+    )
+    assert sorted(asked) == ["eval", "ls", "src"]
+
+
 def test_no_command_holds_the_check_up(place: tuple[Path, Path]) -> None:
     assert slow(place, "command", COMMANDS, (95 * KIB,)) == []

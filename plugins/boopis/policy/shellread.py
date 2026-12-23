@@ -10,6 +10,8 @@ HOLE = "_"
 MAX_DEPTH = 16
 MAX_CHOICES = 256
 MAX_SUM = 1000
+_ORDINARY = re.compile(r"[^\s`$<>\\'\"#(){},;|&]+")
+_QUOTED = re.compile(r"[^\"\\`$]+")
 _ENDS = ("&&", "||", "|&", ";;", ";", "|", "&", "\n")
 _DOC_STOPS = " \t\n;&|<>()"
 _DOC_QUOTED = re.compile(r"\$'((?:[^'\\\n]|\\.)*)'|\$?'([^'\n]*)'|\$?\"((?:[^\"\\\n]|\\.)*)\"|\\([^\n])")
@@ -84,6 +86,10 @@ class _Reader:
     def run(self) -> Reading:
         text, n = self.text, len(self.text)
         while self.i < n:
+            if run := _ORDINARY.match(text, self.i):
+                self.add(run.group())
+                self.i = run.end()
+                continue
             c = text[self.i]
             if c in "`$<>" and self.substitution():
                 continue
@@ -205,6 +211,10 @@ class _Reader:
         self.add("")
         self.i += 1
         while self.i < n and text[self.i] != '"':
+            if run := _QUOTED.match(text, self.i):
+                self.add(run.group())
+                self.i = run.end()
+                continue
             c = text[self.i]
             if c in "`$" and self.substitution():
                 continue
