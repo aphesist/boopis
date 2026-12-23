@@ -418,6 +418,14 @@ jobs:
         with: { shared-key: e2e-host }
       - name: build the host's library tests once (the tunnel e2e runs one of them under a subprocess timeout)
         run: cargo test -p boopis-host --lib --no-run
+      - name: the plugin's unit tests with the engine's modules (the store's tests and others skip without them)
+        working-directory: plugins/boopis
+        env:
+          HX_BIN: ${{ runner.temp }}/hx/hx
+          HX_HERMES_SRC: ${{ env.HX_E2E_RUNTIME }}/hermes-agent
+        run: |
+          uv run --no-project --python 3.11 --with pytest --with hypothesis --with ruamel.yaml --with "$CONTRAPROVA_SPEC" \
+            pytest -q -rs tests
       - name: the plugin's end-to-end suite, and the sandbox tests that need Hermes's modules
         working-directory: plugins/boopis
         env:

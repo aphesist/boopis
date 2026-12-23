@@ -523,7 +523,13 @@ def test_describe(make_runtime: MakeRuntime) -> None:
     )
     assert d["hx"] == {"ok": False, "why": "the hx binary was not found, so nothing can be shipped"}
     assert d["kernel"] is None
-    assert d["approvals"] == {"mode": None}
+    try:
+        from hermes_cli.config import DEFAULT_CONFIG
+
+        engine_default = DEFAULT_CONFIG["approvals"]["mode"]
+    except ImportError:
+        engine_default = None
+    assert d["approvals"] == {"mode": engine_default}
 
 
 def test_ledger_tail_verify_stats(make_runtime: MakeRuntime) -> None:
