@@ -118,7 +118,9 @@ export function createLiveGroups(deps: GroupsDeps) {
   const busyOf = (r: Rec): boolean => r.working.length > 0 || (open(r) && Date.now() - r.aliveAt < GRACE_MS);
   const toGroup = (r: Rec): Group => ({ id: r.room.room_id, name: r.room.name, members: r.room.members.map(memberFrom), working: [...r.working], busy: busyOf(r), queued: r.queue.map((q) => ({ ...q })), ...(r.activity.length ? { activity: [...r.activity] } : {}), ...(r.lead ? { lead: r.lead } : {}) });
   const signature = (r: Rec): string => r.working.join(',') + '|' + busyOf(r) + '|' + r.queue.map((q) => q.id).join(',') + '|' + JSON.stringify(r.activity) + '|' + (r.lead ?? '');
-  const publish = (r: Rec): void => { if (!archivedIds.has(r.room.room_id)) events.emit({ type: 'group', group: toGroup(r) }); };
+  const told = new WeakMap<Rec, string>();
+  const publish = (r: Rec): void => { told.set(r, signature(r)); if (!archivedIds.has(r.room.room_id)) events.emit({ type: 'group', group: toGroup(r) }); };
+  const tell = (r: Rec): void => { if (told.get(r) !== signature(r)) publish(r); };
   const nameOf = (r: Rec, id: string): string => r.room.members.map(memberFrom).find((m) => m.id === id)?.name ?? id;
   /** the host's hold for a room, mirrored: what the strip shows */
   const setHeld = (r: Rec, held: readonly HeldMessage[]): void => {
@@ -202,6 +204,7 @@ export function createLiveGroups(deps: GroupsDeps) {
       r.thread.push(m);
       if (announce) events.emit({ type: 'message', groupId: r.room.room_id, message: m });
     }
+    if (announce) tell(r);
   }
   async function readLog(r: Rec, announce = true): Promise<void> {
     for (let guard = 0; guard < 50; guard++) {
@@ -222,7 +225,6 @@ export function createLiveGroups(deps: GroupsDeps) {
     /* a member that answered after its listed start is no longer replying (the engine's state can lag its log) */
     const acts = (d?.working ? (d.member_activity ?? []) : []).filter((a) => { const at = r.replied.get(a.member_id); return at === undefined || a.status === 'queued' || (typeof a.started_at === 'number' && a.started_at * 1000 > at); });
     const active = acts.map((a) => a.member_id);
-    const was = signature(r);
     r.working = active;
     r.activity = acts.map(activityOf);
     /* the engine routes a new conversation through the lead only when the message names nobody; an @name brings that member in at
@@ -230,7 +232,7 @@ export function createLiveGroups(deps: GroupsDeps) {
     const ctx = st.context;
     r.lead = ctx?.routing === 'lead' && ctx.lead_member_id ? ctx.lead_member_id : null;
     if (active.length) r.aliveAt = Date.now();
-    if (was !== signature(r)) publish(r);
+    tell(r);
     return !!d?.working;
   }
   /** follows a room while its members work (and while the host holds a message for them): the log and who is replying, until two

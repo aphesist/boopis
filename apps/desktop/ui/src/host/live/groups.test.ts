@@ -155,6 +155,20 @@ describe('talking to a group', () => {
       expect(g.source.snapshot().groups[0]!.working).toEqual([]);
     } finally { vi.useRealTimers(); }
   });
+  it.each([['Stop', 'room.stop_requested', {}], ['a discussion that settled', 'room.activity', { status: 'settled' }], ['a discussion nothing more is heard of', null, {}]])('the room is said to be free after %s: the composer\u2019s Stop goes', async (_n, kind, payload) => {
+    vi.useFakeTimers();
+    try {
+      const { e, g, events } = await open((x) => { x.rooms.push(room('r1', 'crew', ['atlas', 'nina'])); });
+      await g.source.open('r1');
+      g.source.send('r1', 'hello');
+      await vi.advanceTimersByTimeAsync(1300);
+      const busy = (): boolean | undefined => events.flatMap((x) => (x.type === 'group' ? [x.group.busy] : [])).at(-1);
+      expect(busy()).toBe(true);
+      if (kind) e.push('r1', kind, { ...payload, discussion_event_id: e.logs['r1']![0]!['event_id'] });
+      await vi.advanceTimersByTimeAsync(kind ? 1300 : 50_000);
+      expect(busy()).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
   it('knows when a room routes through a lead, which the room says', async () => {
     const { g } = await open((x) => { x.rooms.push(room('r1', 'paper past', ['kai', 'nina'])); x.context = { purpose: '', notes: '', routing: 'lead', lead_member_id: 'kai' }; });
     await g.source.open('r1');
