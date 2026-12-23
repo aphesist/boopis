@@ -7,10 +7,11 @@ const keyOf = (n: Node): string | null => {
 };
 const same = (a: Node, b: Node): boolean => a.nodeType === b.nodeType && a.nodeName === b.nodeName && keyOf(a) === keyOf(b);
 
-const RUNTIME = /^(data-sq-|data-more-|data-scrolling$|data-glance$|data-lab-|data-ring-off$|aria-describedby$|role$)/;
+const RUNTIME = /^(data-sq-|data-sel-|data-more-|data-scrolling$|data-glance$|data-lab-|data-ring-off$|data-sliding$|data-moving$|aria-describedby$|role$)/;
 const MOTION = /^(data-presence|data-drawer|data-leaving|data-built|data-dip)$/;
 const owned = (cur: Element, name: string): boolean => MOTION.test(name) ||
-  ((name === 'hidden' || name === 'open') && cur.hasAttribute('data-presence')) || (name === 'inert' && cur.hasAttribute('data-drawer'));
+  ((name === 'hidden' || name === 'open') && cur.hasAttribute('data-presence')) || (name === 'inert' && cur.hasAttribute('data-drawer')) ||
+  ((name === 'data-at' || name === 'data-measured') && cur.classList.contains('k7-selmark'));
 let orbAll = false;
 function syncAttrs(cur: Element, next: Element): void {
   const orb = cur.tagName === 'ORB-AVATAR' && !orbAll;
@@ -38,14 +39,22 @@ function morphNode(cur: Node, next: Node): void {
   if (c.tagName === 'ORB-AVATAR') return;
   morphChildren(c, n);
 }
+const orbs = (host: ParentNode): Element[] => [...host.children].filter((n) => n.matches('.ui-orb'));
+function morphOrb(c: Element, w: Element): void {
+  const was = orbAll;
+  orbAll = true;
+  try { morphNode(c, w); } finally { orbAll = was; }
+}
 function morphChildren(cur: ParentNode, next: ParentNode): void {
   if (!next.childNodes.length && (cur as Element).parentElement?.hasAttribute('data-built') && (cur as Element).classList?.contains('k7-drawer__body')) return;
-  const want = [...next.childNodes];
+  const want = [...next.childNodes], [mine, ...others] = orbs(cur), [theirs, ...more] = orbs(next);
+  const lone = !!mine && !!theirs && !others.length && !more.length && !same(mine, theirs);
   let i = 0;
   for (const w of want) {
     let c = cur.childNodes[i] ?? null;
-    while (c && !same(c, w) && keyOf(c) !== null && !want.some((x) => same(c as Node, x))) { const dead = c; c = c.nextSibling; dead.remove(); }
-    if (c && same(c, w)) morphNode(c, w);
+    while (c && !same(c, w) && !(lone && c === mine) && keyOf(c) !== null && !want.some((x) => same(c as Node, x))) { const dead = c; c = c.nextSibling; dead.remove(); }
+    if (lone && w === theirs && c === mine) morphOrb(mine, theirs);
+    else if (c && same(c, w)) morphNode(c, w);
     else cur.insertBefore(w, c);
     i++;
   }

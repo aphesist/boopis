@@ -88,4 +88,34 @@ describe('patch', () => {
     expect([d.dataset['drawer'], d.hasAttribute('data-built'), d.textContent]).toEqual(['open', true, 'd2']);
     expect([g.hasAttribute('open'), g.hasAttribute('data-leaving'), g.textContent]).toEqual([true, true, 'g2']);
   });
+  it('leaves the selected mark where it stands: its group, the item it is at and its tile keep what the kit wrote', async () => {
+    const { kit } = await import('../components/v7/index');
+    Object.assign(globalThis, { CSS: { supports: (p: string) => p === 'anchor-name' } });
+    const view = (on: string): string => '<div role="radiogroup" class="g">' + ['a', 'b'].map((v) => '<button role="radio" data-value="' + v + '" aria-checked="' + String(v === on) + '">' + v + '</button>').join('') + kit.html.selectedMark({ variant: 'tile' }) + '</div>';
+    const g = kit.wire(mount(view('a'))), tile = g.lastElementChild as HTMLElement, [a, b] = [...g.querySelectorAll('button')];
+    expect([g.hasAttribute('data-sel-group'), a?.hasAttribute('data-sel-at'), tile.hasAttribute('data-at')]).toEqual([true, true, true]);
+    patch(g, view('a'));
+    expect([g.hasAttribute('data-sel-group'), a?.hasAttribute('data-sel-at'), tile.hasAttribute('data-at'), g.lastElementChild === tile]).toEqual([true, true, true, true]);
+    patch(g, view('b'));
+    await Promise.resolve();
+    expect([a?.hasAttribute('data-sel-at'), b?.hasAttribute('data-sel-at'), tile.hasAttribute('data-at')]).toEqual([false, true, true]);
+  });
+  const orb = (id: string, look: string): string => '<span class="ui-orb" data-bot="' + id + '"><orb-avatar ' + look + '></orb-avatar></span>';
+  it('a lone orb becomes the next bot\'s in place: the same element, all of the new bot\'s look and state', () => {
+    const el = mount('<div class="k7-status">' + orb('iris', 'shape="circle" color="#111" reaction="done" data-glance') + '<span>iris is replying</span></div>');
+    const was = el.querySelector('.ui-orb'), drawn = el.querySelector('orb-avatar');
+    let gone = false;
+    const seen = new MutationObserver((l) => { gone ||= l.some((m) => [...m.removedNodes].some((n) => n === was || n === drawn)); });
+    seen.observe(el, { childList: true, subtree: true });
+    patch(el, '<div class="k7-status">' + orb('moss', 'shape="star" color="#222" reaction="working"') + '<span>moss is replying</span></div>');
+    gone ||= seen.takeRecords().some((m) => m.removedNodes.length > 0);
+    expect([el.querySelector('.ui-orb') === was, el.querySelector('orb-avatar') === drawn, gone]).toEqual([true, true, false]);
+    expect([was?.getAttribute('data-bot'), drawn?.getAttribute('shape'), drawn?.getAttribute('color'), drawn?.getAttribute('reaction')]).toEqual(['moss', 'star', '#222', 'working']);
+    expect(el.textContent).toBe('moss is replying');
+  });
+  it('among several orbs each keeps to its own bot: one that left goes, and none turns into another', () => {
+    const el = mount('<div>' + orb('a', 'color="#111"') + orb('b', 'color="#222"') + '</div>'), b = el.lastElementChild;
+    patch(el, '<div>' + orb('b', 'color="#222"') + '</div>');
+    expect([el.children.length, el.firstElementChild === b]).toEqual([1, true]);
+  });
 });
