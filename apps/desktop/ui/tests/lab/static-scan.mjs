@@ -6,7 +6,7 @@ import { areaOfPath } from './rules.mjs';
 const SRC = join(UI_ROOT, 'src');
 /* the v7 tokens (generated, and their JSON source) are token files too; components/v7/theme/theme.ts holds the v7 surfaces the accent and a
    bot's fill are measured against (section 18; from tokens.v7.json) and the white or ink text those rules choose */
-const SKIP = [/^styles\/tokens\.css$/, /^styles\/tokens\.v7\.(css|json)$/, /^components\/v7\/theme\/theme\.ts$/, /^vendor\//, /\.test\.ts$/, /\.stories\.ts$/, /^lab\//, /^host\/bindings\.ts$/, /^data\/(mock-data|bot-catalog)\.ts$/, /^components\/look\.ts$/, /\.d\.ts$/, /^host\/fixtures\//, /^components\/squircle-golden\.json$/];
+const SKIP = [/^styles\/tokens\.css$/, /^styles\/tokens\.v7\.(css|json)$/, /^components\/v7\/theme\/theme\.ts$/, /^vendor\//, /\.test\.ts$/, /^test\//, /\.stories\.ts$/, /^lab\//, /^host\/bindings\.ts$/, /^data\/(mock-data|bot-catalog)\.ts$/, /^components\/look\.ts$/, /\.d\.ts$/, /^host\/fixtures\//, /^components\/squircle-golden\.json$/];
 const DATA_FILES = [/^styles\/theme\.ts$/, /^components\/mod-colors\.ts$/, /^modules\/bots\/(paint|new-bot|names)\.ts$/, /^vendor\//];
 
 function files(dir) {
