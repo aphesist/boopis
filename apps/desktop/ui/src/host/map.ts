@@ -9,7 +9,8 @@ import { EMPTY_BOOK, answeredBy } from './live/attribution';
 import type { TurnBook } from './live/attribution';
 import { valueOfSlot } from './live/council';
 import { stoppedWords } from './live/interrupted';
-import { withheld } from './live/refused';
+import { answerTo, textOf, typedText } from './live/stored-rows';
+import type { AnswerIs } from './live/stored-rows';
 import { gateFail } from './live/gate-output';
 import { callOutcome, settled } from '../data/call-outcome';
 import { refusalWords } from '../data/tool-words';
@@ -84,17 +85,13 @@ export function refusedStep(payload: Record<string, unknown> | undefined): Step 
   return { title: str(p['name']) || 'a tool', mono: true, ...(target ? { meta: [target] } : {}), time: '', kind: 'refused', why: refusalWords(str(p['reason']), str(p['message'])) };
 }
 
-/** the engine's own note that the model changed ("[Model switched to X via provider Y ...]"): a stored user row, not a message
- *  the person wrote. The divider between two answers replaces it, so it is not a turn. */
-const isModelSwitchNote = (r: TranscriptMessage, text: string): boolean => r.display_kind === 'model_switch' || /^\[Model switched to /.test(text);
-
 /** the stored transcript as turns: each user message is a turn, and everything the agent did until the next one is a
  *  finished agent turn (its tool rows are its steps). Each agent turn says which model answered it from `book` (what the
  *  plugin recorded, by stored row); a turn the book does not list has an empty `model`: unknown, never the session's
  *  current model (invariant 5). */
 export function transcriptToTurns(rows: readonly TranscriptMessage[], idPrefix: string, book: TurnBook = EMPTY_BOOK): Turn[] {
   const turns: Turn[] = [];
-  let agent: { steps: Step[]; texts: string[]; rowIds: number[]; stopped?: boolean; refused?: string; gate?: AgentTurn['gate'] } | null = null, refusing = false;
+  let agent: { steps: Step[]; texts: string[]; rowIds: number[]; stopped?: boolean; refused?: string; gate?: AgentTurn['gate'] } | null = null, next: AnswerIs = 'said';
   let userRow: number | null = null;
   const flush = (): void => {
     if (!agent) return;
@@ -114,17 +111,19 @@ export function transcriptToTurns(rows: readonly TranscriptMessage[], idPrefix: 
   };
   const rowOf = (r: TranscriptMessage): number[] => (typeof r.row_id === 'number' ? [r.row_id] : []);
   for (const r of rows) {
-    const text = r.text ?? (typeof r.content === 'string' ? r.content : '');
-    if (isModelSwitchNote(r, text ?? '')) continue;
+    const text = textOf(r);
     if (r.role === 'user') {
-      flush(); const typed = withheld(r); refusing = typed !== null;
+      const typed = typedText(r);
+      if (typed === null && (r.display_kind === 'model_switch' || text.startsWith('[Model switched to '))) continue;
+      flush(); next = answerTo(r);
       userRow = typeof r.row_id === 'number' ? r.row_id : null;
-      const u: UserTurn = { id: idPrefix + 't' + turns.length, role: 'user', at: r.timestamp ? clock(new Date(r.timestamp * 1000)) : '', text: typed || (text ?? '') };
-      turns.push(u);
+      const u: UserTurn = { id: idPrefix + 't' + turns.length, role: 'user', at: r.timestamp ? clock(new Date(r.timestamp * 1000)) : '', text: typed ?? '' };
+      if (typed !== null) turns.push(u);
     } else if (r.role === 'assistant') {
+      if (next === 'unasked') continue;
       agent ??= { steps: [], texts: [], rowIds: [] };
       agent.rowIds.push(...rowOf(r));
-      if (refusing && text) agent.refused = text; else if (stoppedWords(idPrefix, text)) agent.stopped = true; else if (text) agent.texts.push(text);
+      if (next === 'refused' && text) agent.refused = text; else if (stoppedWords(idPrefix, text)) agent.stopped = true; else if (text) agent.texts.push(text);
     } else if (r.role === 'tool') {
       agent ??= { steps: [], texts: [], rowIds: [] };
       agent.rowIds.push(...rowOf(r));

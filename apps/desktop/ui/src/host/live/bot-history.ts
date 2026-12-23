@@ -8,7 +8,9 @@ import type { GatewayClient } from '../gateway';
 import { clock } from '../map';
 import type { BotChat } from './bot-chat';
 import { cutWords, didNotAnswer, REPLY_STOPPED, stoppedWords } from './interrupted';
-import { refusedWords, withheld } from './refused';
+import { refusedWords } from './refused';
+import { answerTo, textOf, typedText } from './stored-rows';
+import type { AnswerIs } from './stored-rows';
 
 const log = logger('bot-history');
 /** the messages of one page: the newest this many rows of the session, and as many again for each page before */
@@ -18,15 +20,15 @@ const PAGE_ROWS = 60;
     bot did not get to answer, interrupted.ts); the tool rows between are not thread */
 export function threadFrom(rows: readonly TranscriptMessage[], botId: string, prefix: string, name = botId): ThreadMessage[] {
   const out: ThreadMessage[] = [];
-  let refused = false;
+  let next: AnswerIs = 'said';
   for (const r of rows) {
     if (r.role !== 'user' && r.role !== 'assistant') continue;
     if (r.display_kind === 'hidden') continue;
-    const typed = r.role === 'user' ? withheld(r) : null, text = (typed || (r.text ?? (typeof r.content === 'string' ? r.content : '') ?? '')).trim();
-    if (r.role === 'user') refused = typed !== null;
+    const typed = typedText(r), text = (r.role === 'user' ? typed ?? '' : textOf(r)).trim();
+    if (r.role === 'user') next = answerTo(r); else if (next === 'unasked') continue;
     if (!text) continue;
     const t = r.timestamp ? clock(new Date(r.timestamp * 1000)) : '';
-    if (r.role === 'assistant' && refused) { out.push({ kind: 'note', id: prefix + out.length, who: 'app', t, text: refusedWords(text) }); continue; }
+    if (r.role === 'assistant' && next === 'refused') { out.push({ kind: 'note', id: prefix + out.length, who: 'app', t, text: refusedWords(text) }); continue; }
     if (r.role === 'assistant' && cutWords(botId, text)) { out.push(didNotAnswer(prefix + out.length, name, out, t)); continue; }
     if (r.role === 'assistant' && stoppedWords(botId, text)) { out.push({ kind: 'note', id: prefix + out.length, who: 'app', t, text: REPLY_STOPPED }); continue; }
     out.push({ kind: 'text', id: prefix + out.length, who: r.role === 'user' ? 'you' : botId, t, text });
