@@ -27,6 +27,8 @@ work below) and the work a frame costs.
   motion; what separates a compositor-driven animation is whether frames are still drawn. In Chromium the run traces viz's
   `DrawAndSwap` and reports `comp>25` (gaps over 25 ms inside an animation) and `compMax` (the longest gap). WebKitGTK offers
   no such trace; there the load scenario is read through the rAF columns only.
+- A page on `webkit-cpu` and `webkit-nocomp` is told that the CPU paints it (`paint=cpu`), as the host tells the app, so it shows layout
+  moves as short fades; `--motion full` or `--motion dip` forces either form (the app's `BOOPIS_MOTION`), to compare them.
 - `--query orbs=main` keeps the orbs on the main thread in a build that can draw them in a worker (`orbs=worker` insists).
   The `-- baseline (orbs worker|main ...)` line says which ran. `--dist DIR` serves an earlier build for the before column.
 - A `linear()` easing runs on the compositor in WebKitGTK 2.54 and later and in Chromium, not in 2.44 to 2.52 (the harness
@@ -161,8 +163,12 @@ node tests/perf/journey-report.mjs $S     # journeys.md from journeys-<engine>.j
   itself (300 ms/s read where `/proc` says 1), so its number compares runs and is no cost. Three times: as the mock leaves the bots
   (most at work), with `orbs-rest` (every bot at rest, which G4's CPU budget of 10 ms/s for main thread and worker is held on), and
   with `orbs-static`. The mock's run is stopped first: with a run live its clock ticks once a second.
-- `sample`: an identical run that reads every mover's box once per frame after layout, so the timing run is not perturbed. Per
-  input and mover: intermediate positions, the largest one-frame jump (information), the worst snap (below), the first frame that changed (for J14's resizes, counted from
+- `sample`: an identical run that reads every mover's box once per frame after its paint (a message posted from the frame's last
+  layout step), so the timing run is not perturbed. Read before the paint, a `kit.flip` showed its new box for the moment before its
+  motion starts, a jump no one sees. A mover with less than 1 px in the window is unseen, as a covered one is, so a drawer that waits
+  past the edge neither pops in nor out. In J5 and J16 the movers are what a person watches: the last message before the press, the one
+  sent, the replies and the status line; the column's own box grows with every message whatever moves. Their clock, and J10's first
+  message's, starts at the press on Send. Per input and mover: intermediate positions, the largest one-frame jump (information), the worst snap (below), the first frame that changed (for J14's resizes, counted from
   the page's resize event), a second burst. It also lists every animated property that is not transform or opacity (R1) and every
   scroller with a mask or clip-path (R5).
 - `probe`: WebKitGTK only, the busy probe in its own run; its gaps over 50 ms are the long tasks.

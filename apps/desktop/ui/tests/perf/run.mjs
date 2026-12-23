@@ -43,6 +43,8 @@ if (opt('help', false)) {
                                 the WebKit variables themselves
   --python /usr/bin/python3     the interpreter that has gi and WebKit2 4.1 (default /usr/bin/python3.12; Arch: /usr/bin/python)
   --query orbs=main             query string for the page (orbs=main keeps the orbs on the main thread, orbs=worker insists on the worker)
+  --motion full|dip             force either form of the motion; without it a page gets what the host gives a window painted that way
+                                (short fades on webkit-cpu and webkit-nocomp, the full motion elsewhere)
   --probe                       also measure main-thread work per frame with a message-channel probe (WebKitGTK reports no task time);
                                 it perturbs the frame times, so run it apart from the fps numbers
   --journeys                    the journeys J1-J16 (PLAN.md section 5), each in a fresh page; same as --scenarios j1,...,j16
@@ -90,6 +92,8 @@ const distArg = opt('dist', null) ? resolve(String(opt('dist'))) : null;
 const ownFrames = distArg && join(distArg, '..', 'tests', 'fixtures', 'frames');
 const srv = distArg ? await serve({ '/': distArg, '/__frames/': existsSync(ownFrames) ? ownFrames : join(OUT, '..', 'tests', 'fixtures', 'frames') }) : await startServers();
 const url = srv.origin + '/index.html' + (opt('query', false) ? '?' + opt('query', '') : '');     /* e.g. --query orbs=main: the main-thread orbs in a build that can use the worker */
+const at = (...more) => { const q = more.filter(Boolean).join('&'); return q ? url + (url.includes('?') ? '&' : '?') + q : url; };
+const PAINT = { 'webkit-cpu': 'paint=cpu', 'webkit-nocomp': 'paint=cpu' }, MOTION = opt('motion', false) ? 'motion=' + String(opt('motion')) : '';
 const scenariosSrc = readFileSync(SCENARIOS_JS, 'utf8');
 const results = {};   /* engine -> variant -> scenario -> stats */
 
@@ -97,7 +101,7 @@ const results = {};   /* engine -> variant -> scenario -> stats */
 /* x: a journey cell's extras: mode (timing, sample, strip), probe, query (the page's query string), ready (a boot condition), grab */
 async function webkitOnce(eng, variant, names, tmp, x = {}) {
   const v = VARIANTS[variant] ?? {};
-  const page = x.query ? url + (url.includes('?') ? '&' : '?') + x.query : url;
+  const page = at(x.query, PAINT[eng], MOTION);
   const py = [PYTHON, join(HERE, 'webkit-runner.py'), '--url', page, '--scenarios', names.join(','), '--scenarios-js', x.rest ? REST_JS : SCENARIOS_JS,
     '--width', String(W), '--height', String(H), '--out', tmp, '--timeout', String(x.timeout || 400)];
   const args = realDisplay ? py.slice(1) : ['-a', '-s', `-screen 0 ${W * scale}x${H * scale}x24`, ...py];
@@ -146,7 +150,7 @@ async function chromiumOnce(browser, variant, names, x = {}) {
   await page.addInitScript({ content: x.rest ? 'window.__perfRestPass = true;\n' + scenariosSrc : scenariosSrc });
   if (x.early) await cdp0.send('Page.startScreencast', screencast);   /* J1's strip starts before the page loads */
   page.on('pageerror', (e) => console.error('pageerror', e.message));
-  await page.goto(x.query ? url + (url.includes('?') ? '&' : '?') + x.query : url);
+  await page.goto(at(x.query, MOTION));
   const booted = () => window.__hx && document.querySelector('#hx-dock .k7-dock__row') && !document.getElementById('hx-app').classList.contains('is-booting');
   await page.waitForFunction(x.ready || booted, null, { timeout: 30000 });
   if (v.css) await page.addStyleTag({ content: v.css });

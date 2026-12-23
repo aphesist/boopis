@@ -107,3 +107,38 @@ test('a mover in a shadow root is never covered: R9 fails', async () => {
   assert.equal(covered, 0);
   assert.equal(r9, 'fail');
 });
+
+async function shown(change) {
+  const p = await browser.newPage({ viewport: { width: 900, height: 600 } });
+  await p.route('http://fixture.test/', (r) => r.fulfill({ contentType: 'text/html', body: page('display:none') }));
+  await p.addInitScript({ content: inpage });
+  await p.goto('http://fixture.test/');
+  const r = await p.evaluate(async (change) => {
+    const P = window.__perf, J = P.J, box = document.getElementById('box');
+    J.MOVERS.box = '#box'; P.mode = 'sample'; box.style.display = 'block';
+    const late = (fn) => requestAnimationFrame(() => {
+      const probe = document.createElement('i'), ro = new ResizeObserver(() => { ro.disconnect(); fn(); });
+      box.style.left = '420px'; document.body.append(probe); ro.observe(probe);
+    });
+    const steps = {
+      flip: () => late(() => { box.animate([{ transform: 'translateX(-220px)' }, { transform: 'none' }], { duration: 500, easing: 'ease-in-out' }); }),
+      snap: () => late(() => undefined),
+      waits: () => { box.style.transition = 'left 300ms ease-in-out'; box.style.left = '901px'; setTimeout(() => { box.style.visibility = 'hidden'; }, 500); }
+    };
+    P.scenarios.fx = { query: 'fixture', movers: ['box'], run: () => J.act('use', async () => { steps[change](); await P.sleep(900); }) };
+    return J.run('fx');
+  }, change);
+  await p.close();
+  const j = { sample: summarizeSample(r) };
+  return { r3: GOALS.R3(j), r9: GOALS.R9(j), first: j.sample.g2.maxFirst };
+}
+test('a new layout whose motion starts later in the same frame is read as a person sees it: no snap', async () => {
+  assert.equal((await shown('flip')).r3, 'pass');
+});
+test('the same layout change with no motion is still a snap', async () => {
+  const s = await shown('snap');
+  assert.deepEqual([s.r3, s.first], ['fail', 1]);
+});
+test('a box put away past the window\'s edge is no late pop', async () => {
+  assert.equal((await shown('waits')).r9, 'pass');
+});

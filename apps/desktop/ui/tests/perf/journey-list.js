@@ -40,9 +40,9 @@
     tap(await until(() => byText('.bt-group-rows .k7-lrow', /perf six/))); await sleep(1200);
     await closeRight();
   };
-  const sendIn = async (text) => {
+  const send = async (label, text, o) => {
     type(need('.bt-room:not([hidden]) .k7-composer__text, .bt-composer .k7-composer__text'), text); await sleep(60);
-    tap(need('.bt-composer button[aria-label="Send"], .bt-composer [data-kit~="IconButton"][aria-label="Send"]'));
+    await act(label, () => tap(need('.bt-composer button[aria-label="Send"], .bt-composer [data-kit~="IconButton"][aria-label="Send"]')), o);
   };
   const resize = (from, to, steps) => window.__perfNative('resize', { from, to, steps, ms: 16 });
   const J_ = (n, def) => { S[n] = Object.assign({ journey: true }, def); };
@@ -80,9 +80,9 @@
     }
   });
   J_('j5', {
-    label: 'J5 a reply streaming while the bot works (iris: send, think, stream, work, stream)', movers: ['col', 'composer', 'pill'],
+    label: 'J5 a reply streaming while the bot works (iris: send, think, stream, work, stream)', movers: ['lastMsg', 'sent', 'reply', 'status', 'composer', 'pill'],
     setup: async () => { await toBots(); await closeRight(); tap(botRow('iris')); await sleep(1200); },
-    run: async () => { await act('send', () => sendIn('Check the pricing page at three widths again'), { strip: true }); await sleep(9500); }
+    run: async () => { await send('send', 'Check the pricing page at three widths again', { strip: true }); await sleep(9500); }
   });
   J_('j6', {
     label: 'J6 open and close the bot panel from the title pill (kai, a notice up; x2)', movers: ['pill', 'col', 'composer', 'right', 'notice', 'dock'],
@@ -149,7 +149,7 @@
       await act('New bot', () => tap(byText('.k7-menu .k7-mrow', /New bot/)), { strip: true }); await sleep(1300);
       await act('name', () => type(need('#hx-new-bot input[data-new-name]'), 'perfbot')); await sleep(500);
       await act('create', () => tap(need('#hx-new-bot [data-go]'))); await sleep(2200);
-      await act('first message', () => sendIn('Hello, what can you do?')); await sleep(3500);
+      await send('first message', 'Hello, what can you do?'); await sleep(3500);
     }
   });
   J_('j11', {
@@ -200,11 +200,11 @@
     after: async () => { if (J.rest) await J.rest(10000); }
   });
   J_('j16', {
-    label: 'J16 a room with six bots replying (two messages)', movers: ['col', 'composer', 'pill'],
+    label: 'J16 a room with six bots replying (two messages)', movers: ['lastMsg', 'sent', 'reply', 'reply2', 'status', 'composer', 'pill'],
     setup: room6,
     run: async () => {
-      await act('send', () => sendIn('Where are we on the 2.4 release?'), { strip: true }); await sleep(6500);
-      await act('send @kai', () => sendIn('@kai draft the notes')); await sleep(3000);
+      await send('send', 'Where are we on the 2.4 release?', { strip: true }); await sleep(6500);
+      await send('send @kai', '@kai draft the notes'); await sleep(3000);
     }
   });
   P.journeys = () => Object.keys(S).filter((n) => S[n].journey);

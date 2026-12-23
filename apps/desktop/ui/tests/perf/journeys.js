@@ -34,8 +34,12 @@
   };
   raf0(bootLoop);
 
-  /* ---- the movers (G2), sampled after layout each frame: a ResizeObserver on a probe whose size flips in rAF ---- */
+  const TURNS = '.bt-room:not([hidden]) .bt-log > [data-hx-turn]:not([data-leaving])';
+  const turns = () => [...document.querySelectorAll(TURNS)].filter((e) => e.getBoundingClientRect().height > 0);
+  const came = (n) => (seg) => turns().filter((e) => !seg.had.has(e))[n] || null;
+  const AGAIN = new Set(['status']);
   J.MOVERS = {
+    lastMsg: (seg) => [...seg.had].at(-1) || null, sent: came(0), reply: came(1), reply2: came(2), status: '.bt-room:not([hidden]) .bt-log > .k7-status',
     pill: '.k7-chrome__centre', col: '.bt-col', ssCol: '.ss-col', composer: '.bt-composer-zone', ssComposer: '.ss-composer',
     dock: '.k7-dock', right: '.hx-right', notice: '#hx-notify .k7-notify', side: '#hx-side', rail: '#hx-rail',
     dialog: 'dialog[open] .k7-dialog, dialog[open].hx-newbot', listS: '#hx-list-session', listB: '#hx-list-bots',
@@ -45,7 +49,7 @@
   };
   const desc = J.desc = (e) => !e ? '?' : e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') +
     (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).slice(0, 2).join('.') : '');
-  const resolve = (sel) => { for (const e of document.querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) return e; } return null; };
+  const resolve = (sel, seg) => { if (typeof sel === 'function') return sel(seg); for (const e of document.querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) return e; } return null; };
   const opOf = (e) => { let o = 1; for (let n = e; n && n.nodeType === 1; n = n.parentElement) o *= +getComputedStyle(n).opacity; return o; };
   /* L-code-36: a mover under an opaque top layer (a fixed or absolute child of body) that covers its whole box is hidden: j12's
      first-run page over the booting app. Not hit testing: that page is inert, and hit tests skip inert and pointer-events:none */
@@ -118,7 +122,8 @@
     if (!e || !e.isConnected) return null;
     const r = e.getBoundingClientRect();
     if ((r.width === 0 && r.height === 0) || getComputedStyle(e).visibility === 'hidden') return null;
-    return [r.left, r.top, r.width, r.height, opOf(e), covered(e, r) ? 1 : 0];
+    const outside = r.right < 1 || r.bottom < 1 || r.left > innerWidth - 1 || r.top > innerHeight - 1;
+    return [r.left, r.top, r.width, r.height, opOf(e), outside || covered(e, r) ? 1 : 0];
   };
   J.segs = []; let cur = null, sampling = false;
   const anims = new Map();
@@ -148,14 +153,17 @@
   const take = () => {
     if (!cur) return;
     layers = null;
-    for (const m of cur.movers) { if (!cur.el[m]) cur.el[m] = resolve(J.MOVERS[m]); cur.s[m].push(sampleOf(cur.el[m])); }
+    for (const m of cur.movers) { if (!cur.el[m] || (AGAIN.has(m) && !cur.el[m].isConnected)) cur.el[m] = resolve(J.MOVERS[m], cur); cur.s[m].push(sampleOf(cur.el[m])); }
     cur.t.push(nowMs());
     audit();
   };
   const probeEl = document.createElement('div');
   probeEl.style.cssText = 'position:fixed;left:-20px;top:0;width:1px;height:1px;pointer-events:none;contain:strict';
   let flip = 0;
-  const ro = new P.RO0(() => { if (sampling) take(); });
+  const painted = new MessageChannel();
+  let waiting = false;
+  painted.port1.onmessage = () => { waiting = false; if (sampling) take(); };
+  const ro = new P.RO0(() => { if (sampling && !waiting) { waiting = true; painted.port2.postMessage(0); } });
   const sampleLoop = () => { if (!sampling) return; probeEl.style.width = (flip ^= 1) ? '2px' : '1px'; raf0(sampleLoop); };
 
   /* ---- R5: scrollers with a mask or a clip-path ---- */
@@ -175,9 +183,9 @@
   /* ---- an input, as a segment: positions are compared from the moment just before it ---- */
   J.act = async (label, fn, o = {}) => {
     if (P.mode === 'sample') scanScrollers();
-    const seg = { label, t0: nowMs(), epoch: performance.timeOrigin + nowMs(), movers: o.movers || J.cur.movers, el: {}, s: {}, t: [], strip: !!o.strip, span: o.span };
+    const seg = { label, t0: nowMs(), epoch: performance.timeOrigin + nowMs(), movers: o.movers || J.cur.movers, el: {}, s: {}, t: [], had: new Set(turns()), strip: !!o.strip, span: o.span };
     layers = null;
-    if (P.mode === 'sample') for (const m of seg.movers) { seg.el[m] = resolve(J.MOVERS[m]); seg.s[m] = [sampleOf(seg.el[m])]; }
+    if (P.mode === 'sample') for (const m of seg.movers) { seg.el[m] = resolve(J.MOVERS[m], seg); seg.s[m] = [sampleOf(seg.el[m])]; }
     /* a runner-driven input lands later than the call that asks for it: frames are counted from its resize event */
     if (o.land === 'resize') addEventListener('resize', () => { if (seg.land === undefined) seg.land = seg.t.length; }, { once: true });
     if (o.strip && P.mode === 'strip' && !J.stripped) {
