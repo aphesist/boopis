@@ -43,6 +43,9 @@ impl Setup {
         if !self.full_base(run, state).await {
             return false;
         }
+        if !run.later.is_empty() {
+            return true;
+        }
         if let (Some(files), Ok(mut seen)) = (self.files(&home).await, SEEN.lock()) {
             let steps = run.steps[first..].to_vec();
             seen.get_or_insert_with(HashMap::new).insert(
@@ -136,6 +139,9 @@ impl Setup {
         self.config_step(run, state).await;
         if run.stop {
             return false;
+        }
+        if self.ops.start_print().is_none() {
+            return self.write_later(run, state).await;
         }
         true
     }

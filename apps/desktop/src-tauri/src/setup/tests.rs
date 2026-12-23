@@ -25,6 +25,9 @@ struct Fake {
     config: Mutex<Value>,
     plugins: Mutex<Vec<PluginEntry>>,
     sets: Mutex<Vec<String>>,
+    ahead: std::sync::atomic::AtomicBool,
+    refuses: Mutex<Option<&'static str>>,
+    starts_fail: Mutex<bool>,
     restarts: Mutex<u32>,
     /// What happened to the gateway, in order: `stop:` and `restart:`, each with the profile's boopis `__init__.py` at that
     /// moment (`plugin_marks`), so a test sees which code a stop and a restart met.
@@ -141,6 +144,9 @@ impl Fake {
             config: Mutex::new(config),
             plugins: Mutex::new(Vec::new()),
             sets: Mutex::new(Vec::new()),
+            ahead: std::sync::atomic::AtomicBool::new(false),
+            refuses: Mutex::new(None),
+            starts_fail: Mutex::new(false),
             restarts: Mutex::new(0),
             gateway: Mutex::new(Vec::new()),
             stays_up: Mutex::new(false),
@@ -194,6 +200,9 @@ impl HermesOps for Fake {
         Ok(Some(at.clone()))
     }
     async fn config_set(&self, key: &str, value: &str) -> Result<()> {
+        if *self.refuses.lock().unwrap() == Some(key) {
+            return Err(Error::Config(format!("hermes refused {key}")));
+        }
         self.sets.lock().unwrap().push(key.to_owned());
         let parsed = serde_json::from_str::<Value>(value).unwrap_or_else(|_| json!(value));
         let mut cfg = self.config.lock().unwrap();
@@ -227,6 +236,11 @@ impl HermesOps for Fake {
     }
     async fn plugins(&self) -> Result<Vec<PluginEntry>> {
         Ok(self.plugins.lock().unwrap().clone())
+    }
+    fn start_print(&self) -> Option<u64> {
+        self.ahead
+            .load(std::sync::atomic::Ordering::SeqCst)
+            .then(|| super::early::start_print(&self.config.lock().unwrap(), b""))
     }
     async fn enable_plugin(&self, name: &str) -> Result<()> {
         let mut list = self.plugins.lock().unwrap();
@@ -265,6 +279,10 @@ impl HermesOps for Fake {
             .lock()
             .unwrap()
             .push(format!("start:{}", self.plugin_marks()));
+        if *self.starts_fail.lock().unwrap() {
+            return Err(Error::Unavailable("the gateway did not start".into()));
+        }
+        *self.owner.lock().unwrap() = crate::hermes::GatewayOwner::ThisRun;
         Ok(())
     }
     async fn working(&self) -> Result<u32> {
@@ -4051,6 +4069,7 @@ async fn a_bad_answer_to_the_openai_key_form_is_invalid() {
     );
 }
 
+mod early;
 mod programs;
 mod refused;
 mod settled;

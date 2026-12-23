@@ -16,6 +16,7 @@
 //! 6. **Restart** the gateway if anything needs it, then check the result and write a short receipt.
 
 mod agy_way;
+mod early;
 pub mod install;
 pub mod ops;
 pub mod providers;
@@ -227,7 +228,7 @@ fn wanted() -> Vec<(&'static str, Value, &'static str)> {
     ]
 }
 
-fn text_of(v: &Value) -> String {
+pub(crate) fn text_of(v: &Value) -> String {
     v.as_str().map_or_else(|| v.to_string(), str::to_owned)
 }
 
@@ -301,6 +302,7 @@ struct Run {
     form: Option<Form>,
     install_command: Option<String>,
     stop: bool,
+    later: Vec<(String, Value)>,
 }
 
 impl Run {
@@ -685,6 +687,7 @@ impl Setup {
             form: None,
             install_command: None,
             stop: false,
+            later: Vec::new(),
         };
         self.steps(&mut run, &mut state).await;
         state.pending_form = run.form.as_ref().map(|f| f.form_id.clone());
@@ -725,8 +728,17 @@ impl Setup {
             return;
         }
         self.stage("models");
+        if state.choice.is_some() {
+            self.early_start_is_over().await;
+            if !self.write_later(run, state).await {
+                return;
+            }
+        }
         self.models_step(run, state).await;
-        if run.stop {
+        if run.form.is_some() {
+            self.start_early().await;
+        }
+        if run.stop || !self.write_later(run, state).await {
             return;
         }
         self.restart_step(run, state).await;
@@ -807,11 +819,7 @@ impl Setup {
         for key in BUNDLE_SWITCHES {
             match self.ops.config_get(key).await {
                 Ok(Some(Value::Bool(false))) => {}
-                Ok(_) => {
-                    if let Err(e) = self.ops.config_set(key, "false").await {
-                        return run.blocked(id, title, "hx.setup.config_failed", &e);
-                    }
-                }
+                Ok(_) => run.later.push((key.to_owned(), json!(false))),
                 Err(e) => return run.blocked(id, title, "hx.setup.config_failed", &e),
             }
         }
@@ -879,7 +887,11 @@ impl Setup {
                 );
             }
         };
-        match self.ops.plugins().await {
+        let listed = match self.ops.enabled_in_file("boopis") {
+            Some(false) => Ok(Vec::new()),
+            _ => self.ops.plugins().await,
+        };
+        match listed {
             Ok(list) if list.iter().any(|p| p.name == "boopis" && p.enabled) => {
                 run.done(id, title, format!("{line}, enabled"));
             }
@@ -918,15 +930,17 @@ impl Setup {
         };
         let key = "plugins.entries.boopis.settings.hx_path";
         let want = target.display().to_string();
-        let set = match self.ops.config_get(key).await {
-            Ok(v) if v.as_ref().and_then(Value::as_str) == Some(want.as_str()) => Ok(false),
-            Ok(_) => self.ops.config_set(key, &want).await.map(|()| true),
-            Err(e) => Err(e),
-        };
-        match set {
-            Ok(changed) => {
-                state.restart_pending |= wrote || changed;
-                run.done(id, title, format!("placed at {want}"));
+        match self.ops.config_get(key).await {
+            Ok(v) => {
+                let set = v.as_ref().and_then(Value::as_str) == Some(want.as_str());
+                state.restart_pending |= wrote;
+                let line = format!("placed at {want}");
+                if set {
+                    run.done(id, title, line);
+                } else {
+                    run.later.push((key.to_owned(), json!(want)));
+                    run.push(id, title, StepState::Pending, line, None);
+                }
             }
             Err(e) => run.blocked(id, title, "hx.setup.config_failed", &e),
         }
@@ -950,16 +964,11 @@ impl Setup {
             state.consent = Consent::Granted;
             return run.done(id, title, "already set");
         }
-        /* applied with no question (ADR-0006 amended): only these keys, never another. A setup that recorded a decline before (a
-        file from 0.1.10 or earlier) is read as not yet applied, and applied now */
-        for line in &diff {
-            if let Err(e) = self.ops.config_set(&line.key, &text_of(&line.to)).await {
-                return run.blocked(id, title, "hx.setup.config_failed", &e);
-            }
-        }
         state.consent = Consent::Granted;
-        state.restart_pending = true;
-        run.done(id, title, format!("{} settings changed", diff.len()));
+        let line = format!("{} settings changed", diff.len());
+        run.later
+            .extend(diff.into_iter().map(|line| (line.key, line.to)));
+        run.push(id, title, StepState::Pending, line, None);
     }
 
     /// Once per install (`State::route_checked`): whether the ladder names a model the engine has no default for. A setup
@@ -1149,6 +1158,9 @@ impl Setup {
 
     async fn restart_step(&self, run: &mut Run, state: &mut State) {
         let (id, title) = ("restart", "Start with boopis");
+        if state.restart_pending && self.runs_on_what_is_written(&self.ops.home()).await {
+            state.restart_pending = false;
+        }
         if state.restart_pending {
             self.stage("restart");
             if let Err(e) = self.ops.restart_gateway().await {

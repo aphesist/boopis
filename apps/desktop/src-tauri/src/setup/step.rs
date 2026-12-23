@@ -88,6 +88,7 @@ mod tests {
             form: None,
             install_command: None,
             stop: false,
+            later: Vec::new(),
         };
         let space = Space::of(
             402_000_000,

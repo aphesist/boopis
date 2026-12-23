@@ -59,6 +59,15 @@ pub trait HermesOps: Send + Sync {
     async fn config_unset(&self, key: &str) -> Result<()>;
     /// Every plugin Hermes knows.
     async fn plugins(&self) -> Result<Vec<PluginEntry>>;
+    /// Whether the settings file lists the plugin as enabled; `None` when only the engine can say.
+    fn enabled_in_file(&self, _name: &str) -> Option<bool> {
+        None
+    }
+    /// What a gateway takes from the settings when it starts, as one number; `None` when this engine is not started ahead of
+    /// setup's answers.
+    fn start_print(&self) -> Option<u64> {
+        None
+    }
     /// Enable a plugin (`hermes plugins enable`).
     async fn enable_plugin(&self, name: &str) -> Result<()>;
     /// Stop the gateway if it runs and start it again, so it loads the plugin and re-reads its secret sources.
@@ -311,6 +320,24 @@ impl HermesOps for CliOps {
             known.insert(self.home.clone(), (now, list.clone()));
         }
         Ok(list)
+    }
+
+    fn enabled_in_file(&self, name: &str) -> Option<bool> {
+        let tree = self.sup.settings_file(&self.home).ok()??;
+        Some(crate::bots::is_enabled(tree.get("plugins"), name))
+    }
+
+    fn start_print(&self) -> Option<u64> {
+        if !cfg!(unix) {
+            return None;
+        }
+        let tree = self.sup.settings_file(&self.home).ok()??;
+        let env = match std::fs::read(self.home.join(".env")) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(_) => return None,
+        };
+        Some(super::early::start_print(&tree, &env))
     }
 
     async fn enable_plugin(&self, name: &str) -> Result<()> {
