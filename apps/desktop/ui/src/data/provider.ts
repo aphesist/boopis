@@ -322,11 +322,9 @@ export interface StoreProvider {
   can: { install: boolean; reason?: string };
   /** the sources, their state and when each was last read; a new value on every refresh or switch */
   sources: Watch<readonly StoreSource[]>;
-  /** what is installed for the followed bot, one receipt each; a new value on every install, update, rollback and removal */
   installed: Watch<readonly InstallReceipt[]>;
   installedUnreadable: Watch<boolean>;
   repairInstalled(): Promise<StoreRepair>;
-  /** updates found by the last check, one diff per item that changed; empty until a check ran */
   updates: Watch<readonly UpdateDiff[]>;
   /** a page of the catalogue (the front page when unfiltered), from the cache */
   browse(filter?: StoreFilter, cursor?: string | null): Promise<StoreBrowse>;

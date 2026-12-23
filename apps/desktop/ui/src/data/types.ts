@@ -700,7 +700,6 @@ export interface StoreDetail { item: StoreItem; installed: InstallReceipt | null
 export interface StageResult { stage_id: string; item_id: string; pinned: StorePin; tree_sha256: string | null; files: number; bytes: number; scan: StoreScan; expires_at: string }
 export interface InstallRequest { stage_id: string; plan_hash: string; secrets?: Readonly<Record<string, string>>; restart?: 'now' | 'when-idle' }
 export interface UninstallResult { item_id: string; removed: readonly string[]; kept_secrets: readonly string[]; notes: readonly string[] }
-/** a project's switch "no engine plugins and no plugin hooks"; on by default for a governed project */
 export interface ProjectPolicy { project: string; governed: boolean; explicit: boolean | null; effective: boolean; unreadable?: boolean }
 export interface StoreRepair { restored: readonly string[]; unknown: readonly string[] }
 /** a rejection of a store call: the stable code (`hx.store.*`, `hx.connectors.*`) and a sentence the UI shows */

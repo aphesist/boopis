@@ -17,8 +17,9 @@ import '../cards';
 import { useFormsHost } from '../cards/forms-host';
 import {
   errorCode, ENGINE_PLUGIN_NOTE, REMOTE_WORDS, isRemote, KIND_FILTERS, KIND_GROUP, KIND_LABEL, KIND_SHORT, STATE_WORDS, TIER_TIPS, TIER_WORDS, ageWords, byKind, countsWords, endWord, errorText, filterOf, goneWords, hostsWords, isFront, licenseWords, pinWords, plural,
-  markRef, outOfDate, readingWords, repairedWords, reviewSpec, scanWords, sourceState, stateOf, takenDownWords
+  markRef, outOfDate, readingWords, reviewSpec, scanWords, sourceState, stateOf, takenDownWords
 } from './model';
+import { damagedNotice } from './damaged';
 import { projectSwitch } from './policy';
 import { keepFresh, readerFor } from './reading';
 import type { Reading } from './reading';
@@ -98,7 +99,6 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
   };
   const back = (label: string, go: () => void): HTMLElement => { const b = kit.button({ label, size: 28, variant: 'ghost', icon: 'back', attrs: { 'data-store-back': '' } }); b.addEventListener('click', go); return b; };
   const head = (id: string, title: string, count?: string): string => kit.html.sectionHead({ title, ...(count ? { count } : {}), attrs: { id } });
-  /* the head's end: on Browse how many are installed, on Installed the way to Sources */
   const drawEnd = (): void => {
     const go = screen === 'browse' ? { label: store.installedUnreadable.get() ? 'Installed' : plural(store.installed.get().length, 'installed', 'installed'), to: 'installed' as const }
       : screen === 'installed' ? { label: 'Sources', to: 'sources' as const } : null;
@@ -318,7 +318,6 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     const it = d.item, st = stateOf(it, installedList(), updatesList());
     const srcLabel = store.sources.get().find((s) => s.id === it.source)?.label ?? it.source;
     const prov = it.provenance;
-    /* reference data: a Card of rows, each fact's name and its value under it (they wrap: nothing is cut) */
     const cardOf = (id: string, label: string, rows: ReadonlyArray<readonly [string, string]>): string =>
       '<section class="hx-store__facts" aria-labelledby="hx-store-d-' + id + '">' + head('hx-store-d-' + id, label) + kit.html.card({ variant: 'settings', rows: rows.map(([l, v]) => ({ label: l, sub: v, attrs: { [STORE_ITEM]: '' } })) }) + '</section>';
     const warn: Array<readonly [string, string]> = [];
@@ -429,14 +428,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     const blocks: Node[] = [];
     const killed = list.filter((r) => r.kill_listed);
     const unreadable = store.installedUnreadable.get();
-    if (unreadable) {
-      const n = make(kit.html.notice({ tone: 'owe', text: 'The list of what is installed cannot be read.', actions: [{ label: 'Rebuild it', value: 'repair' }], attrs: { 'data-store-damaged': '' } }));
-      n.querySelector('[data-value="repair"]')?.addEventListener('click', () => {
-        store.repairInstalled().then(async (r) => { await drawInstalled(); say(repairedWords(r)); }).catch((e: unknown) => { say(errorText(e)); });
-      });
-      blocks.push(n);
-    }
-    /* taken down by their source: one Notice, the one action on it when there is one item */
+    if (unreadable) blocks.push(damagedNotice(store, async (words) => { await drawInstalled(); say(words); }, say));
     const k0 = killed[0];
     if (killed.length === 1 && k0) {
       const n = make(kit.html.notice({ tone: 'owe', text: `${k0.title ?? k0.item_id} was taken down by its source.`, actions: [{ label: 'Remove', value: 'remove' }], attrs: { 'data-store-kill': '' } }));
@@ -543,8 +535,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     else void drawSources();
   }
   const keep = (fn: () => void) => (): void => { if (root.isConnected && main.querySelector('[data-store-status]') && !main.querySelector('hx-card[data-kind="form"]')) fn(); };
-  store.installed.subscribe(keep(() => { if (screen === 'installed' && !main.querySelector('.hx-store__hero')) void drawInstalled(); else if (screen === 'browse') drawEnd(); }));
-  store.installedUnreadable.subscribe(keep(() => { if (screen === 'installed' && !main.querySelector('.hx-store__hero')) void drawInstalled(); else if (screen === 'browse') drawEnd(); }));
+  for (const w of [store.installed, store.installedUnreadable]) w.subscribe(keep(() => { if (screen === 'installed' && !main.querySelector('.hx-store__hero')) void drawInstalled(); else if (screen === 'browse') drawEnd(); }));
   store.sources.subscribe(keep(() => { if (screen === 'sources') void drawSources(); }));
   reader.state.subscribe(keep(() => { if (screen === 'sources') void drawSources(); }));
   show('browse');
