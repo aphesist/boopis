@@ -100,9 +100,9 @@ class _GovernanceScan(PathScan):
         for item in shellread.plain(text) or ():
             words = item.words
             if words and words[0] in ("cd", "pushd") and len(words) > 1:
-                target = resolve_path(os.path.expanduser(words[1]), cwd).absolute
-                if os.path.isdir(target):
-                    cwd = target
+                entered = self._named_folder(words[1], cwd)
+                if entered != cwd:
+                    cwd = entered
                     bases.append(cwd)
         for token in TOKENS.split(text):
             if token and len(token) <= MAX_STRING and any(self._path(token, folder=False, base=b) for b in bases):

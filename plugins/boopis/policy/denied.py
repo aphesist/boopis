@@ -136,6 +136,7 @@ class PathScan:
         self._real_root = os.path.realpath(session.cwd) if session.cwd else ""
         self._listed = 0
         self._folders: dict[tuple[str, str], str] = {}
+        self._named_folders: dict[tuple[str, str], str] = {}
         self.by_pattern = False
         self._until = time.monotonic() + CHECK_SECONDS
 
@@ -323,9 +324,7 @@ class PathScan:
         for item in parsed or ():
             words = item.words
             if words and words[0] in ("cd", "pushd") and len(words) > 1:
-                target = resolve_path(os.path.expanduser(words[1]), cwd).absolute
-                if os.path.isdir(target):
-                    cwd = target
+                cwd = self._named_folder(words[1], cwd)
             for word in words:
                 for piece in dict.fromkeys((word, word.partition("=")[2])):
                     if piece and self._path(piece, folder=True, base=cwd):
@@ -354,6 +353,13 @@ class PathScan:
         except shellread.TooManyChoices as exc:
             raise Unchecked(_MANY_CHOICES) from exc
         return False
+
+    def _named_folder(self, named: str, cwd: str) -> str:
+        key = (named, cwd)
+        if key not in self._named_folders:
+            target = resolve_path(os.path.expanduser(named), cwd).absolute
+            self._named_folders[key] = target if os.path.isdir(target) else cwd
+        return self._named_folders[key]
 
     def _entered(self, named: str, cwd: str) -> str:
         text = os.path.expandvars(os.path.expanduser(named.translate(patterns.PLAIN)))

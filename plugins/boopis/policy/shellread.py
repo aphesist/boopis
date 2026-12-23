@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from collections.abc import Generator, Iterator, Sequence
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from .patterns import BRACES, CLOSE, COMMA, DOLLAR, HOLE, LIVE, ONE, OPEN, PLAIN, STAR, fill, is_live
 
@@ -68,10 +69,12 @@ class Reading:
     heredocs: list[str] = field(default_factory=list)
 
 
+@lru_cache(maxsize=2)
 def read(text: str, depth: int = 0) -> Reading:
     return _Reader(text, depth).run()
 
 
+@lru_cache(maxsize=2)
 def plain(text: str) -> list[SimpleCommand] | None:
     try:
         found = _Reader(text, 0, strict=True).run()
