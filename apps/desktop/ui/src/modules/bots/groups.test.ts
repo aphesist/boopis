@@ -205,6 +205,18 @@ describe('a group’s thread', () => {
     onGroupsEvent({ type: 'group', group: { ...first, working: [] } });
     expect(document.querySelector('.bt-group .bt-log > [data-kit~="StatusLine"]')).toBeNull();
   });
+  it('the line goes when the room says what each member does, and then that nobody works: a key the room leaves out is gone, not unchanged', async () => {
+    const { onGroupsEvent } = await import('./group-room');
+    const g = provider.groups.snapshot().groups[0]!, id = g.members[1]!.id;
+    const at = (status: 'running' | 'queued' | 'stopping') => [{ member: id, status, round: 0, startedAt: 1, tool: null }];
+    const line = (): string | null => document.querySelector('.bt-group .bt-log > [data-kit~="StatusLine"] .k7-status__phrase')?.textContent ?? null;
+    onGroupsEvent({ type: 'group', group: { ...g, working: [id], activity: at('running'), busy: true } });
+    expect(line()).toBe(g.members[1]!.name + ' is replying');
+    onGroupsEvent({ type: 'group', group: { ...g, working: [id], activity: at('stopping'), busy: true } });
+    expect(line()).toBe(g.members[1]!.name + ' is stopping');
+    onGroupsEvent({ type: 'group', group: { ...g, working: [], busy: false } });
+    expect(line()).toBeNull();
+  });
   it('a member that only waits its turn is said to be next', async () => {
     const { replyingWords } = await import('./group-room');
     expect(replyingWords(['kai', 'moss'], [])).toBe('kai and moss are replying');

@@ -391,15 +391,17 @@ function activityOf(g: Group): MemberActivity[] {
   return g.working.map((id) => ({ member: id, status: 'running' as const, round: null, startedAt: null, tool: null }));
 }
 /** who is at work, in one phrase: those replying; when all that is left is a member waiting its turn, who is next */
-export function replyingWords(names: readonly string[], next: readonly string[]): string {
+export function replyingWords(names: readonly string[], next: readonly string[], stopping: readonly string[] = []): string {
   if (names.length) return listWords(names) + (names.length === 1 ? ' is replying' : ' are replying');
+  if (stopping.length) return listWords(stopping) + (stopping.length === 1 ? ' is stopping' : ' are stopping');
   return next.length ? listWords(next) + (next.length === 1 ? ' is next' : ' are next') : '';
 }
 function paintStatus(g: Group): void {
   const log = G.log; if (!log) return;
   const acts = groups().note() ? [] : activityOf(g).flatMap((a) => { const m = memberOf(g, a.member); return m ? [{ a, m }] : []; });
-  const at = acts.filter((x) => x.a.status !== 'queued'), shown = at.length ? at : acts;
-  const phrase = replyingWords(at.map((x) => x.m.name), acts.filter((x) => x.a.status === 'queued').map((x) => x.m.name));
+  const by = (s: MemberActivity['status']): typeof acts => acts.filter((x) => x.a.status === s), names = (l: typeof acts): string[] => l.map((x) => x.m.name);
+  const shown = [by('running'), by('stopping'), acts].find((l) => l.length) ?? [];
+  const phrase = replyingWords(names(by('running')), names(by('queued')), names(by('stopping')));
   const sig = phrase + '|' + shown.map((x) => x.m.id).join();
   if (!phrase) { G.status?.remove(); G.status = null; return; }
   if (G.status && G.status.isConnected && G.status.dataset['sig'] === sig) return;
@@ -544,6 +546,7 @@ export function onGroupsEvent(ev: GroupsEvent): void {
     case 'group': {
       const g = group(ev.group.id); if (!g) return;
       const renamed = g.name !== ev.group.name, members = g.members.map((m) => m.id).join() !== ev.group.members.map((m) => m.id).join();
+      for (const k of ['lead', 'activity', 'spent'] as const) if (!(k in ev.group)) delete g[k];
       Object.assign(g, ev.group);
       drawGroups();
       if (g.id === S.groupSel && S.view === 'group') {

@@ -134,6 +134,27 @@ describe('talking to a group', () => {
       expect(g.source.snapshot().groups[0]!.working).toEqual([]);
     } finally { vi.useRealTimers(); }
   });
+  it.each([['turn.settled', { passed: true }], ['turn.failed', { error: 'x' }], ['turn.cancelled', { reason: 'stopped' }]])('%s ends a member\u2019s "replying", though the engine\u2019s state still lists it', async (kind, payload) => {
+    vi.useFakeTimers();
+    try {
+      const { e, g } = await open((x) => { x.rooms.push(room('r1', 'crew', ['atlas', 'nina'])); });
+      await g.source.open('r1');
+      g.source.send('r1', 'hello');
+      await vi.advanceTimersByTimeAsync(0);
+      e.working = true; e.activity = [{ member_id: 'nina', status: 'running', started_at: 1763546400 }];
+      await vi.advanceTimersByTimeAsync(1300);
+      expect(g.source.snapshot().groups[0]!.working).toEqual(['nina']);
+      e.push('r1', kind, { member_id: 'nina', ...payload });
+      await vi.advanceTimersByTimeAsync(1300);
+      expect(g.source.snapshot().groups[0]!.working).toEqual([]);
+      e.activity = [{ member_id: 'nina', status: 'running', started_at: 1763546500 }];
+      await vi.advanceTimersByTimeAsync(1300);
+      expect(g.source.snapshot().groups[0]!.working).toEqual(['nina']);
+      e.working = false; e.activity = [];
+      await vi.advanceTimersByTimeAsync(1300);
+      expect(g.source.snapshot().groups[0]!.working).toEqual([]);
+    } finally { vi.useRealTimers(); }
+  });
   it('knows when a room routes through a lead, which the room says', async () => {
     const { g } = await open((x) => { x.rooms.push(room('r1', 'paper past', ['kai', 'nina'])); x.context = { purpose: '', notes: '', routing: 'lead', lead_member_id: 'kai' }; });
     await g.source.open('r1');

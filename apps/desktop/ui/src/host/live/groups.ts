@@ -179,7 +179,7 @@ export function createLiveGroups(deps: GroupsDeps) {
   /** a member's answer (or its turn's end) ends its "replying" at once (QA D18: it stayed 20 s after the reply, until the engine's state
       caught up); a later read that still lists it from before that answer does not bring it back */
   function answered(r: Rec, e: RoomEvent): void {
-    if (e.kind !== 'message.member' && e.kind !== 'turn.failed' && e.kind !== 'turn.cancelled') return;
+    if (e.kind !== 'message.member' && e.kind !== 'turn.settled' && e.kind !== 'turn.failed' && e.kind !== 'turn.cancelled') return;
     const p = e.payload ?? {};
     const who = String(p['member_id'] ?? e.actor?.id ?? '');
     if (!who) return;
