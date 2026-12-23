@@ -6,7 +6,7 @@ import { card, kit, popover, scrollEdges, squircle, tooltip } from '@boopis/ui';
 import { notifyWhenReady } from './modules/shell/notices';
 import { startGlance } from '@boopis/ui';
 import { startModality } from '@boopis/ui';
-import { orbState, setupOrbs } from '@boopis/ui';
+import { installLogoRuntime, orbState, setupOrbs } from '@boopis/ui';
 import { logger } from './core/log';
 import { getDockApi } from './core/registry';
 import { getLayout, setState, state } from './core/state';
@@ -33,6 +33,7 @@ syncV7Theme();
 /* the dock's words are measured in faces the first view may not use: they start loading now, so its first draw rarely waits */
 kit.dockParts.preloadFonts();
 /* where the engine can, the orbs draw in a worker (components/orb-worker); everywhere else the vendored element draws on this thread */
+installLogoRuntime();
 const orbs = setupOrbs();
 /* the continuous corners: observe the document before anything is drawn (each module binds its own surfaces at import) */
 squircle.start();
