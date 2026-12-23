@@ -1,4 +1,4 @@
-# Keep LF everywhere, so generated-file checks (tokens, schemas, shared data) match on Windows checkouts too
+# HAZARD: a Windows checkout would get CRLF, and the generated-file checks compare bytes.
 * text=auto eol=lf
 *.png binary
 *.ico binary

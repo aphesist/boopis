@@ -54,7 +54,7 @@ missing_errors_doc = "allow"
 
 [profile.dev]
 debug = "line-tables-only"
-incremental = false  # the build machine is disk-constrained; re-enable locally if you like
+incremental = false
 
 [profile.dev.package."*"]
 debug = false

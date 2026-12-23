@@ -1,3 +1,3 @@
 [toolchain]
-channel = "stable"  # 1.97 or newer; MSRV is pinned by rust-version in Cargo.toml
+channel = "stable"
 components = ["rustfmt", "clippy"]

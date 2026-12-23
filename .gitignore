@@ -12,5 +12,4 @@ __pycache__/
 *.tmp
 .env
 
-# downloaded tool wheels never belong in the repository
 /*.whl
