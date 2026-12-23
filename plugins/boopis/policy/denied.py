@@ -42,6 +42,10 @@ _DEEP_SCRIPT = ("this command has too many commands inside each other to check",
 _UNCLEAR = ("it is not clear where a part of this command ends", "Write it more simply.")
 _MANY_CHOICES = ("this command names too many files at once to check", "Name fewer files.")
 _MANY_FILES = ("the patterns in this call can match too many files to check", "Name a smaller folder.")
+_UNLISTED = (
+    "a folder that a pattern in this call goes through cannot be listed",
+    "Write out the names of the files you need, without a pattern.",
+)
 _LONG_PATH = ("one of this call's paths is longer than a path can be", "Send the file's own path.")
 _SLOW = ("this call takes too long to check", "Split it into smaller calls.")
 _NUL_VALUE = ("one of this call's arguments has a NUL character in a path", "Send the path without it.")
@@ -120,8 +124,8 @@ def denied_read(call: ToolCall, defaults: Defaults, session: SessionPolicy) -> D
         if not scan.call(call):
             return None
         return block(_BY_PATTERN if scan.by_pattern else _MESSAGE, _REASON, RULE)
-    except Unchecked as exc:
-        what, instead = exc.why
+    except (Unchecked, patterns.Unlisted) as exc:
+        what, instead = exc.why if isinstance(exc, Unchecked) else _UNLISTED
         return block(_UNCHECKED.format(what=what, instead=instead), _REASON, RULE)
 
 

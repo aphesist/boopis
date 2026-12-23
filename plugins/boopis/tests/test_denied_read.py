@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import errno
 import os
 import random
 from collections.abc import Callable
@@ -649,3 +650,47 @@ def test_a_variable_that_is_printed_is_not_a_pattern_over_the_folder(work: Path)
         check(call, SessionPolicy(mode="ungoverned", cwd=str(hermes(work)), hermes_root=str(hermes(work)))).kind
         == "allow"
     )
+
+
+@pytest.mark.parametrize("number", [errno.EACCES, errno.EPERM, errno.EIO, errno.EMFILE, errno.ETIMEDOUT])
+@pytest.mark.parametrize("command", ["cat src/*.py", "cat s?c/*.py", "cd s*c && ls", "cat **/*.sock"])
+def test_a_folder_that_cannot_be_listed_is_not_an_empty_one(
+    work: Path, monkeypatch: pytest.MonkeyPatch, command: str, number: int
+) -> None:
+    real = os.scandir
+
+    def scandir(path: str) -> Any:
+        if command.startswith("cd") or os.path.realpath(path) == str(work / "src"):
+            raise OSError(number, "no")
+        return real(path)
+
+    assert run(work, "terminal", {"command": command}).kind == "allow"
+    monkeypatch.setattr(os, "scandir", scandir)
+    got = run(work, "terminal", {"command": command})
+    assert_denied(got)
+    assert "cannot be listed" in got.message and "Write out the names" in got.message
+    assert str(work) not in got.message
+
+
+def test_a_listing_that_breaks_off_is_not_a_whole_one(work: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class Broken:
+        def __enter__(self) -> Broken:
+            return self
+
+        def __exit__(self, *_a: object) -> None:
+            return None
+
+        def __iter__(self) -> Broken:
+            return self
+
+        def __next__(self) -> Any:
+            raise OSError(errno.EIO, "no")
+
+    monkeypatch.setattr(os, "scandir", lambda _path: Broken())
+    assert_denied(run(work, "terminal", {"command": "cat src/*.py"}))
+
+
+def test_a_folder_that_is_not_there_is_empty(work: Path) -> None:
+    (work / "loop").symlink_to("loop")
+    for command in ("cat gone/*.py", "cat src/a.py/*", "cat loop/*", "cat */*.py", f"cat {'n' * 300}/*"):
+        assert run(work, "terminal", {"command": command}).kind == "allow", command

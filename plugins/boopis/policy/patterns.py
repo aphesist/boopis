@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import os
 import re
 from collections.abc import Callable, Iterator, Sequence
@@ -21,6 +22,13 @@ _BRACED = re.compile(f"{DOLLAR}[{OPEN}{{][^{DOLLAR}{CLOSE}}}]*[{CLOSE}}}]")
 _UNCLOSED = re.compile(f"{DOLLAR}[{OPEN}{{].*", re.DOTALL)
 _RANGE = re.compile(f"{OPEN}[^{OPEN}{COMMA}{CLOSE}/]*\\.\\.[^{OPEN}{COMMA}{CLOSE}/]*{CLOSE}")
 _CHOICE = re.compile(f"[{OPEN}{COMMA}{CLOSE}]")
+
+
+_NOT_A_FOLDER = (errno.ENOENT, errno.ENOTDIR, errno.ELOOP, errno.ENAMETOOLONG, errno.ESRCH)
+
+
+class Unlisted(Exception):
+    pass
 
 
 class _Any:
@@ -211,8 +219,9 @@ def _listed(folder: str, name: Name, tick: Callable[[], None]) -> Iterator[tuple
                     for _ in range(LINK_COSTS if link else 0):
                         tick()
                     yield os.path.realpath(entry.path) if link else entry.path, _is_folder(entry), link
-    except OSError:
-        return
+    except OSError as exc:
+        if exc.errno not in _NOT_A_FOLDER:
+            raise Unlisted from exc
 
 
 def _is_folder(entry: os.DirEntry[str]) -> bool:
