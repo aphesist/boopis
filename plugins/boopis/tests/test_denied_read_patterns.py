@@ -264,3 +264,19 @@ def test_a_path_longer_than_a_path_can_be_is_refused(place: Path) -> None:
     (place / "round").symlink_to(place)
     long = "./" + "round/" * 1000 + "../home/data/eng"
     assert refused(place, "terminal", {"command": f"grep -r x {long}"})
+
+
+def test_arithmetic_that_does_not_end_in_sight_is_refused_and_ordinary_arithmetic_is_not(place: Path) -> None:
+    for command in ("echo $((" + "1+" * 2000 + "1))", "echo $(('(('))", "(( x = " + "1+" * 2000 + "1 ))"):
+        assert refused(place, "terminal", {"command": command}), command[:30]
+    for command in (
+        "echo $((" + " + ".join(str(i) for i in range(60)) + "))",
+        "(( mask = 1 << 4 )) && echo $(( mask << 2 ))",
+        "for ((i = 0; i < 3; i++)); do echo $i; done",
+        "x=$(( (1 + 2) * (3 / 1) ))",
+        "echo $((\n  1 +\n  2\n))",
+        "((cd src; ls) && ls)",
+    ):
+        assert not refused(place, "terminal", {"command": command}), command
+    assert refused(place, "terminal", {"command": f"((cd src; ls) && grep -r x {engine(place)})"})
+    assert refused(place, "terminal", {"command": f"echo $((grep -r x {engine(place)}); (true))"})

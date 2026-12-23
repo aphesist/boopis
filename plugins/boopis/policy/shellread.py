@@ -9,6 +9,7 @@ from .shellcmd import SHELLS
 HOLE = "_"
 MAX_DEPTH = 16
 MAX_CHOICES = 256
+MAX_SUM = 1000
 _ENDS = ("&&", "||", "|&", ";;", ";", "|", "&", "\n")
 _HEREDOC = re.compile(r"<<(-?)[ \t]*(\\|'|\"|)([A-Za-z0-9_.+-]+)(?:'|\"|)")
 _KEYWORDS = frozenset(("then", "do", "else", "elif", "if", "while", "until", "!", "time", "command", "builtin", "exec"))
@@ -23,6 +24,10 @@ _PLAIN = str.maketrans({_OPEN: "{", _COMMA: ",", _CLOSE: "}"})
 
 
 class TooDeep(Exception):
+    pass
+
+
+class Unclear(Exception):
     pass
 
 
@@ -104,6 +109,8 @@ class _Reader:
                 self.i = n if end == -1 else end
             elif c in "<>":
                 self.redirection()
+            elif c == "(" and self.word is None and self.group_of_sums():
+                continue
             elif c == "(":
                 self.end_word()
                 self.now.inside.append(self.below(self.i + 1))
@@ -160,9 +167,18 @@ class _Reader:
         self.add(HOLE)
         return True
 
-    def arithmetic(self, i: int) -> int:
-        depth = 0
-        while i < len(self.text) and self.text[i] != "\n":
+    def group_of_sums(self) -> bool:
+        end = self.arithmetic(self.i + 2) if self.text.startswith("((", self.i) else 0
+        if end:
+            self.now.inside += self.holes(self.text[self.i + 2 : end])
+            self.i = end + 2
+        return bool(end)
+
+    def arithmetic(self, start: int) -> int:
+        depth, i = 0, start
+        while i < len(self.text):
+            if i - start > MAX_SUM:
+                raise Unclear
             if self.text[i] == "(":
                 depth += 1
             elif self.text[i] == ")":
@@ -170,7 +186,7 @@ class _Reader:
                     return i if self.text.startswith("))", i) else 0
                 depth -= 1
             i += 1
-        return 0
+        raise Unclear
 
     def holes(self, text: str) -> list[Reading]:
         inner = _Reader(text, self.depth + 1)

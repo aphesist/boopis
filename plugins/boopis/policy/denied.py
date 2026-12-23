@@ -34,6 +34,7 @@ _LONG_SCRIPT = (
 )
 _DEEP_VALUE = ("this call's arguments are nested too deeply to check", "Send them less deeply nested.")
 _DEEP_SCRIPT = ("this command has too many commands inside each other to check", "Run them one after the other.")
+_UNCLEAR = ("it is not clear where a part of this command ends", "Write it more simply.")
 _MANY_CHOICES = ("this command names too many files at once to check", "Name fewer files.")
 _LONG_PATH = ("one of this call's paths is longer than a path can be", "Send the file's own path.")
 _SLOW = ("this call takes too long to check", "Split it into smaller calls.")
@@ -269,6 +270,8 @@ class PathScan:
                             return True
         except (shellread.TooDeep, RecursionError) as exc:
             raise Unchecked(_DEEP_SCRIPT) from exc
+        except shellread.Unclear as exc:
+            raise Unchecked(_UNCLEAR) from exc
         except shellread.TooManyChoices as exc:
             raise Unchecked(_MANY_CHOICES) from exc
         return False
