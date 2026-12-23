@@ -29,6 +29,7 @@ export function onShip(p: Record<string, unknown>, s: ShipSink): void {
     s.kept(id);
     return;
   }
+  if (!('checkpoint' in p)) return;
   if (t) {
     t.unsaved = { files: [...new Set([...(t.unsaved?.files ?? []), ...files])], ...(typeof p['unsaved'] === 'string' ? { why: p['unsaved'] } : {}) };
     s.emit({ type: 'turn-unsaved', turnId: t.id, unsaved: t.unsaved });

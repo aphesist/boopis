@@ -20,6 +20,10 @@ describe('what a ship\'s event makes of its turn', () => {
     const r = play({ ship_id: 's1', status: 'shipped', files: FILES, checkpoint: null, unsaved: 'This folder is not a git repository.' });
     expect([r.turn.kept, r.turn.unsaved, r.kept, r.lost, r.seen]).toEqual([undefined, { files: ['calc.py', 'NOTES.md'], why: 'This folder is not a git repository.' }, [], 1, ['turn-unsaved']]);
   });
+  it('an event that does not say whether there is a checkpoint claims neither', () => {
+    const r = play({ ship_id: 's1', status: 'shipped', files: FILES });
+    expect([r.turn.kept, r.turn.unsaved, r.kept, r.lost, r.seen]).toEqual([undefined, undefined, [], 0, []]);
+  });
   it('a ship that wrote nothing is a failed step of the same call, with its reason', () => {
     const r = play({ ship_id: null, status: 'aborted_before_write', reason: 'aborted_before_write', files: [{ path: 'src/calc.py' }], failures: [{ path: 'src/calc.py', kind: 'no_match' }] });
     expect(r.steps[1]).toEqual({ title: 'ship', mono: true, meta: ['calc'], time: '', kind: 'fail', why: 'The text to replace is not in calc.py.', word: 'nothing written' });
