@@ -1,16 +1,3 @@
-"""The per-project switch "no engine plugins and no plugin hooks" (docs/STORE.md 5.8).
-
-Per project, stored by the plugin next to the trust record (``records.policy.json``, keyed by the trust store's project
-id). Its default is *on* for a governed project and *off* for an ungoverned one; an explicit choice wins. When it is on:
-
-- a Claude plugin's hooks are inert for the project (``compat.activation`` asks ``hooks_blocked``);
-- an engine plugin cannot be loaded per project (the engine loads plugins per process), so the switch is enforced at the
-  one place the plugin controls, the first prompt of a governed session: ``session_refusal`` names the enabled engine
-  plugins and the two ways out, and the turn is blocked with ``hx.store.governed_refused``. Fail closed.
-
-"Governed" for a project is the bot's default mode (the plugin's ``mode`` setting); for a session it is the session's own.
-"""
-
 from __future__ import annotations
 
 import os
@@ -26,14 +13,12 @@ from . import records
 if TYPE_CHECKING:
     from ..session import Runtime
 
-#: ``(plugin name) -> enabled?`` as the engine's config says, None when it cannot be read. Tests replace it.
 EngineEnabled = Callable[[str], bool | None]
 _OWN = frozenset(("boopis",))
 _PLUGIN_DIR_MARKERS = ("plugin.yaml", "plugin.yml", "__init__.py")
 
 
 def engine_enabled(name: str) -> bool | None:
-    """Whether the engine lists ``name`` in ``plugins.enabled`` (its public config reader), None when unknown."""
     try:
         from hermes_cli.config import load_config_readonly  # pyright: ignore[reportMissingImports]
 
@@ -45,7 +30,6 @@ def engine_enabled(name: str) -> bool | None:
 
 
 def mode_is_governed() -> bool | None:
-    """Whether the bot's default mode is governed; None when no runtime is bound (a plain import, a test)."""
     try:
         from ..hooks import runtime
 
@@ -55,7 +39,6 @@ def mode_is_governed() -> bool | None:
 
 
 def effective(home: Path, cwd: str, *, governed: bool | None) -> dict[str, Any]:
-    """The ``ProjectPolicy`` of ``cwd``: the explicit choice when there is one, else on exactly when governed."""
     entry = records.load_policy(home).get(project_id(cwd))
     explicit = entry.get("block") if isinstance(entry, dict) and isinstance(entry.get("block"), bool) else None
     is_governed = bool(governed)
@@ -83,19 +66,11 @@ def set_block(rt: Runtime, cwd: str, block: bool) -> dict[str, Any]:
 
 
 def hooks_blocked(home: Path, cwd: str) -> bool:
-    """Whether the project's switch makes Claude plugin hooks inert. Explicit on always blocks; with no explicit choice it
-    blocks exactly when the bot's default is governed, and not at all where no runtime says (a plain import)."""
     entry = effective(home, cwd, governed=mode_is_governed())
     return bool(entry["effective"])
 
 
-# ---------------------------------------------------------------- engine plugins that are on
-
-
 def enabled_engine_plugins(home: Path, enabled: EngineEnabled | None = None) -> list[str]:
-    """The engine plugins that run in this bot's sessions: the store's own records that are enabled and not on the kill
-    list, and any Python plugin folder in the bot's ``plugins/`` the engine's config enables (installed some other way).
-    A name the engine says is off is left out; a name it cannot answer for counts as on (fail closed)."""
     check = enabled or engine_enabled
     gone = records.load_removed(home)
     names: dict[str, None] = {}
@@ -117,8 +92,6 @@ def enabled_engine_plugins(home: Path, enabled: EngineEnabled | None = None) -> 
 
 
 def session_refusal(rt: Runtime, cwd: str, *, governed: bool, enabled: EngineEnabled | None = None) -> str | None:
-    """The text that blocks a governed session's turn, or None. Governed, the project's switch on, and an enabled engine
-    plugin: ``hx.store.governed_refused`` (docs/STORE.md 5.8)."""
     if not governed or not cwd:
         return None
     if not effective(rt.home, cwd, governed=True)["effective"]:

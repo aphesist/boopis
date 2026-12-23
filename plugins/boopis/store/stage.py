@@ -1,11 +1,3 @@
-"""A staged tree, checked again by the plugin (docs/PROTOCOL.md section 3, the store's plugin RPCs).
-
-The host stages into ``<app data>/store/staging/`` with caps, no escaping link, no device node, FIFO or setuid bit. The
-plugin does not rely on that: it refuses a ``staged_dir`` that is not a directory, that holds a link leaving it, a special
-file or a mode the runtime unpack refuses, that is over a cap, or whose recomputed ``tree_sha256`` differs from the one the
-host named (``hx.store.plan_changed``: what would land is not what was shown).
-"""
-
 from __future__ import annotations
 
 import os
@@ -20,7 +12,6 @@ _BITS = stat.S_ISUID | stat.S_ISGID | stat.S_ISVTX
 
 
 def check_tree(root: Path) -> int:
-    """Walk ``root``; return the bytes it holds, or refuse. Nothing is read beyond ``stat``."""
     entries = 0
     total = 0
     real_root = Path(os.path.realpath(root))
@@ -70,8 +61,6 @@ def check_tree(root: Path) -> int:
 
 
 def _check_link(path: Path, root: Path, real_root: Path) -> None:
-    """A link may point at a file inside the tree. A link that leaves it, or points at a directory, is refused: a
-    directory link makes the same bytes appear twice and is what traversal attacks are made of."""
     target = Path(os.path.realpath(path))
     inside = target == real_root or real_root in target.parents
     if not inside or not target.is_file():
@@ -83,7 +72,6 @@ def _check_link(path: Path, root: Path, real_root: Path) -> None:
 
 
 def check_staged(staged_dir: object, tree_sha256: object) -> Path:
-    """The staged directory, verified, or a refusal. ``tree_sha256`` is the host's hash of it."""
     if not isinstance(staged_dir, str) or not staged_dir:
         raise StoreError("hx.store.stage_missing", "a staged folder is needed for this kind of item")
     root = Path(staged_dir)

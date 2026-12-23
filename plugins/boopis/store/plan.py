@@ -1,11 +1,3 @@
-"""``store.prepare``: the plugin's half of an install plan, from the staged tree and nothing else (docs/STORE.md 5.5).
-
-Reads and analyses; runs nothing and writes nothing. The result is a ``PluginPlan`` (``apps/shared/data/store.schema.json``)
-whose ``plugin_hash`` is the sha256 of its canonical JSON. At confirm the plugin builds the same plan again from the same
-staged tree and refuses with ``hx.store.plan_changed`` if the hash differs. A plan therefore holds no time and no staging
-path, and nothing that changes between the two calls except what the card itself depends on (the project's switch).
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -40,18 +32,13 @@ def _short(text: str, n: int = 140) -> str:
 
 
 def display_path(path: Path) -> str:
-    """``~/...`` when ``path`` is under the user's home folder, else the path itself."""
     try:
         return "~/" + path.relative_to(Path.home()).as_posix()
     except ValueError:
         return path.as_posix()
 
 
-# ---------------------------------------------------------------- what runs
-
-
 def _hooks(found: Found) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[tuple[str, str]]]:
-    """``(components, code runs, texts for the scan)`` of the plugin's hooks."""
     comps: list[dict[str, Any]] = []
     runs: list[dict[str, Any]] = []
     texts: list[tuple[str, str]] = []
@@ -64,7 +51,7 @@ def _hooks(found: Found) -> tuple[list[dict[str, Any]], list[dict[str, Any]], li
         digest = _sha(shown.encode())
         if h.type == "command":
             scripts = script_files(h.command, h.args, found.root, str(found.root))
-            if scripts:  # editing the script changes the plan even when the command line stays the same
+            if scripts:
                 digest = _sha("\n".join(f"{Path(p).relative_to(found.root)}\0{d}" for p, d in scripts.items()).encode())
             texts.append((f"hook {label}", shown))
         runs.append(
@@ -195,12 +182,7 @@ def _components(found: Found) -> list[dict[str, Any]]:
     return comps
 
 
-# ---------------------------------------------------------------- what it reaches, needs and costs
-
-
 def _hosts(found: Found) -> dict[str, Any]:
-    """Hosts the item says it reaches: ``network.hosts`` of its manifest, the URLs of its remote servers and http hooks.
-    Declared by the publisher and enforced by nothing; nothing declared at all is ``unknown``, never none."""
     hosts: dict[str, None] = {}
     declared = found.manifest.get("network")
     listed = declared.get("hosts") if isinstance(declared, dict) else None
@@ -237,7 +219,7 @@ def _secrets(found: Found) -> list[dict[str, Any]]:
 
 def _cost(found: Found) -> dict[str, Any]:
     if found.plugin and found.plugin.mcp_servers:
-        return {"tools": None, "context_tokens": None}  # a server's tool list is not in the files
+        return {"tools": None, "context_tokens": None}
     chars = sum(len(s.skill_name) + len(s.description) for s in found.skills if not s.problem)
     chars += sum(len(c.name) + len(c.description) for c in (found.plugin.commands if found.plugin else ()))
     return {"tools": 0, "context_tokens": -(-chars // limit("description_context_chars_per_token"))}
@@ -277,9 +259,6 @@ def _files(rt: Runtime, found: Found, tree_bytes: int, scope_level: str) -> list
             }
         )
     return files
-
-
-# ---------------------------------------------------------------- consent, warnings, governed
 
 
 def _consent(found: Found, runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -400,9 +379,6 @@ def _governed(found: Found, switch: bool | None) -> dict[str, Any]:
     }
 
 
-# ---------------------------------------------------------------- the plan
-
-
 def assemble(rt: Runtime, found: Found, *, tree: str, switch: bool | None, scope: Any) -> dict[str, Any]:
     comps = _components(found)
     runs: list[dict[str, Any]] = []
@@ -445,8 +421,6 @@ def assemble(rt: Runtime, found: Found, *, tree: str, switch: bool | None, scope
 
 
 def build(rt: Runtime, params: Mapping[str, Any]) -> tuple[dict[str, Any], Found | None]:
-    """The ``PluginPlan`` for a ``store.prepare`` call's ``params``, and what was read (None for an engine plugin). The one
-    place a plan is made: ``prepare`` returns it and ``confirm`` makes it again to compare."""
     kind, item_id = params.get("kind"), params.get("item_id")
     if kind not in analyse.KINDS or not isinstance(item_id, str) or not item_id:
         raise StoreError("hx.store.kind_unsupported", f"the store's plugin cannot install a {kind!r}")

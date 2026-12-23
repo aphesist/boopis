@@ -1,13 +1,3 @@
-"""The portable Agent Plugin v1 the engine loads for an installed plugin (docs/COMPAT.md section 9 step 5).
-
-The package at ``<home>/plugins/<slug>/`` holds only ``plugin.json`` and ``skills/<name>/``: the engine then gives each skill
-its native namespace ``<slug>:<name>`` and the plugin its enabled flag. Hooks, commands, agents and servers stay in the
-install's ``source/`` and are read by compat, active only while the engine reports the plugin enabled and the user approved
-its content. Frontmatter is normalised to the v1 rules (``name`` equals the directory, ``description`` 1 to 1024, strings only);
-a skill that cannot be made valid is skipped and reported, never silently dropped. Standard library only: the frontmatter is
-written as JSON strings, which are YAML double-quoted scalars.
-"""
-
 from __future__ import annotations
 
 import json
@@ -45,7 +35,6 @@ def _str_map(value: Any) -> dict[str, str] | None:
 
 
 def skill_text(skill: SkillFound) -> str:
-    """``SKILL.md`` with its frontmatter normalised to Agent Skills v1: the fields the format names, strings only."""
     meta = skill.frontmatter
     lines = [f"name: {_scalar(skill.skill_name)}", f"description: {_scalar(skill.description[:_DESCRIPTION_MAX])}"]
     for key in ("license", "compatibility"):
@@ -84,7 +73,7 @@ def manifest(found: Found) -> dict[str, Any]:
 def _copy_skill(skill: SkillFound, root: Path, dest: Path) -> None:
     dest.mkdir(parents=True)
     ignore = shutil.ignore_patterns(".git")
-    if skill.dir == root:  # a SKILL.md at the root: take its own parts, not the whole plugin
+    if skill.dir == root:
         for part in _SKILL_PARTS:
             if (root / part).is_dir():
                 shutil.copytree(root / part, dest / part, ignore=ignore, symlinks=False)
@@ -94,8 +83,6 @@ def _copy_skill(skill: SkillFound, root: Path, dest: Path) -> None:
 
 
 def generate(found: Found, source: Path, out: Path) -> Generated:
-    """Write the package for ``found`` (read from the *staged* tree) into ``out``, copying skill files from ``source``
-    (the installed copy, whose bytes are the same). ``out`` must not exist."""
     made: list[str] = []
     skipped: list[tuple[str, str]] = []
     out.mkdir(parents=True)

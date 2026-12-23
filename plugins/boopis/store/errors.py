@@ -1,9 +1,3 @@
-"""The store's refusals: ``hx.store.*`` codes of ``data/errors.json`` (docs/PROTOCOL.md section 6).
-
-Hermes reports a handler's exception as ``plugin_rpc_failed`` with the text ``<ClassName>: hx.<code>: <message>``, so a
-client reads the code with ``errors.parse_code``. One class, with the code set per instance, as ``HxCallError`` does.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -31,8 +25,6 @@ CODES = (
 
 
 class StoreError(BoopisError):
-    """A refusal of the store. ``code`` is one of ``CODES``; ``data`` carries what the UI and the diagnostics need."""
-
     def __init__(self, code: str, message: str, *, data: Mapping[str, Any] | None = None) -> None:
         assert code in CODES, code
         self.code = code

@@ -1,7 +1,3 @@
-"""Reading a staged tree as a skill package, a plugin or a mod (docs/STORE.md 5.5 step 3). Reads and analyses; runs nothing
-and writes nothing. ``discover`` returns a ``Found``; ``plan.assemble`` turns it into the ``PluginPlan``.
-"""
-
 from __future__ import annotations
 
 import os
@@ -27,21 +23,19 @@ _SKILL_LIMIT = 500
 
 
 def slugify(text: str, fallback: str = "item") -> str:
-    """``text`` as a plugin slug: lowercase letters and digits joined by single hyphens, at most 60 characters."""
     slug = _NON_ALNUM.sub("-", text.lower()).strip("-")[:60].strip("-")
     return slug or fallback
 
 
 def item_name(item_id: str) -> str:
-    """The name part of ``source:name`` (``owner/repo/path`` for GitHub): its last path segment."""
     name = item_id.split(":", 1)[-1].rstrip("/")
     return name.rsplit("/", 1)[-1] or name
 
 
 @dataclass(frozen=True, slots=True)
 class SkillFound:
-    name: str  # as the package wrote it
-    skill_name: str  # normalised: the directory name of the generated plugin
+    name: str
+    skill_name: str
     description: str
     dir: Path
     frontmatter: Mapping[str, Any]
@@ -53,8 +47,6 @@ class SkillFound:
 
 @dataclass(slots=True)
 class Found:
-    """What the staged tree adds, as the reader found it. Not the plan: ``build_plan`` turns it into one."""
-
     kind: str
     slug: str
     name: str
@@ -68,7 +60,7 @@ class Found:
     events: list[str] = field(default_factory=list)
     namespaces: list[str] = field(default_factory=list)
     dynamic: bool = False
-    ignored: list[str] = field(default_factory=list)  # what a skill-only package leaves out, and says so
+    ignored: list[str] = field(default_factory=list)
 
 
 def _skill_name(raw: str) -> str:
@@ -77,8 +69,6 @@ def _skill_name(raw: str) -> str:
 
 
 def _skill_dirs(root: Path) -> list[Path]:
-    """Every folder with a ``SKILL.md`` that is not inside another skill, shallowest first. A ``SKILL.md`` at the root is
-    one skill (``.`` is its folder)."""
     found: list[Path] = []
     for current, dirs, names in os.walk(root, followlinks=False):
         dirs[:] = sorted(d for d in dirs if d not in (".git", "node_modules"))
@@ -130,7 +120,6 @@ def _skills_of_dirs(root: Path) -> list[SkillFound]:
 
 
 def discover(kind: str, root: Path, item_id: str, rt: Runtime | None) -> Found:
-    """Read the staged tree as a ``kind``. A tree that is not that kind is ``hx.store.invalid_manifest``."""
     base = item_name(item_id)
     if kind == "skill":
         skills = _skills_of_dirs(root)
@@ -185,7 +174,6 @@ def _skills_of_plugin(plugin: Plugin, root: Path) -> list[SkillFound]:
 
 
 def _what_a_skill_package_leaves_out(root: Path) -> list[str]:
-    """A repository of skills may also hold plugin parts. A skill package installs only the skills; the rest stays inert."""
     plugin, _d = read_plugin(root, Source("store", "plugin", str(root)))
     if plugin is None:
         return []

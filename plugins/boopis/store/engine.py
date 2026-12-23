@@ -1,13 +1,3 @@
-"""Engine plugins: the plugin applies governed policy and consent, the engine installs (docs/STORE.md 5.9).
-
-An engine plugin is Python that runs inside the engine, in every session of the bot, governed ones included, outside
-``hx-sandbox``, where ``policy.check`` does not see it. The plugin installs nothing for one. ``prepare`` turns what the
-engine's ``inspect`` read (``engine``: capabilities, halves, scan) into the plan's consent items and warnings. The host then
-asks the engine to install at the commit ``inspect`` read, and calls ``confirm`` with what the engine reported; the plugin
-records the receipt. Because ``confirm`` carries the engine's report and not ``inspect``'s, the plugin cannot rebuild the
-plan from it: it keeps the hash it issued (``PREPARED``) and refuses with ``hx.store.plan_changed`` for any other.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -21,7 +11,6 @@ from .plan import display_path
 if TYPE_CHECKING:
     from ..session import Runtime
 
-#: ``item id -> (plugin_hash, pin value)`` of the last plan issued for an engine plugin in this process.
 PREPARED: dict[str, tuple[str, str]] = {}
 
 
@@ -160,7 +149,6 @@ def engine_plan(rt: Runtime, params: Mapping[str, Any], *, item_id: str, switch:
 
 
 def check_prepared(item_id: str, hash_given: object, pin_value: str) -> None:
-    """``confirm`` of an engine plugin: the hash must be the one ``prepare`` issued in this process for this pin."""
     issued = PREPARED.get(item_id)
     if issued is None or issued != (hash_given, pin_value):
         raise StoreError(

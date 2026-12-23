@@ -1,12 +1,3 @@
-"""Enabling and disabling the generated plugin through the engine (docs/COMPAT.md section 9 step 6).
-
-The engine's enabled flag is the single truth for a plugin and everything compat reads from it. The plugin does not write
-the engine's configuration: it asks the engine's own command, ``plugins enable`` and ``plugins disable``, which does the
-consent, the allow-list and the activation report. The command runs with the interpreter that runs the engine
-(``sys.executable``) against this bot's home. A failure is returned as a note, never raised: the install stays, switched off,
-and the receipt says so (a plugin that is not enabled does nothing).
-"""
-
 from __future__ import annotations
 
 import os
@@ -17,8 +8,6 @@ from typing import Protocol
 from ..util.proc import run_captured, safe_env
 from .data import limit
 
-#: What the engine's own command needs from this process besides the allowlist: where its runtime and tools are, and how it
-#: reaches the network (a proxy and a certificate bundle) to sync its environment when it admits a plugin.
 PASS_THROUGH = (
     "HERMES_",
     "UV_",
@@ -44,13 +33,10 @@ class Enabler(Protocol):
 
 
 class EngineCli:
-    """``hermes plugins enable|disable <slug>`` for the bot at ``home``."""
-
     def __init__(self, home: Path) -> None:
         self.home = home
 
     def _run(self, verb: str, slug: str) -> tuple[bool, str]:
-        # the allowlisted environment plus what the engine's own command needs: nothing else reaches it by inheritance
         passed = {k: v for k, v in os.environ.items() if k.startswith(PASS_THROUGH)}
         env = safe_env({**passed, "HERMES_HOME": str(self.home)})
         result = run_captured(

@@ -1,11 +1,3 @@
-"""The component scan: a pattern check of the text an item would run (docs/STORE.md 5.5 step 3).
-
-It reads the staged files and the commands the plugin reader found (hook commands, ``!`` injections, MCP commands), and
-matches the patterns of ``data/scan_rules.json``. ``dangerous`` is never installable and has no override
-(``hx.store.dangerous_verdict``); ``caution`` is shown on the card with its path. A clean result is ``safe`` only in the
-sense that no known bad shape was found: the scanner's name says what it is, and nothing here claims more.
-"""
-
 from __future__ import annotations
 
 import os
@@ -30,7 +22,6 @@ def _rules(level: str) -> list[tuple[str, re.Pattern[str], str]]:
 
 
 def match_text(text: str, where: str) -> list[dict[str, str]]:
-    """The findings of one text (a command line or a script) at ``where``."""
     found: list[dict[str, str]] = []
     for level in ("dangerous", "caution"):
         for _ident, pattern, message in _rules(level):
@@ -57,7 +48,6 @@ def _files(root: Path) -> Iterable[tuple[Path, Path, int]]:
 
 
 def scan_tree(root: Path, commands: Iterable[tuple[str, str]] = ()) -> dict[str, Any]:
-    """``{verdict, scanner, findings}`` for the tree at ``root`` and the named command texts ``(where, command)``."""
     findings: list[dict[str, str]] = []
     for where, command in commands:
         findings.extend(match_text(command, where))

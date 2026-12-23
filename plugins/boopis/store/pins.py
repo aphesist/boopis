@@ -1,11 +1,3 @@
-"""Pinned or refused (docs/STORE.md 5.1 rule 3, docs/COMPAT.md section 9 steps 1 and 2).
-
-The host fetches and verifies bytes; the plugin never touches the network. What the plugin owns is the *decision*: which
-pins it accepts for a plugin, a mod or a skill, and which marketplace sources it refuses. A branch, a tag and ``latest``
-are not pins. ``pin_for_source`` is COMPAT 9 step 2 as a pure function of a marketplace entry's ``source``; the host
-resolves a ``ref`` to a commit (``Resolver``) before it stages, and the plugin refuses what is still not a commit.
-"""
-
 from __future__ import annotations
 
 import re
@@ -17,12 +9,9 @@ from .errors import StoreError
 _COMMIT = re.compile(r"[0-9a-f]{40}")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _OCI = re.compile(r"sha256:[0-9a-f]{64}")
-# an exact version: digits and dots, an optional pre-release and build part; never a range, a tag or a wildcard
 _EXACT = re.compile(r"\d+(?:\.\d+){1,3}(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?")
 PIN_TYPES = ("commit", "archive-sha256", "tree-sha256", "oci-digest", "version")
-#: What a plugin, a mod or a skill can be pinned to. An image digest is for connectors.
 CODE_PIN_TYPES = ("commit", "archive-sha256", "tree-sha256", "version")
-#: The host resolves a branch or tag to a commit: ``(repository url, ref) -> 40-hex sha`` or None.
 Resolver = Callable[[str, str], str | None]
 _INSTALL_SCRIPTS = ("preinstall", "install", "postinstall")
 
@@ -32,7 +21,6 @@ def _unpinned(message: str, **data: Any) -> StoreError:
 
 
 def check_pin(pin: Any, *, kind: str = "plugin") -> dict[str, Any]:
-    """``pin`` as a plain dict, or ``hx.store.unpinned`` / ``hx.store.kind_unsupported``."""
     if not isinstance(pin, Mapping):
         raise _unpinned("the item has no pin: a 40-hex commit, an archive sha256 or an exact version is needed")
     kind_of = pin.get("type")
@@ -57,7 +45,6 @@ def check_pin(pin: Any, *, kind: str = "plugin") -> dict[str, Any]:
 
 
 def _git_pin(spec: Mapping[str, Any], url: str, resolve: Resolver | None) -> dict[str, Any]:
-    """A commit pin from ``sha`` or a ``ref`` that already is a commit, or one the host's ``resolve`` finds."""
     sha, ref = spec.get("sha"), spec.get("ref")
     if isinstance(sha, str) and sha:
         if not _COMMIT.fullmatch(sha):
@@ -77,12 +64,6 @@ def _git_pin(spec: Mapping[str, Any], url: str, resolve: Resolver | None) -> dic
 
 
 def pin_for_source(source: Any, *, resolve: Resolver | None = None) -> dict[str, Any] | None:
-    """The pin a marketplace entry's ``source`` gives (docs/COMPAT.md section 9 step 2), or a refusal.
-
-    A relative path has no pin of its own: it is inside the marketplace, which the host pinned (None). ``command`` is
-    never installed (it would run a command on the user's machine); an ``archive`` needs its ``sha256``; an ``npm``
-    package needs an exact ``version``; a git source needs a 40-hex commit (a ``ref`` is resolved by the host first).
-    """
     if isinstance(source, str):
         return None
     if not isinstance(source, Mapping):
@@ -118,8 +99,6 @@ def same_pin(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
 
 
 def refuse_install_scripts(root: Any, pin: Mapping[str, Any]) -> None:
-    """An npm package whose ``package.json`` has an install script is refused (COMPAT section 9 step 2: no install
-    scripts run). boopis never runs one; the refusal is the contract's, so the card never has to explain a half-install."""
     from pathlib import Path
 
     if pin.get("type") != "version":

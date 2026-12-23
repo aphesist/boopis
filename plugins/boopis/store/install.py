@@ -1,13 +1,3 @@
-"""``store.confirm``, ``uninstall``, ``rollback``, ``diff``, ``list`` and ``removed.set`` (docs/STORE.md 5.5 to 5.8).
-
-A skill package, a plugin or a mod installs under ``<home>/boopis/compat/plugins/<slug>/`` (``source/``, ``lock.json``,
-and one version kept back as ``source.prev/`` and ``lock.prev.json``), as a portable plugin the engine loads at
-``<home>/plugins/<slug>/``, enabled through the engine. Files go first, then the trust and the record, and a failure at any step
-puts back what was there before (``hx.store.install_failed``): nothing is left half-installed. The staged tree is hashed
-before and after the copy, so what lands is what was shown. An engine plugin is installed by the engine; this module
-only records it after the engine reported the install.
-"""
-
 from __future__ import annotations
 
 import json
@@ -32,7 +22,6 @@ if TYPE_CHECKING:
 
 LOCK_SCHEMA = 1
 MARKER = ".boopis-store"
-#: How the engine's enabler is made for a bot's home. Tests replace it.
 make_enabler: Callable[[Path], Enabler] = EngineCli
 
 
@@ -41,7 +30,6 @@ def _now() -> str:
 
 
 def _dirs(rt: Runtime, slug: str) -> tuple[Path, Path]:
-    """``(install folder, the portable plugin's folder)`` of ``slug``."""
     return rt.home / "boopis" / "compat" / "plugins" / slug, rt.home / "plugins" / slug
 
 
@@ -72,9 +60,6 @@ def _previous_of(receipt: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
-# ---------------------------------------------------------------- trust
-
-
 def _belongs(entry: Mapping[str, Any], slug: str, name: str) -> bool:
     ident = str(entry.get("item_id", ""))
     if entry.get("kind") == "plugins":
@@ -83,13 +68,10 @@ def _belongs(entry: Mapping[str, Any], slug: str, name: str) -> bool:
 
 
 def revoke_everywhere(rt: Runtime, slug: str, name: str) -> int:
-    """Withdraw every project's approval of this plugin: its content changed, or it is gone."""
     return TrustStore(rt.home).revoke_where(lambda e: _belongs(e, slug, name))
 
 
 def approve_for(rt: Runtime, slug: str, name: str, cwd: str) -> list[str]:
-    """Record the user's consent for ``cwd`` against the installed content: the plugin and each hook, server and command that
-    needs approval. The review card's hold was that consent; nothing is approved for a scope of ``bot`` alone."""
     trust = Trust(TrustStore(rt.home), cwd)
     result = scan(ScanEnv(cwd=Path(cwd), home=rt.home, plugin_enabled=lambda s: s == slug), trust)
     approved: list[str] = []
@@ -103,12 +85,7 @@ def approve_for(rt: Runtime, slug: str, name: str, cwd: str) -> list[str]:
     return approved
 
 
-# ---------------------------------------------------------------- files
-
-
 class _Undo:
-    """What to put back if a later step fails, run in reverse."""
-
     def __init__(self) -> None:
         self.steps: list[Callable[[], object]] = []
 
@@ -119,7 +96,7 @@ class _Undo:
         for step in reversed(self.steps):
             try:
                 step()
-            except OSError:  # best effort: the next undo still runs
+            except OSError:
                 continue
 
 
@@ -131,7 +108,6 @@ def _rm(path: Path) -> None:
 
 
 def _restore(saved: Path, dest: Path) -> None:
-    """Put ``saved`` back as ``dest`` when there is one to put back."""
     if saved.exists():
         _move(saved, dest)
 
@@ -176,18 +152,17 @@ def _write_json(path: Path, value: Mapping[str, Any]) -> None:
 def _place(
     rt: Runtime, found: analyse.Found, plan: Mapping[str, Any], params: Mapping[str, Any], undo: _Undo
 ) -> generate.Generated:
-    """Copy, rotate, lock and generate. Each change registers how to undo itself before the next one starts."""
     dest, _live = _dirs(rt, found.slug)
     staging, source, prev = dest / "source.new", dest / "source", dest / "source.prev"
     dest.mkdir(parents=True, exist_ok=True)
     _rm(staging)
     undo.add(lambda: _rm(staging))
     shutil.copytree(found.root, staging, ignore=shutil.ignore_patterns(".git"), symlinks=False)
-    if tree_hash(staging) != plan["tree_sha256"]:  # hash-locked: what lands is what was shown
+    if tree_hash(staging) != plan["tree_sha256"]:
         raise StoreError("hx.store.plan_changed", "the copied files do not match the hash that was shown")
     lock_path, lock_prev = dest / "lock.json", dest / "lock.prev.json"
     kept_old = source.exists()
-    if kept_old:  # one version back
+    if kept_old:
         saved = dest / "source.saved"
         _rm(saved)
         if prev.exists():
@@ -211,7 +186,6 @@ def _place(
 
 
 def _publish(rt: Runtime, found: analyse.Found, source: Path, undo: _Undo) -> generate.Generated:
-    """Generate the portable plugin next to the install and move it into the engine's plugin folder."""
     dest, live = _dirs(rt, found.slug)
     fresh, aside = dest / "generated.new", dest / "generated.old"
     _rm(fresh)
@@ -232,9 +206,6 @@ def _publish(rt: Runtime, found: analyse.Found, source: Path, undo: _Undo) -> ge
     shutil.move(str(fresh), str(live))
     undo.add(lambda: _rm(live))
     return generate.Generated(live, out.skills, out.skipped)
-
-
-# ---------------------------------------------------------------- confirm
 
 
 def _receipt(
@@ -278,7 +249,6 @@ def _receipt(
 
 
 def _check_params(rt: Runtime, params: Mapping[str, Any]) -> dict[str, Any]:
-    """The params as ``confirm`` will use them: required fields present, the pin a real pin, the scope filled in."""
     from .pins import check_pin
 
     kind = _need_str(params, "kind")
@@ -295,8 +265,6 @@ def _check_params(rt: Runtime, params: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def confirm(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None = None) -> dict[str, Any]:
-    """Install a skill package, a plugin or a mod (the plugin's own work), or record an engine plugin after the engine
-    installed it. The plan is made again from the staged files and must hash to ``plugin_hash``."""
     args = _check_params(rt, params)
     if args["kind"] == "engine-plugin":
         return {"receipt": _record_engine(rt, args)}
@@ -340,7 +308,7 @@ def confirm(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None =
         old_trusted = list(existing.get("trusted_cwds", [])) if existing else []
         name = str(existing.get("name") or found.name) if existing else found.name
         if existing:
-            revoke_everywhere(rt, found.slug, name)  # the content changed: every approval of the old one goes
+            revoke_everywhere(rt, found.slug, name)
             steps.append({"name": "withdraw the approvals of the old version", "ok": True})
         enable = (enabler or make_enabler(rt.home)).enable(found.slug)
         steps.append(
@@ -380,7 +348,6 @@ def confirm(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None =
 
 
 def _refuse_if_blocked(rt: Runtime, found: analyse.Found, cwd: str) -> None:
-    """Approving hooks for a project whose switch turns plugin hooks off would approve what cannot run there."""
     if not cwd or not (found.plugin and found.plugin.hooks):
         return
     if policy.get(rt, cwd)["effective"]:
@@ -393,7 +360,6 @@ def _refuse_if_blocked(rt: Runtime, found: analyse.Found, cwd: str) -> None:
 
 
 def _record_engine(rt: Runtime, args: Mapping[str, Any]) -> dict[str, Any]:
-    """An engine plugin the engine just installed: check the plan hash this process issued, then keep the receipt."""
     pin = args["pinned"]
     engine.check_prepared(args["item_id"], args["plugin_hash"], pin["value"])
     reported = args.get("engine")
@@ -443,9 +409,6 @@ def _record_engine(rt: Runtime, args: Mapping[str, Any]) -> dict[str, Any]:
     return receipt
 
 
-# ---------------------------------------------------------------- uninstall
-
-
 def _installed(rt: Runtime, params: Mapping[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
     item_id = _need_str(params, "item_id")
     items = records.load_items(rt.home)
@@ -456,7 +419,6 @@ def _installed(rt: Runtime, params: Mapping[str, Any]) -> tuple[dict[str, dict[s
 
 
 def uninstall(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None = None) -> dict[str, Any]:
-    """Remove an install: the engine's flag first, then the portable plugin, the install folder, the approvals, the record."""
     items, entry = _installed(rt, params)
     item_id = str(params["item_id"])
     removed: list[str] = []
@@ -483,13 +445,7 @@ def uninstall(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None
     return {"item_id": item_id, "removed": removed, "kept_secrets": [], "notes": notes}
 
 
-# ---------------------------------------------------------------- on and off
-
-
 def set_enabled(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None = None) -> dict[str, Any]:
-    """Switch an installed item on or off through the engine's own ``plugins enable`` and ``plugins disable`` (the engine's flag
-    is the single truth), then record it. A failure of the engine's command leaves the record as it was and is refused. An item
-    on the kill list cannot be switched on. It takes effect in the next session."""
     items, entry = _installed(rt, params)
     item_id = str(params["item_id"])
     enabled = params.get("enabled")
@@ -514,12 +470,7 @@ def set_enabled(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | No
     return {"receipt": receipt}
 
 
-# ---------------------------------------------------------------- rollback
-
-
 def rollback(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None = None) -> dict[str, Any]:
-    """Swap back to the version kept one step back, and re-check trust: what was approved for that exact content stays
-    approved. An engine plugin keeps no earlier copy, so its answer is the previous pin for the host to put through the review."""
     items, entry = _installed(rt, params)
     prev = entry.get("previous")
     if not prev:
@@ -561,7 +512,7 @@ def rollback(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None 
             data={"layer": "plugin", "step": "swap"},
         ) from exc
     shutil.rmtree(dest / "generated.old", ignore_errors=True)
-    revoke_everywhere(rt, slug, name)  # then give back exactly what the earlier content was approved for
+    revoke_everywhere(rt, slug, name)
     back = list(prev.get("trusted_cwds", []))
     for cwd in back:
         if Path(cwd).is_dir():
@@ -583,15 +534,11 @@ def rollback(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None 
     return {"receipt": receipt, "reinstall": None}
 
 
-# ---------------------------------------------------------------- diff
-
-
 def _key(entry: Mapping[str, Any], *fields: str) -> tuple[str, ...]:
     return tuple(str(entry.get(f, "")) for f in fields)
 
 
 def diff(rt: Runtime, params: Mapping[str, Any]) -> dict[str, Any]:
-    """The component diff of the installed lock against a staged tree: what a re-review has to show."""
     _items, entry = _installed(rt, params)
     if entry["kind"] == "engine-plugin":
         raise StoreError("hx.store.kind_unsupported", "an engine plugin's diff is the engine's own; the host maps it")
@@ -667,12 +614,7 @@ def _change(kind: str, comp: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
-# ---------------------------------------------------------------- list and the kill list
-
-
 def list_items(rt: Runtime, params: Mapping[str, Any]) -> dict[str, Any]:
-    """What the plugin installed or recorded for this bot, with what is on the kill list. A plugin's ``enabled`` is the
-    recorded one, and false while it is on the kill list."""
     gone = records.load_removed(rt.home)
     out: list[dict[str, Any]] = []
     for item_id, entry in sorted(records.load_items(rt.home).items()):
@@ -685,8 +627,6 @@ def list_items(rt: Runtime, params: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def removed_set(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None = None) -> dict[str, Any]:
-    """The host pushes the merged kill list. Installed items on it are flagged, and their plugin is switched off now (the
-    engine reads the flag at the next session); an engine plugin is only recorded, the engine owns its own removal."""
     raw = params.get("removed")
     if not isinstance(raw, list):
         raise StoreError("hx.store.invalid_manifest", "removed must be a list of {id, reason, by}")

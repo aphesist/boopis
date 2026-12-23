@@ -1,10 +1,3 @@
-"""``plugin.boopis.store.*``: the plugin's half of the store (docs/PROTOCOL.md section 3, capability ``store-v1``).
-
-Handlers are ``fn(params, *, session_id=None, **kw)`` and raise a ``StoreError`` (``hx.store.*``) or an ``InvalidParamsError``
-for a refusal; Hermes reports it as ``plugin_rpc_failed`` with the text ``<ClassName>: hx.<code>: <message>``. The host calls
-these over its own gateway link during a store install; the UI calls only ``store.policy.*``.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping

@@ -1,15 +1,3 @@
-"""What the store remembers, in the bot's home, next to compat's trust record (docs/STORE.md 5.9, 5.8).
-
-``<home>/boopis/store/``:
-- ``records.json``: one entry per installed item (kind ``skill``, ``plugin``, ``mod`` or ``engine-plugin``): its
-  ``InstallReceipt``, the plugin slug, and one version kept back for rollback (docs/STORE.md 5.7);
-- ``removed.json``: the kill list the host last pushed (``store.removed.set``), replaced as a whole;
-- ``policy.json``: the explicit per-project switch (``store.policy.set``), keyed by the project id of the trust store.
-
-Mode 0600, atomic, and a missing or unreadable file means nothing is recorded (fail closed on what is trusted, never an
-invented record). Nothing here is read by any other layer: the host merges these receipts with its own (``store_installed``).
-"""
-
 from __future__ import annotations
 
 import json
@@ -58,9 +46,6 @@ def _write(path: Path, key: str, value: dict[str, Any]) -> None:
         raise
 
 
-# ---------------------------------------------------------------- installed items
-
-
 def load_items(home: Path) -> dict[str, dict[str, Any]]:
     return cast("dict[str, dict[str, Any]]", _read(store_dir(home) / "records.json", "items"))
 
@@ -69,11 +54,7 @@ def save_items(home: Path, items: dict[str, dict[str, Any]]) -> None:
     _write(store_dir(home) / "records.json", "items", items)
 
 
-# ---------------------------------------------------------------- the kill list
-
-
 def load_removed(home: Path) -> dict[str, dict[str, str]]:
-    """``item id -> {reason, by}`` as the host last pushed it."""
     return cast("dict[str, dict[str, str]]", _read(store_dir(home) / "removed.json", "removed"))
 
 
@@ -82,14 +63,10 @@ def save_removed(home: Path, removed: dict[str, dict[str, str]]) -> None:
 
 
 def killed_slugs(home: Path) -> frozenset[str]:
-    """The plugin slugs of installed items that are on the kill list: their hooks and servers are inert."""
     gone = load_removed(home)
     return frozenset(
         str(rec.get("slug")) for item_id, rec in load_items(home).items() if item_id in gone and rec.get("slug")
     )
-
-
-# ---------------------------------------------------------------- the project switch
 
 
 def load_policy(home: Path) -> dict[str, dict[str, Any]]:
