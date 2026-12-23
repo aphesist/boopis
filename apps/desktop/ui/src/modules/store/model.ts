@@ -228,6 +228,18 @@ export interface ReviewOpts {
   project?: string | null;
   verified?: string | null;
 }
+const HOOKS_STOP = 'Any hooks stop now, the rest from the next session.';
+const mayHook = (kind: StoreKind): boolean => kind === 'plugin' || kind === 'mod';
+export const goneWords = (kind: StoreKind): string => mayHook(kind) ? HOOKS_STOP : 'Gone from the next session.';
+export const takenDownWords = (kind: StoreKind, reason: string, installed: boolean): string => {
+  const refused = `${reason}, and it can’t be installed`;
+  if (!installed) return refused + '.';
+  return mayHook(kind) ? `${refused}. ${HOOKS_STOP}` : `${refused} and is off from the next session.`;
+};
+const effectWords = (plan: InstallPlan, update: UpdateDiff | null | undefined): string => {
+  if (update && [...plan.components, ...update.changes].some((c) => c.type === 'hook')) return 'Its hooks stop now, and the new version takes effect in new sessions.';
+  return 'Takes effect in new sessions' + (plan.sessions_open ? ', not the ' + plural(plan.sessions_open, 'session') + ' running now.' : '.');
+};
 const WARN_LABEL = { strong: 'Read this first', caution: 'Take care', info: 'Note' } as const;
 
 const findingsWords = (found: InstallPlan['scan']['findings']): string => {
@@ -285,7 +297,7 @@ export function reviewSpec(plan: InstallPlan, o: ReviewOpts = {}): FormSpec {
     id: 'store.review.' + plan.item_id, kind: 'connector', title: (o.update ? 'Update ' : 'Install ') + plan.title, origin: { kind: 'host' }, defer: false,
     why: `${KIND_LABEL[plan.kind]} by ${plan.publisher}${plan.version ? ', version ' + plan.version : ''}${strong ? ', with parts nobody has vouched for' : ''}.`,
     schema: { properties, required }, review: reviewOf(plan, o),
-    effect: 'Takes effect in new sessions' + (plan.sessions_open ? ', not the ' + plural(plan.sessions_open, 'session') + ' running now.' : '.'), name: plan.title,
+    effect: effectWords(plan, o.update), name: plan.title,
     submit: { label: o.update ? 'Update' : 'Install', hold: true }, cancel: { label: 'Back' }, receipt: (o.update ? 'Updated ' : 'Installed ') + plan.title + '. It takes effect in new sessions.'
   };
 }

@@ -16,8 +16,8 @@ import { card as hostCard } from '@boopis/ui';
 import '../cards';
 import { useFormsHost } from '../cards/forms-host';
 import {
-  errorCode, ENGINE_PLUGIN_NOTE, REMOTE_WORDS, isRemote, KIND_FILTERS, KIND_GROUP, KIND_LABEL, KIND_SHORT, STATE_WORDS, TIER_TIPS, TIER_WORDS, ageWords, byKind, countsWords, endWord, errorText, filterOf, hostsWords, isFront, licenseWords, pinWords, plural,
-  markRef, outOfDate, readingWords, reviewSpec, scanWords, sourceState, stateOf
+  errorCode, ENGINE_PLUGIN_NOTE, REMOTE_WORDS, isRemote, KIND_FILTERS, KIND_GROUP, KIND_LABEL, KIND_SHORT, STATE_WORDS, TIER_TIPS, TIER_WORDS, ageWords, byKind, countsWords, endWord, errorText, filterOf, goneWords, hostsWords, isFront, licenseWords, pinWords, plural,
+  markRef, outOfDate, readingWords, reviewSpec, scanWords, sourceState, stateOf, takenDownWords
 } from './model';
 import { projectSwitch } from './policy';
 import { keepFresh, readerFor } from './reading';
@@ -322,7 +322,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     const cardOf = (id: string, label: string, rows: ReadonlyArray<readonly [string, string]>): string =>
       '<section class="hx-store__facts" aria-labelledby="hx-store-d-' + id + '">' + head('hx-store-d-' + id, label) + kit.html.card({ variant: 'settings', rows: rows.map(([l, v]) => ({ label: l, sub: v, attrs: { [STORE_ITEM]: '' } })) }) + '</section>';
     const warn: Array<readonly [string, string]> = [];
-    if (it.removed) warn.push(['Taken down', `${it.removed.reason}, and it can’t be installed${d.installed ? ' and is off from the next session' : ''}.`]);
+    if (it.removed) warn.push(['Taken down', takenDownWords(it.kind, it.removed.reason, !!d.installed)]);
     if (!it.pinned) warn.push(['Not pinned', 'boopis won’t install an item not pinned to a version.']);
     if (isRemote(it.pinned)) warn.push(['Hosted by the publisher', REMOTE_WORDS]);
     if (it.tier === 'not-reviewed') warn.push(['Not reviewed', TIER_TIPS['not-reviewed']]);
@@ -465,7 +465,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     const name = r.title ?? r.item_id;
     const spec: FormSpec = {
       id: 'store.remove.' + r.item_id, kind: 'choice', title: `Remove ${name}?`, origin: { kind: 'host' }, defer: false,
-      why: 'Gone from the next session.',
+      why: goneWords(r.kind),
       schema: { properties: { keys: { type: 'string', title: 'Its keys', enum: ['keep', 'delete'], enumNames: ['Keep them in my keychain', 'Delete them too'], default: 'keep' } }, required: ['keys'] },
       submit: { label: 'Remove', hold: true }, cancel: { label: 'Keep it' }, receipt: `Removed ${name}`
     };

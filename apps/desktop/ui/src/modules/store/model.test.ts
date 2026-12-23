@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fixtures from '../../../../../shared/data/store.fixtures.json';
 import type { InstallPlan, StoreItem, UpdateDiff } from '../../data';
-import { ageWords, byKind, countsWords, endWord, freshness, hostsWords, markRef, needsWord, remoteUrl, reviewSpec, rowLine, sourceState, stateOf, TIER_WORDS } from './model';
+import { ageWords, byKind, countsWords, endWord, freshness, goneWords, hostsWords, markRef, needsWord, remoteUrl, reviewSpec, rowLine, sourceState, stateOf, takenDownWords, TIER_WORDS } from './model';
 
 const FX = fixtures as unknown as { items: StoreItem[]; plans: InstallPlan[]; diffs: UpdateDiff[] };
 const plan = (id: string): InstallPlan => FX.plans.find((p) => p.item_id === id) as InstallPlan;
@@ -70,6 +70,23 @@ describe('the review card', () => {
       expect(spec.schema.properties?.[first?.id ?? '']?.['x-secret']).toBe(true);
       expect(spec.schema.properties?.['restart']).toBeDefined();
     }
+  });
+  it('an update of something with hooks says they stop now, also when only the old version had them', () => {
+    const d = FX.diffs.find((x) => x.status === 'available') as UpdateDiff;
+    const p = { ...plan('boopis:firecrawl'), sessions_open: 2, components: [] }, hooked = { ...p, components: [{ type: 'hook' as const, name: 'PreToolUse' }] };
+    const stops = 'Its hooks stop now, and the new version takes effect in new sessions.';
+    expect(reviewSpec(hooked, { update: d }).effect).toBe(stops);
+    expect(reviewSpec(p, { update: { ...d, changes: [{ change: 'removed', type: 'hook', name: 'PreToolUse' }] } }).effect).toBe(stops);
+    expect(reviewSpec(p, { update: { ...d, changes: [] } }).effect).toBe('Takes effect in new sessions, not the 2 sessions running now.');
+    expect(reviewSpec(hooked).effect).toBe('Takes effect in new sessions, not the 2 sessions running now.');
+  });
+  it('taking a plugin away says its hooks stop now', () => {
+    expect(goneWords('plugin')).toBe('Any hooks stop now, the rest from the next session.');
+    expect(goneWords('mod')).toBe('Any hooks stop now, the rest from the next session.');
+    expect(goneWords('skill')).toBe('Gone from the next session.');
+    expect(takenDownWords('plugin', 'Withdrawn', true)).toBe('Withdrawn, and it can’t be installed. Any hooks stop now, the rest from the next session.');
+    expect(takenDownWords('connector', 'Withdrawn', true)).toBe('Withdrawn, and it can’t be installed and is off from the next session.');
+    expect(takenDownWords('plugin', 'Withdrawn', false)).toBe('Withdrawn, and it can’t be installed.');
   });
   it('leads an update with what changed and says when it reaches further', () => {
     const d = FX.diffs.find((x) => x.status === 'available') as UpdateDiff;
