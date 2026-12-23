@@ -503,7 +503,7 @@ def test_an_ungoverned_session_uses_pack_and_ship_end_to_end(
     assert ref == f"refs/boopis/checkpoints/{sid}"
     assert git(project, "rev-parse", ref) == commit
     assert "return 2" in git(project, "show", f"{commit}:src/a.py")
-    assert git(project, "log", "-1", "--format=%an", commit) == "The Owner"
+    assert git(project, "log", "-1", "--format=%an <%ae>", commit) == "boopis <checkpoint@boopis.invalid>"
 
     assert failed["status"] == "restored"
     assert "BREAK found in src/a.py" in failed["output"]
