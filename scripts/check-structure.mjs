@@ -14,6 +14,7 @@ const SKIP = /(^|\/)(vendor|node_modules|target|dist)\//;
 /* JavaScript is read like TS for comments; R12 names only TS and Rust, so it has no length limit */
 const LANG = { '.ts': 'ts', '.tsx': 'ts', '.mts': 'ts', '.js': 'js', '.mjs': 'js', '.css': 'css', '.rs': 'rs', '.py': 'py' };
 const LIMIT = { ts: 400, rs: 600 };
+const GUIDE_BYTES = { 'AGENTS.md': 6144, 'apps/desktop/AGENTS.md': 10240 };
 /* generated: a known path, a `.generated.` name, or a header (first five lines) that says so */
 const GENERATED_PATHS = new Set(['apps/desktop/ui/src/host/bindings.ts']);
 const isGenerated = (path, text) => {
@@ -150,6 +151,10 @@ export function compare(found, listed, limitOf) {
   return { bad, stale };
 }
 
+export function overweight(sizeOf, limits = GUIDE_BYTES) {
+  return Object.entries(limits).map(([p, max]) => [p, sizeOf(p), max]).filter(([, size, max]) => size > max)
+    .map(([p, size, max]) => p + ': ' + size + ' bytes, at most ' + max + ': this file is loaded whole, so take something out');
+}
 export const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
 const save = (red) => writeFileSync(RED, '{\n' + Object.entries(red).map(([k, v]) => '  ' + JSON.stringify(k) + ': {' +
   Object.entries(v).map(([p, n]) => '\n    ' + JSON.stringify(p) + ': ' + n).join(',') + '\n  }').join(',\n') + '\n}\n');
@@ -164,7 +169,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const red = JSON.parse(readFileSync(RED, 'utf8'));
   const len = compare(found.length, red.length, (p) => 'at most ' + LIMIT[langOf(p)]);
   const com = compare(found.comments, red.comments, () => '0');
-  const bad = [...len.bad.map((x) => 'R12 ' + x), ...com.bad.map((x) => 'R13 ' + x)];
+  const guides = overweight((p) => readFileSync(join(REPO, p)).length);
+  const bad = [...len.bad.map((x) => 'R12 ' + x), ...com.bad.map((x) => 'R13 ' + x), ...guides];
   const stale = [...len.stale.map((x) => 'R12 ' + x), ...com.stale.map((x) => 'R13 ' + x)];
   if (mode === '--write' && !bad.length) {
     const lower = (f, l) => sorted(Object.fromEntries(Object.entries(l).filter(([p]) => f[p]).map(([p, n]) => [p, Math.min(n, f[p])])));
