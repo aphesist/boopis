@@ -1569,7 +1569,7 @@
   "crates/hx/tests/sandbox.rs": 1,
   "crates/hx/tests/serve.rs": 12,
   "packaging/arch/.gitignore": 1,
-  "packaging/arch/PKGBUILD": 55,
+  "packaging/arch/PKGBUILD": 54,
   "packaging/arch/boopis.install": 3,
   "packaging/arch/smoke.sh": 17,
   "packaging/brand/make-installer-images.py": 11,

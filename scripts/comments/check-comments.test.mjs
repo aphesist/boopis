@@ -67,6 +67,7 @@ describe('what may stay', () => {
     ['generated block marker', 'a.sh', '# >>> brand (x)\n', 'directive'],
     ['PowerShell help', 'a.ps1', '<#\n.SYNOPSIS\na\n#>\n', 'directive'],
     ['help printed from the docstring', 'a.py', '"""Usage."""\nprint(__doc__)\n', 'help'],
+    ['the maintainer line namcap asks a package for', 'PKGBUILD', '# Maintainer: a <b@c>\n', 'directive'],
     ['licence', 'a.rs', '// Ported from x, Copyright (c) 2021 Someone.\nfn a() {}', 'licence'],
     ['SAFETY on an unsafe block', 'a.rs', 'fn a() {\n    // SAFETY: b\n    unsafe { c() }\n}', 'safety'],
     ['SAFETY over a let', 'a.rs', '// SAFETY: b\nlet x =\n    unsafe { c() };', 'safety'],

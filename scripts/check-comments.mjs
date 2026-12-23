@@ -62,6 +62,7 @@ const DIRECTIVES = [
   ['powershell', /^# (>>>|<<<) (brand|banner)\b/],
   ['powershell', /^<#[\s\S]*\.SYNOPSIS/],
   ['css', /^\/\* ─+ everything else/],
+  ['shell', /^# Maintainer: \S/],
 ];
 const LICENCE = /\bSPDX-License-Identifier:|\bCopyright\b[^\n]*\d{4}|\(c\) \d{4}/i;
 const HAZARD = /^(?:\/\/|\/\*|#|;|<!--)\s*HAZARD: \S/;
