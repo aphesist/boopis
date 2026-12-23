@@ -42,7 +42,7 @@ describe('a disclosure opening', () => {
       expect(y(win, i) + y(words, i)).toBeCloseTo(0, 6);
     }
     expect([y(win, 0), y(win, -1)]).toEqual([-BODY, 0]);
-    expect(body.style.overflow).toBe('visible clip');
+    expect(body.style.overflowY).toBe('clip');
   });
   it('leaves nothing behind once it is open', async () => {
     const { body, sum, list } = scene();
@@ -78,7 +78,7 @@ describe('a disclosure closing', () => {
     const back = animsOf(body)[1];
     expect(d.hasAttribute('data-open')).toBe(true);
     expect(body.style.position).toBe('');
-    expect(body.style.overflow).toBe('visible clip');
+    expect(body.style.overflowY).toBe('clip');
     expect(y(back, 0)).toBeLessThan(-10); expect(y(back, 0)).toBeGreaterThan(-BODY);
     expect(y(back, 1)).toBeLessThan(y(back, 0));
   });

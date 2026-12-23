@@ -45,7 +45,7 @@ const stage = () => {
     await go();
     await new Promise((r) => setTimeout(r, ms));
     on = false;
-    return { worst, frames, end: [...host.children].map((e) => e.id.slice(3)), left: [...host.children].filter((e) => e.getAttribute('style')?.includes('position') || e.hasAttribute('data-leaving')).length, clipped: [...host.children].filter((e) => getComputedStyle(e).overflowY === 'clip').length };
+    return { worst, styled: [...host.children].filter((e) => e.style.marginTop !== '8px').length, frames, end: [...host.children].map((e) => e.id.slice(3)), left: [...host.children].filter((e) => e.getAttribute('style')?.includes('position') || e.hasAttribute('data-leaving')).length, clipped: [...host.children].filter((e) => getComputedStyle(e).overflowY === 'clip').length };
   };
   window.__changes = { make, start, watch };
 };
@@ -87,7 +87,7 @@ export async function changesTogether(env) {
       for (const [name, c] of Object.entries(CASES)) {
         const r = await play(page, c.by, 'together');
         check('changes', `painted by ${paint}: ${name}: no two contents in one place, in any frame`, r.worst.px <= 1 && r.frames > 8, r.worst);
-        check('changes', `painted by ${paint}: ${name}: it ends as it was asked to, with nothing left behind`, r.end.join() === c.end.join() && r.left === 0 && r.clipped === 0, r);
+        check('changes', `painted by ${paint}: ${name}: it ends as it was asked to, with nothing left behind`, r.end.join() === c.end.join() && r.left === 0 && r.clipped === 0 && r.styled === 0, r);
       }
       if (!q) {
         for (const by of ['reply', 'moves', 'swap']) {

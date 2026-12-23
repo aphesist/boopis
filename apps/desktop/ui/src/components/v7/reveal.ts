@@ -2,11 +2,11 @@ import { read, write } from '../../core/frame';
 import { flip } from './flip';
 import { dipFade, readMotion } from './motion';
 import type { MotionRead } from './motion';
+import { CLIP, outOfFlow, pin, unpin } from './pin';
 import { drive, stopTrack, trackNow } from './spring';
 
 export type Shift = (change: () => void) => void;
 const KEY = 'reveal', LEAVING = 'data-leaving', NEAR = 24;
-const HELD = ['position', 'left', 'top', 'width', 'margin', 'box-sizing', 'display', 'overflow', 'pointer-events'];
 interface Was { tall: number; x: number; y: number; w: number; h: number; shows: string; free: boolean; clips: boolean }
 interface Turn { clips: boolean }
 const turns = new WeakMap<HTMLElement, Turn>();
@@ -34,10 +34,10 @@ function look(d: HTMLElement, body: HTMLElement): Was {
   };
 }
 function settle(d: HTMLElement, body: HTMLElement): void {
-  for (const p of HELD) body.style.removeProperty(p);
+  unpin(body);
   body.removeAttribute(LEAVING);
   body.inert = false;
-  if (placed.delete(d)) d.style.removeProperty('position');
+  if (placed.delete(d)) unpin(d);
 }
 function halt(body: HTMLElement): void { for (const el of [body, ...parts(body)]) stopTrack(el, KEY); }
 
@@ -55,13 +55,12 @@ function turnTo(d: HTMLElement, body: HTMLElement, open: boolean, was: Was, m: M
   d.toggleAttribute('data-open', open);
   if (m.dips) { turns.delete(d); halt(body); if (open) dipFade(body, m.dip); return; }
   if (!open) {
-    if (was.free) { d.style.position = 'relative'; placed.add(d); }
-    Object.assign(body.style, { position: 'absolute', left: String(was.x) + 'px', top: String(was.y) + 'px', width: String(was.w) + 'px', margin: '0', boxSizing: 'border-box', display: was.shows });
+    if (was.free) { pin(d, { position: 'relative' }); placed.add(d); }
+    pin(body, outOfFlow(was.x, was.y, was.w, was.shows));
     body.setAttribute(LEAVING, '');
     body.inert = true;
   }
-  if (!was.clips) body.style.overflow = 'visible clip';
-  body.style.pointerEvents = 'none';
+  pin(body, was.clips ? { 'pointer-events': 'none' } : CLIP);
   read(() => {
     const tall = d.offsetHeight, high = open ? body.offsetHeight : was.h, moved = Math.abs(tall - was.tall);
     write(() => { if (turns.get(d) === turn) run(d, body, open, Math.max(1, high, moved), m, now, turn); });

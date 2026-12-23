@@ -49,12 +49,13 @@ describe('rearrange', () => {
   });
   it('takes a leaver out once it is gone, tells its owner instead when asked, and leaves no style behind', async () => {
     const { host, el } = stack(['a', 40], ['x', 30], ['b', 20]), x = el('x'), b = el('b'), next = el('next', 60), gone = vi.fn(() => { x.remove(); });
+    next.style.marginTop = '9px';
     const done = rearrange(host, (c) => { c.leave(x, gone); b.before(next); });
     await frames(1);
-    expect([gone.mock.calls.length, next.style.overflow]).toEqual([0, 'visible clip']);
+    expect([gone.mock.calls.length, next.style.overflowY]).toEqual([0, 'clip']);
     for (const e of [x, next, b]) for (const a of animsOf(e)) a.finish();
     await done;
-    expect([gone.mock.calls.length, [...host.children].map((e) => e.id + (e.getAttribute('style') || '')), host.style.position]).toEqual([1, ['a', 'next', 'b'], '']);
+    expect([gone.mock.calls.length, [...host.children].map((e) => e.id + (e.getAttribute('style') || '')), host.style.position]).toEqual([1, ['a', 'nextmargin-top: 9px;', 'b'], '']);
   });
   it('where the CPU paints, the change is there at once and only what came or moved dips, all together', async () => {
     document.documentElement.dataset['moves'] = 'dip';

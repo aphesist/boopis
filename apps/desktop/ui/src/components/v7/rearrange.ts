@@ -1,5 +1,6 @@
 import { read, write } from '../../core/frame';
 import { dipFade, dipNow, readMotion } from './motion';
+import { CLIP, outOfFlow, pin, unpin } from './pin';
 import { drive, stepsTo, stopTrack, trackNow } from './spring';
 import { spans, stayedInOrder, woven } from './stack';
 import type { Span } from './stack';
@@ -16,7 +17,7 @@ interface Host { leaving: Map<HTMLElement, (() => void) | undefined>; placed: bo
 interface Item { el: HTMLElement; from: number[]; to: number[]; vel: number[]; full: number; way: Way; fade: 'in' | 'out' | null; oy: number; kids: Array<{ el: HTMLElement; ry: number }>; own: boolean }
 
 const KEY = 'rearrange', FADE = 'rearrange-fade', LEAVING = 'data-leaving';
-const OUT = ['position', 'left', 'top', 'width', 'margin', 'box-sizing', 'display', 'overflow', 'pointer-events'];
+const SLIVER = 16;
 const hosts = new WeakMap<HTMLElement, Host>();
 const ways = new WeakMap<HTMLElement, { way: Way; full: number }>();
 
@@ -35,18 +36,17 @@ function wayOf(el: HTMLElement, cs: CSSStyleDeclaration): Way {
   return el.hasAttribute('data-sq') || !bare(cs.backgroundColor) || !bare(cs.backgroundImage) || !bare(cs.boxShadow) || parseFloat(cs.borderTopWidth) > 0 ? 'ground' : 'window';
 }
 function halt(el: HTMLElement): void { for (const x of [el, ...children(el)]) { stopTrack(x, KEY); stopTrack(x, FADE); } }
-function still(el: HTMLElement): void { for (const p of OUT) el.style.removeProperty(p); }
 
 function put(host: HTMLElement, h: Host, el: HTMLElement, at: Place, free: boolean): void {
-  if (free && !h.placed) { host.style.position = 'relative'; h.placed = true; }
-  Object.assign(el.style, { position: 'absolute', left: String(at.x) + 'px', top: String(at.y) + 'px', width: String(at.w) + 'px', margin: '0', boxSizing: 'border-box', display: at.shows });
+  if (free && !h.placed) { pin(host, { position: 'relative' }); h.placed = true; }
+  pin(el, outOfFlow(at.x, at.y, at.w, at.shows));
   el.setAttribute(LEAVING, ''); el.setAttribute('aria-hidden', 'true');
   el.inert = true;
 }
 function finish(host: HTMLElement, h: Host): void {
   for (const [el, gone] of h.leaving) { halt(el); if (gone) gone(); else el.remove(); }
   h.leaving.clear();
-  if (h.placed) { host.style.removeProperty('position'); h.placed = false; }
+  if (h.placed) { unpin(host); h.placed = false; }
 }
 
 const px = (x: number, y: number): string => String(x) + 'px ' + String(y) + 'px';
@@ -54,9 +54,9 @@ function play(i: Item, spring: ReturnType<typeof readMotion>['spring'], duration
   const run = { from: i.from, to: i.to, velocity: i.vel, rest: [1, 1, 1], spring, duration, steps, composite, hold: i.fade === 'out' };
   const room = (h: number): number => Math.min(i.full, Math.max(1, h));
   ways.set(i.el, { way: i.way, full: i.full });
-  if (i.way === 'window' || i.way === 'ground') { i.el.style.overflow = 'visible clip'; i.el.style.pointerEvents = 'none'; }
+  if (i.way === 'window' || i.way === 'ground') pin(i.el, CLIP);
   const anim = drive(i.el, KEY, { ...run, frame: ([x = 0, y = 0, h = 0]) => (i.way === 'window' ? { translate: px(x, y - i.full + room(h)) }
-    : i.way === 'ground' ? { translate: px(x, y - i.oy * (1 - room(h) / i.full)), scale: '1 ' + String(room(h) / i.full) } : { translate: px(x, y) }) });
+    : i.way === 'ground' ? { translate: px(x, y - i.oy * (1 - room(h) / i.full)), scale: '1 ' + String(room(h) / i.full), ...(composite === 'replace' ? { opacity: Math.min(1, room(h) / SLIVER) } : {}) } : { translate: px(x, y) }) });
   for (const k of i.kids) {
     drive(k.el, KEY, { ...run, frame: ([, , h = 0]) => {
       const s = room(h) / i.full;
@@ -102,7 +102,7 @@ export function rearrange(host: HTMLElement, change: (c: Changes) => void, o: Re
         const turn = {};
         h.turn = turn;
         try { change({ leave: (el, gone) => { h.leaving.set(el, gone); } }); } finally {
-          for (const el of [...before.keys(), ...near.keys()]) { halt(el); if (!h.leaving.has(el)) still(el); }
+          for (const el of [...before.keys(), ...near.keys()]) { halt(el); if (!h.leaving.has(el)) unpin(el); }
           for (const el of h.leaving.keys()) { const p = at.get(el); if (p) put(host, h, el, p, free); else h.leaving.delete(el); }
           read(() => { if (h.turn === turn) measured(host, h, turn, before, near, top, done); else done(); });
         }
@@ -141,7 +141,7 @@ function measured(host: HTMLElement, h: Host, turn: object, before: ReadonlyMap<
   write(() => {
     const all = items.map((i) => play(i, m.spring, m.duration, steps, composite, m.dip).finished);
     void Promise.allSettled(all).then(() => {
-      if (h.turn === turn) { for (const i of items) { halt(i.el); if (!leaving.has(i.el)) still(i.el); } finish(host, h); }
+      if (h.turn === turn) { for (const i of items) { halt(i.el); if (!leaving.has(i.el)) unpin(i.el); } finish(host, h); }
       done();
     });
   });
