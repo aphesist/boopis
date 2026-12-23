@@ -143,5 +143,5 @@ def test_the_plugin_registers_compat_first_so_a_hook_s_allow_is_on_record_when_t
         again = ctx.order[-1](tool_name="terminal", args={"command": "ls"}, **CALL)
     finally:
         compat_runtime.install(None)
-    assert len(answers) > 1 and set(answers) == {None}
+    assert len(answers) > 1 and all(answer is None for answer in answers), answers
     assert again is not None and again["action"] == "approve"
