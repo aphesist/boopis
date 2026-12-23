@@ -1,10 +1,3 @@
-"""Starting the kernel inside the OS sandbox: ``sandbox.spawn`` with a private channel.
-
-``Launcher`` is the seam: production uses ``HxLauncher`` (the real sandbox); tests may give the kernel
-a different launcher, but nothing here ever falls back to running unsandboxed (docs/STANDARDS.md
-rule 5; ADR-0017: a dimension the host cannot enforce is ``hx.sandbox.unavailable``).
-"""
-
 from __future__ import annotations
 
 import os
@@ -45,23 +38,19 @@ SPAWN_FAILED = "hx.sandbox.spawn_failed"
 
 @dataclass(frozen=True, slots=True)
 class KernelSpec:
-    """What the kernel may do. ``ro`` and ``rw`` are absolute; the workspace is always in ``ro``."""
-
     workspace: str
     scratch: str
-    net: str  # off | loopback | on
+    net: str
     memory_bytes: int
     max_processes: int
     lifetime_ms: int
     env: Mapping[str, str] = field(default_factory=dict)
     ro: Sequence[str] = ()
-    runtime_ro: Sequence[str] = ()  # the interpreter's own roots, vetted by hx (see ``interpreter_roots``)
+    runtime_ro: Sequence[str] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class ExitInfo:
-    """How a kernel ended: ``exited``/``signaled``/``timed_out``/``spawn_failed``, and what it printed."""
-
     kind: str
     detail: str
     stderr: str = ""
@@ -71,8 +60,6 @@ class ExitInfo:
 
 
 class Spawned(Protocol):
-    """A running kernel process and its connected channel socket."""
-
     @property
     def pid(self) -> int: ...
 
@@ -92,7 +79,6 @@ class Launcher(Protocol):
 
 
 def kernel_spec(workspace: str, scratch: str, settings: ExecSettings) -> KernelSpec:
-    """The sandbox a kernel runs in, from the settings. One function, so the probe tests what a real kernel gets."""
     return KernelSpec(
         workspace=workspace,
         scratch=scratch,
@@ -112,8 +98,6 @@ def kernel_spec(workspace: str, scratch: str, settings: ExecSettings) -> KernelS
 
 
 def read_paths(workspace: str, extra: Sequence[str] = ()) -> list[str]:
-    """The plain read-only grants of a kernel besides the system's (which hx adds, ``system_read``) and the
-    interpreter's (``interpreter_roots``): this package's kernel files and the workspace."""
     found: list[str] = []
     for raw in (str(EXEC_DIR), workspace, *extra):
         real = os.path.realpath(raw) if raw else ""
@@ -123,12 +107,6 @@ def read_paths(workspace: str, extra: Sequence[str] = ()) -> list[str]:
 
 
 def interpreter_roots(workspace: str) -> list[str]:
-    """The directories the kernel's interpreter lives in, to mount read-only: its base prefix, its virtual
-    environment and the real directory of its executable. A Python managed under the user's home (uv, as
-    Hermes's own) is outside the system paths, and without these the sandbox cannot start it.
-
-    Resolved to real paths, and filtered to what hx accepts for ``runtime_ro``: directories that are not ``/``, not
-    the home directory or a parent of it, and not inside or above the workspace (the workspace is granted already)."""
     candidates = (sys.base_prefix, sys.prefix, sys.exec_prefix, os.path.dirname(os.path.realpath(sys.executable)))
     return vet_runtime_roots(candidates, cwd=workspace)
 
@@ -167,7 +145,7 @@ class _HxSpawned:
         except HxCallError as exc:
             if exc.code != "hx.sandbox.unknown_handle":
                 raise
-            return self._exit or ExitInfo("exited", "the kernel is gone")  # already collected
+            return self._exit or ExitInfo("exited", "the kernel is gone")
         result = SandboxWaitResult.from_wire(wire)
         if not result.running:
             self._exit = _describe_exit(result)
@@ -179,7 +157,7 @@ class _HxSpawned:
     def kill(self) -> None:
         try:
             self._client.request("sandbox.kill", {"handle": self._handle}, timeout=10)
-        except BoopisError as exc:  # already gone is fine
+        except BoopisError as exc:
             _log.debug("sandbox.kill: %s", exc)
 
     def reap(self, timeout_s: float) -> ExitInfo | None:
@@ -187,8 +165,6 @@ class _HxSpawned:
 
 
 class HxLauncher:
-    """``sandbox.spawn`` through the process's warm hx client."""
-
     def __init__(self, client: HxClient) -> None:
         self._client = client
 
@@ -199,7 +175,7 @@ class HxLauncher:
                 "run safely there, so exec is unavailable instead of running unsandboxed",
                 data={"dimension": "channel", "reason": "windows"},
             )
-        self._client.request("sandbox.capabilities", None, timeout=15)  # also performs the handshake
+        self._client.request("sandbox.capabilities", None, timeout=15)
         missing = [c for c in (CHANNEL_CAPABILITY, FS_CAPABILITY) if c not in self._client.capabilities]
         if missing:
             raise SandboxUnavailableError(
@@ -209,7 +185,6 @@ class HxLauncher:
     def spawn(self, spec: KernelSpec) -> Spawned:
         self._require()
         env = {**spec.env, "HX_SCRATCH": spec.scratch, "HOME": spec.scratch, "TMPDIR": spec.scratch}
-        # the socket's own short, private directory, never under TMPDIR (``sockdir``); gone once the plugin is connected
         channel_dir = sockdir.new_channel_dir()
         try:
             return self._spawn(spec, env, channel_dir)
@@ -238,9 +213,6 @@ class HxLauncher:
         except HxCallError as exc:
             if exc.code != SPAWN_FAILED:
                 raise
-            # hx refuses to start a program its grants do not cover (an interpreter outside the read paths, as with a
-            # uv-managed one), before any process exists. That is the same fact as a kernel that dies before
-            # ``kernel.ready`` (``KernelProcess.start``): the sandbox cannot run it, so exec is unavailable.
             raise SandboxUnavailableError(
                 f"the kernel did not start inside the sandbox: {exc.message}", data={"reason": exc.message}
             ) from exc
@@ -257,7 +229,6 @@ class HxLauncher:
 
 
 def _connect(path: str) -> socket.socket:
-    """hx binds the socket before ``sandbox.spawn`` answers, so one attempt is enough."""
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
         sock.settimeout(CONNECT_TIMEOUT_S)

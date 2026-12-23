@@ -1,19 +1,3 @@
-"""What the plugin does for a cell: every kernel-originated call passes the plugin's own policy and ledger.
-
-``ctx.dispatch_tool`` bypasses Hermes's hooks (docs/research/spike-s0.md), so ``pre_tool_call`` never sees
-what a cell calls. This module is the second entry point of the **same** decision, in order:
-
-1. the per-cell call limit (the plugin counts; the kernel is not trusted to);
-2. ``policy.check`` with ``source="kernel"``, the function the hook uses: governed mode refuses the write
-   tools, a ``terminal`` call (shell work is ``harness.sh``) and ``exec`` itself; deny rules and protected
-   paths apply in every mode. An ``approve`` answer is a refusal here: a cell cannot ask a human mid-call;
-3. ``ctx.dispatch_tool`` (or ``ctx.call_mcp``) with the exec call's task and session ids;
-4. a ``tool.called`` ledger entry, the same payload the hook writes (``hooks.tool_called_payload``), whatever
-   the outcome, with ``via: "exec"``. Arguments are hashed, never stored.
-
-Any error before step 3 refuses (fail closed). The kernel's answer is the tool's own JSON, parsed.
-"""
-
 from __future__ import annotations
 
 import json
@@ -39,7 +23,6 @@ UNSUPPORTED_DIAGNOSTICS = (
 
 
 def _decode(raw: Any, cap: int) -> tuple[Any, bool]:
-    """A tool's answer as a Python value (JSON parsed when it is JSON), and whether it was cut."""
     if not isinstance(raw, str):
         return raw, False
     if len(raw) > cap:
@@ -57,18 +40,15 @@ def _reports_error(value: Any) -> bool:
 
 
 def _mcp_tool_name(server: str, tool: str) -> str:
-    """Hermes's sanitised name for an MCP tool, which is the name user rules match (``mcp__srv__tool``)."""
     return f"mcp_{re.sub(r'[-.]', '_', server)}_{re.sub(r'[-.]', '_', tool)}"
 
 
 class CellServices:
-    """The ``RequestServer`` of one session's kernel."""
-
     def __init__(self, rt: Runtime, caller: Caller, hermes_session_id: str) -> None:
         self._rt = rt
         self._caller = caller
         self._state = caller.state
-        self._hermes_session_id = hermes_session_id  # a worker's own Hermes id, which is not its root's
+        self._hermes_session_id = hermes_session_id
         self._handlers: dict[str, Callable[[Cell, Mapping[str, Any]], dict[str, Any]]] = {
             "tool.call": self._tool,
             "mcp.call": self._mcp,
@@ -85,13 +65,7 @@ class CellServices:
             raise CallFailure("hx.method_not_found", f"the plugin does not serve {method!r}")
         return handler(cell, params)
 
-    # ------------------------------------------------------------------ the shared step
-
     def _hooks_pre(self, tool: str, args: Mapping[str, Any], call_id: str) -> tuple[Mapping[str, Any], Decision | None]:
-        """Claude Code PreToolUse hooks, through compat's bridge. ``dispatch_tool`` bypasses Hermes's hooks, so the
-        kernel runs them itself, first, as the hook order is in Hermes (compat registers before the policy). A
-        directive is applied as Hermes would; an ``approve`` is a refusal (a cell cannot ask); a bridge that
-        fails refuses (fail closed)."""
         try:
             from ..compat.runtime import bridge
 
@@ -120,7 +94,6 @@ class CellServices:
         return args, None
 
     def _hooks_post(self, tool: str, args: Mapping[str, Any], call_id: str, text: str, status: str, ms: int) -> str:
-        """PostToolUse feedback from the same hooks, or "". An observer: a failure is logged, never raised."""
         try:
             from ..compat.runtime import bridge
 
@@ -140,7 +113,6 @@ class CellServices:
         return fed[len(text) :].strip() if isinstance(fed, str) and fed.startswith(text) else ""
 
     def _judge(self, tool: str, args: Mapping[str, Any], call_id: str, source: str = "kernel") -> Decision:
-        """``policy.check``, the function the hook uses, as this caller (its role) sees it."""
         try:
             session_policy = self._rt.policy_for(self._caller)
         except Exception:  # noqa: BLE001
@@ -172,7 +144,6 @@ class CellServices:
         code: str = "",
         **extra: Any,
     ) -> None:
-        """Close the call's record and write its ``tool.called``."""
         record.status, record.code = status, code
         record.ms = int((time.monotonic() - started) * 1000)
         try:
@@ -236,8 +207,6 @@ class CellServices:
         finally:
             cell.end_call()
 
-    # ------------------------------------------------------------------ tools
-
     def _tool(self, cell: Cell, params: Mapping[str, Any]) -> dict[str, Any]:
         name, args = params.get("name"), params.get("args", {})
         if not isinstance(name, str) or not name or not isinstance(args, Mapping):
@@ -245,7 +214,7 @@ class CellServices:
         cap = self._state.settings.exec.call_result_cap_bytes
 
         def run(use: Mapping[str, Any]) -> tuple[Any, bool, str]:
-            raw: Any = self._rt.ctx.dispatch_tool(name, dict(use), **cell.dispatch_kwargs)  # a dict, in Hermes's hint
+            raw: Any = self._rt.ctx.dispatch_tool(name, dict(use), **cell.dispatch_kwargs)
             value, truncated = _decode(raw, cap)
             return value, truncated, raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False)
 
@@ -260,14 +229,12 @@ class CellServices:
         def run(use: Mapping[str, Any]) -> tuple[Any, bool, str]:
             try:
                 envelope = self._rt.ctx.call_mcp(server, tool, dict(use))
-            except PermissionError as exc:  # Hermes: the server is not in this plugin's mcp_allowlist
+            except PermissionError as exc:
                 raise CallFailure("hx.policy.denied", str(exc)) from exc
             text = json.dumps(envelope, ensure_ascii=False)
             return (envelope, False, text) if len(text) <= cap else (text[:cap] + TRUNCATION_NOTE, True, text)
 
         return self._governed(cell, _mcp_tool_name(server, tool), args, run)
-
-    # ------------------------------------------------------------------ shell (runs in the kernel's own sandbox)
 
     def _sh_begin(self, cell: Cell, params: Mapping[str, Any]) -> dict[str, Any]:
         argv, command = params.get("argv"), params.get("command")
@@ -281,7 +248,7 @@ class CellServices:
         started = time.monotonic()
         args = {"command": command}
         call_id = cell.call_id(record)
-        hooked, refused = self._hooks_pre("terminal", args, call_id)  # the command is a Claude Bash call to the hooks
+        hooked, refused = self._hooks_pre("terminal", args, call_id)
         if refused is None and dict(hooked) != args:
             refused = policy.Decision(
                 "block",
@@ -321,14 +288,11 @@ class CellServices:
         return {}
 
     def close_cell(self, cell: Cell) -> None:
-        """A cell that ended with a command still open (cancelled in an unlucky moment): write what is known."""
         with cell.lock:
             leftover, cell.open_sh = list(cell.open_sh.values()), {}
         for record, started, command in leftover:
             self._record(cell, record, "harness.sh", {"command": command}, started, "error", "hx.exec.cancelled")
             cell.end_call()
-
-    # ------------------------------------------------------------------ the owner, and what is not available
 
     def _blank(self, cell: Cell, params: Mapping[str, Any]) -> dict[str, Any]:
         return self._counted(
@@ -350,13 +314,11 @@ class CellServices:
         except CallFailure as failure:
             if failure.code != "hx.exec.unsupported":
                 raise
-            return {"status": "unsupported", "reason": failure.message}  # an honest answer, not an error to catch
+            return {"status": "unsupported", "reason": failure.message}
 
     def _counted(
         self, cell: Cell, tool: str, act: Callable[[], dict[str, Any]], args: Mapping[str, Any]
     ) -> dict[str, Any]:
-        """A request that is not a Hermes tool (a blank, a form, diagnostics) still counts toward the limit and
-        leaves a ``tool.called`` (a blank also writes ``blank.opened``)."""
         record = cell.begin_call(tool)
         if record is None:
             raise CallFailure(

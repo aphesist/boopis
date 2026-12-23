@@ -1,11 +1,3 @@
-"""Can this host run the exec kernel? A probe starts a real one, the way ``exec`` does, and waits for it to say ready.
-
-The question is whether the **sandboxed kernel starts** with this interpreter, these read grants, these limits and
-this private channel, which no capability list can answer for every host (a kernel limit, a policy that denies the
-interpreter, a missing channel). The answer is cached briefly. It backs ``check_fn`` (a tool that cannot work is
-hidden, never offered and then failed) and ``plugin.boopis.describe``'s ``kernel``.
-"""
-
 from __future__ import annotations
 
 import shutil
@@ -26,11 +18,10 @@ READY_S = 20.0
 OK_TTL_S = 300.0
 FAILED_TTL_S = 60.0
 _lock = threading.Lock()
-_cache: tuple[float, str, str] | None = None  # (checked at, hx path, problem: empty means ok)
+_cache: tuple[float, str, str] | None = None
 
 
 def probe(client: HxClient, settings: ExecSettings) -> str:
-    """Start a kernel in a scratch workspace and return why not, or "" when it said ready. Never raises."""
     base = Path(tempfile.mkdtemp(prefix="hx-exec-probe-"))
     try:
         workspace, scratch = base / "work", base / "scratch"
@@ -59,7 +50,6 @@ def probe(client: HxClient, settings: ExecSettings) -> str:
 
 
 def sandbox_problem(client: HxClient, settings: ExecSettings) -> str:
-    """The cached probe result: "" when exec can run, else the reason it cannot."""
     global _cache
     now = time.monotonic()
     with _lock:
@@ -76,7 +66,6 @@ def sandbox_problem(client: HxClient, settings: ExecSettings) -> str:
 
 
 def forget() -> None:
-    """Drop the cached answer (tests, and a changed hx or setting)."""
     global _cache
     with _lock:
         _cache = None

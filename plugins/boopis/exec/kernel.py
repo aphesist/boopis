@@ -1,15 +1,3 @@
-"""One kernel process, from the plugin's side: its channel, its reader thread, its cells.
-
-Threads: the exec handler's thread calls ``run`` and blocks; one reader thread routes frames; a small pool
-serves the kernel's requests (tool calls, blanks, ...) so a slow tool never stalls the channel. The kernel
-runs one cell at a time, so ``run`` calls are serialized.
-
-Three ways a cell ends without killing the kernel: it finishes, it is cancelled (``cancel``), or the
-kernel's soft timeout cancels it. One way kills it: the cell never yields (``while True: pass``), the
-hard deadline (timeout plus grace) passes, and the process is killed with its whole tree. Then every
-variable is gone and the caller is told so (``hx.kernel.dead``).
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -34,8 +22,6 @@ REAP_S = 2.0
 
 
 class RequestServer(Protocol):
-    """Whatever carries out the kernel's requests (the plugin's policy, dispatch and ledger)."""
-
     def serve(self, cell: Cell, method: str, params: Mapping[str, Any]) -> dict[str, Any]: ...
 
 
@@ -43,7 +29,7 @@ class KernelProcess:
     def __init__(self, session_id: str, spawned: Spawned, settings: ExecSettings, server: RequestServer) -> None:
         self.session_id = session_id
         self.settings = settings
-        self.dead = ""  # why the kernel is gone; empty while it lives
+        self.dead = ""
         self.exit_info: ExitInfo | None = None
         self.last_used = time.monotonic()
         self.on_gone: Callable[[KernelProcess], None] | None = None
@@ -63,8 +49,6 @@ class KernelProcess:
         self._pool = ThreadPoolExecutor(max_workers=max(settings.max_concurrency, 2), thread_name_prefix="hx-exec-call")
         self._reader = threading.Thread(target=self._read_loop, daemon=True, name="hx-exec-reader")
 
-    # ------------------------------------------------------------------ lifecycle
-
     @property
     def busy(self) -> bool:
         return self._cell is not None
@@ -74,19 +58,16 @@ class KernelProcess:
         return not self.dead
 
     def start(self) -> None:
-        """Wait for ``kernel.ready``. Raises ``KernelDeadError`` when it never comes."""
         self._reader.start()
         if not self._ready.wait(self.settings.start_timeout_ms / 1000):
             self._kill(f"the kernel did not say ready within {self.settings.start_timeout_ms} ms")
             self._reader.join(REAP_S * 2)
         if self.dead:
-            # never reached ``kernel.ready``: the sandbox could not run the kernel, which is not a kernel that died
             raise SandboxUnavailableError(
                 f"the kernel did not start inside the sandbox: {self.dead}", data={"reason": self.dead}
             )
 
     def stop(self, reason: str) -> None:
-        """Ask the kernel to leave, then make sure it has. State is lost, on purpose."""
         if self.dead:
             return
         self._stopping = True
@@ -104,8 +85,6 @@ class KernelProcess:
         _log.warning("killing the exec kernel of session %s: %s", self.session_id, reason)
         self._spawned.kill()
         self._channel.close()
-
-    # ------------------------------------------------------------------ frames
 
     def _read_loop(self) -> None:
         try:
@@ -133,7 +112,7 @@ class KernelProcess:
         elif frame.get("id") is not None:
             try:
                 self._pool.submit(self._serve, frame)
-            except RuntimeError:  # the pool is shut down: the kernel is going away
+            except RuntimeError:
                 return
         elif method == "cell.output":
             params = frame.get("params") or {}
@@ -168,7 +147,7 @@ class KernelProcess:
             self._reply(rid, {"error": error})
 
     def _reply(self, rid: Any, body: dict[str, Any]) -> None:
-        with contextlib.suppress(ChannelClosedError):  # the kernel is gone; its death is handled by the reader
+        with contextlib.suppress(ChannelClosedError):
             self._channel.send({"id": rid, **body})
 
     def _request(self, method: str, params: Mapping[str, Any]) -> Future[Any]:
@@ -187,7 +166,6 @@ class KernelProcess:
         return future
 
     def _closed(self) -> None:
-        """The channel ended: find out how the process ended, fail what waits, tell the registry."""
         info = self._spawned.reap(REAP_S) if self._stopping else self._reap_dead()
         self.exit_info = info
         if self._kill_reason:
@@ -210,16 +188,12 @@ class KernelProcess:
 
     def _reap_dead(self) -> ExitInfo | None:
         info = self._spawned.reap(REAP_S)
-        if info is None:  # the channel closed but the process did not: it cannot be talked to, so it goes
+        if info is None:
             self._spawned.kill()
             info = self._spawned.reap(REAP_S)
         return info
 
-    # ------------------------------------------------------------------ cells
-
     def run(self, cell: Cell, code: str, timeout_ms: int) -> dict[str, Any]:
-        """Run one cell and return the kernel's answer. Raises ``KernelDeadError`` when the kernel is lost
-        (including by this call's hard timeout) and ``CallFailure`` when the kernel refuses the cell."""
         with self._cell_lock:
             if self.dead:
                 raise KernelDeadError(self.dead)
@@ -260,8 +234,6 @@ class KernelProcess:
         raise KernelDeadError(self.dead or self._kill_reason)
 
     def cancel(self) -> bool:
-        """Cancel the running cell without killing the kernel: its variables survive. If the kernel does
-        not react within the grace period (code that never yields) the waiting ``run`` kills it."""
         cell = self._cell
         if cell is None:
             return False
@@ -273,6 +245,5 @@ class KernelProcess:
         return True
 
     def reset(self) -> None:
-        """Forget every variable; the process stays."""
         with self._cell_lock:
             self._request("kernel.reset", {}).result(RESET_TIMEOUT_S)

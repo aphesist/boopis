@@ -1,19 +1,3 @@
-"""The exec kernel: a persistent asyncio Python process that runs inside the ``hx`` OS sandbox.
-
-Started by ``hx sandbox.spawn`` as ``python kernel_main.py``. Standard library only; it never imports the
-plugin or Hermes. It talks to the plugin **only** over its private channel (a socket the sandbox
-inherited as the descriptor named by ``HX_CHANNEL_FD``), never on stdout: newline-delimited JSON-RPC 2.0,
-protocol ``hx-kernel-v1`` (docs/PROTOCOL.md section 5).
-
-Plugin to kernel: ``cell.run``, ``cell.cancel``, ``kernel.reset``, ``kernel.shutdown``.
-Kernel to plugin: ``kernel.ready`` and ``cell.output`` notifications, and the requests the ``harness``
-module makes (``tool.call``, ``mcp.call``, ``sh.call``, ``sh.done``, ``blank.open``, ``form.open``,
-``diagnostics``).
-
-One cell runs at a time. Variables persist across cells. A cancel or a soft timeout cancels the cell's
-task and keeps the kernel; only the plugin's hard timeout (code that never yields) kills it.
-"""
-
 from __future__ import annotations
 
 import ast
@@ -38,18 +22,13 @@ import kernel_harness as harness
 
 PROTOCOL = "hx-kernel-v1"
 FLAGS = ast.PyCF_ALLOW_TOP_LEVEL_AWAIT
-FRAME_LIMIT = 1 << 26  # the longest line a peer may send: 64 MiB
+FRAME_LIMIT = 1 << 26
 CHUNK = 16384
 TRACEBACK_CAP = 4000
 FLUSH_INTERVAL_S = 0.05
 
 
-# ---------------------------------------------------------------- the channel
-
-
 class Rpc:
-    """JSON-RPC 2.0 over one asyncio stream. Everything here runs on the kernel's event loop."""
-
     def __init__(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         self._reader = reader
         self._writer = writer
@@ -84,7 +63,7 @@ class Rpc:
     def resolve(self, frame: dict[str, Any]) -> None:
         future = self._pending.get(frame.get("id"))  # type: ignore[arg-type]
         if future is None or future.done():
-            return  # the cell that asked was cancelled; nobody wants the answer
+            return
         error = frame.get("error")
         if error is None:
             future.set_result(frame.get("result"))
@@ -114,12 +93,7 @@ class Rpc:
                 future.set_exception(harness.RpcError("hx.kernel.dead", message))
 
 
-# ---------------------------------------------------------------- output capture and spill
-
-
 class _Lane:
-    """One stream of one cell: the head kept in memory and streamed to the plugin, the rest spilled."""
-
     def __init__(self) -> None:
         self.total = 0
         self.head: list[str] = []
@@ -132,10 +106,6 @@ class _Lane:
 
 
 class Output:
-    """Captures a cell's stdout and stderr. The first ``cap`` bytes of each go to the plugin as
-    ``cell.output``; once a stream passes the cap, all of it (up to ``spill_cap``) is also written to a file
-    in the scratch directory. Writes may come from any thread."""
-
     def __init__(self, cell_id: str, cap: int, spill_cap: int, spill_dir: str) -> None:
         self.cell_id, self.cap, self.spill_cap, self.spill_dir = cell_id, cap, spill_cap, spill_dir
         self.lanes = {"stdout": _Lane(), "stderr": _Lane()}
@@ -167,7 +137,7 @@ class Output:
                 lane.spill.write(head)
                 lane.spilled = len(head.encode("utf-8"))
             except OSError:
-                lane.spill, lane.spill_path, lane.spill_cut = None, "", True  # no scratch: the cap is all there is
+                lane.spill, lane.spill_path, lane.spill_cut = None, "", True
                 return
         if lane.spill is None:
             return
@@ -178,7 +148,6 @@ class Output:
         lane.spilled += min(len(rest), room)
 
     async def flush(self, rpc: Rpc) -> None:
-        """Stream what has been captured since the last flush."""
         for name, lane in self.lanes.items():
             with self._lock:
                 text, lane.pending = "".join(lane.pending), []
@@ -201,9 +170,6 @@ class Output:
 
 
 class _Stdio(io.TextIOBase):
-    """``sys.stdout`` / ``sys.stderr`` in the kernel: into the running cell's capture, never to fd 1 or 2.
-    Output written while no cell runs (a leftover thread) is dropped."""
-
     def __init__(self, kernel: Kernel, name: str) -> None:
         self._kernel, self._name = kernel, name
 
@@ -219,16 +185,10 @@ class _Stdio(io.TextIOBase):
     encoding = "utf-8"
 
 
-# ---------------------------------------------------------------- cells
-
-
-class CellExit(Exception):
-    """The cell called ``exit()`` or raised ``KeyboardInterrupt``: reported as an error, the kernel stays up."""
+class CellExit(Exception): ...
 
 
 def compile_cell(code: str, filename: str) -> tuple[types.CodeType, types.CodeType | None]:
-    """The cell's statements, and its last expression apart (its value is the cell's result). Both accept
-    top-level ``await``."""
     tree = ast.parse(code, filename, "exec")
     last: ast.Expression | None = None
     if tree.body and isinstance(tree.body[-1], ast.Expr):
@@ -238,7 +198,6 @@ def compile_cell(code: str, filename: str) -> tuple[types.CodeType, types.CodeTy
 
 
 async def run_code(code: types.CodeType, namespace: dict[str, Any]) -> Any:
-    """Run a code object compiled with top-level await: a coroutine when it awaits, a value when not."""
     result = types.FunctionType(code, namespace)()
     if code.co_flags & inspect.CO_COROUTINE:
         result = await result
@@ -246,7 +205,6 @@ async def run_code(code: types.CodeType, namespace: dict[str, Any]) -> Any:
 
 
 def format_error(exc: BaseException) -> dict[str, str]:
-    """The cell's own frames only: the kernel's and the harness's are noise to the model."""
     frames = [f for f in traceback.extract_tb(exc.__traceback__) if f.filename.startswith("<cell")]
     text = "Traceback (most recent call last):\n" + "".join(traceback.format_list(frames)) if frames else ""
     text += "".join(traceback.format_exception_only(type(exc), exc))
@@ -282,7 +240,7 @@ class Kernel:
             os.path.join(harness.scratch or os.getcwd(), "spill"),
         )
         self.sink, self.timed_out = sink, False
-        harness.CELL_ID.set(cell_id)  # copied into the cell's task and every task it starts
+        harness.CELL_ID.set(cell_id)
         started = time.monotonic()
         before = asyncio.all_tasks()
         cap = int(params.get("result_cap_bytes", 10000))
@@ -315,7 +273,7 @@ class Kernel:
             await run_code(body, self.namespace)
             value = await run_code(tail, self.namespace) if tail is not None else None
             text = repr(value) if value is not None else ""
-        except (SystemExit, KeyboardInterrupt) as exc:  # in a task these would stop the whole event loop
+        except (SystemExit, KeyboardInterrupt) as exc:
             raise CellExit(f"the cell called {type(exc).__name__}({exc}); the kernel stays up") from None
         if value is None:
             return {}
@@ -331,7 +289,6 @@ class Kernel:
 
     @staticmethod
     async def _cancel_strays(before: set[asyncio.Task[Any]], cell: asyncio.Task[Any]) -> None:
-        """Tasks the cell started and left running go with it: a cancelled cell leaves nothing behind."""
         strays = [t for t in asyncio.all_tasks() - before - {cell, asyncio.current_task()} if not t.done()]
         for stray in strays:
             stray.cancel()
@@ -352,8 +309,6 @@ class Kernel:
             return False
         self.task.cancel()
         return True
-
-    # ---------------------------------------------------------------- the plugin's requests
 
     async def handle(self, frame: dict[str, Any]) -> None:
         method, rid = frame.get("method"), frame.get("id")
@@ -408,7 +363,7 @@ class Kernel:
                     task.add_done_callback(background.discard)
                 else:
                     self.rpc.resolve(frame)
-            self.stop.set()  # the plugin closed the channel: nobody is left to serve
+            self.stop.set()
 
         reader = asyncio.get_running_loop().create_task(pump())
         await self.stop.wait()
@@ -432,7 +387,7 @@ def main() -> None:
     sock = socket.socket(fileno=int(os.environ["HX_CHANNEL_FD"]))
     sock.setblocking(False)
     asyncio.run(amain(sock))
-    os._exit(0)  # threads a cell left behind must not keep a finished kernel alive
+    os._exit(0)
 
 
 if __name__ == "__main__":

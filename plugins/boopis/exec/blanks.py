@@ -1,11 +1,3 @@
-"""What a cell can ask of the owner: a blank, or a form.
-
-A blank (``harness.leave_blank``) is the plugin's own flow: ``blank.opened`` in the ledger, the same event to
-viewers, and the cell goes on (docs/PROTOCOL.md section 3). A form (``harness.request_input``, ``ask``,
-``request_credential``) is the forms plumbing's (``forms/``, docs/FORMS.md): the cell gets the same answers the tools
-give, ``wait=True`` blocks the call (never longer than the cell may run), and the secret never reaches the cell.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -36,7 +28,6 @@ def _strings(value: Any, what: str) -> list[str]:
 
 
 def open_blank(rt: Runtime, caller: Caller, cell: Cell, params: Mapping[str, Any]) -> dict[str, Any]:
-    """``blank.opened``: written to the ledger first, then announced. Returns at once with the id."""
     question = _text(params.get("question"), "question")
     options = _strings(params.get("options") or [], "options")
     blocks = _strings(params.get("blocks") or [], "blocks")
@@ -50,7 +41,6 @@ def open_blank(rt: Runtime, caller: Caller, cell: Cell, params: Mapping[str, Any
 
 
 def open_form(rt: Runtime, caller: Caller, cell: Cell, params: Mapping[str, Any]) -> dict[str, Any]:
-    """Open a form for a cell and, with ``wait``, block until it is answered. Never invents an answer."""
     from ..errors import BoopisError
     from ..forms import presets
     from ..forms.tools import agent_view, service

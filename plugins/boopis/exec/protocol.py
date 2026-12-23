@@ -1,6 +1,3 @@
-"""The plugin's end of ``hx-kernel-v1``: newline-delimited JSON-RPC 2.0 over a socket (docs/PROTOCOL.md
-section 5). The kernel's end is ``kernel_main.py``; the two share nothing but this framing."""
-
 from __future__ import annotations
 
 import contextlib
@@ -10,16 +7,13 @@ import threading
 from typing import Any
 
 PROTOCOL = "hx-kernel-v1"
-MAX_FRAME = 64 << 20  # the longest line either side accepts
+MAX_FRAME = 64 << 20
 
 
-class ChannelClosedError(Exception):
-    """The kernel's end of the channel is gone."""
+class ChannelClosedError(Exception): ...
 
 
 class Channel:
-    """One connected socket. ``send`` is thread-safe; ``read`` belongs to the single reader thread."""
-
     def __init__(self, sock: socket.socket) -> None:
         self._sock = sock
         self._reader = sock.makefile("rb", buffering=1 << 16)
@@ -34,7 +28,6 @@ class Channel:
             raise ChannelClosedError(str(exc)) from exc
 
     def read(self) -> dict[str, Any] | None:
-        """The next frame, or None at end of stream. A frame that is not a JSON object is skipped."""
         while True:
             try:
                 line = self._reader.readline(MAX_FRAME + 1)
@@ -43,7 +36,7 @@ class Channel:
             if not line:
                 return None
             if len(line) > MAX_FRAME and not line.endswith(b"\n"):
-                return None  # a peer that sends an unbounded line is cut off
+                return None
             try:
                 frame = json.loads(line)
             except ValueError:

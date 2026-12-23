@@ -1,10 +1,3 @@
-"""The process's kernels: one per session, a least-recently-used limit, an idle reaper.
-
-A kernel that is evicted, reaped, killed or that dies loses its variables; the registry remembers why, and
-the next ``exec`` of that session says so in its answer (``kernel.restarted``) so the model does not trust
-variables that are gone.
-"""
-
 from __future__ import annotations
 
 import os
@@ -32,7 +25,6 @@ LauncherFor = Callable[[Runtime], Launcher | None]
 
 
 def scratch_dir(rt: Runtime, session_id: str) -> Path:
-    """``<profile home>/boopis/scratch/<session>/``: the one place a kernel may write."""
     stem = ledger_filename(session_id).removesuffix(".jsonl")
     return rt.home / "boopis" / "scratch" / stem
 
@@ -48,15 +40,11 @@ class KernelRegistry:
         self._lock = threading.RLock()
         self._kernels: OrderedDict[str, KernelProcess] = OrderedDict()
         self._lost: dict[str, str] = {}
-        self._owner: dict[str, str] = {}  # kernel's session id -> the root session it works for
+        self._owner: dict[str, str] = {}
         self._reaper: threading.Thread | None = None
         self._stop = threading.Event()
 
-    # ------------------------------------------------------------------ acquiring
-
     def acquire(self, rt: Runtime, caller: Caller, session_id: str) -> tuple[KernelProcess, str]:
-        """The live kernel of the Hermes session ``session_id`` (a worker has its own, working for its root's
-        ledger and policy), started if needed, and a note when its predecessor was lost."""
         state = caller.state
         settings = state.settings.exec
         with self._lock:
@@ -69,13 +57,13 @@ class KernelRegistry:
             try:
                 kernel = self._start(rt, caller, session_id, settings)
             except BoopisError:
-                self._stop_all(victims)  # they were already given up; do not leave them running
+                self._stop_all(victims)
                 raise
             self._kernels[session_id] = kernel
             self._owner[session_id] = state.session_id
             self._ensure_reaper(settings)
             note = self._lost.pop(session_id, "")
-        self._stop_all(victims)  # outside the lock: a stopping kernel's reader thread takes it
+        self._stop_all(victims)
         return kernel, note
 
     def _start(self, rt: Runtime, caller: Caller, session_id: str, settings: ExecSettings) -> KernelProcess:
@@ -117,23 +105,18 @@ class KernelRegistry:
         for kernel, why in victims:
             kernel.stop(why)
 
-    # ------------------------------------------------------------------ leaving
-
     def _evict(self, session_id: str, why: str) -> tuple[KernelProcess, str]:
-        """Take the kernel out of the table (call under the lock); the caller stops it after releasing it."""
         kernel = self._kernels.pop(session_id)
         self._lost[session_id] = f"the previous kernel was stopped: {why}"
         return kernel, why
 
     def _gone(self, kernel: KernelProcess) -> None:
-        """A kernel ended by itself or by a kill: forget it, remember why."""
         with self._lock:
             if self._kernels.get(kernel.session_id) is kernel:
                 del self._kernels[kernel.session_id]
                 self._lost[kernel.session_id] = f"the previous kernel was lost: {kernel.dead}"
 
     def stop_session(self, session_id: str, why: str) -> None:
-        """Stop the kernel of ``session_id`` and those of the workers that worked for it."""
         with self._lock:
             keys = [k for k in self._kernels if k == session_id or self._owner.get(k) == session_id]
             kernels = [self._kernels.pop(k) for k in keys]
@@ -144,7 +127,6 @@ class KernelRegistry:
             kernel.stop(why)
 
     def interrupt(self, key: str) -> bool:
-        """Cancel the running cell of ``key``'s kernel; the kernel and its variables stay."""
         with self._lock:
             kernel = self._kernels.get(key)
         return kernel.cancel() if kernel is not None else False
@@ -159,8 +141,6 @@ class KernelRegistry:
         for kernel in kernels:
             kernel.stop("the plugin is unloading")
 
-    # ------------------------------------------------------------------ idle reaping
-
     def _ensure_reaper(self, settings: ExecSettings) -> None:
         if self._reaper is None or not self._reaper.is_alive():
             self._stop.clear()
@@ -174,7 +154,6 @@ class KernelRegistry:
             self.reap_idle(settings.idle_timeout_s)
 
     def reap_idle(self, idle_timeout_s: float) -> list[str]:
-        """Stop every kernel idle for longer than ``idle_timeout_s``. Returns the session ids stopped."""
         now = time.monotonic()
         with self._lock:
             stale = [sid for sid, k in self._kernels.items() if not k.busy and now - k.last_used > idle_timeout_s]
@@ -196,7 +175,6 @@ def registry() -> KernelRegistry:
 
 
 def install(replacement: KernelRegistry | None) -> None:
-    """Replace the process's registry (tests give it a launcher of their own)."""
     global _registry
     with _registry_lock:
         _registry = replacement

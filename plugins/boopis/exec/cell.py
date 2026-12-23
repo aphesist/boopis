@@ -1,5 +1,3 @@
-"""One running cell as the plugin sees it: what the kernel streamed, and what the cell asked of the plugin."""
-
 from __future__ import annotations
 
 import contextvars
@@ -13,9 +11,6 @@ from ..util.ids import uuid7
 
 
 class CallFailure(Exception):
-    """A request the plugin refuses or cannot carry out. Becomes a JSON-RPC error with ``data.code`` on the
-    kernel's channel, and the harness turns it into ``ToolDenied`` or ``ToolError``."""
-
     def __init__(self, code: str, message: str, data: Mapping[str, Any] | None = None) -> None:
         super().__init__(message)
         self.code = code
@@ -25,11 +20,9 @@ class CallFailure(Exception):
 
 @dataclass(slots=True)
 class CallRecord:
-    """One call the cell made, as the model is told about it. Arguments are never kept."""
-
     n: int
     tool: str
-    status: str = "pending"  # ok | error | blocked | pending
+    status: str = "pending"
     ms: int = 0
     code: str = ""
     note: str = ""
@@ -40,9 +33,6 @@ class CallRecord:
 
 
 class Stream:
-    """The head of one output stream, bounded. The kernel already caps what it streams; this is the plugin's
-    own bound, because the kernel runs code the plugin does not trust."""
-
     def __init__(self, cap: int) -> None:
         self.cap = cap + 1024
         self.parts: list[str] = []
@@ -65,9 +55,6 @@ class Stream:
 
 @dataclass(slots=True)
 class Cell:
-    """State shared between the exec handler's thread, the kernel's reader thread and the worker threads
-    that serve the kernel's requests, so every mutation is under ``lock``."""
-
     id: str
     session_id: str
     tool_call_id: str
@@ -84,7 +71,7 @@ class Cell:
     forms: list[dict[str, Any]] = field(default_factory=list)
     open_sh: dict[str, tuple[CallRecord, float, str]] = field(default_factory=dict)
     in_flight: int = 0
-    limit_hit: int = 0  # calls refused because the per-cell limit was spent
+    limit_hit: int = 0
 
     def __post_init__(self) -> None:
         self.stdout, self.stderr = Stream(self.output_cap), Stream(self.output_cap)
@@ -107,7 +94,6 @@ class Cell:
             (self.stderr if stream == "stderr" else self.stdout).add(text)
 
     def begin_call(self, tool: str) -> CallRecord | None:
-        """A record for the next call, or None when the per-cell limit is spent."""
         with self.lock:
             if len(self.calls) >= self.max_calls:
                 self.limit_hit += 1
@@ -122,5 +108,4 @@ class Cell:
             self.in_flight -= 1
 
     def call_id(self, record: CallRecord) -> str:
-        """A ``tool_call_id`` for the ledger: the exec call's id, then the call's number in this cell."""
         return f"{self.tool_call_id or self.id}:{record.n}"

@@ -1,9 +1,3 @@
-"""The ``exec`` tool: one call runs one cell and returns when the cell ends (docs/ARCHITECTURE.md section 7).
-
-Never raises: an infrastructure failure (no sandbox, the kernel is gone) is an ``{"error", "code"}`` object, and
-what the cell did (raised, timed out, was cancelled) is a successful call whose ``status`` says so.
-"""
-
 from __future__ import annotations
 
 import contextvars
@@ -28,7 +22,6 @@ DEAD_NOTE = "Every variable from earlier cells is gone; the next exec call start
 
 
 def _timeout(args: Mapping[str, Any], settings: ExecSettings) -> tuple[int, str]:
-    """The cell's timeout in ms, and a note when the model's value was changed."""
     asked = args.get("timeout_ms")
     if isinstance(asked, bool) or not isinstance(asked, int):
         return settings.timeout_ms, ""
@@ -106,9 +99,6 @@ def render_dead(cell: Cell, reason: str, notes: list[str]) -> dict[str, Any]:
 
 
 def redacted(rt: Runtime, result: dict[str, Any]) -> dict[str, Any]:
-    """What a cell printed, returned or raised goes to the model, so every text in the answer passes hx's
-    redactor first (ADR-0016); text it could not redact is replaced by a marker, never passed raw. The spill files
-    in scratch keep the raw output; the model reads them only through another cell, which comes back here."""
     client = rt.hx_client()
     for key in ("stdout", "stderr", "result"):
         if isinstance(result.get(key), str):
@@ -142,13 +132,11 @@ def _preconditions(state: SessionState, args: Mapping[str, Any]) -> dict[str, An
 
 
 def run_exec(rt: Runtime, caller: Caller, args: Mapping[str, Any], kw: Mapping[str, Any]) -> dict[str, Any]:
-    """One ``exec`` call. ``kw`` is what Hermes handed the handler (task and session ids, forwarded to the
-    tools the cell calls)."""
     state = caller.state
     if (problem := _preconditions(state, args)) is not None:
         return problem
     settings = state.settings.exec
-    session_id = str(kw.get("session_id") or state.session_id)  # a worker's own id; its state is its root's
+    session_id = str(kw.get("session_id") or state.session_id)
     timeout_ms, note = _timeout(args, settings)
     notes = [note] if note else []
     try:
