@@ -1,11 +1,3 @@
-"""Hermes hook callbacks. Signatures are the verified ones (docs/research/spike-s0.md): each takes
-``**kwargs`` and reads what it needs.
-
-Policy hooks (``pre_tool_call``, ``pre_llm_call``) fail closed: any exception blocks. Observer hooks
-(``post_*``, session hooks) log and swallow, because an observer must never break the agent loop, but
-they never invent data: a missing field is simply absent.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -33,7 +25,6 @@ def install(runtime: Runtime) -> None:
 
 
 def runtime() -> Runtime:
-    """The process's runtime, built from the bound plugin context on first use."""
     global _runtime
     if _runtime is None:
         _runtime = Runtime(bound())
@@ -45,7 +36,6 @@ def _block(message: str) -> dict[str, Any]:
 
 
 def _args_digest(args: Any) -> str:
-    """sha256 of the arguments' canonical JSON. The arguments themselves are never stored."""
     from ._vendor.contraprova.events import canonical_json
 
     try:
@@ -60,7 +50,6 @@ def _locked(rt: Runtime, session_id: str, **info: str) -> SessionState:
 
 
 def _caller(rt: Runtime, kw: Mapping[str, Any]) -> Caller:
-    """Who this hook call belongs to: a session, or a worker (a delegated child, which works for its parent)."""
     return rt.caller(str(kw.get("session_id") or ""))
 
 
@@ -69,7 +58,6 @@ def _actor(caller: Caller) -> str:
 
 
 def _tags(caller: Caller) -> dict[str, Any]:
-    """What marks an event as a worker's: its role, and the task, tier and attempt it served."""
     link = caller.link
     if link is None:
         return {}
@@ -77,15 +65,10 @@ def _tags(caller: Caller) -> dict[str, Any]:
 
 
 def ledger_identity(caller: Caller) -> tuple[str, dict[str, Any]]:
-    """The ledger actor and the worker tags of a caller's events (the exec kernel's calls use the same)."""
     return _actor(caller), _tags(caller)
 
 
-# ---------------------------------------------------------------- policy hooks
-
-
 def pre_tool_call(tool_name: str = "", args: Mapping[str, Any] | None = None, **kw: Any) -> dict[str, Any] | None:
-    """The permission policy. Block, approve, modify, or let the call through."""
     try:
         rt = runtime()
         session_id = str(kw.get("session_id") or "")
@@ -110,7 +93,6 @@ def pre_tool_call(tool_name: str = "", args: Mapping[str, Any] | None = None, **
 
 
 def _note_blank_call(rt: Runtime, session_id: str, args: Any, tool_call_id: str) -> None:
-    """Remember the engine's id of a ``leave_blank`` call, which its handler is not given (the ledger's extra)."""
     from .blanks.service import service
     from .blanks.tool import digest
 
@@ -118,7 +100,6 @@ def _note_blank_call(rt: Runtime, session_id: str, args: Any, tool_call_id: str)
 
 
 def _blanks_turn(rt: Runtime, session_id: str, *, started: bool) -> None:
-    """A turn's start drops the late answers held for the last one; its end wakes a call that still waits."""
     if rt.blanks is None:
         return
     if started:
@@ -128,8 +109,6 @@ def _blanks_turn(rt: Runtime, session_id: str, *, started: bool) -> None:
 
 
 def _control_gate(rt: Runtime, decision: Decision) -> Decision:
-    """Hold a call that would run while the person has the screen; a refusal or a card stands (they answer their own);
-    a rewrite cannot share the hold's verdict, so it is turned away."""
     if decision.kind in ("block", "approve"):
         return decision
     bot = rt.bot_rules()
@@ -143,9 +122,6 @@ def _control_gate(rt: Runtime, decision: Decision) -> Decision:
 
 
 def _budget_gate(rt: Runtime, caller: Caller, decision: Decision) -> Decision:
-    """The budgets a run meets before a tool call (``budget``): the team's month, then the bot's cap per run. A refusal
-    of the policy stands; a pause of the budget is the engine's approval card, and when the policy also asked, the one
-    card carries both reasons (allowing it allows the call)."""
     if decision.kind == "block":
         return decision
     state = caller.state
@@ -169,8 +145,6 @@ def _budget_gate(rt: Runtime, caller: Caller, decision: Decision) -> Decision:
 
 
 def post_approval_response(**kw: Any) -> None:
-    """The engine's approval gate settled a card. When it is a run cap's pause, the run is raised or stopped
-    (``budget.run.answered``); any other card is not the budget's business. An observer: never raises."""
     try:
         key = str(kw.get("pattern_key") or "").removeprefix("plugin_rule:")
         if not key.startswith(budget.run.RULE_PREFIX):
@@ -185,16 +159,12 @@ def post_approval_response(**kw: Any) -> None:
 
 
 def _why(reason: str, rule: str) -> dict[str, Any]:
-    """Which policy rule blocked a call, for its ``tool.called``: a stable ``reason`` tag and the ``rule``."""
     return {k: v for k, v in (("reason", reason), ("rule", rule)) if v}
 
 
 def _worker_pre_call(
     rt: Runtime, caller: Caller, call: ToolCall, args: Any, *, blocked: bool, why: tuple[str, str] = ("", "")
 ) -> None:
-    """Hermes fires no ``post_tool_call`` for a delegated child's tools (verified on v0.23.2), so a worker's calls are
-    recorded here and in the tool handlers: a blocked call now (nothing ran, so it took no time), an allowed one when
-    the boopis tool that serves it finishes (``record_worker_call``)."""
     assert caller.link is not None
     if not blocked:
         caller.link.calls.append((call.tool, call.tool_call_id))
@@ -216,13 +186,12 @@ def _worker_pre_call(
 
 
 def record_worker_call(caller: Caller, tool: str, args: Any, duration_ms: int, failed: bool) -> None:
-    """``tool.called`` for a worker's call to one of the boopis tools, from the handler that ran it."""
     try:
         link = caller.link
         assert link is not None
         index = next((i for i, (name, _) in enumerate(link.calls) if name == tool), None)
         if index is None:
-            return  # no pre_tool_call announced it: a call from an exec kernel, which exec records itself
+            return
         call_id = link.calls.pop(index)[1]
         runtime().ledger(caller.state).append(
             "tool.called",
@@ -241,25 +210,23 @@ def record_worker_call(caller: Caller, tool: str, args: Any, duration_ms: int, f
 
 
 def pre_llm_call(**kw: Any) -> dict[str, Any] | None:
-    """The cost cap, then the cascade. Fires once per user turn (Hermes), before any model call of that turn: for the
-    orchestrator that is each message and each child result; for a worker it is its whole attempt."""
     try:
         rt = runtime()
         session_id = str(kw.get("session_id") or "")
         if rt.is_worker(session_id):
             return _worker_turn(rt, rt.caller(session_id), str(kw.get("model") or ""))
-        rt.roster.note_message(session_id, str(kw.get("user_message") or ""))  # what the user named (delegation guard)
+        rt.roster.note_message(session_id, str(kw.get("user_message") or ""))
         state = _locked(rt, session_id, model=str(kw.get("model") or ""))
-        state.origin = origin.read(kw)  # who started this turn: the owner, a room, a2a, a card, a schedule (S2)
-        state.running = True  # until on_session_end; a rewind waits for it (``ship.rewind``)
+        state.origin = origin.read(kw)
+        state.running = True
         _blanks_turn(rt, session_id, started=True)
-        budget.run.begin(state.run, str(kw.get("turn_id") or ""))  # every turn is a new run
+        budget.run.begin(state.run, str(kw.get("turn_id") or ""))
         capped = _cost_cap(rt, state, state.provider, state.model) or _turn_budgets(rt, state)
         if capped is not None:
-            state.track.armed_at = None  # a blocked turn does not use the exception
+            state.track.armed_at = None
             return capped
         bot = rt.bot_rules()
-        busy = _claim(rt, state, bot)  # one bot, one body (T1)
+        busy = _claim(rt, state, bot)
         if busy is not None:
             state.track.armed_at = None
             return _block(busy)
@@ -277,19 +244,18 @@ def pre_llm_call(**kw: Any) -> dict[str, Any] | None:
 
 
 def _turn_answer(rt: Runtime, state: SessionState, label: str | None, kw: Mapping[str, Any]) -> dict[str, Any] | None:
-    """The answer of a turn that may run: the one-turn exception, the ungoverned turn, or governed mode's checks."""
     if turns.begin(rt, state, str(kw.get("turn_id") or "")):
         return _answer(state, label, {"context": turns.CONTEXT})
     if state.mode != "governed":
         return _answer(state, label, None)
     from .governance.frontier import session_refusal
 
-    refused = session_refusal(state.provider, state.model)  # ADR-0037: the orchestrator is frontier too
+    refused = session_refusal(state.provider, state.model)
     if refused is not None:
         return _block(refused)
     from .store.policy import session_refusal as store_refusal
 
-    engine_plugins = store_refusal(rt, state.cwd, governed=True)  # docs/STORE.md 5.8: the project's switch
+    engine_plugins = store_refusal(rt, state.cwd, governed=True)
     if engine_plugins is not None:
         return _block(engine_plugins)
     from .governance.lifecycle import turn_directive
@@ -298,8 +264,6 @@ def _turn_answer(rt: Runtime, state: SessionState, label: str | None, kw: Mappin
 
 
 def _readings(rt: Runtime, session_id: str, user_message: str) -> Any:
-    """The readings committed for this message (``feedforward.commit``), when the turn's message holds its text. Advice,
-    not policy: a failure here loses the readings (logged), never the turn."""
     try:
         from .feedforward.commit import for_turn
 
@@ -310,7 +274,6 @@ def _readings(rt: Runtime, session_id: str, user_message: str) -> Any:
 
 
 def _settle(rt: Runtime, state: SessionState, readings: Any, turn_id: str) -> None:
-    """The turn runs with the readings: spent, on the ledger. Recording them never blocks the turn (logged)."""
     try:
         from .feedforward.commit import settle
 
@@ -320,8 +283,6 @@ def _settle(rt: Runtime, state: SessionState, readings: Any, turn_id: str) -> No
 
 
 def _claim(rt: Runtime, state: SessionState, bot: BotRules | None) -> str | None:
-    """Take the bot's claim for the work this turn starts (``bots.claims``); why not, when another live claim holds
-    it. A bot allowed to work in parallel, the owner's own chat and the owner's own profile claim nothing."""
     work = origin.work_of(state.origin, state.session_id)
     if bot is None or bot.parallel or work is None:
         return None
@@ -343,8 +304,6 @@ def _claim(rt: Runtime, state: SessionState, bot: BotRules | None) -> str | None
 
 
 def _busy_note(rt: Runtime, bot: BotRules | None) -> str | None:
-    """For the owner's own chat with a bot that holds a claim elsewhere: what else it is doing, so it does not start
-    that work a second time here."""
     if bot is None:
         return None
     import time
@@ -361,7 +320,6 @@ def _busy_note(rt: Runtime, bot: BotRules | None) -> str | None:
 
 
 def _release(rt: Runtime, session_id: str) -> None:
-    """The turn or the session ended: its claim, if it held the bot's, is dropped."""
     if rt.bot_rules() is None:
         return
     from .bots import claims
@@ -370,12 +328,10 @@ def _release(rt: Runtime, session_id: str) -> None:
 
 
 def kanban_task_completed(**kw: Any) -> None:
-    """The engine's kanban hook, in the worker: the card is done, so its bot's claim on it is dropped."""
     _card_ended(kw)
 
 
 def kanban_task_blocked(**kw: Any) -> None:
-    """The engine's kanban hook, in the worker: the card is blocked, so its bot's claim on it is dropped."""
     _card_ended(kw)
 
 
@@ -393,9 +349,6 @@ def _card_ended(kw: Mapping[str, Any]) -> None:
 
 
 def _session_notes(state: SessionState) -> list[str]:
-    """What the model is told once on this turn's user message (never the system prompt: caching): the history a
-    continued session carries (its first turn), and the files rewound since its last turn. Spent by ``_answer`` when
-    the turn runs."""
     notes: list[str] = []
     with state.lock:
         if state.continue_block:
@@ -408,7 +361,6 @@ def _session_notes(state: SessionState) -> list[str]:
 
 
 def _answer(state: SessionState, label: str | None, answer: dict[str, Any] | None) -> dict[str, Any] | None:
-    """The turn's answer; a turn that runs has now told the model its notes, so they are spent."""
     if answer is None or answer.get("action") != "block":
         with state.lock:
             state.continue_block = None
@@ -417,7 +369,6 @@ def _answer(state: SessionState, label: str | None, answer: dict[str, Any] | Non
 
 
 def _with_label(label: str | None, answer: dict[str, Any] | None) -> dict[str, Any] | None:
-    """The turn's answer with the origin's line first in its context (a block stays a block: nothing runs)."""
     if label is None or (answer is not None and answer.get("action") == "block"):
         return answer
     if answer is None:
@@ -426,8 +377,6 @@ def _with_label(label: str | None, answer: dict[str, Any] | None) -> dict[str, A
 
 
 def _worker_turn(rt: Runtime, caller: Caller, model: str) -> dict[str, Any] | None:
-    """A worker's attempt starts: it must run on the model the plugin chose for its tier (fail closed if Hermes put it
-    elsewhere), and the cost cap covers it like any model call."""
     link = caller.link
     assert link is not None
     if model and model != link.model:
@@ -439,7 +388,6 @@ def _worker_turn(rt: Runtime, caller: Caller, model: str) -> dict[str, Any] | No
 
 
 def _turn_budgets(rt: Runtime, state: SessionState) -> dict[str, Any] | None:
-    """When a turn starts: a bot whose rules cannot be read does not run, and a spent team budget stops every turn."""
     refused = budget.bot_turn_refusal(rt.bot_rules())
     if refused is not None:
         return _block(refused)
@@ -459,14 +407,9 @@ def _cost_cap(rt: Runtime, state: SessionState, provider: str, model: str) -> di
     return _block(stop[0])
 
 
-# ---------------------------------------------------------------- observers
-
-
 def tool_called_payload(
     call_id: str, tool: str, status: str, duration_ms: int, args: Any, *, error_code: str = "", task_id: str = ""
 ) -> dict[str, Any]:
-    """The ``tool.called`` payload, shared by the Hermes hook and the exec kernel's calls (one shape).
-    Arguments are hashed, never stored."""
     payload: dict[str, Any] = {
         "tool_call_id": call_id,
         "tool": tool,
@@ -482,7 +425,6 @@ def tool_called_payload(
 
 
 def post_tool_call(tool_name: str = "", args: Any = None, **kw: Any) -> None:
-    """``tool.called``: the call's outcome and duration. Arguments are hashed, never stored."""
     try:
         rt = runtime()
         caller = _caller(rt, kw)
@@ -501,7 +443,7 @@ def post_tool_call(tool_name: str = "", args: Any = None, **kw: Any) -> None:
         why = state.blocked_rules.pop(call_id, ("", "")) if code == "hx.policy.denied" else ("", "")
         if code == "hx.policy.denied":
             payload |= _why(*why)
-        payload |= _tags(caller)  # a worker's own task id is the cascade's, not Hermes's subagent id
+        payload |= _tags(caller)
         rt.ledger(state).append("tool.called", _actor(caller), payload)
         if str(kw.get("status")) == "blocked" and caller.link is None:
             _refused(rt, state, tool_name, args, call_id, why[0] or code, str(kw.get("error_message") or ""))
@@ -516,8 +458,6 @@ _TARGET_MAX = 200
 
 
 def refused_target(args: Any) -> str:
-    """What a refused call was called on, as its row says it (the command, the path): the first such argument, cut.
-    The same words the engine's own ``tool.start`` shows for a call that runs; never stored."""
     if not isinstance(args, Mapping):
         return ""
     for key in _TARGET_KEYS:
@@ -529,9 +469,6 @@ def refused_target(args: Any) -> str:
 
 
 def _refused(rt: Runtime, state: SessionState, tool: str, args: Any, call_id: str, reason: str, message: str) -> None:
-    """``plugin.boopis.tool.refused``: a call that never ran. The engine sends a window no ``tool.start`` or
-    ``tool.complete`` for a blocked call, so without this the thread would draw nothing (QA B1). ``reason`` is the
-    policy's stable tag (the window says it in its own words), ``message`` what the model was told."""
     payload = {
         "tool_call_id": call_id,
         "name": tool,
@@ -546,10 +483,6 @@ def _refused(rt: Runtime, state: SessionState, tool: str, args: Any, call_id: st
 
 
 def _abandon_cell(session_id: str) -> None:
-    """Hermes reports an exec call ``cancelled`` (not ok, error or blocked) when it gave up on it while its
-    handler still runs: the owner stopped the turn, or a deadline passed (verified on v0.23.2: the interrupt
-    arrives as ``post_tool_call`` with status ``cancelled``). Nobody is waiting for that cell, so it is
-    cancelled; the kernel and its variables stay."""
     from .exec import abandon
 
     abandon(session_id)
@@ -557,7 +490,7 @@ def _abandon_cell(session_id: str) -> None:
 
 def _record_usage(kw: Mapping[str, Any], *, auxiliary: bool) -> None:
     if auxiliary and _reader_task(str(kw.get("aux_task") or "")):
-        return  # a draft's read is recorded from its own result, with its draft and revision (feedforward/usage.py)
+        return
     rt = runtime()
     caller = rt.caller(str(kw.get("session_id") or ""))
     state = caller.state
@@ -567,7 +500,7 @@ def _record_usage(kw: Mapping[str, Any], *, auxiliary: bool) -> None:
         turns.note_call(
             state, provider=provider, model=model, worker=turns.ref(link.provider, link.model) if link else ""
         )
-    if not auxiliary and not caller.worker:  # a side call (a title, a compression) is not the session's model
+    if not auxiliary and not caller.worker:
         state.provider, state.model = provider or state.provider, model or state.model
     subscription = provider in state.settings.subscription_providers
     payload = usage_event_payload(
@@ -587,21 +520,19 @@ def _record_usage(kw: Mapping[str, Any], *, auxiliary: bool) -> None:
     if auxiliary and kw.get("aux_task"):
         payload["aux_task"] = str(kw["aux_task"])
         if payload["aux_task"] == _reviewer_task():
-            # the rules engine's reviewer (rules-engine.md 7.4): its cost is shown apart in Settings and counts toward
-            # the budget; recorded here only, from the engine's hook, never again from the reviewer's own result
             payload["purpose"] = "reviewer"
         elif payload["aux_task"] == "boopis_interview":
-            payload["purpose"] = "interview"  # a new bot's interview (bots/interview.py), counted toward the budget
+            payload["purpose"] = "interview"
     actor = "plugin" if auxiliary else _actor(caller)
     rt.ledger(state).append("usage.recorded", actor, payload)
     assert state.book is not None
     costs = project_costs([payload], state.book, state.settings.subscription_providers)
-    with state.lock:  # workers run on their own threads, and their spend is the session's
+    with state.lock:
         if costs.billed_usd is None:
             state.unpriced.update(costs.billed_unpriced)
         else:
             state.spend_usd += costs.billed_usd
-    budget.note_usage(rt, state, payload)  # the run's API-equivalent, against a bot's cap per run
+    budget.note_usage(rt, state, payload)
 
 
 def _reader_task(task: str) -> bool:
@@ -617,7 +548,6 @@ def _reviewer_task() -> str:
 
 
 def post_api_request(**kw: Any) -> None:
-    """``usage.recorded`` for one model request of the session's own model."""
     try:
         _record_usage(kw, auxiliary=False)
     except Exception:  # noqa: BLE001
@@ -625,7 +555,6 @@ def post_api_request(**kw: Any) -> None:
 
 
 def post_auxiliary_call(**kw: Any) -> None:
-    """Hermes's side calls (titles, compression, ...) cost money too, so they are recorded, tagged."""
     try:
         _record_usage(kw, auxiliary=True)
     except Exception:  # noqa: BLE001
@@ -633,21 +562,19 @@ def post_auxiliary_call(**kw: Any) -> None:
 
 
 def on_session_start(**kw: Any) -> None:
-    """The first-turn hook: make sure the session is locked and ``session.opened`` is written."""
     try:
         rt = runtime()
         session_id = str(kw.get("session_id") or "")
-        if session_id not in rt.links:  # a worker's session is not a session of its own: it works for its parent
+        if session_id not in rt.links:
             state = _locked(rt, session_id, model=str(kw.get("model") or ""))
             from .blanks.service import service
 
-            service(rt).settle(state)  # a blank an earlier engine process left waiting lapses (``restart``)
+            service(rt).settle(state)
     except Exception:  # noqa: BLE001
         _log.error("session open not recorded", exc_info=True)
 
 
 def on_session_end(**kw: Any) -> None:
-    """A turn ended (completed, failed or interrupted): a message that ran outside governed mode is governed again."""
     try:
         rt = runtime()
         session_id = str(kw.get("session_id") or "")
@@ -656,29 +583,26 @@ def on_session_end(**kw: Any) -> None:
         reason = "interrupted" if kw.get("interrupted") else "failed" if kw.get("failed") else "completed"
         state = rt.state(session_id)
         state.running = False
-        _blanks_turn(rt, session_id, started=False)  # Stop: a waiting leave_blank goes on with its guess
+        _blanks_turn(rt, session_id, started=False)
         turns.end(rt, state, reason)
         from .rpc.careful import apply_held
 
-        apply_held(rt, state)  # a step change made while the turn ran applies now
+        apply_held(rt, state)
         _release(rt, session_id)
     except Exception:  # noqa: BLE001
         _log.error("the end of a turn was not recorded", exc_info=True)
 
 
 def on_session_finalize(**kw: Any) -> None:
-    """``session.closed``. A session that never reached its first prompt has nothing to close."""
     try:
         rt = runtime()
         _stop_kernel(str(kw.get("session_id") or ""))
         _release(rt, str(kw.get("session_id") or ""))
         _blanks_turn(rt, str(kw.get("session_id") or ""), started=False)
         if str(kw.get("session_id") or "") in rt.links:
-            return  # a worker ending; ``subagent_stop`` is where its attempt is closed
+            return
         if rt.forms is not None:
-            rt.forms.close_session(
-                str(kw.get("session_id") or "")
-            )  # before the ledger is forgotten: it records the expiry
+            rt.forms.close_session(str(kw.get("session_id") or ""))
         state = rt.forget(str(kw.get("session_id") or ""))
         if state is None or state.policy is None:
             return
@@ -690,7 +614,6 @@ def on_session_finalize(**kw: Any) -> None:
 
 
 def _stop_kernel(session_id: str) -> None:
-    """A finished session's exec kernel goes with it. Never raises."""
     try:
         from .exec import stop_session
 
@@ -700,7 +623,6 @@ def _stop_kernel(session_id: str) -> None:
 
 
 def recover_on_start() -> None:
-    """Run in a thread when the plugin loads: roll back what a crash left behind. Never raises."""
     try:
         runtime().recover_journals()
     except Exception:  # noqa: BLE001
@@ -708,7 +630,6 @@ def recover_on_start() -> None:
 
 
 def subagent_start(**kw: Any) -> None:
-    """A delegated child exists: if the cascade launched it, link it to its attempt (``governance.lifecycle``)."""
     try:
         from .governance.lifecycle import on_start
 
@@ -718,7 +639,6 @@ def subagent_start(**kw: Any) -> None:
 
 
 def subagent_stop(**kw: Any) -> None:
-    """A delegated child is done: the cascade reads the gate's verdict and launches the next tier, or ends the task."""
     try:
         from .governance.lifecycle import on_stop
 
@@ -728,9 +648,6 @@ def subagent_stop(**kw: Any) -> None:
 
 
 def system_prompt_section(info: Mapping[str, Any]) -> str:
-    """Rendered once per session, at its first prompt: this is where the session locks. A worker's section is its
-    own, and it locks nothing: Hermes renders the section for a delegated child too, and the child is already linked
-    (``subagent_start`` fires before its first prompt)."""
     from .prompt import section_text, worker_text
 
     rt = runtime()

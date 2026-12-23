@@ -1,9 +1,3 @@
-"""The part of Hermes's ``PluginContext`` this plugin uses, as a typed protocol.
-
-Only ``ctx`` and the documented public plugin API are used (hermes_cli/data/plugin_api.json). Tests
-pass a recording implementation of this protocol; Hermes passes its real context.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -40,7 +34,6 @@ _bound: PluginCtx | None = None
 
 
 def bind(ctx: PluginCtx) -> None:
-    """Remember the plugin context ``register`` was given (the runtime is built from it on first use)."""
     global _bound
     _bound = ctx
 
@@ -52,11 +45,6 @@ def bound() -> PluginCtx:
 
 
 def hermes_version() -> str:
-    """The running Hermes release, ``"unknown"`` when it cannot be read.
-
-    Read from the installed distribution's metadata. A source checkout reports ``0.0.0``, which is
-    not a release and is reported as unknown (docs/STANDARDS.md rule 4).
-    """
     from importlib import metadata
 
     try:
@@ -67,7 +55,6 @@ def hermes_version() -> str:
 
 
 def hermes_home() -> str:
-    """The active profile's home. ``hermes_constants`` is on the public plugin API list."""
     from hermes_constants import get_hermes_home  # pyright: ignore[reportMissingImports]
 
     return str(get_hermes_home())
@@ -75,15 +62,9 @@ def hermes_home() -> str:
 
 @contextlib.contextmanager
 def home_secret_scope() -> Generator[None]:
-    """The active profile's secret scope, bound around work done outside every turn (a sign-in's pool sync, a plugin
-    RPC's side call of the model): on the multiplexed gateway the engine refuses to read a profile's secret outside a
-    scope, and its auxiliary client finds no credential for the profile's provider. Only the engine's public API
-    (``agent.secret_scope``, on its plugin API list): the mapping it builds for the home
-    (``build_profile_secret_scope``: its ``.env`` and secret sources), stamped with the home, and reset afterwards.
-    Elsewhere nothing is bound and the engine reads as it always has."""
     try:
         from agent import secret_scope  # pyright: ignore[reportMissingImports]  # the engine's public plugin API
-    except ImportError:  # outside the engine (a test without one): there is no scope to bind
+    except ImportError:
         yield
         return
     if not secret_scope.is_multiplex_active():

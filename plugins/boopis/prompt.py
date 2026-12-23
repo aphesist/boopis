@@ -1,10 +1,3 @@
-"""The system prompt section for governed mode.
-
-Cache-stable by construction: a constant string, rendered once when the session's first prompt is
-built and frozen by Hermes for the session. It states the contract and nothing that changes
-(no ladder, no prices, no counters). Hermes caps a section at 4000 characters.
-"""
-
 from __future__ import annotations
 
 SECTION_ID = "boopis"
@@ -45,8 +38,6 @@ Protected paths (tests, secrets, keys, the repository's own metadata) cannot be 
 
 
 def governed_text() -> str:
-    """The governed contract. The read-only tool list comes from the policy's own table, so the
-    prompt and the policy cannot disagree. Deterministic: sorted, no counters, no times."""
     from .policy.data import load_defaults
 
     text = _TEMPLATE.format(read_only=", ".join(sorted(load_defaults().read_only_tools)))
@@ -56,12 +47,10 @@ def governed_text() -> str:
 
 
 def worker_text() -> str:
-    """The section a delegated worker reads: its role and the end of its attempt. Constant, like the orchestrator's."""
     if len(_WORKER) > MAX_CHARS:
         raise ValueError(f"worker prompt section is {len(_WORKER)} characters; a plugin section may have {MAX_CHARS}")
     return _WORKER
 
 
 def section_text(mode: str) -> str:
-    """The section for ``mode``: the contract when governed, empty (no section) otherwise."""
     return governed_text() if mode == "governed" else ""

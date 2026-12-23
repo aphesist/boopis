@@ -1,11 +1,3 @@
-"""One exception hierarchy for the plugin. Codes are the stable strings of ``errors.json``.
-
-Hermes turns an exception raised by an RPC handler into ``plugin_rpc_failed`` whose ``detail`` is
-``"<ClassName>: <str(exc)>"`` (``gateway/session_plugin_rpc.py``), so a handler cannot set
-``data.code`` itself. ``str()`` therefore starts with the code, and a client reads it with
-``parse_code``.
-"""
-
 from __future__ import annotations
 
 import re
@@ -14,8 +6,6 @@ from typing import Any
 
 
 class BoopisError(Exception):
-    """Base of every error the plugin raises on purpose."""
-
     code: str = "hx.internal_error"
 
     def __init__(self, message: str, *, data: Mapping[str, Any] | None = None) -> None:
@@ -25,8 +15,6 @@ class BoopisError(Exception):
 
 
 class OwnerGrantRequiredError(BoopisError):
-    """A call that loosens a rule came without a valid one-time owner grant (B47 H5, ``host-protections.md``)."""
-
     code = "hx.host.owner_grant_required"
 
 
@@ -43,23 +31,16 @@ class HxTimeoutError(BoopisError):
 
 
 class HxCallError(BoopisError):
-    """An error answered by hx itself. ``code`` is the one hx sent (``data.code``), so it is set per
-    instance, not per class."""
-
     def __init__(self, code: str, message: str, *, data: Mapping[str, Any] | None = None) -> None:
         self.code = code
         super().__init__(message, data=data)
 
 
 class KernelDeadError(BoopisError):
-    """The exec kernel is gone: its variables with it."""
-
     code = "hx.kernel.dead"
 
 
 class SandboxUnavailableError(BoopisError):
-    """exec needs the OS sandbox and its private channel, and this host cannot provide them."""
-
     code = "hx.sandbox.unavailable"
 
 
@@ -99,6 +80,5 @@ _CODE = re.compile(r"\bhx(?:\.[a-z_]+)+")
 
 
 def parse_code(detail: str) -> str | None:
-    """The first ``hx.*`` code in an error's text, or None."""
     found = _CODE.search(detail)
     return found.group(0) if found else None

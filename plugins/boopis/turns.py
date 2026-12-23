@@ -1,27 +1,3 @@
-"""Who answered each turn, and the one-turn exception to governed mode (ADR-0036).
-
-**Who answered.** Hermes's transcript has no model column, so after a resume nothing says which model wrote which
-reply. The plugin sees every model request (``post_api_request``: the real provider and model, also after a fallback),
-so it keeps the turn's calls here, and the desktop binds them to the turn's stored rows when the turn completes
-(``turns.bind``, with ``message.complete.persisted_turn``'s row ids). The book is one JSON line per turn, in a file
-beside the session's ledger (``<ledger>.turns.jsonl``): the ledger's format is contraprova's, byte for byte, and gains
-nothing for this. ``turns.models`` reads it back for a resume. A turn with no line is *unknown*; nothing is guessed.
-
-**What the turn showed.** The same line can also carry the council's member answers and the task cards the turn raised
-(ADR-0034, ADR-0035): the engine keeps neither (references are side calls, children are live state), so the desktop
-sends them in the same ``turns.bind`` and ``turns.models`` returns them, and a resume draws them again. They are
-optional, bounded (``MEMBER_TEXT_MAX``, ``SUMMARY_MAX``: a cut is said with ``cut: true``) and never carry the engine's
-error text: a member that failed is the state word and nothing else. A line without them reads as before.
-
-**One ungoverned turn.** The owner's rule: an ``@model`` message in a governed session runs without governance, for that
-message only. The mode and toolsets are fixed at the first prompt, so the plugin does not change them: it *arms* the
-session (``mode.once``), and the next orchestrator turn is judged as ungoverned: no turn directive, the ungoverned
-policy, ``ship`` without the governed gate rules. The session's mode never changes. The turn ends the exception,
-whatever its outcome (``on_session_end`` fires for a completed, failed or interrupted turn); an armed session that is
-never used lapses after ``ONCE_TTL_S``, and the desktop disarms it when it could not submit. Both edges are
-``mode.changed`` events (``scope: turn``) in the ledger, so the audit trail shows the turn that skipped governance.
-"""
-
 from __future__ import annotations
 
 import json
@@ -38,11 +14,8 @@ if TYPE_CHECKING:
     from .session import Runtime, SessionState
 
 _log = get_logger("turns")
-ONCE_TTL_S = 120.0  # an armed session that sends nothing for this long is governed again
+ONCE_TTL_S = 120.0
 MAX_BOOK = 5000
-# What a turn's line may hold of what it showed. A resume reads the whole book, so a line stays near 100 KB at worst
-# (12 members of 6000 characters, 20 tasks of about 2000): enough to read an answer or a report in full for nearly every
-# turn, and a cut is never silent (``cut: true``, which the UI says in words).
 MAX_MEMBERS = 12
 MEMBER_TEXT_MAX = 6000
 MAX_CHILDREN = 20
@@ -60,14 +33,12 @@ CONTEXT = (
 
 @dataclass(slots=True)
 class TurnTrack:
-    """What one session's current turn has been so far (in memory; ``bind`` writes it down)."""
-
     armed_at: float | None = None
-    active: bool = False  # the running turn is the ungoverned exception
+    active: bool = False
     turn_id: str = ""
-    calls: list[str] = field(default_factory=list)  # 'provider/model' of the session model's requests, in order
-    route: list[str] = field(default_factory=list)  # the tiers the cascade's workers ran on, in order
-    ungoverned: bool = False  # the turn being tracked was the exception (sticks until ``bind``)
+    calls: list[str] = field(default_factory=list)
+    route: list[str] = field(default_factory=list)
+    ungoverned: bool = False
     lock: threading.Lock = field(default_factory=threading.Lock)
 
 
@@ -75,12 +46,7 @@ def ref(provider: str, model: str) -> str:
     return f"{provider}/{model}" if provider else model
 
 
-# ---------------------------------------------------------------- the exception
-
-
 def arm(rt: Runtime, state: SessionState, armed: bool) -> bool:
-    """``mode.once``: the next orchestrator turn runs ungoverned (``armed``), or the arming is withdrawn. Only a
-    governed session has anything to suspend; an ungoverned one answers ``False``."""
     track = state.track
     with track.lock:
         if armed and state.mode == "governed":
@@ -91,7 +57,6 @@ def arm(rt: Runtime, state: SessionState, armed: bool) -> bool:
 
 
 def begin(rt: Runtime, state: SessionState, turn_id: str) -> bool:
-    """A user turn of the orchestrator starts (``pre_llm_call``). True when it is the ungoverned exception."""
     track = state.track
     with track.lock:
         stale = track.active
@@ -102,7 +67,7 @@ def begin(rt: Runtime, state: SessionState, turn_id: str) -> bool:
         if track.active:
             track.ungoverned = True
         active = track.active
-    if stale:  # the last turn's end was never heard of: close its record before this one's opens
+    if stale:
         _changed(rt, state, "ungoverned", "governed", "lost", track.turn_id)
     if active:
         _changed(rt, state, "governed", "ungoverned", "armed", turn_id)
@@ -110,7 +75,6 @@ def begin(rt: Runtime, state: SessionState, turn_id: str) -> bool:
 
 
 def end(rt: Runtime, state: SessionState, reason: str) -> None:
-    """The turn is over (``on_session_end``: completed, failed or interrupted): governed again."""
     track = state.track
     with track.lock:
         was = track.active
@@ -132,11 +96,7 @@ def _changed(rt: Runtime, state: SessionState, old: str, new: str, reason: str, 
         _log.error("mode.changed not recorded", exc_info=True)
 
 
-# ---------------------------------------------------------------- who answered
-
-
 def note_call(state: SessionState, *, provider: str, model: str, worker: str = "") -> None:
-    """One model request of the turn: the session's own model, or a cascade worker's tier."""
     track = state.track
     with track.lock:
         if worker:
@@ -160,7 +120,6 @@ def _ids(value: Any, name: str) -> list[int]:
 
 
 def _text(value: Any, limit: int) -> tuple[str, bool]:
-    """A string cut to ``limit`` characters, and whether it was cut. Anything else is empty."""
     if not isinstance(value, str):
         return "", False
     return (value[:limit], True) if len(value) > limit else (value, False)
@@ -171,9 +130,6 @@ def _count(value: Any) -> int | None:
 
 
 def _council(value: Any) -> dict[str, Any] | None:
-    """The council a turn showed, as stored: ``{members: [{model, state, text, cut?}], combiner}``. A member that did
-    not answer keeps its state word only: whatever text came with it is the engine's error, never stored. ``None`` when
-    the value is not a council (the turn then has none, nothing is guessed)."""
     if not isinstance(value, Mapping) or not isinstance(value.get("members"), Sequence):
         return None
     members: list[dict[str, Any]] = []
@@ -193,8 +149,6 @@ def _council(value: Any) -> dict[str, Any] | None:
 
 
 def _children(value: Any) -> list[dict[str, Any]] | None:
-    """The task cards a turn raised, as stored: ``[{model, goal, status, summary, child_session_id, tool_count,
-    duration_ms, cut?}]``. ``None`` when the value is not a list."""
     if not isinstance(value, Sequence) or isinstance(value, str):
         return None
     out: list[dict[str, Any]] = []
@@ -221,9 +175,6 @@ def _children(value: Any) -> list[dict[str, Any]] | None:
 
 
 def bind(rt: Runtime, state: SessionState, params: Mapping[str, Any]) -> dict[str, Any]:
-    """``turns.bind``: the turn that just completed has these stored rows. Writes one line when the plugin saw the
-    turn's model requests; otherwise the turn stays unknown. ``council`` and ``children`` are what the turn showed
-    beyond its answer; a malformed one is left out and the line is still written."""
     row_ids = _ids(params.get("row_ids"), "row_ids")
     user_row = params.get("user_row_id")
     if user_row is not None and (isinstance(user_row, bool) or not isinstance(user_row, int) or user_row <= 0):
@@ -271,7 +222,6 @@ def book_path(rt: Runtime, state: SessionState) -> Any:
 
 
 def models(rt: Runtime, state: SessionState) -> dict[str, Any]:
-    """``turns.models``: every recorded turn of the session, oldest first. Lines that do not parse are skipped."""
     out: list[dict[str, Any]] = []
     try:
         text = book_path(rt, state).read_text(encoding="utf-8")

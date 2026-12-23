@@ -1,40 +1,31 @@
-# Development tooling only (ruff, pyright, pytest). This file has no [project] table on purpose:
-# Hermes's plugin manager treats a tooling-only pyproject as "no packaging" and the plugin has no
-# runtime dependencies of its own. contraprova is declared in plugin.yaml (python_dependencies).
-#
-# Dev setup (contraprova pinned to the generalised branch, hx/generalize @ 74fabe9):
-#   uv venv && . .venv/bin/activate
-#   uv pip install -e /path/to/contraprova pytest hypothesis ruamel.yaml
-#   ruff check . ../../tests/e2e && ruff format --check . ../../tests/e2e && pyright && pytest
-
 [tool.ruff]
 line-length = 120
 target-version = "py311"
-extend-exclude = ["tests/fixtures", "_vendor", "hx/types.py"]  # types.py is generated, byte for byte
+extend-exclude = ["tests/fixtures", "_vendor", "hx/types.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "C4", "SIM", "RUF", "PL", "BLE", "S"]
 ignore = [
-  "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR0917", "PLR2004",  # shape rules the 60-line soft limit already covers
-  "S101",                                                   # assert in tests
-  "PLC0415",                                                # lazy imports are the rule here (STANDARDS section 8)
+  "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR0917", "PLR2004",
+  "S101",
+  "PLC0415",
   "RUF012",
-  "PLW0603",                                                # process-wide singletons (runtime, bound ctx)
+  "PLW0603",
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"prompt.py" = ["E501"]  # prose, one paragraph per line
-"governance/handover.py" = ["E501"]  # prose a worker reads, one rule per line
-"bots/guides.py" = ["E501"]  # the skill text a teammate reads, one rule per line
-"control/guide.py" = ["E501"]  # the skill text a bot reads, one paragraph per line
-"store/*.py" = ["E501"]  # the review card's sentences and the docstrings that explain them are prose, one sentence per line
+"prompt.py" = ["E501"]
+"governance/handover.py" = ["E501"]
+"bots/guides.py" = ["E501"]
+"control/guide.py" = ["E501"]
+"store/*.py" = ["E501"]
 "tests/**" = ["S", "PLR", "BLE001", "E501", "PLW1510", "RUF059"]
 "../../tests/e2e/**" = ["S", "PLR", "BLE001"]
 
 [tool.pyright]
 include = ["."]
 exclude = ["tests", "**/__pycache__"]
-ignore = ["_vendor"]  # exact copies of upstream code: not ours to type-check
+ignore = ["_vendor"]
 pythonVersion = "3.11"
 typeCheckingMode = "strict"
 reportMissingTypeStubs = false

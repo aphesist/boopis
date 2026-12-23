@@ -6,7 +6,6 @@ author: aphesist
 license: Apache-2.0
 kind: standalone
 requires_hermes: ">=0.23.2"
-# nothing is declared before it is registered.
 provides_tools:
   - pack
   - exec
@@ -15,11 +14,8 @@ provides_tools:
   - request_input
   - request_credential
   - ask
-  # tools/house.py: the main bot's proposal of a team plan (ADR-0066); offered only to it, with the host's channel
   - house_propose_team
-  # tools/house.py: the main bot plays the first run's walk again when its owner asks (ADR-0073); offered only to it
   - house_replay_onboarding
-  # blanks/: a session's question with a guess, which waits a while (toolset boopis_blanks, ADR-0065)
   - leave_blank
 provides_hooks:
   - pre_tool_call
@@ -30,12 +26,9 @@ provides_hooks:
   - on_session_start
   - on_session_end
   - on_session_finalize
-  # budget/: a run cap's pause card is answered at the engine's approval gate (ADR-0050)
   - post_approval_response
-  # bots/claims.py: a card's end drops its bot's claim (one bot, one body, ADR-0050)
   - kanban_task_completed
   - kanban_task_blocked
-  # compat/: the Claude Code hooks bridge (docs/COMPAT.md section 4)
   - transform_tool_result
   - post_llm_call
   - on_session_open
@@ -44,9 +37,7 @@ provides_hooks:
   - subagent_start
   - subagent_stop
   - on_human_input_request
-  # compat/ for Claude Code mods (docs/MODS.md): a model change is refused before the request goes out
   - pre_api_request
-# Nothing here needs a granted capability: no tool override, no host-owned LLM calls.
 capabilities: []
 config_schema:
   mode:
