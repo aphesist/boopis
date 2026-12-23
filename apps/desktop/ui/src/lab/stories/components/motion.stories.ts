@@ -56,6 +56,20 @@ function field(root: HTMLElement): { box: HTMLElement; narrow: () => void } {
   fill(root, turn, box);
   return { box, narrow: go };
 }
+function thread(root: HTMLElement, more = 0): { change: () => Promise<void> } {
+  const host = el('div', 'lab-thread'), word = (t: string): HTMLElement => { const p = el('div', 'lab-thread-line'); p.append(el('span', '', t)); return p; };
+  host.style.cssText = 'display:flex;flex-direction:column;gap:var(--sp-2);color:var(--text)';
+  const card = el('div', 'lab-thread-card');
+  card.style.cssText = 'display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--sp-3);border-radius:var(--r-card);background:var(--bg-3)';
+  card.append(el('span', '', 'Run the tests?'), el('span', '', 'pnpm test billing'), el('span', '', 'It takes about two minutes.'));
+  const receipt = word('You allowed it once'), last = word('moss is replying');
+  host.append(word('Everything under src/billing works in cents now.'), card, ...Array.from({ length: more }, (_, i) => word('Step ' + String(i + 1) + ' of ' + String(more))), last);
+  const change = (): Promise<void> => kit.rearrange(host, (c) => { const out = card.isConnected && !card.inert, go = out ? card : receipt; c.leave(go); last.before(out ? receipt : card); });
+  const go = kit.button({ label: 'Answer or ask again', variant: 'secondary', attrs: { 'data-lab-answer': '' } });
+  go.addEventListener('click', () => { void change(); });
+  fill(root, go, host);
+  return { change };
+}
 const toTop = (box: HTMLElement) => (): void => { box.prepend(box.lastElementChild as Node); };
 const MOVE = [{ name: 'move the last row up', steps: [{ do: 'click', sel: '[data-lab-move]' }], sample: 900 }] as const;
 
@@ -130,6 +144,13 @@ export default [
       const r = rows(root, Array.from({ length: 24 }, (_, i) => (NAMES[i % NAMES.length] ?? '') + ' ' + String(i + 1)), true);
       await settled(root, kit.flip(r.items, toTop(r.box)));
     }, { width: 480 })
+  }),
+  cmp('rearrange', 'Rearrange', ['primitive:rearrange'], {
+    typical: stage(['typical'], async ({ root }) => {
+      const t = thread(root);
+      await settled(root, t.change());
+    }, { width: 420, interact: [{ name: 'answer it, then ask again', steps: [{ do: 'click', sel: '[data-lab-answer]' }], sample: 900 }], note: 'the card leaves and its receipt comes in its place: neither is seen where the other still is' }),
+    long: stage(['long'], async ({ root }) => { const t = thread(root, 14); await settled(root, t.change()); }, { width: 420 })
   }),
   cmp('layout-scheduler', 'Layout scheduler', ['primitive:frame'], {
     typical: stage(['typical'], async ({ root }) => { await passes(root, 6); }, { width: 360, note: 'reads first, then writes; a read asked for in a write waits for the engine\'s layout, in the same frame' }),

@@ -202,7 +202,25 @@ function r7Hits(): Hit[] {
   return hits;
 }
 
-describe('code guards (R6, R7)', () => {
+const MOVES = new Set(['flip']), SHOWS = new Set(['presence', 'dipFade', 'fade', 'fadeIn', 'fadeOver']);
+function besideOf(file: string, root: Node, src: string): Hit[] {
+  const calls: Array<{ at: number; name: string }> = [];
+  walk(root, (n) => {
+    if (n.type !== 'CallExpression') return;
+    const c = kid(n, 'callee'), name = c?.type === 'Identifier' ? nameOf(c) : propOf(c);
+    if (MOVES.has(name) || SHOWS.has(name)) calls.push({ at: n.start, name });
+  });
+  return calls.some((c) => MOVES.has(c.name)) ? calls.filter((c) => SHOWS.has(c.name)).map((c) => ({ file, line: lineAt(src, c.at), what: c.name + '() beside a flip()' })) : [];
+}
+
+describe('code guards (R3 with R4, R6, R7)', () => {
+  it('what comes or goes beside what moves goes through kit.rearrange, so no two contents share a place', () => {
+    const on = (src: string): string[] => besideOf('src/modules/x.ts', parseSync('x.ts', src, { lang: 'ts' }).program as unknown as Node, src).map((h) => h.what);
+    expect(on('void kit.flip(rows, () => { list.append(n); kit.presence(n, true); });')).toEqual(['presence() beside a flip()']);
+    expect(on('void kit.rearrange(list, () => { list.append(n); }); kit.presence(tip, true);')).toEqual([]);
+    const hits = APP_TS.filter((f) => f.startsWith('src/modules/')).flatMap((f) => besideOf(f, ast(f), read(f)));
+    expect(redList('R3-R4', hits)).toEqual({ unexpected: [], stale: [] });
+  });
   it('parses the app (a sanity check on the walk)', () => {
     expect(APP_TS.length).toBeGreaterThan(200);
     expect(ast('src/main.ts').type).toBe('Program');

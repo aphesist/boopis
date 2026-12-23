@@ -12,6 +12,7 @@ import { wire } from './wire';
 import { applyTheme, botFill, deriveAccent } from './theme/theme';
 import { flip } from './flip';
 import { presence } from './presence';
+import { rearrange } from './rearrange';
 /* the components, in the kit's order (contract.ts LAYERS): controls, inline, rows, blocks, surfaces, the thread, the composer, the dock */
 import { actions, button, BUTTON_SIZES, BUTTON_VARIANTS, setBusy } from './button/button';
 import { wireHold } from './button/behaviour';
@@ -223,6 +224,7 @@ export const kit = {
   flip,
   /** show or put away an element: in from scale .97 and opacity 0, hidden only once its exit ends (R4), velocity kept on a reversal */
   presence,
+  rearrange,
   motionInUse, setMotionFacts,
   /** open or close a Drawer: it slides by translate and its push partners move with it, in lockstep */
   setDrawer,
@@ -299,6 +301,7 @@ export type { ScreenOpts, ScreenShows, ScreenFit } from './screen/screen';
 export type { NotifyOpts } from './notice/notify';
 export type { FlipOpts } from './flip';
 export type { PresenceOpts } from './presence';
+export type { Changes, RearrangeOpts } from './rearrange';
 export type { MotionFacts, MotionInUse } from './moves';
 export type { DictationState, DictationPhase } from './composer/editing';
 export type { KitMentions, ComposerChip, ComposerMark } from './composer/behaviour';
