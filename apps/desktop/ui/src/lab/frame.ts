@@ -1,4 +1,5 @@
 import '../styles';
+import '../styles/fonts-late.css';
 import '../../vendor/boopis-logo.js';
 import { card, holdOutsideDock, kit, popover, releaseOutsideDock, scrollEdges, setupOrbs, squircle, startGlance, tooltip } from '@boopis/ui';
 import { emit, on } from '../core/bus';

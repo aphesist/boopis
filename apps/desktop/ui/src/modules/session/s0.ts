@@ -31,6 +31,7 @@ export function asV7<T extends HTMLElement>(el: T): T {
   /* a v7 island on a v6 page is its own ground: its tokens resolve here, not on the page's root (the lab's token check reads
      [data-ground] as such a place, as it does the dock's black) */
   el.setAttribute('data-ground', 'v7');
+  void import('../../styles/fonts-late.css').catch(() => undefined);
   roots.add(new WeakRef(el));
   if (!listening) {
     listening = true;
