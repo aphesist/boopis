@@ -62,13 +62,16 @@ pub trait HermesOps: Send + Sync {
     fn enabled_in_file(&self, _name: &str) -> Option<bool> {
         None
     }
-    /// What a gateway takes from the settings when it starts, as one number; `None` when this engine is not started ahead of
-    /// setup's answers.
+    /// What a gateway takes as it starts, as one number; `None` for an engine that is not started ahead of setup's answers.
     fn start_print(&self) -> Option<u64> {
         None
     }
-    /// The gateway that runs started on `taken` ([`HermesOps::start_print`] and the secrets of then).
-    async fn vouch(&self, _taken: u64) {}
+    /// The gateway that runs started on `_taken`; not kept for one launched before `_at`.
+    async fn vouch(&self, _taken: u64, _at: std::time::Instant) {}
+    /// When this run launched the gateway that runs; `None` when that is not known.
+    async fn launched(&self) -> Option<std::time::Instant> {
+        None
+    }
     /// What the gateway that runs now started on; `None` when it was not vouched for, or another one runs.
     async fn vouches(&self) -> Option<u64> {
         None
@@ -345,8 +348,12 @@ impl HermesOps for CliOps {
         Some(super::early::start_print(&tree, &env, &child))
     }
 
-    async fn vouch(&self, taken: u64) {
-        self.sup.vouch(&self.home, taken).await;
+    async fn vouch(&self, taken: u64, at: std::time::Instant) {
+        self.sup.vouch(&self.home, taken, at).await;
+    }
+
+    async fn launched(&self) -> Option<std::time::Instant> {
+        self.sup.launched(&self.home).await
     }
 
     async fn vouches(&self) -> Option<u64> {

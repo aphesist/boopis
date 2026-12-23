@@ -31,6 +31,7 @@ struct Fake {
     child: Mutex<String>,
     engine: Mutex<u64>,
     vouched: Mutex<Option<(u64, u64)>>,
+    launched: Mutex<Option<std::time::Instant>>,
     until_it_looks: Mutex<Option<Vec<String>>>,
     restarts: Mutex<u32>,
     /// What happened to the gateway, in order: `stop:` and `restart:`, each with the profile's boopis `__init__.py` at that
@@ -111,6 +112,7 @@ struct FreeScript {
 impl Fake {
     fn another_engine(&self) {
         *self.engine.lock().unwrap() += 1;
+        *self.launched.lock().unwrap() = Some(std::time::Instant::now());
         *self.until_it_looks.lock().unwrap() = None;
     }
 
@@ -159,6 +161,7 @@ impl Fake {
             child: Mutex::default(),
             engine: Mutex::new(0),
             vouched: Mutex::new(None),
+            launched: Mutex::new(None),
             until_it_looks: Mutex::new(None),
             restarts: Mutex::new(0),
             gateway: Mutex::new(Vec::new()),
@@ -173,7 +176,6 @@ impl Fake {
             catalogue: Mutex::new(Vec::new()),
             claude_aliases: Mutex::new(vec!["sonnet", "haiku", "opus", "fable"]),
             chatgpt_models: Mutex::new(vec!["gpt-6-luna".into(), "gpt-6-sol".into()]),
-            // the engine's own static list: Hydrogen and Carbon are there, Neon is not
             gemini_models: Mutex::new(
                 [
                     "gemini-3.8-flash",
@@ -258,7 +260,13 @@ impl HermesOps for Fake {
                 super::early::start_print(&self.config.lock().unwrap(), b"", &child)
             })
     }
-    async fn vouch(&self, taken: u64) {
+    async fn launched(&self) -> Option<std::time::Instant> {
+        *self.launched.lock().unwrap()
+    }
+    async fn vouch(&self, taken: u64, at: std::time::Instant) {
+        if self.launched.lock().unwrap().is_none_or(|l| l < at) {
+            return;
+        }
         *self.vouched.lock().unwrap() = Some((*self.engine.lock().unwrap(), taken));
     }
     async fn vouches(&self) -> Option<u64> {
@@ -480,7 +488,6 @@ async fn the_whole_flow_settings_applied_with_no_question_then_a_choice_and_a_ke
     let s = r.setup().advance(None).await.unwrap();
     assert_eq!(state_of(&s, "plugin"), StepState::Done);
     assert_eq!(state_of(&s, "hx"), StepState::Done);
-    // the engine settings are a step of their own: applied with no form, recorded as done (ADR-0006 amended)
     assert_eq!(state_of(&s, "config"), StepState::Done);
     let config = s.steps.iter().find(|x| x.id == "config").unwrap();
     assert_eq!(config.detail, "3 settings changed");
@@ -538,7 +545,6 @@ async fn the_whole_flow_settings_applied_with_no_question_then_a_choice_and_a_ke
             .is_none()
     );
 
-    // a fresh engine over the same home resumes: the state file carries the open form
     let s = r
         .setup()
         .advance(Some(answer(
@@ -742,7 +748,6 @@ async fn a_gateway_that_does_not_stop_keeps_its_plugin() {
         "",
         "nothing was written under a running gateway"
     );
-    // the person retries once it stopped
     *r.fake.stays_up.lock().unwrap() = false;
     let s = r.setup().advance(None).await.unwrap();
     assert!(s.done, "{:?}", s.steps);
@@ -935,7 +940,6 @@ async fn once_boopis_starts_the_engine_itself_the_waiting_update_goes_ahead() {
         "V = 'new'\n",
     )
     .unwrap();
-    // a gateway boopis did not start, then it ended and this run's link started its own
     *r.fake.owners.lock().unwrap() = vec![
         crate::hermes::GatewayOwner::Other,
         crate::hermes::GatewayOwner::Other,
@@ -1014,7 +1018,6 @@ async fn an_install_set_up_before_updates_by_itself_with_no_screen() {
     );
     let (check, update) = r.setup().assess().await.unwrap();
     assert!(!check.needed && !update, "{}", check.reason);
-    // and a newer hx alone is the same kind of update, with its own line
     std::fs::write(r.bundle.hx.as_ref().unwrap(), "hx 0.1.10").unwrap();
     assert!(r.setup().assess().await.unwrap().1);
     assert_eq!(
@@ -1031,7 +1034,6 @@ async fn a_first_install_and_any_other_need_still_show_the_screen() {
     let (check, update) = r.setup().assess().await.unwrap();
     assert!(check.needed && !update, "{}", check.reason);
     assert_eq!(check.reason, "the boopis plugin is not installed");
-    // set up before, but something else needs the screen too: the screen, whose plugin step updates the code as well
     finished(&r).await;
     std::fs::write(
         r.bundle.plugin_dir.as_ref().unwrap().join("__init__.py"),
@@ -1099,7 +1101,6 @@ async fn a_failed_update_keeps_the_old_copy_and_offers_the_screen() {
 async fn an_answer_to_another_form_is_refused() {
     let r = rig(json!({}));
     let _ = r.setup().advance(None).await.unwrap();
-    // the old consent form is never open any more (its settings are applied with no question)
     let e = r
         .setup()
         .advance(Some(answer("setup.config", json!({}), json!({}))))
@@ -1197,8 +1198,6 @@ fn a_home_with_the_plugin(r: &Rig) {
 
 #[tokio::test]
 async fn the_e2e_setup_marker_is_what_makes_the_ui_show_a_session() {
-    // The UI shows first-run setup instead of a session while `check` says `needed`, so the release smoke, which drives a
-    // session, has to start from a home setup has finished with. It copies tests/e2e/setup-done.json into the stack's home.
     let r = rig(main_provider());
     a_home_with_the_plugin(&r);
     let unfinished = r.setup().check().await.unwrap();

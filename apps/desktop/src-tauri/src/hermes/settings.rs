@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::time::Instant;
 
 use serde_json::{Map, Value, json};
 
@@ -240,7 +241,31 @@ impl Supervisor {
         held
     }
 
-    pub(crate) async fn vouch(&self, home: &Path, taken: u64) {
+    pub(super) async fn note_launch(&self, home: &Path, before: Option<String>, at: Instant) {
+        let now = self.instance(home).await;
+        if now == before {
+            return;
+        }
+        if let (Some(now), Ok(mut all)) = (now, self.launched.lock()) {
+            match all.get_mut(home) {
+                Some((known, since)) if *known == now => *since = at.min(*since),
+                _ => {
+                    all.insert(home.to_path_buf(), (now, at));
+                }
+            }
+        }
+    }
+
+    pub(crate) async fn launched(&self, home: &Path) -> Option<Instant> {
+        let now = self.instance(home).await?;
+        let (instance, at) = self.launched.lock().ok()?.get(home).cloned()?;
+        (instance == now).then_some(at)
+    }
+
+    pub(crate) async fn vouch(&self, home: &Path, taken: u64, at: Instant) {
+        if self.launched(home).await.is_none_or(|launch| launch < at) {
+            return;
+        }
         let instance = self.instance(home).await;
         if let (Some(instance), Ok(mut all)) = (instance, self.vouched.lock()) {
             all.insert(home.to_path_buf(), (instance, taken));
@@ -253,7 +278,7 @@ impl Supervisor {
         (instance == now).then_some(taken)
     }
 
-    async fn instance(&self, home: &Path) -> Option<String> {
+    pub(super) async fn instance(&self, home: &Path) -> Option<String> {
         let identity = control::identify(home).await.ok()?;
         identity.endpoint.instance_id
     }

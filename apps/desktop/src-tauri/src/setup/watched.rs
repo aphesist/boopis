@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
 
 use async_trait::async_trait;
 use serde_json::Value;
@@ -12,23 +13,36 @@ use crate::free_tier::FreeTier;
 use crate::hermes::GatewayOwner;
 use crate::secrets::SecretStore;
 
-pub(crate) fn taken_at_start(ops: &dyn HermesOps, secrets: &dyn SecretStore) -> Option<u64> {
+#[derive(Clone, Copy)]
+pub(crate) struct Taken {
+    print: u64,
+    at: Instant,
+}
+
+pub(crate) fn taken_at_start(ops: &dyn HermesOps, secrets: &dyn SecretStore) -> Option<Taken> {
     use std::hash::{Hash, Hasher};
+    let at = Instant::now();
     let mut hash = std::collections::hash_map::DefaultHasher::new();
     (ops.start_print()?, secrets.changes()?).hash(&mut hash);
-    Some(hash.finish())
+    let print = hash.finish();
+    Some(Taken { print, at })
+}
+
+async fn on_what_is_there(ops: &dyn HermesOps, secrets: &dyn SecretStore) -> Option<bool> {
+    let now = taken_at_start(ops, secrets)?.print;
+    if ops.gateway_owner().await != GatewayOwner::ThisRun {
+        return None;
+    }
+    ops.vouches().await.map(|taken| taken == now)
 }
 
 pub(crate) async fn runs_on_what_is_there(ops: &dyn HermesOps, secrets: &dyn SecretStore) -> bool {
-    let now = taken_at_start(ops, secrets);
-    now.is_some()
-        && ops.vouches().await == now
-        && ops.gateway_owner().await == GatewayOwner::ThisRun
+    on_what_is_there(ops, secrets).await == Some(true)
 }
 
-pub(crate) async fn vouch(ops: &dyn HermesOps, taken: Option<u64>) {
+pub(crate) async fn vouch(ops: &dyn HermesOps, taken: Option<Taken>) {
     if let Some(taken) = taken {
-        ops.vouch(taken).await;
+        ops.vouch(taken.print, taken.at).await;
     }
 }
 
@@ -75,16 +89,16 @@ impl<'a> Watched<'a> {
 
     async fn engine_that_has_every_key(&self) -> Result<()> {
         let secrets = self.setup.secrets.as_ref();
-        let Some(now) = taken_at_start(self.ops(), secrets) else {
+        let taken = taken_at_start(self.ops(), secrets);
+        let Some(now) = taken else {
             return Ok(());
         };
-        let nobody = self.ops().gateway_owner().await == GatewayOwner::Nobody;
         let lacks = self.taken_at_start.load(Ordering::SeqCst)
             || match self.ops().vouches().await {
-                Some(taken) => taken != now,
+                Some(print) => print != now.print,
                 None => secrets.changes() != Some(0),
             };
-        if nobody {
+        if self.ops().gateway_owner().await == GatewayOwner::Nobody {
             self.ops().start_gateway().await?;
         } else if lacks {
             self.setup.stage("restart");
@@ -93,7 +107,7 @@ impl<'a> Watched<'a> {
         } else {
             return Ok(());
         }
-        self.ops().vouch(now).await;
+        vouch(self.ops(), taken).await;
         self.taken_at_start.store(false, Ordering::SeqCst);
         self.renewed.store(true, Ordering::SeqCst);
         Ok(())

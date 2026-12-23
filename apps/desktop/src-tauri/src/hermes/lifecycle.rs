@@ -81,6 +81,7 @@ pub struct Supervisor {
     requires: String,
     info: tokio::sync::Mutex<Option<HermesInfo>>,
     ensured: Mutex<HashSet<PathBuf>>,
+    pub(super) launched: Mutex<std::collections::HashMap<PathBuf, (String, std::time::Instant)>>,
     pub(super) vouched: Mutex<std::collections::HashMap<PathBuf, (String, u64)>>,
     /// The secret channel's gateway policy.
     pub(super) channel: Option<Arc<PeerPolicy>>,
@@ -93,14 +94,10 @@ impl Supervisor {
     #[must_use]
     pub fn new(env: Environment, limits: Limits) -> Self {
         let cli = match &env.bundled {
-            // the bundled Hermes: the user's HERMES_* and UV_* stay out, Python's bytecode and the engine's per-user gateway
-            // lock go to the app's own folder (no other Hermes, and no gateway an earlier build left, can hold boopis's)
             Some(b) => {
                 if let Err(e) = std::fs::create_dir_all(&b.locks) {
                     tracing::warn!(error = %e, dir = %b.locks.display(), "could not make the engine's lock folder");
                 }
-                // the plugin that drives the user's own agy runs it only through boopis's launcher, written current here, which
-                // hands agy no key (ADR-0071): its program setting and boopis's settings, in every engine process of this home
                 crate::providers::agy::place_or_warn(&b.home);
                 Cli::new(&limits)
                     .isolated()
@@ -122,6 +119,7 @@ impl Supervisor {
             requires: REQUIRES_HERMES.to_owned(),
             info: tokio::sync::Mutex::new(None),
             ensured: Mutex::new(HashSet::new()),
+            launched: Mutex::default(),
             vouched: Mutex::default(),
             channel: None,
             procs: Arc::new(crate::secrets::peer::Os),
@@ -154,7 +152,6 @@ impl Supervisor {
         let (Some(peers), Some(pid)) = (&self.channel, identity.pid) else {
             return;
         };
-        // B47, H4: the local API refuses an owner-voice request from any process under this gateway
         peers.note_engine(pid);
         if identity.state == "ready" && !peers.record_gateway(pid) {
             tracing::debug!(pid, "not this run's gateway: the channels refuse it");
@@ -518,11 +515,13 @@ impl Supervisor {
     }
 
     async fn run_verdict(&self, info: &HermesInfo, home: &Path, args: &[&str]) -> Result<Verdict> {
-        // Only `ensure` and `attach --start` come here, the two calls that may start a gateway.
+        let at = std::time::Instant::now();
+        let before = self.instance(home).await;
         let out = self
             .cli
             .run_launching(&info.binary, home, args, self.limits.ensure_timeout)
             .await?;
+        self.note_launch(home, before, at).await;
         Verdict::parse(&out.stdout).map_err(|e| {
             let tail: String = out
                 .stderr

@@ -376,10 +376,42 @@ mod gateway {
     }
 
     #[tokio::test]
+    async fn nobody_vouches_for_an_engine_that_answered_before_it_was_started() {
+        let r = rig(true, Some(Takes::All)).await;
+        let there = r.sup.instance(&r.home).await;
+        let at = Instant::now();
+        r.sup.note_launch(&r.home, there, at).await;
+        r.ops.vouch(7, at).await;
+        assert_eq!(r.ops.vouches().await, None, "started by nobody we know");
+
+        let earlier = Instant::now();
+        r.sup.note_launch(&r.home, None, earlier).await;
+        let later = Instant::now();
+        r.sup.note_launch(&r.home, None, later).await;
+        assert_eq!(
+            r.ops.launched().await,
+            Some(earlier),
+            "the first of two launchers"
+        );
+        r.ops.vouch(7, later).await;
+        assert_eq!(
+            r.ops.vouches().await,
+            None,
+            "it may not have what was written since"
+        );
+        r.ops.vouch(7, earlier).await;
+        assert_eq!(r.ops.vouches().await, Some(7));
+
+        *r.instance.lock().unwrap() = "another".to_owned();
+        assert_eq!(r.ops.launched().await, None);
+    }
+
+    #[tokio::test]
     async fn what_is_vouched_for_ends_with_the_engine_it_was_said_of() {
         let r = rig(true, Some(Takes::All)).await;
-        assert_eq!(r.ops.vouches().await, None);
-        r.ops.vouch(7).await;
+        let at = Instant::now();
+        r.sup.note_launch(&r.home, None, at).await;
+        r.ops.vouch(7, at).await;
         assert_eq!(r.ops.vouches().await, Some(7));
         *r.instance.lock().unwrap() = "another".to_owned();
         assert_eq!(r.ops.vouches().await, None, "another engine answers now");
@@ -446,6 +478,7 @@ mod gateway {
             }),
             ..Environment::default()
         };
+        let at_home = at("home");
         let sup = Arc::new(Supervisor::new(env, Limits::default()));
         let ops = CliOps::new(sup.clone(), at("home"));
         let ladder = json!({"tiers": [{"name": "opus", "model": "openrouter/claude-opus-5-5"}]});
@@ -476,7 +509,9 @@ mod gateway {
         assert!(boards.iter().any(|b| b.slug == "default"), "{boards:?}");
         let cards = crate::kanban::assignees(&sup, "default").await.unwrap();
         assert_eq!(cards, ["kai"]);
-        ops.vouch(3).await;
+        let since = Instant::now();
+        sup.note_launch(&at_home, None, since).await;
+        ops.vouch(3, since).await;
         assert_eq!(
             ops.vouches().await,
             Some(3),

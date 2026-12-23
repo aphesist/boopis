@@ -454,6 +454,7 @@ async fn a_supergrok_sign_in_is_in_the_engine_before_its_models_are_asked_for() 
     let mut state = super::super::state::load(&r.fake.home).unwrap();
     state.set_heavy("grok", true);
     super::super::state::save(&r.fake.home, &state).unwrap();
+    r.fake.another_engine();
     *r.fake.until_it_looks.lock().unwrap() = Some(vec!["grok-4.6".into()]);
     let setup = xai_rig_with(&r, true, &grok(GrokState::NotInstalled));
     let s = choose_with(&r, setup, "xai-subscription").await;
