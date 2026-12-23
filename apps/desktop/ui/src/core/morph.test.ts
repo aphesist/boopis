@@ -19,7 +19,7 @@ describe('keyed reconciliation (owner test 1, 15)', () => {
     const host = document.createElement('div');
     host.innerHTML = '<p data-bot="a">A <orb-avatar shape="circle" color="#111" reaction="idle"></orb-avatar></p><p data-bot="b">B</p>';
     const a = host.querySelector('[data-bot="a"]'), orb = host.querySelector('orb-avatar') as Element;
-    orb.setAttribute('reaction', 'working');   /* the runtime's */
+    orb.setAttribute('reaction', 'working');
     morph(host, '<p data-bot="a" class="x">A2 <orb-avatar shape="star" color="#111" reaction="idle"></orb-avatar></p><p data-bot="c">C</p>');
     expect(host.querySelector('[data-bot="a"]')).toBe(a);
     expect(host.querySelector('orb-avatar')).toBe(orb);
@@ -45,7 +45,6 @@ describe('keyed reconciliation (owner test 1, 15)', () => {
   });
 });
 
-/* live patching (PLAN R7): a mounted region brought to new markup in place, never drawn again with innerHTML */
 describe('patch', () => {
   const mount = (html: string): HTMLElement => { const t = document.createElement('template'); t.innerHTML = html; const el = t.content.firstElementChild as HTMLElement; document.body.replaceChildren(el); return el; };
   it('writes the root\'s attributes and the text that changed, and keeps every node that stays, listeners and all', () => {

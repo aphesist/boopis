@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The standard motion's spring (L-motion-11, L-motion-4): the presets are the tokens' curves, the state is exact at any time, and a
-   sampled run ends on its target. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
