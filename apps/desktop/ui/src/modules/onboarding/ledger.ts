@@ -78,7 +78,12 @@ export function refuseWay(way: string): void {
 let startedNow = false;
 export const partsStartedNow = (): boolean => startedNow;
 /** setup has just run on a new computer: the Sessions part comes next (or not, when setup was skipped) and the Bots part after it */
-export function startParts(skipped: boolean): void { startedNow = true; saveBeat(0); writeLedger({ sessions: skipped ? 'skipped' : 'careful', bots: skipped ? 'later' : 'todo' }); }
+export function startParts(skipped: boolean): void {
+  startedNow = true;
+  const o = replay ? null : readJSON<Record<string, unknown>>(KEYS.onboarding), sessionsDone = o?.['sessions'] === 'done', botsDone = !replay && (host()?.part?.get() ?? o?.['bots']) === 'done';
+  if (!sessionsDone) saveBeat(0);
+  writeLedger({ sessions: sessionsDone ? 'done' : skipped ? 'skipped' : 'careful', bots: botsDone ? 'done' : skipped ? 'later' : 'todo' });
+}
 export function putOffParts(): void {
   if (replay) { replay = null; emit('hx:onboarding', ledger()); return; }
   const now = ledger();
