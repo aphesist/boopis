@@ -198,7 +198,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - name: tests (the host's bindings test is the staleness check for ui/src/host/bindings.ts)
-        run: cargo test --workspace
+        run: cargo test --workspace --no-fail-fast
       - name: when a test failed, what the registry generates (the bindings and the permission files, against what is checked in)
         if: failure()
         run: |
