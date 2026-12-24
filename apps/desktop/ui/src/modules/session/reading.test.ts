@@ -4,7 +4,7 @@ import { createMockProvider } from '../../data/mock-provider';
 import { store } from '../../data/store';
 import { emitter } from '../../data/store';
 import type { AgentTurn, Conversation, ConversationEvent, DataProvider, ReadRequest, ReadResult, SendMeta, Turn } from '../../data';
-import { mountView } from './conversation';
+import { mountView, selectSession } from './conversation';
 
 const agent = (o: Partial<AgentTurn> = {}): AgentTurn => ({ id: 'a1', role: 'assistant', model: 'sonnet 5.5', time: '', cost: '', stepCount: 0, steps: [], paragraphs: ['Done.'], bullets: [], status: 'done', ...o });
 let root: HTMLElement, blankWaits: string | null = null;
@@ -138,5 +138,18 @@ describe('the composer reads the draft (feedforward)', () => {
     await tick(); await tick();
     expect(calls).toContainEqual(['blank', 's1', DRAFT.trim(), blankWaits]);
     expect(calls.find((c) => c[0] === 'send')).toBeUndefined();
+  });
+  it('a draft put aside takes its readings with it: the other session’s words are not marked by them', async () => {
+    const answers = reader([]);
+    boot([], { feedforward: { read: (req) => (req.draft === DRAFT ? answers.read(req) : new Promise(() => undefined)) } });
+    selectSession('s2', { quiet: true });
+    type(DRAFT + 'tomorrow ');
+    selectSession('s1', { quiet: true });
+    type(DRAFT);
+    await wait(700);
+    expect(root.querySelectorAll('.ss-composer [data-ff]').length).toBeGreaterThan(0);
+    selectSession('s2', { quiet: true });
+    expect(q('.ss-composer .k7-composer__text').textContent).toContain('tomorrow');
+    expect(root.querySelectorAll('.ss-composer [data-ff]')).toHaveLength(0);
   });
 });
