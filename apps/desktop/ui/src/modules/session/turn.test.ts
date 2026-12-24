@@ -88,7 +88,7 @@ describe('what waits on you', () => {
     expect(toolRow(COMMAND, '').model).toBeUndefined();
     const file = (path: string, more: Partial<ShownFile> = {}): ShownFile => ({ path, state: 'changed', rows: [['+', 1, 'line of ' + path]], add: 1, del: 0, ...more });
     const worker = toolRow({ ...COMMAND, file: 'a.py', about: { files: [file('a.py'), file('b/prod.sh', { state: 'added' }), file('c.txt', { state: 'deleted', rows: [], del: 5000, hidden: { lines: 5000 } })] } }, '');
-    expect(worker).toMatchObject({ kind: 'edit', tool: '3 files', text: true, add: 3, del: 5000, target: 'a.py, b/prod.sh, c.txt' });
+    expect(worker).toMatchObject({ kind: 'edit', tool: '3 files', text: true, add: 3, del: 5000, target: 'a.py, b/prod.sh, c.txt', attrs: { 'data-many': '' } });
     for (const said of ['What changes', 'a.py', 'line of a.py', 'b/prod.sh, new file', 'line of b/prod.sh', 'c.txt, deleted', '5,000 lines not shown']) expect(worker.after).toContain(said);
     expect(toolRow({ ...COMMAND, file: 'a.py', about: { files: [file('a.py', { masked: { lines: 2, chars: 38 } })] } }, '').after).toContain('38 characters in 2 lines are masked as a secret');
     const code = toolRow({ ...COMMAND, code: 'print(1)', about: { files: [], masked: { lines: 1, chars: 9 } } }, '');

@@ -11,6 +11,7 @@
 .k7-tool__head { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--ctl-s); font-size: var(--fs-s); line-height: var(--lh-m); color: var(--text-dim); min-width: 0; }
 .k7-tool__ic { color: var(--icon-quiet); }
 .k7-tool__name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: var(--fs-xs); font-weight: 500; color: var(--text); letter-spacing: 0; }
+.k7-tool[data-many] > .k7-tool__head > .k7-tool__name { flex: none; }
 .k7-tool__name.k7-shimmer { color: var(--text-dim); }   /* the sweep's rest colour: the name above outranks the kit's own shimmer rule (status-line.css) */
 /* a name that is words (a model's): the row's own face and size, as a model is named in a Disclosure, a menu or an asker (6f) */
 .k7-tool__name[data-face="text"] { font-family: inherit; font-size: inherit; letter-spacing: inherit; }
@@ -55,6 +56,8 @@
 .k7-tool__head > .k7-word[data-tip]:focus-visible { outline: none; text-decoration: underline var(--focus-w) var(--focus); text-underline-offset: var(--gap-xs); }
 /* what stands last under a block's head (a task's Transcript) ends in the block's lower corner: concentric with it (R-corner-3; 6f) */
 .k7-tool.k7-block > .k7-tool__after > .k7-disc:last-child > .k7-disc__sum { border-end-start-radius: calc(var(--r-block) - var(--pad-block)); }
+.k7-tool.k7-block > .k7-tool__after:last-child > .k7-disc:last-child > .k7-disc__body > .k7-disc__after > .k7-diff:last-child,
+.k7-tool.k7-block > .k7-tool__after:last-child > .k7-disc:last-child > .k7-disc__body > .k7-disc__after > .k7-diff:last-child:not([data-open]) > .k7-diff__head { border-end-start-radius: calc(var(--r-block) - var(--pad-block)); }
 .k7-tool__head > .k7-btn { flex: none; margin-block: calc(-1 * var(--gap-hair)); }
 .k7-tool__after { display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-1); min-width: 0; }
 /* a FilesCard row that says what happens to its file (a rewind's dry run) in words where its +/− would be */

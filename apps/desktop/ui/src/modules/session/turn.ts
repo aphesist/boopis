@@ -108,7 +108,7 @@ export function toolRow(f: FormSpec, model: string, st: AskState = {}): ToolRowO
     kind: edit ? 'edit' : 'command', ...(files.length > 1 ? { tool: files.length + ' files', text: true, target: files.map((x) => x.path).join(', ') } : { tool: f.file ?? (f.code ? 'Python' : command || f.title) }), ...(model ? { model } : {}),
     ...(edit && (f.diff || f.about) && n.add !== undefined ? { add: n.add, del: n.del } : {}), ...(f.code ? { command: f.code, open: !status } : {}), ...(after ? { after } : {}),
     ...(status ? { state: 'done', word: [word, at].filter(Boolean).join(' '), ...(lapsed && !stopped ? { wordTone: 'owe' as const } : {}), ...(st.note ? { note: st.note } : {}) } : { state: 'waiting', ask: { variant: 'attached', ask: f.title, answers: toolAnswers(f) } }),
-    attrs: { 'data-form-id': f.id }
+    attrs: { 'data-form-id': f.id, ...(files.length > 1 ? { 'data-many': '' } : {}) }
   };
 }
 /** a ship (or any step) that asks before it goes on, as the kit's approval: who asks, the ask, why, the hold and Deny */

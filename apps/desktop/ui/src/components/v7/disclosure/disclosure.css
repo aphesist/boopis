@@ -12,6 +12,7 @@
 /* what follows the steps (a work log's output in a Well, a Button): 8 under them, in the steps' own column */
 .k7-disc__after { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); margin-top: var(--sp-2); min-width: 0; }
 .k7-disc__after > .k7-well { align-self: stretch; }
+.k7-disc__after > .k7-diff { max-width: 100%; }
 .k7-disc[data-variant="worklog"] > .k7-disc__body > .k7-disc__after { margin-inline-start: calc(var(--icon-s) + var(--gap-s)); }
 /* the boards' `.steps` and `.step` (kit.css): rows 28 tall 2 apart, 13 with its tracking; a 16 slot for the check (--ok-text), the running
    dot (7, breathing) or the dot of a step to do (6, --mark-off); the running step in --text, those to do in --text-quiet; what a step
