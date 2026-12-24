@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createLiveStore, toStoreError } from './store';
 import type { StoreBridge } from '../store-bridge';
+import { outOfDate } from '../../modules/store/model';
 import type { InstallReceipt, InstallPlan, StageResult } from '../../data/types';
 
 const receipt = (id: string): InstallReceipt => ({ item_id: id, kind: 'skill', source: 'boopis', layer: 'plugin', version: '1', pinned: { type: 'commit', value: 'a'.repeat(40) }, plan_hash: 'h', tree_sha256: null, installed_at: '2026-11-21T10:00:00Z', scope: { level: 'bot', bot: 'default' }, files: [], enabled: true, effective: 'next-session', previous: null, steps: [], notes: [] });
@@ -43,6 +44,19 @@ describe('the live store', () => {
     await s.settled();
     await expect(s.refresh('mcp-registry')).rejects.toMatchObject({ code: 'hx.store.source_unreachable' });
     expect(s.sources.get()[0]?.error).toBe(reason);
+  });
+  it('a page with a source missing brings that source\'s reason with it', async () => {
+    const src = { id: 'mcp-registry', label: 'The MCP Registry', kinds: [], fetch: 'registry-api', default_tier: 'verified', default_on: true, user_added: false, engine_origin: false };
+    let lost = false;
+    const page = (): Promise<unknown> => { lost = true; return Promise.resolve({ items: [], total: 0, next_cursor: null, refreshed_at: null, stale: true, offline: false }); };
+    for (const ask of ['catalogList', 'search'] as const) {
+      lost = false;
+      const s = createLiveStore({ bridge: bridge({ [ask]: page, sources: () => Promise.resolve([lost ? { ...src, error: 'Its saved copy could not be read.', stale: true } : { ...src, stale: false }]) } as unknown as Partial<StoreBridge>) });
+      await s.settled();
+      expect(s.sources.get()[0]?.error).toBeUndefined();
+      const found = await (ask === 'search' ? s.search('kafka') : s.browse());
+      expect(outOfDate(found, Date.now(), s.sources.get())).toMatchObject({ why: 'failed', failed: 1 });
+    }
   });
   it('review is stage then plan, and the install of an update stage goes to `store_update`', async () => {
     const b = bridge(); const s = createLiveStore({ bridge: b });

@@ -23,6 +23,8 @@ use crate::connectors::{Engine, Installed, McpOps, Opener, TestReport};
 use crate::error::{Error, Result};
 use crate::secrets::store::MemoryStore;
 
+mod saved_copy;
+
 const REGISTRY: &str = include_str!("fixtures/mcp-registry.servers.json");
 const OFFICIAL: &str = include_str!("fixtures/claude-plugins-official.marketplace.json");
 const SKILLS: &str = include_str!("fixtures/anthropic-skills.marketplace.json");
@@ -32,8 +34,6 @@ const REFS: &[u8] = include_bytes!("fixtures/git-info-refs.bin");
 fn head() -> String {
     super::github::parse_refs(REFS).unwrap().head.unwrap()
 }
-
-// ---------------------------------------------------------------- the network
 
 type Route = dyn Fn(&str, &Ask<'_>) -> Result<Reply> + Send + Sync;
 

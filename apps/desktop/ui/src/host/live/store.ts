@@ -4,7 +4,7 @@
 import { logger } from '../../core/log';
 import { store } from '../../data/store';
 import type { StoreProvider } from '../../data/provider';
-import type { InstallReceipt, InstallPlan, InstallRequest, ProjectPolicy, StageResult, StoreError, StoreRepair, StoreScope, StoreSource, UpdateDiff } from '../../data/types';
+import type { InstallReceipt, InstallPlan, InstallRequest, ProjectPolicy, StageResult, StoreBrowse, StoreError, StoreRepair, StoreScope, StoreSource, UpdateDiff } from '../../data/types';
 import { unlessEngine } from '../errors';
 import type { StoreBridge } from '../store-bridge';
 
@@ -49,6 +49,11 @@ export function createLiveStore(opts: LiveStoreOptions): StoreProvider & { settl
   const run = async <T>(fn: (b: StoreBridge) => Promise<T>): Promise<T> => {
     try { return await fn(need()); } catch (e) { return fail(e); }
   };
+  const page = async (fn: (b: StoreBridge) => Promise<StoreBrowse>): Promise<StoreBrowse> => {
+    const p = await run(fn);
+    if (p.stale) await loadSources();
+    return p;
+  };
   const afterInstall = async (r: InstallReceipt): Promise<InstallReceipt> => {
     await loadInstalled();
     updates.update((l) => l.filter((d) => d.item_id !== r.item_id));
@@ -66,8 +71,8 @@ export function createLiveStore(opts: LiveStoreOptions): StoreProvider & { settl
       if (!plugin) return fail(noHost);
       try { const r = await plugin('store.repair', {}) as StoreRepair; await loadInstalled(); return r; } catch (e) { return fail(e); }
     },
-    browse: (filter, cursor) => run((b) => b.catalogList(filter, cursor ?? null)),
-    search: (query, filter, cursor) => run((b) => b.search(query, filter, cursor ?? null)),
+    browse: (filter, cursor) => page((b) => b.catalogList(filter, cursor ?? null)),
+    search: (query, filter, cursor) => page((b) => b.search(query, filter, cursor ?? null)),
     detail: (id) => run((b) => b.itemDetail(id)),
     async review(id: string, scope?: StoreScope): Promise<{ stage: StageResult; plan: InstallPlan }> {
       return run(async (b) => { const stage = await b.stage(id); return { stage, plan: await b.plan(stage.stage_id, scope) }; });

@@ -328,7 +328,7 @@
   "apps/desktop/src-tauri/src/store/search.rs": 14,
   "apps/desktop/src-tauri/src/store/servers.rs": 43,
   "apps/desktop/src-tauri/src/store/service.rs": 70,
-  "apps/desktop/src-tauri/src/store/service_tests.rs": 28,
+  "apps/desktop/src-tauri/src/store/service_tests.rs": 27,
   "apps/desktop/src-tauri/src/store/stage.rs": 80,
   "apps/desktop/src-tauri/src/store/stage_tests.rs": 12,
   "apps/desktop/src-tauri/src/store/time.rs": 11,

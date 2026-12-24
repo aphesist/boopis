@@ -1038,7 +1038,7 @@ impl Store {
     /// refused if it differs.
     ///
     /// # Errors
-    /// `hx.store.plan_changed`, `stage_missing`, `already_installed`, `not_installed` (an update), `dangerous_verdict`,
+    /// `hx.store.plan_changed`, `stage_missing`, `removed`, `source_unread`, `already_installed`, `not_installed` (an update), `dangerous_verdict`,
     /// `governed_refused`, `install_failed`; for a connector the `hx.connectors.*` codes.
     pub async fn install(
         &self,
@@ -1061,13 +1061,7 @@ impl Store {
                 "the item was never planned: review it first",
             )
         })?;
-        if let Some(r) = self
-            .with_kill_list(
-                self.find(&m.item.id)
-                    .map_or_else(|_| m.item.clone(), |e| e.item),
-            )
-            .removed
-        {
+        if let Some(r) = self.removed_since(&m.item)? {
             return Err(err("hx.store.removed", r.reason));
         }
         let (rebuilt, plugin_hash, conn) = self

@@ -6,6 +6,8 @@ use super::net::retry_after_s;
 use super::types::{SourceFetch, StoreSource};
 use crate::error::Error;
 
+pub(super) const COPY_LOST: &str = "Its saved copy could not be read.";
+
 /// Where a source is read from, as the row says it: the host for the network sources, the engine for the ones read through it.
 /// The engine's own catalogue is named by what it is, because its address carries the engine's name (ADR-0031).
 #[must_use]

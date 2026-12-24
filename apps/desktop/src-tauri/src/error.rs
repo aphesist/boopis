@@ -111,6 +111,7 @@ pub const STORE_CODES: &[&str] = &[
     "hx.store.digest_mismatch",
     "hx.store.plan_changed",
     "hx.store.source_unreachable",
+    "hx.store.source_unread",
     "hx.store.too_large",
     "hx.store.unsafe_archive",
     "hx.store.dangerous_verdict",

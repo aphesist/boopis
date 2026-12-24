@@ -4,6 +4,7 @@
 //! rename), so a crash leaves the last good copy. A file that does not parse is treated as absent, never as an error: the
 //! cache is a copy, and the source is the truth.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -11,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::normalize::Entry;
-use super::types::{InstallPlan, InstallReceipt, Removed, StoreItem, StoreSource};
+use super::types::{InstallPlan, InstallReceipt, Pin, Removed, StoreItem, StoreSource};
 use crate::error::{Error, Result};
 
 /// One source's cached catalogue.
@@ -33,7 +34,7 @@ impl SourceCache {
     pub(super) fn head(&self) -> SourceHead {
         let mut entries = Tally::default();
         for e in &self.entries {
-            entries.add(&e.item);
+            entries.add(e.item.clone());
         }
         SourceHead {
             fetched_at: self.fetched_at.clone(),
@@ -54,8 +55,7 @@ pub(super) struct SourceHead {
 }
 
 trait Gather: Default {
-    type Entry: for<'de> Deserialize<'de>;
-    fn take(&mut self, e: Self::Entry);
+    fn add(&mut self, i: StoreItem);
 }
 
 #[derive(Deserialize)]
@@ -67,30 +67,24 @@ struct Shown {
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(super) struct Tally {
+    pub(super) pins: BTreeMap<String, Option<Pin>>,
     pub(super) items: usize,
-    pub(super) removed: Vec<(String, Removed)>,
-}
-
-impl Tally {
-    fn add(&mut self, i: &StoreItem) {
-        self.items += 1;
-        if let Some(r) = &i.removed {
-            self.removed.push((i.id.clone(), r.clone()));
-        }
-    }
+    pub(super) removed: BTreeMap<String, Removed>,
 }
 
 impl Gather for Tally {
-    type Entry = Shown;
-    fn take(&mut self, e: Shown) {
-        self.add(&e.item);
+    fn add(&mut self, i: StoreItem) {
+        self.items += 1;
+        if let Some(r) = i.removed {
+            self.removed.insert(i.id.clone(), r);
+        }
+        self.pins.entry(i.id).or_insert(i.pinned);
     }
 }
 
 impl Gather for Vec<StoreItem> {
-    type Entry = Shown;
-    fn take(&mut self, e: Shown) {
-        self.push(e.item);
+    fn add(&mut self, i: StoreItem) {
+        self.push(i);
     }
 }
 
@@ -105,8 +99,8 @@ fn each<'de, D: serde::Deserializer<'de>, G: Gather>(d: D) -> std::result::Resul
             mut self,
             mut seq: A,
         ) -> std::result::Result<G, A::Error> {
-            while let Some(e) = seq.next_element()? {
-                self.0.take(e);
+            while let Some(e) = seq.next_element::<Shown>()? {
+                self.0.add(e.item);
             }
             Ok(self.0)
         }
@@ -114,16 +108,30 @@ fn each<'de, D: serde::Deserializer<'de>, G: Gather>(d: D) -> std::result::Resul
     d.deserialize_seq(Read(G::default()))
 }
 
-#[derive(Deserialize)]
-struct Items {
-    #[serde(deserialize_with = "each")]
-    entries: Vec<StoreItem>,
+pub(super) fn head_in(file: &[u8]) -> Option<SourceHead> {
+    serde_json::from_slice(file).ok()
 }
 
-#[derive(Deserialize)]
-struct Texts<'a> {
-    #[serde(borrow)]
-    entries: Vec<&'a serde_json::value::RawValue>,
+pub(super) fn items_in(file: &[u8]) -> Option<Vec<StoreItem>> {
+    #[derive(Deserialize)]
+    struct Items {
+        #[serde(deserialize_with = "each")]
+        entries: Vec<StoreItem>,
+    }
+    serde_json::from_slice::<Items>(file)
+        .ok()
+        .map(|c| c.entries)
+}
+
+pub(super) fn entry_in(file: &[u8], id: &str) -> Option<Entry> {
+    #[derive(Deserialize)]
+    struct Texts<'a> {
+        #[serde(borrow)]
+        entries: Vec<&'a serde_json::value::RawValue>,
+    }
+    let texts: Texts<'_> = serde_json::from_slice(file).ok()?;
+    let text = texts.entries.iter().find(|t| named(t.get(), id))?;
+    serde_json::from_str(text.get()).ok()
 }
 
 fn named(text: &str, id: &str) -> bool {
@@ -146,7 +154,7 @@ pub struct UserSources {
     /// Sources the user added.
     pub added: Vec<StoreSource>,
     /// Built-in and added sources switched on or off, by id. A source not here has its default.
-    pub enabled: std::collections::BTreeMap<String, bool>,
+    pub enabled: BTreeMap<String, bool>,
 }
 
 /// What the host installed itself, for one bot.
@@ -188,6 +196,10 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     })
 }
 
+pub(super) fn written(c: &SourceCache) -> Result<Vec<u8>> {
+    serde_json::to_vec(c).map_err(|e| Error::Io(e.to_string()))
+}
+
 fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
     serde_json::from_slice(&fs::read(path).ok()?).ok()
 }
@@ -225,19 +237,15 @@ impl Cache {
         read(&self.source_path(id)?)
     }
 
-    pub(super) fn source_head(&self, id: &str) -> Option<SourceHead> {
-        read(&self.source_path(id)?)
+    pub(super) fn source_file(&self, id: &str) -> Option<Vec<u8>> {
+        fs::read(self.source_path(id)?).ok()
     }
 
-    pub(super) fn source_items(&self, id: &str) -> Option<Vec<StoreItem>> {
-        read::<Items>(&self.source_path(id)?).map(|c| c.entries)
-    }
-
-    pub(super) fn source_entry(&self, source: &str, id: &str) -> Option<Entry> {
-        let file = fs::read(self.source_path(source)?).ok()?;
-        let texts: Texts<'_> = serde_json::from_slice(&file).ok()?;
-        let text = texts.entries.iter().find(|t| named(t.get(), id))?;
-        serde_json::from_str(text.get()).ok()
+    pub(super) fn write_source(&self, id: &str, file: &[u8]) -> Result<()> {
+        let p = self
+            .source_path(id)
+            .ok_or_else(|| Error::InvalidInput("not a source id".into()))?;
+        atomic_write(&p, file)
     }
 
     /// Save a source's catalogue.
@@ -245,13 +253,7 @@ impl Cache {
     /// # Errors
     /// `Io`; `InvalidInput` for an id that is not one.
     pub fn save_source(&self, id: &str, c: &SourceCache) -> Result<()> {
-        let p = self
-            .source_path(id)
-            .ok_or_else(|| Error::InvalidInput("not a source id".into()))?;
-        atomic_write(
-            &p,
-            &serde_json::to_vec(c).map_err(|e| Error::Io(e.to_string()))?,
-        )
+        self.write_source(id, &written(c)?)
     }
 
     /// Delete a source's catalogue.

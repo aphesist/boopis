@@ -57,7 +57,7 @@ pub struct Store {
     pub(super) fetcher: Arc<dyn Fetcher>,
     pub(super) host: Arc<dyn Host>,
     builtin: Vec<StoreSource>,
-    mem: Memory,
+    pub(super) mem: Memory,
     pub(super) seen_plugin: Mutex<BTreeMap<String, Vec<InstallReceipt>>>,
     /// One refresh or install at a time.
     pub(super) busy: tokio::sync::Mutex<()>,
@@ -222,12 +222,12 @@ impl Store {
     /// An item by id, from any source's cache (a source that is switched off still answers for what is installed).
     ///
     /// # Errors
-    /// `hx.store.not_found`.
+    /// `hx.store.not_found`, `source_unread`.
     pub fn find(&self, id: &str) -> Result<Entry> {
         let (source, _) = id
             .split_once(':')
             .ok_or_else(|| Error::Store("hx.store.not_found", "that is not an item id".into()))?;
-        self.mem.entry(source, id).ok_or_else(|| {
+        self.mem.entry(source, id)?.ok_or_else(|| {
             Error::Store("hx.store.not_found", "that item is not in the store".into())
         })
     }
@@ -393,7 +393,7 @@ impl Store {
                 continue;
             }
             tried += 1;
-            let prev = self.cache.source(&s.id).unwrap_or_default();
+            let prev = self.mem.catalogue(&s.id);
             match self.read_source(s, &prev).await {
                 Ok(mut c) => {
                     c.fetched_at = Some(time::now());
@@ -403,10 +403,9 @@ impl Store {
                 }
                 Err(e) => {
                     failed += 1;
-                    let mut c = prev;
-                    c.error = Some(super::reasons::reason(s, &e));
-                    c.offline = e.code() == "hx.store.source_unreachable";
-                    self.mem.put(&s.id, c)?;
+                    let offline = e.code() == "hx.store.source_unreachable";
+                    let why = super::reasons::reason(s, &e);
+                    self.mem.failed(&s.id, why, offline)?;
                     last = Some(e);
                 }
             }
@@ -883,7 +882,7 @@ impl Store {
         let mut out: Vec<(String, Removed)> = self
             .all_sources()
             .iter()
-            .flat_map(|s| self.mem.head(&s.id).entries.removed)
+            .flat_map(|s| self.mem.head(&s.id).entries.removed.clone())
             .collect();
         for (id, _) in BOOPIS_KILL_LIST {
             if let Some(r) = own_takedown(id).filter(|_| out.iter().all(|(i, _)| i != id)) {
