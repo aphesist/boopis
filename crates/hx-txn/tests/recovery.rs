@@ -350,18 +350,7 @@ fn a_transaction_waits_for_the_workspace_lock_and_then_says_busy() {
     put(&fx.root, "a.txt", "one\n", 0o644);
     let edit = |old: &str, new: &str| fx.apply_params(vec![replace("a.txt", old, new)]);
     engine().apply(&edit("one", "two"), &never()).unwrap();
-    let lock = fs::read_dir(&fx.journals)
-        .unwrap()
-        .flatten()
-        .map(|e| e.path())
-        .find(|p| {
-            p.file_name()
-                .unwrap()
-                .to_string_lossy()
-                .starts_with(".workspace-")
-        })
-        .unwrap();
-    let held = fs::OpenOptions::new().write(true).open(lock).unwrap();
+    let held = workspace_lock(&fx.journals);
     held.try_lock().unwrap();
     let hurried = hx_txn::Engine::with_limits(hx_txn::Limits {
         lock_timeout: std::time::Duration::from_millis(50),
@@ -374,4 +363,72 @@ fn a_transaction_waits_for_the_workspace_lock_and_then_says_busy() {
     assert_eq!(fs::read_to_string(fx.root.join("a.txt")).unwrap(), "two\n");
     drop(held);
     hurried.apply(&edit("two", "three"), &never()).unwrap();
+}
+
+fn workspace_lock(journals: &std::path::Path) -> fs::File {
+    let path = fs::read_dir(journals)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| {
+            p.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with(".workspace-")
+        })
+        .unwrap();
+    fs::OpenOptions::new().write(true).open(path).unwrap()
+}
+
+#[test]
+fn an_apply_holds_the_workspace_lock_at_every_step() {
+    for k in 0..200 {
+        let (fx, _, params) = setup();
+        let (tell, seen) = std::sync::mpsc::channel();
+        let tell = std::sync::Mutex::new(tell);
+        let journals = fx.journals.clone();
+        let faults = Faults::none().interfere_at(k, move || {
+            let free = workspace_lock(&journals).try_lock().is_ok();
+            tell.lock().unwrap().send(free).unwrap();
+        });
+        engine().apply_with(&params, &never(), &faults).unwrap();
+        if k == faults.steps() {
+            assert!(k > 10, "only {k} steps");
+            workspace_lock(&fx.journals).try_lock().unwrap();
+            return;
+        }
+        assert!(!seen.recv().unwrap(), "step {k}: the lock was free");
+    }
+    panic!("apply never ran out of steps");
+}
+
+#[test]
+fn a_restore_holds_the_workspace_lock_until_it_has_recorded_the_end() {
+    let fx = fixture();
+    let edits = (0..100)
+        .map(|i| create(&format!("d/{i}.txt"), "new\n"))
+        .collect();
+    let id = engine()
+        .apply(&fx.apply_params(edits), &never())
+        .unwrap()
+        .journal_id;
+    let journal = Journal::open(&fx.journals, &id).unwrap();
+    let restoring = || {
+        journal
+            .state()
+            .is_ok_and(|s| s == hx_txn::journal::State::Restoring)
+    };
+    let mut looked = 0;
+    std::thread::scope(|s| {
+        let restore = s.spawn(|| engine().restore(&fx.journal_ref(&id), &never()).unwrap());
+        while !restore.is_finished() {
+            if restoring() {
+                let lock = workspace_lock(&fx.journals);
+                let free = lock.try_lock().is_ok();
+                assert!(!(free && restoring()), "the lock was free mid-restore");
+                looked += 1;
+            }
+        }
+    });
+    assert!(looked > 0, "the restore was over before it was looked at");
 }

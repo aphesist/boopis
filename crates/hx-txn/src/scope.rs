@@ -226,10 +226,14 @@ mod tests {
                 ("lib/x.rs", "lib/x.rs"),
                 ("src/tests/y.rs", "src/tests/y.rs"),
                 ("tests/z", "tests/z"),
+                ("src/harmless", ".git/config"),
+                ("a/.env", "a/.env"),
             ])
             .unwrap_err();
         match err {
-            Error::ProtectedPath { paths } => assert_eq!(paths, vec!["tests/z"]),
+            Error::ProtectedPath { paths } => {
+                assert_eq!(paths, ["tests/z", "src/harmless", "a/.env"]);
+            }
             other => panic!("{other:?}"),
         }
         let err = s
