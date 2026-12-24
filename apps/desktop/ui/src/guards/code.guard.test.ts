@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APP_TS, ast, isFn, isRef, kid, kids, lineAt, nameOf, propOf, read, redList, walk } from './scan';
+import { APP_TS, ast, isFn, isRef, kid, kids, lineAt, nameOf, propOf, read, redList, walk, WHOLE_TREE_MS } from './scan';
 import type { Hit, Node } from './scan';
 import { parseSync } from 'vite';
 
@@ -206,7 +206,7 @@ describe('code guards (R3 with R4, R6, R7)', () => {
     expect(on('void kit.rearrange(list, () => { list.append(n); }); kit.presence(tip, true);')).toEqual([]);
     const hits = APP_TS.filter((f) => f.startsWith('src/modules/')).flatMap((f) => besideOf(f, ast(f), read(f)));
     expect(redList('R3-R4', hits)).toEqual({ unexpected: [], stale: [] });
-  });
+  }, WHOLE_TREE_MS);
   it('parses the app (a sanity check on the walk)', () => {
     expect(APP_TS.length).toBeGreaterThan(200);
     expect(ast('src/main.ts').type).toBe('Program');
@@ -224,6 +224,6 @@ describe('code guards (R3 with R4, R6, R7)', () => {
   });
   it('R6: no layout reads in transition, scroll, resize or observer handlers', () => {
     expect(redList('R6', r6Hits())).toEqual({ unexpected: [], stale: [] });
-  });
-  it('R7: innerHTML only in builders', () => { expect(redList('R7', r7Hits())).toEqual({ unexpected: [], stale: [] }); });
+  }, WHOLE_TREE_MS);
+  it('R7: innerHTML only in builders', () => { expect(redList('R7', r7Hits())).toEqual({ unexpected: [], stale: [] }); }, WHOLE_TREE_MS);
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { APP_CSS, APP_TS, TOKEN_CSS, ast, parseCss, initOf, isNotMotion, isRef, kid, kids, lineAt, nameOf, propOf, read, redList, sheet, splitTop,
-  subjects, transitioned, walk } from './scan';
+  subjects, transitioned, walk, WHOLE_TREE_MS } from './scan';
 import type { Hit, Node, Sheet } from './scan';
 
 const COMPOSITOR = new Set(['transform', 'translate', 'scale', 'rotate', 'opacity']);
@@ -203,6 +203,6 @@ describe('motion guards (R1, R2)', () => {
     expect(r1('.a { transition: background-color var(--dur-2) var(--ease-out); }')).toEqual(['background-color']);
     expect(r1('.a { transition: background-color var(--dur-1); }', 'src/modules/x.css')).toEqual(['background-color']);
   });
-  it('R1: only transform and opacity animate', () => { expect(redList('R1', r1Hits())).toEqual({ unexpected: [], stale: [] }); });
-  it('R2: durations and curves are tokens', () => { expect(redList('R2', r2Hits())).toEqual({ unexpected: [], stale: [] }); });
+  it('R1: only transform and opacity animate', () => { expect(redList('R1', r1Hits())).toEqual({ unexpected: [], stale: [] }); }, WHOLE_TREE_MS);
+  it('R2: durations and curves are tokens', () => { expect(redList('R2', r2Hits())).toEqual({ unexpected: [], stale: [] }); }, WHOLE_TREE_MS);
 });

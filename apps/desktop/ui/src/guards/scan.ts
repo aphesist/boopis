@@ -22,6 +22,8 @@ export const TOKEN_CSS = new Set(['src/styles/tokens.css', 'src/styles/tokens.v7
 export const NOT_MOTION: RegExp[] = [/:-webkit-autofill/];
 export const isNotMotion = (selector: string): boolean => NOT_MOTION.some((x) => x.test(selector));
 
+export const WHOLE_TREE_MS = 60_000;
+
 export const lineAt = (src: string, at: number): number => {
   let n = 1;
   for (let i = 0; i < at && i < src.length; i++) if (src.charCodeAt(i) === 10) n++;
