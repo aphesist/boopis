@@ -73,6 +73,8 @@ def test_a_change_being_checked_when_stop_is_pressed_is_put_back(world: World) -
     assert stop(world) is True
     assert ship.done()["status"] == "restored"
     assert world.text == BEFORE
+    told = [p for _, e, p in world.ctx.emitted if e == "ship.completed"][-1]
+    assert (told["status"], told["gate"], told["reason"]) == ("restored", None, "stopped")
     world.stop(status="interrupted")
     assert outcome(world) == "stopped"
     assert world.payloads("gate.decided") == []

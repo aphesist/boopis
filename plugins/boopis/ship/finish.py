@@ -22,6 +22,9 @@ from .evidence import unchanged_files_named
 STOPPED = "the worker was stopped"
 
 
+class Stopped(Abort): ...
+
+
 def chain_base(state: SessionState) -> str | None:
     link = state.continued
     if link is None or link.get("cwd") != state.cwd:
@@ -66,7 +69,8 @@ def after_apply(
             worker,
         )
     except Abort as exc:
-        return _restore(rt, state, client, ref, applied, f"the ship was undone: {exc}", None, task_id=None)
+        why = "stopped" if isinstance(exc, Stopped) else ""
+        return _restore(rt, state, client, ref, applied, f"the ship was undone: {exc}", None, task_id=None, why=why)
     except Exception as exc:  # noqa: BLE001 - a gate that cannot run denies (fail closed)
         log.error("gate failed to run", exc_info=True)
         if isinstance(exc, SandboxUnavailableError):
@@ -151,7 +155,7 @@ def _gate_andrecord(
         {"task_id": task_id, "attempt": 1, "files": sorted(touched), "files_sha256": digest} | tags,
     )
     if worker is not None and worker.stopped:
-        raise Abort(STOPPED)
+        raise Stopped(STOPPED)
     if not gate_on:
         _keep_unless_stopped(worker)
         record(state, rt, "gate.decided", "gate", gate_mod.disabled_payload(task_id) | tags)
@@ -174,7 +178,7 @@ def _gate_andrecord(
 
 def _keep_unless_stopped(worker: WorkerLink | None) -> None:
     if worker is not None and not worker.keep():
-        raise Abort(STOPPED)
+        raise Stopped(STOPPED)
 
 
 def _announce_gate(rt: Runtime, state: SessionState, worker: WorkerLink) -> None:
@@ -309,6 +313,7 @@ def _restore(
     reason: str,
     run: gate_mod.GateRun | None,
     task_id: str | None,
+    why: str = "",
 ) -> dict[str, Any]:
     ship_id = applied.journal_id
     try:
@@ -351,7 +356,8 @@ def _restore(
             "status": "restored",
             "files": out.files_view(applied.files),
             "gate": _gate_view(run) if run else None,
-        },
+        }
+        | ({"reason": why} if why else {}),
     )
     return result
 

@@ -24,6 +24,11 @@ describe('what a ship\'s event makes of its turn', () => {
     const r = play({ ship_id: 's1', status: 'shipped', files: FILES });
     expect([r.turn.kept, r.turn.unsaved, r.kept, r.lost, r.seen]).toEqual([undefined, undefined, [], 0, []]);
   });
+  it('a change put back because its worker was stopped is no gate that failed', () => {
+    const put = { ship_id: 's1', status: 'restored', files: FILES, gate: null };
+    expect(play({ ...put, reason: 'stopped' }).seen).toEqual([]);
+    expect(play(put).seen).not.toEqual([]);
+  });
   it('a ship that wrote nothing settles the call that made it, and is no change to undo', () => {
     const r = play({ ship_id: null, status: 'aborted_before_write', reason: 'aborted_before_write', files: [{ path: 'src/calc.py' }], failures: [{ path: 'src/calc.py', kind: 'no_match' }] });
     expect(r.of).toEqual(['abandoned']);
