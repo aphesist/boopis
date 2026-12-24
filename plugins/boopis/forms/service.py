@@ -185,16 +185,16 @@ class FormService:
         self._after(form)
         return form.result
 
-    def expire(self, form_id: str) -> None:
-        self._expire(form_id)
+    def expire(self, form_id: str, why: str = "") -> None:
+        self._expire(form_id, why)
 
-    def _expire(self, form_id: str) -> None:
+    def _expire(self, form_id: str, why: str = "") -> None:
         try:
             with self._lock:
                 form = self._forms.get(form_id)
                 if form is None or form.status != "open":
                     return
-                form.result = {"form_id": form_id, "status": "expired"}
+                form.result = {"form_id": form_id, "status": "expired", **({"why": why} if why else {})}
                 self._resolve(form, "expired")
             self._after(form)
         except Exception:  # noqa: BLE001 - a timer thread must not die loudly; the form stays as it was
@@ -246,7 +246,9 @@ class FormService:
 
     def _after(self, form: Form) -> None:
         form.answered.set()
-        self._emit(form, "form.resolved", {"form_id": form.form_id, "status": form.status})
+        why = (form.result or {}).get("why")
+        payload = {"form_id": form.form_id, "status": form.status, **({"why": why} if why else {})}
+        self._emit(form, "form.resolved", payload)
         if form.deliver and form.result is not None:
             self._deliver(form)
 

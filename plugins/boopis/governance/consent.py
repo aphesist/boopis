@@ -1,21 +1,30 @@
 from __future__ import annotations
 
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import replace
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
-from .. import policy
+from .. import policy, turns
 from ..forms.presets import Draft
+from ..hostsecrets.channel import HostChannel
 from ..session import Caller, Runtime
 from ..util.log import get_logger
 from .links import Refusal, WorkerLink
 from .shown import TooLong, Unshowable
 
+if TYPE_CHECKING:
+    from ..forms.model import Form
+    from ..forms.service import FormService
+
 _log = get_logger("governance.consent")
 Shown = tuple[str, dict[str, Any]]
 ASK_S: Final = 300.0
 GRACE_S: Final = 5.0
+LOOK_S: Final = 1.0
+LOOKS: Final = 2
 MAX_ASKS: Final = 20
+APP_CLOSED: Final = "app_closed"
 MAY_GO_ON: Final = frozenset({"ask_too_long", "ask_busy"})
 NO_STEP_ASKS: Final = "auto"
 REASONS: Final[Mapping[str, str]] = {
@@ -112,6 +121,9 @@ def _ask(
             lambda form_id: _requested(rt, caller, form_id, tool, title, decision, asked),
         )
         refusal = _recorded(rt, caller, link, tool, asked, result)
+        if asked:
+            ended = refusal.code if refusal is not None else _choice(result)
+            turns.asked(rt, state, asked[0], link.session_id, title, about, str(ended))
     except TooLong:
         return _refusal("ask_too_long")
     except Unshowable:
@@ -153,7 +165,8 @@ def _recorded(
         _decided(rt, caller, asked[0], "deny", by="user", reason=refusal.code, tool=tool)
     else:
         kind = "timeout" if refusal.code == "ask_unanswered" else "deny"
-        _decided(rt, caller, asked[0], kind, by="plugin", reason=refusal.code, tool=tool)
+        closed = {"app_closed": True} if result.get("why") == APP_CLOSED else {}
+        _decided(rt, caller, asked[0], kind, by="plugin", reason=refusal.code, tool=tool, **closed)
     return refusal
 
 
@@ -193,14 +206,24 @@ def _answer(
         link.ask = form.form_id
     try:
         opened(form.form_id)
-        forms.wait(form, ASK_S + GRACE_S)
-        if form.status == "open":
-            forms.expire(form.form_id)
+        _wait(forms, form)
         return dict(form.result or {})
     finally:
         forms.expire(form.form_id)
         with link.lock:
             link.ask = ""
+
+
+def _wait(forms: FormService, form: Form) -> None:
+    end, missed = time.monotonic() + ASK_S + GRACE_S, 0
+    while form.status == "open" and (left := end - time.monotonic()) > 0:
+        forms.wait(form, min(LOOK_S, left))
+        if form.status != "open":
+            return
+        missed = missed + 1 if HostChannel().app_gone() else 0
+        if missed >= LOOKS:
+            forms.expire(form.form_id, APP_CLOSED)
+    forms.expire(form.form_id)
 
 
 def stop(rt: Runtime, link: WorkerLink) -> bool:
@@ -222,7 +245,7 @@ def end(rt: Runtime, link: WorkerLink) -> None:
         link.ended = True
         waiting = link.ask
     if waiting:
-        service(rt).expire(waiting)
+        service(rt).expire(waiting, "stopped")
 
 
 def refuse(caller: Caller, refusal: Refusal) -> dict[str, Any]:

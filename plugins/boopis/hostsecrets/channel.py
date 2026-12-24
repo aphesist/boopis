@@ -18,6 +18,7 @@ SOCKET_ENV = "BOOPIS_HOST_SECRETS_SOCKET"
 TOKEN_ENV = "BOOPIS_HOST_SECRETS_TOKEN"  # noqa: S105 - the name of the variable, not a secret
 TIMEOUT_S = 2.0
 MAX_REPLY_BYTES = 64 * 1024
+NO_REF = SecretRef("none", "none")
 
 _log = get_logger("hostsecrets")
 Kind = Literal["no_host", "unauthorized", "not_found", "unavailable", "invalid", "timeout", "protocol"]
@@ -126,6 +127,15 @@ class HostChannel:
     def has(self, ref: SecretRef | str) -> bool:
         reply = self._ask("has", parse_ref(ref) if isinstance(ref, str) else ref)
         return reply.get("found") is True
+
+    def app_gone(self) -> bool:
+        if capture_environment() is None:
+            return False
+        try:
+            self._ask("has", NO_REF)
+        except ChannelError as exc:
+            return exc.kind in ("no_host", "unauthorized")
+        return False
 
 
 def read_line(conn: socket.socket) -> bytes:
