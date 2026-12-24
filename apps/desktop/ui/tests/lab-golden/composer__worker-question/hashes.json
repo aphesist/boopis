@@ -1,0 +1,92 @@
+{
+ "after-a-relaunch-too-long-to-show-again@dark": {
+  "sha": "397a12890076e063ca0bf8de83d4d070aa61dc61",
+  "w": 744,
+  "h": 206
+ },
+ "after-a-relaunch-too-long-to-show-again@light": {
+  "sha": "634e9be147995a68283245605951408e6fa7b525",
+  "w": 744,
+  "h": 206
+ },
+ "long@dark": {
+  "sha": "92dc740a54f52deac8f93adc08644c6db69b6a0c",
+  "w": 444,
+  "h": 624
+ },
+ "long@light": {
+  "sha": "aa9ef8d5f336963c86ae8e6d2377fbb238a09f91",
+  "w": 444,
+  "h": 624
+ },
+ "no-answer-its-change-open@dark": {
+  "sha": "a2c95d53a29c1a583097582e6a796762eb2a0502",
+  "w": 744,
+  "h": 322
+ },
+ "no-answer-its-change-open@light": {
+  "sha": "1643bb38d7d1eea853fd6c101e276839077001cd",
+  "w": 744,
+  "h": 322
+ },
+ "no-answer@dark": {
+  "sha": "deb9162dd7546678d4b2418a61ddf88c2cc86fb7",
+  "w": 744,
+  "h": 186
+ },
+ "no-answer@light": {
+  "sha": "8f1d1aff50d722701f424a9364be0a585d2270ea",
+  "w": 744,
+  "h": 186
+ },
+ "one-file@dark": {
+  "sha": "fc158195282a6ff30a5b731d79fa9f1fe909a84a",
+  "w": 744,
+  "h": 356
+ },
+ "one-file@light": {
+  "sha": "2627b0f645e11d5ad6b1e29fe15fe26b94b68a54",
+  "w": 744,
+  "h": 356
+ },
+ "several-files-a-long-one-folded@dark": {
+  "sha": "e412664ca8aa524baf61dd95f1eee6ceaf66cb14",
+  "w": 744,
+  "h": 520
+ },
+ "several-files-a-long-one-folded@light": {
+  "sha": "c3795b0f873ae478011f50997133362d764bf94f",
+  "w": 744,
+  "h": 520
+ },
+ "several-files-allowed-once@dark": {
+  "sha": "4f8a5c8cffcd2ddff1816a927128ab7b38184664",
+  "w": 744,
+  "h": 186
+ },
+ "several-files-allowed-once@light": {
+  "sha": "857cdc669986504bb836009222d0066036cab845",
+  "w": 744,
+  "h": 186
+ },
+ "stopped-its-change-open@dark": {
+  "sha": "dda6a2e90592e1d33e0fad93a8807cfab513c6f8",
+  "w": 744,
+  "h": 322
+ },
+ "stopped-its-change-open@light": {
+  "sha": "e817ecaae367143d8c63b2abcd67c531370b49e4",
+  "w": 744,
+  "h": 322
+ },
+ "stopped@dark": {
+  "sha": "28bdc69102c836722e9e3303530b30d437c851fb",
+  "w": 744,
+  "h": 186
+ },
+ "stopped@light": {
+  "sha": "a01bd04a9bb85eaf5545545959e853c8cc06b546",
+  "w": 744,
+  "h": 186
+ }
+}

@@ -20,7 +20,7 @@
   "h": 228
  },
  "error-its-reason@dark": {
-  "sha": "e26f6ed7cb5f8630b0e67597cc393ebda018fcaf",
+  "sha": "42ae7c244a48df3eff6ff0038e2211126fac89e4",
   "w": 744,
   "h": 208
  },
@@ -88,6 +88,26 @@
   "sha": "9fd997becb74a19cba65682d10af1d2f150201b5",
   "w": 744,
   "h": 208
+ },
+ "stopping@dark": {
+  "sha": "b5b26f46b2e2e64ae5a1ecc62ab8af73c8f41ab8",
+  "w": 744,
+  "h": 208
+ },
+ "stopping@light": {
+  "sha": "7580a63bc9896fe76a19917ff37f39a78842f170",
+  "w": 744,
+  "h": 208
+ },
+ "the-stop-did-not-arrive@dark": {
+  "sha": "ea68e5bd148c2685483c6ebc01a4fab60b001c3a",
+  "w": 744,
+  "h": 228
+ },
+ "the-stop-did-not-arrive@light": {
+  "sha": "61f67ab6811366ab84e098758687ddf1578ece7b",
+  "w": 744,
+  "h": 228
  },
  "transcript-could-not-be-read@dark": {
   "sha": "59ccea7b2479fe23a8e0069d93d3348e8111302e",
