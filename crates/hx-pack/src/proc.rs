@@ -1,7 +1,3 @@
-//! Running a child process with an allowlisted environment, a timeout and an
-//! output cap (`docs/STANDARDS.md` section 5). A local stand-in for
-//! `hx-sandbox::process`; fold it into that module when the crates meet.
-
 use std::io::Read;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
@@ -11,17 +7,14 @@ use std::time::{Duration, Instant};
 
 use crate::error::{Error, Result};
 
-/// What a finished child printed.
 #[derive(Debug)]
 pub(crate) struct Output {
     pub success: bool,
     pub stdout: Vec<u8>,
     pub stderr: String,
-    /// The stdout cap was hit and the child was stopped.
     pub capped: bool,
 }
 
-/// Environment variables passed through to the child; nothing else is.
 const PASS_THROUGH: &[&str] = &[
     "PATH",
     "SYSTEMROOT",
@@ -32,7 +25,6 @@ const PASS_THROUGH: &[&str] = &[
     "USERPROFILE",
 ];
 
-/// Builds `program args...` with a cleared environment plus the allowlist.
 pub(crate) fn command(program: &str, args: &[&str], extra_env: &[(&str, &str)]) -> Command {
     let mut c = Command::new(program);
     c.args(args).env_clear();
@@ -47,10 +39,6 @@ pub(crate) fn command(program: &str, args: &[&str], extra_env: &[(&str, &str)]) 
     c
 }
 
-/// Runs `cmd`, killing it after `timeout` or once stdout passes `cap` bytes.
-///
-/// # Errors
-/// [`Error::GitFailed`] when the program cannot start, [`Error::Timeout`] on timeout.
 pub(crate) fn run(mut cmd: Command, timeout: Duration, cap: usize) -> Result<Output> {
     cmd.stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -113,4 +101,48 @@ pub(crate) fn run(mut cmd: Command, timeout: Duration, cap: usize) -> Result<Out
 fn truncated(mut v: Vec<u8>, cap: usize) -> Vec<u8> {
     v.truncate(cap);
     v
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_child_sees_only_the_allowlist_and_what_the_caller_adds() {
+        assert!(std::env::var_os("CARGO_MANIFEST_DIR").is_some());
+        let out = run(
+            command("env", &[], &[("ADDED", "1")]),
+            Duration::from_secs(10),
+            1 << 20,
+        )
+        .unwrap();
+        let text = String::from_utf8(out.stdout).unwrap();
+        let mut names: Vec<&str> = text
+            .lines()
+            .filter_map(|l| l.split_once('='))
+            .map(|(name, _)| name)
+            .collect();
+        names.retain(|n| !PASS_THROUGH.contains(n));
+        assert_eq!(names, ["ADDED"]);
+    }
+
+    #[test]
+    fn a_child_past_its_time_is_killed_and_reported() {
+        let started = Instant::now();
+        let err = run(
+            command("sleep", &["30"], &[]),
+            Duration::from_millis(100),
+            10,
+        )
+        .unwrap_err();
+        assert!(matches!(err, Error::Timeout));
+        assert!(started.elapsed() < Duration::from_secs(10));
+    }
+
+    #[test]
+    fn a_child_that_prints_past_the_cap_is_stopped_and_cut() {
+        let out = run(command("yes", &[], &[]), Duration::from_secs(20), 1000).unwrap();
+        assert!(out.capped);
+        assert_eq!(out.stdout.len(), 1000);
+    }
 }

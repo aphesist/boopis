@@ -1,17 +1,3 @@
-//! The root directory handle, and the bridge to the shared safe-path module.
-//!
-//! Path parsing and symlink resolution live in `hx_txn::paths` (one implementation per
-//! concern, `docs/STANDARDS.md` section 9). This module adds what pack needs on top: a
-//! `cap-std` directory handle to open files through, and the mapping of path errors to
-//! pack's `hx.pack.*` codes. Paths inside the crate are `/`-separated strings relative to
-//! the root; the empty string is the root itself.
-//!
-//! A request's path goes through [`Root::target`], which parses it, resolves inner symlinks
-//! and rejects anything that leaves the root. It returns the *canonical* path, so the
-//! never-pack check sees the real file even when a request names it through a link. Paths
-//! found by a walk come from the file system and cannot hold `..`; they are opened through
-//! the same handle, which refuses to leave the root.
-
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -21,19 +7,15 @@ use hx_txn::paths::{self, Kind, PathError, RelPath};
 
 use crate::error::{Error, Result};
 
-/// A directory that all reads are confined to.
 #[derive(Debug)]
 pub struct Root {
     dir: Dir,
     path: PathBuf,
 }
 
-/// A request path after parsing and symlink resolution.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Target {
-    /// Canonical path relative to the root; empty for the root.
     pub rel: String,
-    /// What it is.
     pub kind: Kind,
 }
 
@@ -48,10 +30,6 @@ impl Target {
 }
 
 impl Root {
-    /// Opens `path` as a root.
-    ///
-    /// # Errors
-    /// [`Error::InvalidRoot`] when `path` is not an existing directory.
     pub fn open(path: &str) -> Result<Self> {
         if path.is_empty() || path.contains('\0') {
             return Err(Error::InvalidRoot(path.to_owned()));
@@ -67,19 +45,11 @@ impl Root {
         })
     }
 
-    /// The canonical path of the root, for walking and for `git`.
     #[must_use]
     pub fn path(&self) -> &Path {
         &self.path
     }
 
-    /// Parses and resolves a path named by a request.
-    ///
-    /// An empty path, `.` and a link that resolves to the root all mean the root.
-    ///
-    /// # Errors
-    /// [`Error::PathEscape`] for absolute paths, `..`, NUL and symlinks leaving the root;
-    /// [`Error::NotFound`] when nothing is there.
     pub(crate) fn target(&self, raw: &str) -> Result<Target> {
         let rel = match RelPath::parse(raw) {
             Ok(rel) => rel,
@@ -107,7 +77,6 @@ impl Root {
         }
     }
 
-    /// Like [`Root::target`], but a missing path is `None` rather than an error.
     pub(crate) fn target_if_exists(&self, raw: &str) -> Result<Option<Target>> {
         match self.target(raw) {
             Ok(t) => Ok(Some(t)),
@@ -116,16 +85,10 @@ impl Root {
         }
     }
 
-    /// Opens a file under the root. `rel` is a clean relative path (from [`Root::target`]
-    /// or from a walk). The handle refuses to leave the root even if `rel` was tampered with.
-    ///
-    /// # Errors
-    /// [`Error::PathEscape`], [`Error::NotFound`] or [`Error::Io`].
     pub(crate) fn open_file(&self, rel: &str) -> Result<File> {
         self.dir.open(rel).map_err(|e| map_open_error(rel, e))
     }
 
-    /// The modification time of `rel` (a directory or file), `None` if it is gone.
     pub(crate) fn modified(&self, rel: &str) -> Option<std::time::SystemTime> {
         let md = if rel.is_empty() {
             self.dir.dir_metadata()
@@ -138,7 +101,6 @@ impl Root {
             .map(cap_std::time::SystemTime::into_std)
     }
 
-    /// The absolute path of `rel` for walking.
     pub(crate) fn abs(&self, rel: &str) -> PathBuf {
         if rel.is_empty() {
             self.path.clone()
@@ -156,15 +118,12 @@ fn map_path_error(raw: &str, e: PathError) -> Error {
             path,
             source: io::Error::other(message),
         },
-        // Empty is handled by the caller; the rest all mean the path is not allowed.
         _ => Error::PathEscape(raw.escape_debug().to_string()),
     }
 }
 
 fn map_open_error(rel: &str, e: io::Error) -> Error {
     match e.kind() {
-        // cap-std reports a path that leaves the directory as a synthetic
-        // PermissionDenied (no OS error number); a real EACCES carries one.
         io::ErrorKind::PermissionDenied if e.raw_os_error().is_none() => {
             Error::PathEscape(rel.to_owned())
         }
@@ -172,12 +131,10 @@ fn map_open_error(rel: &str, e: io::Error) -> Error {
     }
 }
 
-/// The last component of a `/`-separated path.
 pub(crate) fn file_name(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or("")
 }
 
-/// The extension of the last component, without the dot. A leading dot is not one.
 pub(crate) fn extension(path: &str) -> Option<&str> {
     let (stem, ext) = file_name(path).rsplit_once('.')?;
     (!stem.is_empty() && !ext.is_empty()).then_some(ext)
@@ -227,6 +184,18 @@ mod tests {
                 "hx.pack.path_escape",
                 "{bad:?}"
             );
+        }
+    }
+
+    #[test]
+    fn an_open_cannot_leave_the_root_whatever_path_it_is_given() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("outside.txt"), "x").unwrap();
+        std::fs::create_dir(dir.path().join("in")).unwrap();
+        let root = Root::open(dir.path().join("in").to_str().unwrap()).unwrap();
+        for rel in ["../outside.txt", "/etc/passwd"] {
+            let err = root.open_file(rel).unwrap_err();
+            assert_eq!(err.code(), "hx.pack.path_escape", "{rel}");
         }
     }
 

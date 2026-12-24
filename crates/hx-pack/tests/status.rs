@@ -1,7 +1,3 @@
-//! `pack.status`: git status, branch and HEAD, through the git CLI.
-// Test code: a failing unwrap is the failure report, and these pedantic style
-// lints (casts in assertions, `Default::default()` in fixtures, `format!` in
-// iterator chains) add noise without protecting anything.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -102,7 +98,7 @@ fn clean_tree_reports_branch_and_head() {
 #[test]
 fn staged_unstaged_untracked_renamed_and_deleted() {
     let t = repo();
-    t.write("tracked.txt", "one\ntwo\n"); // unstaged modification
+    t.write("tracked.txt", "one\ntwo\n");
     t.write("staged.txt", "s\n");
     git(t.path(), &["add", "staged.txt"]);
     git(t.path(), &["mv", "sub/inner.txt", "sub/moved name.txt"]);
@@ -154,7 +150,6 @@ fn detached_head_and_upstream_counts() {
     git(t.path(), &["checkout", "-q", "--detach"]);
     let r = status_at(t.root(), 10);
     assert!(r.detached && r.branch.is_none() && r.head.is_some());
-    // A branch with an upstream.
     let origin = Tree::new();
     git(origin.path(), &["init", "-q", "--bare", "-b", "main"]);
     let t = repo();
@@ -206,7 +201,6 @@ fn a_repository_cannot_run_a_program_through_status() {
     assert!(!marker.exists(), "fsmonitor hook ran");
 }
 
-/// A repository whose `filter.evil.clean` would write a marker file if git ran it.
 fn repo_with_evil_filter() -> (Tree, std::path::PathBuf) {
     let t = Tree::new();
     git(t.path(), &["init", "-q", "-b", "main"]);
@@ -218,25 +212,20 @@ fn repo_with_evil_filter() -> (Tree, std::path::PathBuf) {
     git(t.path(), &["commit", "-q", "-m", "first"]);
     let script = format!("touch '{}'; cat", marker.display());
     for key in ["clean", "smudge", "process"] {
-        // `process` is a long-running-filter command; any command string will do here.
         git(
             t.path(),
             &["config", &format!("filter.evil.{key}"), &script],
         );
     }
     git(t.path(), &["config", "filter.evil.required", "true"]);
-    // A second driver whose name needs care on the command line.
     git(t.path(), &["config", "filter.my driver.clean", &script]);
-    // Same size, different bytes: git must run the clean filter to compare them.
     t.write("a.dat", "two\n");
     (t, marker)
 }
 
 #[test]
 fn the_test_repository_really_would_run_its_filter() {
-    // The control: plain `git status` runs the filter, so the next test means something.
     let (t, marker) = repo_with_evil_filter();
-    // The filter may make git fail (it is not a real filter); only the marker matters.
     let _ = Command::new("git")
         .args(["status", "--porcelain"])
         .current_dir(t.path())

@@ -1,7 +1,3 @@
-//! `pack.read`: whole files, ranges, and everything that is not text.
-// Test code: a failing unwrap is the failure report, and these pedantic style
-// lints (casts in assertions, `Default::default()` in fixtures, `format!` in
-// iterator chains) add noise without protecting anything.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -168,7 +164,6 @@ fn a_secret_spanning_the_range_edge_is_still_redacted() {
         "k.txt",
         "top\n-----BEGIN PRIVATE KEY-----\nAAAA\nBBBB\n-----END PRIVATE KEY-----\nbottom\n",
     );
-    // Lines 3-4 are the middle of the key block.
     let r = read(&t, params("k.txt", &[(3, Some(4))])).unwrap();
     assert_eq!(r.segments[0].text, "3|\n4|\n");
     assert!(!serde_json::to_string(&r).unwrap().contains("AAAA"));
@@ -192,7 +187,6 @@ fn the_budget_cuts_a_file_at_a_line_boundary() {
     let seg = &r.segments[0];
     assert!(seg.text.ends_with('\n') && seg.end_line < 100);
     assert_eq!(seg.text.lines().count() as u32, seg.end_line);
-    // A budget too small for even a header returns nothing, honestly.
     let mut p = params("a.txt", &[]);
     p.max_bytes = Some(5);
     let r = read(&t, p).unwrap();

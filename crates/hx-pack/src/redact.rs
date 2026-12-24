@@ -1,15 +1,3 @@
-//! Secret redaction: named patterns plus Shannon-entropy detection.
-//!
-//! The rules live in `redact.rules.json`, which the Python plugin reads as
-//! well (`boopis.util.redact`), so both sides redact alike. Each redaction
-//! becomes `[REDACTED:<rule>]` and is counted.
-//!
-//! Properties the tests hold:
-//! * **idempotent**: redacting redacted text changes nothing;
-//! * **line-preserving**: a multi-line match leaves as many newlines as it
-//!   had, so line numbers computed on redacted text equal the original's;
-//! * **lockfile-safe**: hashes and git SHAs are not mistaken for secrets.
-
 use std::borrow::Cow;
 use std::sync::OnceLock;
 
@@ -75,12 +63,9 @@ struct EntropyDef {
     allow: AllowDef,
 }
 
-/// One input/output pair from the rules file, shared with other implementations.
 #[derive(Deserialize, Debug, Clone)]
 pub struct Example {
-    /// Text to redact.
     pub input: String,
-    /// The expected result.
     pub output: String,
 }
 
@@ -109,7 +94,6 @@ struct Entropy {
     skip_files: Vec<String>,
 }
 
-/// A compiled rule set.
 pub struct Redactor {
     rules: Vec<Rule>,
     set: RegexSet,
@@ -138,12 +122,6 @@ fn compile(pat: &str) -> Result<Regex> {
 }
 
 impl Redactor {
-    /// Compiles a rules document.
-    ///
-    /// # Errors
-    /// [`Error::ConfigInvalid`] for bad JSON, bad patterns, or a placeholder
-    /// that the entropy pass could mistake for a token (which would break
-    /// idempotence).
     pub fn from_json(json: &str) -> Result<Self> {
         let file: RulesFile = serde_json::from_str(json).map_err(cfg)?;
         if file.schema_version != 1 {
@@ -218,8 +196,6 @@ impl Redactor {
         })
     }
 
-    /// A placeholder must not look like a secret to the entropy pass, or
-    /// redacting twice would redact the placeholder.
     fn check_placeholders_are_not_tokens(&self) -> Result<()> {
         let Some(e) = &self.entropy else {
             return Ok(());
@@ -241,11 +217,6 @@ impl Redactor {
         Ok(())
     }
 
-    /// The compiled embedded rules.
-    ///
-    /// # Errors
-    /// [`Error::ConfigInvalid`] if the embedded file is broken; callers fail
-    /// closed and return nothing.
     pub fn embedded() -> Result<&'static Self> {
         static CELL: OnceLock<std::result::Result<Redactor, String>> = OnceLock::new();
         CELL.get_or_init(|| Redactor::from_json(RULES_JSON).map_err(|e| e.to_string()))
@@ -253,7 +224,6 @@ impl Redactor {
             .map_err(|msg| Error::ConfigInvalid(msg.clone()))
     }
 
-    /// The shared input/output examples from the rules file.
     #[must_use]
     pub fn examples(&self) -> &[Example] {
         &self.examples
@@ -263,9 +233,6 @@ impl Redactor {
         format!("{}{rule}{}", self.ph_head, self.ph_tail)
     }
 
-    /// Redacts `text`. `path` is the file's relative path; the entropy pass
-    /// uses its name to leave lockfiles alone. Returns the text and the
-    /// redactions applied.
     #[must_use]
     pub fn redact<'a>(&self, path: &str, text: &'a str) -> (Cow<'a, str>, Redactions) {
         let mut counts = Redactions::default();
@@ -356,8 +323,6 @@ impl Redactor {
         Some(out)
     }
 
-    /// Counts the placeholders in `text`, by rule. This is how a response
-    /// reports the redactions its output contains.
     pub fn count_placeholders(&self, text: &str, into: &mut Redactions) {
         let mut rest = text;
         while let Some(i) = rest.find(&self.ph_prefix) {
@@ -375,7 +340,6 @@ impl Redactor {
     }
 }
 
-/// The line of `text` that holds `start..end`.
 fn line_of(text: &str, start: usize, end: usize) -> &str {
     let from = text[..start].rfind('\n').map_or(0, |i| i + 1);
     let to = text[end..].find('\n').map_or(text.len(), |i| end + i);
@@ -383,7 +347,6 @@ fn line_of(text: &str, start: usize, end: usize) -> &str {
 }
 
 impl Entropy {
-    /// Whether `token` (found on `line`) is a secret the rules did not name.
     fn is_secret(&self, token: &str, line: &str) -> bool {
         let core = token.trim_end_matches('=');
         if core.len() < self.hex_min.min(self.min_length) {
@@ -415,7 +378,6 @@ impl Entropy {
         {
             return false;
         }
-        // Hashes and git SHAs are hex: only a line that names a secret makes one suspect.
         !is_hex || self.sensitive.iter().any(|c| lower.contains(c.as_str()))
     }
 
@@ -433,13 +395,11 @@ impl Entropy {
             })
             .count();
         #[allow(clippy::cast_precision_loss)]
-        // Segment counts are tiny; the float is a ratio, not an index.
         let fraction = wordlike as f64 / segments.len().max(1) as f64;
         fraction >= self.path_wordlike
     }
 }
 
-/// Shannon entropy of `bytes`, in bits per byte.
 #[must_use]
 pub fn shannon_bits(bytes: &[u8]) -> f64 {
     if bytes.is_empty() {
@@ -450,7 +410,6 @@ pub fn shannon_bits(bytes: &[u8]) -> f64 {
         freq[usize::from(b)] += 1;
     }
     #[allow(clippy::cast_precision_loss)]
-    // Token lengths are far below 2^52; the conversion is exact.
     let n = bytes.len() as f64;
     freq.iter()
         .filter(|&&c| c > 0)
@@ -473,25 +432,14 @@ fn class_count(s: &str) -> usize {
     .count()
 }
 
-/// Redacts `text` with the embedded rules.
-///
-/// # Errors
-/// [`Error::ConfigInvalid`] if the embedded rules do not load.
 pub fn redact<'a>(path: &str, text: &'a str) -> Result<(Cow<'a, str>, Redactions)> {
     Ok(Redactor::embedded()?.redact(path, text))
 }
 
-/// The redactor `hx` hands to its logger (`hx_proto::log::Redactor`): the embedded rules,
-/// applied to every log line.
 #[derive(Debug, Clone, Copy)]
 pub struct LogRedactor(&'static Redactor);
 
 impl LogRedactor {
-    /// Loads the embedded rules.
-    ///
-    /// # Errors
-    /// [`Error::ConfigInvalid`] if they are broken: the binary should refuse to start
-    /// rather than log unredacted.
     pub fn embedded() -> Result<Self> {
         Ok(Self(Redactor::embedded()?))
     }

@@ -1,16 +1,3 @@
-//! `pack.status`: git status, the current branch and HEAD.
-//!
-//! This runs the `git` CLI (`status --porcelain=v2 --branch -z`) rather than
-//! linking `gix`. Reasons: `git` is already a hard requirement of the product
-//! (ship's checkpoint refs are written with it), its status is the reference
-//! other tools compare against, and `gix`'s status support would add a large
-//! dependency tree and compile time for a call that takes a few milliseconds.
-//! The child gets an allowlisted environment, a timeout and an output cap. A
-//! repository's own configuration cannot run a program through this call:
-//! `core.fsmonitor` is off, `core.hooksPath` is an empty directory, and every
-//! configured `filter.<name>` driver (clean, smudge, process) is switched off for
-//! the call, because `git status` runs clean filters to compare file contents.
-
 use std::time::Duration;
 
 use schemars::JsonSchema;
@@ -137,16 +124,12 @@ const GIT_ENV: &[(&str, &str)] = &[
     ("GIT_PAGER", "cat"),
 ];
 
-/// Settings that stop a repository's own configuration from running a program during a
-/// status call. Built once per call; keeps the empty hooks directory alive.
 struct Safety {
-    /// `-c key=value` pairs, flattened.
     config: Vec<String>,
     _hooks_dir: tempfile::TempDir,
 }
 
 impl Safety {
-    /// The base settings: no fsmonitor, no hooks.
     fn base() -> Result<Self> {
         let hooks_dir = tempfile::tempdir()
             .map_err(|e| Error::GitFailed(format!("cannot make an empty hooks directory: {e}")))?;
@@ -165,9 +148,6 @@ impl Safety {
         })
     }
 
-    /// Adds, for every `filter.<name>.*` the repository or the user configures, settings that
-    /// turn the driver off. `status` runs clean filters to compare file contents, so a
-    /// configured filter is a program the repository chooses.
     fn neutralise_filters(&mut self, names: &str) -> Result<()> {
         let mut seen = std::collections::BTreeSet::new();
         for line in names.lines().filter(|l| !l.is_empty()) {
@@ -177,8 +157,6 @@ impl Safety {
             let Some((name, _key)) = rest.rsplit_once('.') else {
                 continue;
             };
-            // `-c name=value` splits at the first `=`, so such a driver cannot be switched
-            // off. Fail closed rather than run it.
             if name.contains(['=', '\n', '\0']) {
                 return Err(Error::GitFailed(format!(
                     "cannot neutralise the git filter {name:?}"
@@ -214,13 +192,8 @@ fn not_a_repo(stderr: &str) -> bool {
     stderr.contains("not a git repository")
 }
 
-/// Runs `pack.status` against an open root.
-///
-/// # Errors
-/// [`Error::GitFailed`] when git is missing or fails; [`Error::Timeout`].
 pub fn status(root: &Root, p: &StatusParams) -> Result<StatusResponse> {
     let timeout = Duration::from_millis(p.timeout_ms.max(1));
-    // Paths in porcelain output are relative to the repository top; the root may be a subdirectory.
     let mut safety = Safety::base()?;
     let prefix = git(
         root,
@@ -237,7 +210,6 @@ pub fn status(root: &Root, p: &StatusParams) -> Result<StatusResponse> {
         };
     }
     let prefix = String::from_utf8_lossy(&prefix.stdout).trim().to_owned();
-    // Exit status 1 means no match, which is the common case.
     let filters = git(
         root,
         &safety,
@@ -276,7 +248,6 @@ pub fn status(root: &Root, p: &StatusParams) -> Result<StatusResponse> {
     Ok(resp)
 }
 
-/// Parses `status --porcelain=v2 --branch -z` output.
 pub(crate) fn parse(raw: &[u8], prefix: &str, max_entries: usize) -> StatusResponse {
     let text = String::from_utf8_lossy(raw);
     let mut resp = StatusResponse {
@@ -392,10 +363,6 @@ fn unmerged(rec: &str, prefix: &str) -> Option<StatusEntry> {
     })
 }
 
-/// `pack.status`: the entry point a dispatcher calls.
-///
-/// # Errors
-/// See [`status`].
 pub fn handle_status(req: &StatusRequest) -> Result<StatusResponse> {
     status(&Root::open(&req.root)?, &req.params)
 }

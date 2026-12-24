@@ -1,10 +1,3 @@
-//! The per-root walk cache: when it serves, when it must not.
-//!
-//! Directory times are back-dated by an hour so that the settle window (which refuses to
-//! cache a walk of a tree changed in the last two seconds) does not apply, without sleeping.
-// Test code: a failing unwrap is the failure report, and these pedantic style
-// lints (casts in assertions, `Default::default()` in fixtures, `format!` in
-// iterator chains) add noise without protecting anything.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -31,7 +24,6 @@ use hx_pack::{
     outline::outline,
 };
 
-/// Sets every file and directory under `dir` to one hour ago.
 fn age(dir: &Path) {
     let then = SystemTime::now() - Duration::from_hours(1);
     for entry in fs::read_dir(dir).unwrap().flatten() {
@@ -94,7 +86,7 @@ fn cached_and_uncached_answers_are_identical_for_every_filter() {
     let cache = Arc::new(WalkCache::default());
     let cached = Control::none().with_cache(cache);
     let plain = Control::none();
-    find(&t, &cached, &[]); // populate
+    find(&t, &cached, &[]);
     for globs in [
         &[][..],
         &["*.rs"],
@@ -129,7 +121,6 @@ fn a_new_file_a_removed_file_and_a_rename_are_noticed() {
     let cache = Arc::new(WalkCache::default());
     let ctl = Control::none().with_cache(Arc::clone(&cache));
     find(&t, &ctl, &[]);
-    // New file in a deep directory.
     t.write("src/deep/new.rs", "needle\n");
     let r = find(&t, &ctl, &[]);
     assert!(paths(&r).contains(&"src/deep/new.rs"));
@@ -139,16 +130,14 @@ fn a_new_file_a_removed_file_and_a_rename_are_noticed() {
         "the changed directory rejected the entry"
     );
     age(t.path());
-    find(&t, &ctl, &[]); // cached again
+    find(&t, &ctl, &[]);
     assert_eq!(stats(&cache), (0, 3), "too fresh at first, so not stored");
-    // Removal.
     fs::remove_file(t.path().join("docs/c.md")).unwrap();
     assert!(!paths(&find(&t, &ctl, &[])).contains(&"docs/c.md"));
     age(t.path());
     find(&t, &ctl, &[]);
     find(&t, &ctl, &[]);
     assert_eq!(cache.stats().hits, 1);
-    // Rename.
     fs::rename(t.path().join("src/a.rs"), t.path().join("src/renamed.rs")).unwrap();
     let r = find(&t, &ctl, &[]);
     assert!(paths(&r).contains(&"src/renamed.rs") && !paths(&r).contains(&"src/a.rs"));
@@ -160,7 +149,6 @@ fn an_edited_gitignore_is_noticed_although_no_directory_changed() {
     let cache = Arc::new(WalkCache::default());
     let ctl = Control::none().with_cache(Arc::clone(&cache));
     assert!(!paths(&find(&t, &ctl, &[])).contains(&"ignored/x.rs"));
-    // Rewrite in place: the directory entry list is unchanged, the file's mtime is not.
     fs::write(t.path().join(".gitignore"), "# nothing ignored now\n").unwrap();
     assert!(paths(&find(&t, &ctl, &[])).contains(&"ignored/x.rs"));
 }
@@ -168,7 +156,6 @@ fn an_edited_gitignore_is_noticed_although_no_directory_changed() {
 #[test]
 fn mutation_ttl_and_the_settle_window_each_reject_an_entry() {
     let t = tree();
-    // Explicit invalidation.
     let cache = Arc::new(WalkCache::default());
     let ctl = Control::none().with_cache(Arc::clone(&cache));
     find(&t, &ctl, &[]);
@@ -179,13 +166,11 @@ fn mutation_ttl_and_the_settle_window_each_reject_an_entry() {
     find(&t, &ctl, &[]);
     cache.invalidate_all();
     assert!(cache.is_empty());
-    // A zero TTL never serves.
     let cache = Arc::new(WalkCache::new(Duration::ZERO));
     let ctl = Control::none().with_cache(Arc::clone(&cache));
     find(&t, &ctl, &[]);
     find(&t, &ctl, &[]);
     assert_eq!(stats(&cache), (0, 2));
-    // A tree changed a moment ago is not stored at all.
     let fresh = Tree::new();
     fresh.write("a.txt", "needle\n");
     let cache = Arc::new(WalkCache::default());

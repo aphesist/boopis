@@ -1,12 +1,3 @@
-//! `pack.bundle`: many requests, one call, one byte budget.
-//!
-//! The budget is shared by water-filling. Every item starts with an equal
-//! share. An item that finishes under its share gives the unused bytes back,
-//! and the leftover is split among the items the budget cut short, which are
-//! then run again with their larger share. A few rounds settle it, the result
-//! is deterministic, and the total never passes `max_bytes`. The response lists
-//! every item that is still truncated and why.
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -19,13 +10,9 @@ use crate::status::{StatusParams, StatusResponse, status};
 use crate::symbol::{SymbolParams, SymbolResponse, symbol};
 use crate::types::{Control, Truncation};
 
-/// Most requests in one bundle.
 pub const MAX_ITEMS: usize = 32;
-/// Default bundle budget in bytes.
 pub const DEFAULT_BUNDLE_BYTES: usize = 128 * 1024;
-/// Rounds of redistribution after the first pass.
 const REFILL_ROUNDS: usize = 4;
-/// Leftover below this is not worth another round.
 const MIN_REFILL: usize = 256;
 
 /// One request of a bundle. The root is the bundle's.
@@ -50,7 +37,6 @@ pub enum BundleItem {
 }
 
 impl BundleItem {
-    /// The wire method name.
     #[must_use]
     pub fn method(&self) -> &'static str {
         match self {
@@ -62,7 +48,6 @@ impl BundleItem {
         }
     }
 
-    /// The item's own cap on its output, if it sets one.
     fn cap(&self) -> usize {
         match self {
             Self::Search(p) => p.max_bytes,
@@ -74,7 +59,6 @@ impl BundleItem {
         .unwrap_or(usize::MAX)
     }
 
-    /// A copy whose budget is `bytes`.
     fn with_budget(&self, bytes: usize) -> Self {
         let mut item = self.clone();
         match &mut item {
@@ -225,17 +209,10 @@ fn unpack<R>(
     }
 }
 
-/// Whether a bigger share could change this item's result.
 fn hungry(item: &BundleItem, ran: &Ran, share: usize) -> bool {
     ran.output.is_ok() && ran.truncated.contains(&Truncation::MaxBytes) && share < item.cap()
 }
 
-/// Runs `pack.bundle` against an open root.
-///
-/// # Errors
-/// [`Error::InvalidRequest`] for an empty or oversized list; cancellation and
-/// timeouts abort the whole call. Failures of single items are reported in
-/// their entries, not here.
 pub fn bundle(root: &Root, p: &BundleParams, ctl: &Control) -> Result<BundleResponse> {
     let n = p.requests.len();
     if n == 0 || n > MAX_ITEMS {
@@ -257,7 +234,6 @@ pub fn bundle(root: &Root, p: &BundleParams, ctl: &Control) -> Result<BundleResp
         ran.push(run_item(root, item, share, ctl));
     }
     for _ in 0..REFILL_ROUNDS {
-        // Items that finished under their share give the rest back.
         for (i, r) in ran.iter().enumerate() {
             if !hungry(&p.requests[i], r, shares[i]) {
                 shares[i] = shares[i].min(r.bytes);
@@ -311,18 +287,10 @@ pub fn bundle(root: &Root, p: &BundleParams, ctl: &Control) -> Result<BundleResp
     Ok(resp)
 }
 
-/// `pack.bundle`: the entry point a dispatcher calls.
-///
-/// # Errors
-/// See [`bundle`].
 pub fn handle_bundle(req: &BundleRequest) -> Result<BundleResponse> {
     handle_bundle_with(req, &Control::none())
 }
 
-/// [`handle_bundle`] with cancellation and a deadline.
-///
-/// # Errors
-/// See [`bundle`].
 pub fn handle_bundle_with(req: &BundleRequest, ctl: &Control) -> Result<BundleResponse> {
     bundle(&Root::open(&req.root)?, &req.params, ctl)
 }

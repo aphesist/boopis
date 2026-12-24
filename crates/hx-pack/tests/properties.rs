@@ -1,7 +1,3 @@
-//! Property tests: no path escapes, budgets are never exceeded.
-// Test code: a failing unwrap is the failure report, and these pedantic style
-// lints (casts in assertions, `Default::default()` in fixtures, `format!` in
-// iterator chains) add noise without protecting anything.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -50,7 +46,6 @@ fn path_string() -> impl Strategy<Value = String> {
     proptest::collection::vec(path_piece(), 0..6).prop_map(|v| v.join("/"))
 }
 
-/// A jail whose root holds links that lead outside it.
 fn jail() -> Tree {
     let parent = Tree::new();
     parent.write("outside.txt", &format!("{SECRET}\n"));
@@ -134,7 +129,6 @@ proptest! {
         prop_assert!(r.bytes <= max_bytes);
         prop_assert!(r.matches <= max_matches);
         prop_assert_eq!(r.matches, r.blocks.iter().map(|b| b.match_lines.len()).sum::<usize>());
-        // Blocks are ordered and disjoint.
         for w in r.blocks.windows(2) {
             prop_assert!((&w[0].path, w[0].start_line) < (&w[1].path, w[1].start_line));
             if w[0].path == w[1].path {

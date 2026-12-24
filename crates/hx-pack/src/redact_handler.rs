@@ -1,7 +1,3 @@
-//! `redact.apply`: the plugin redacts free text through `hx`, so the rules keep one implementation
-//! (docs/DECISIONS.md ADR-0016). The text is the plugin's own (an exec cell's output, a ledger
-//! note, a log line), so there is no file name: only the entropy and pattern rules apply.
-
 use hx_proto::AppError;
 use hx_proto::method::{self, Namespace};
 use hx_proto::registry::{BoxFuture, CallContext, Handler, HandlerResult, parse_params, to_result};
@@ -28,10 +24,6 @@ pub struct RedactResponse {
     pub count: usize,
 }
 
-/// Redacts `req.text` with the embedded rules.
-///
-/// # Errors
-/// `hx.pack.config_invalid` if the embedded rules do not load.
 pub fn handle_redact(req: &RedactRequest) -> crate::error::Result<RedactResponse> {
     let (text, found) = redact("", &req.text)?;
     Ok(RedactResponse {
@@ -40,11 +32,9 @@ pub fn handle_redact(req: &RedactRequest) -> crate::error::Result<RedactResponse
     })
 }
 
-/// Serves `redact.apply`.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RedactHandler;
 
-/// Adds `redact.apply` to the schema.
 pub fn add_redact_schema(b: &mut SchemaBuilder) {
     b.method::<RedactRequest, RedactResponse>(method::REDACT_APPLY);
 }
@@ -69,7 +59,6 @@ impl Handler for RedactHandler {
         _ctx: CallContext,
     ) -> BoxFuture<'a, HandlerResult> {
         Box::pin(async move {
-            // Redaction is CPU-bound and fast; a large text still must not stall the reactor.
             tokio::task::spawn_blocking(move || -> HandlerResult {
                 to_result(&handle_redact(&parse_params(params)?)?)
             })

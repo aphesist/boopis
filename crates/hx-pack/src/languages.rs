@@ -1,11 +1,3 @@
-//! The language registry: extension to grammar, plus a definition query.
-//!
-//! A language is data (`languages.json` and a `queries/*.scm` file) plus one
-//! compiled grammar. Adding one means: a grammar crate, a line in
-//! the private `grammar` function, a query file and a JSON entry. Nothing in the outline or
-//! symbol code names a language. Programs that embed this crate can also add
-//! a language at run time with [`Registry::register`].
-
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -17,7 +9,6 @@ use crate::root::extension;
 
 const LANGUAGES_JSON: &str = include_str!("../languages.json");
 
-/// Query sources by the path `languages.json` names them with.
 const QUERIES: &[(&str, &str)] = &[
     ("queries/rust.scm", include_str!("../queries/rust.scm")),
     (
@@ -32,7 +23,6 @@ const QUERIES: &[(&str, &str)] = &[
     ("queries/go.scm", include_str!("../queries/go.scm")),
 ];
 
-/// The compiled grammar for a name used in `languages.json`.
 fn grammar(name: &str) -> Option<tree_sitter::Language> {
     Some(match name {
         "rust" => tree_sitter_rust::LANGUAGE.into(),
@@ -45,21 +35,14 @@ fn grammar(name: &str) -> Option<tree_sitter::Language> {
     })
 }
 
-/// One entry of `languages.json`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct LanguageSpec {
-    /// Short id, as accepted by the `lang` parameter.
     pub id: String,
-    /// Grammar name known to the crate.
     pub grammar: String,
-    /// File extensions, lowercase, without the dot.
     pub extensions: Vec<String>,
-    /// Query file name (only used for the built-in table).
     pub query: String,
-    /// Parent nodes that belong to a definition.
     #[serde(default)]
     pub wrappers: Vec<String>,
-    /// Sibling nodes that belong to a definition when directly above it.
     #[serde(default)]
     pub leading: Vec<String>,
 }
@@ -70,7 +53,6 @@ struct LanguagesFile {
     languages: Vec<LanguageSpec>,
 }
 
-/// A registered language.
 pub struct Language {
     spec: LanguageSpec,
     pub(crate) ts: tree_sitter::Language,
@@ -87,22 +69,16 @@ impl std::fmt::Debug for Language {
 }
 
 impl Language {
-    /// The language id.
     #[must_use]
     pub fn id(&self) -> &str {
         &self.spec.id
     }
 
-    /// The spec this language was registered with.
     #[must_use]
     pub fn spec(&self) -> &LanguageSpec {
         &self.spec
     }
 
-    /// The compiled definition query, built on first use.
-    ///
-    /// # Errors
-    /// [`Error::ConfigInvalid`] if the query does not compile against the grammar.
     pub fn query(&self) -> Result<&Query> {
         self.query
             .get_or_init(|| {
@@ -114,7 +90,6 @@ impl Language {
     }
 }
 
-/// Extension and id lookup over the registered languages.
 #[derive(Debug, Default)]
 pub struct Registry {
     langs: Vec<Language>,
@@ -122,16 +97,11 @@ pub struct Registry {
 }
 
 impl Registry {
-    /// An empty registry.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// The built-in languages, compiled once.
-    ///
-    /// # Errors
-    /// [`Error::ConfigInvalid`] if `languages.json` does not load.
     pub fn builtin() -> Result<&'static Self> {
         static CELL: OnceLock<std::result::Result<Registry, String>> = OnceLock::new();
         CELL.get_or_init(|| Self::load_builtin().map_err(|e| e.to_string()))
@@ -164,10 +134,6 @@ impl Registry {
         Ok(reg)
     }
 
-    /// Adds a language.
-    ///
-    /// # Errors
-    /// [`Error::ConfigInvalid`] if the id or an extension is already taken.
     pub fn register(
         &mut self,
         spec: LanguageSpec,
@@ -197,20 +163,17 @@ impl Registry {
         Ok(())
     }
 
-    /// The language of a file, by extension.
     #[must_use]
     pub fn for_path(&self, path: &str) -> Option<&Language> {
         let ext = extension(path)?.to_lowercase();
         self.by_ext.get(&ext).and_then(|&i| self.langs.get(i))
     }
 
-    /// The language with this id.
     #[must_use]
     pub fn by_id(&self, id: &str) -> Option<&Language> {
         self.langs.iter().find(|l| l.spec.id == id)
     }
 
-    /// A language by id or by one of its extensions (`rs`, `py`, `ts`).
     #[must_use]
     pub fn lookup(&self, name: &str) -> Option<&Language> {
         let name = name.to_lowercase();
@@ -218,7 +181,6 @@ impl Registry {
             .or_else(|| self.by_ext.get(&name).and_then(|&i| self.langs.get(i)))
     }
 
-    /// All languages, in registration order.
     pub fn languages(&self) -> impl Iterator<Item = &Language> {
         self.langs.iter()
     }
@@ -257,7 +219,6 @@ mod tests {
 
     #[test]
     fn a_new_language_plugs_in_as_data() {
-        // Registering a second grammar under new ids needs no code in outline or symbol.
         let mut reg = Registry::new();
         let spec = LanguageSpec {
             id: "rust2".into(),

@@ -1,7 +1,3 @@
-//! Path discipline: nothing outside the root is ever read.
-// Test code: a failing unwrap is the failure report, and these pedantic style
-// lints (casts in assertions, `Default::default()` in fixtures, `format!` in
-// iterator chains) add noise without protecting anything.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -27,7 +23,6 @@ use hx_pack::{
 
 const SECRET: &str = "OUTSIDE_SECRET_VALUE";
 
-/// `parent/outside.txt` holds the secret; `parent/root` is the root.
 struct Jail {
     parent: Tree,
 }
@@ -123,7 +118,6 @@ fn walks_do_not_follow_symlinks() {
     })
     .unwrap();
     assert!(s.blocks.is_empty());
-    // Not even the in-root directory link is walked: each file is listed once, by its real path.
     let s = handle_search(&SearchRequest {
         root: j.root(),
         params: SearchParams::new("fn deep"),

@@ -1,7 +1,3 @@
-//! Redaction: rules, entropy, false positives, idempotence.
-// Test code: a failing unwrap is the failure report, and these pedantic style
-// lints (casts in assertions, `Default::default()` in fixtures, `format!` in
-// iterator chains) add noise without protecting anything.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -101,16 +97,13 @@ fn placeholders_are_not_redacted_again_and_templates_are_left_alone() {
 
 #[test]
 fn entropy_catches_unnamed_tokens_but_not_code() {
-    // 43 random-looking base64 characters, no known prefix.
     let secret = "q8Zr3LkP0vXy7TnB5mWc2JdHs9AeUf1GoIbN6tRxYhE";
     let (out, c) = red("cfg.rs", &format!("let k = \"{secret}\";"));
     assert_eq!(out, "let k = \"[REDACTED:high_entropy]\";");
     assert_eq!(c.by_rule["high_entropy"], 1);
-    // The AWS secret key shape includes slashes.
     let aws = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
     let (out, _) = red("cfg.rs", &format!("x = {aws}"));
     assert!(out.contains("[REDACTED:high_entropy]"), "{out}");
-    // Long identifiers, paths and prose stay.
     for keep in [
         "pub fn handle_search_with(req: &SearchRequest, ctl: &Control) -> Result<SearchResponse>",
         "src/components/ui/buttons/PrimaryButton2Variant.tsx",
@@ -134,7 +127,6 @@ fn hex_is_redacted_only_where_a_secret_is_named() {
     let hex = "00112233445566778899aabbccddeeff00112233";
     let (out, c) = red("a.txt", &format!("api_secret: {hex}"));
     assert_eq!(c.by_rule["high_entropy"], 1, "{out}");
-    // A line that is labelled a checksum is not a secret.
     assert_eq!(red("a.txt", &format!("auth checksum {hex}")).1.total, 0);
 }
 
@@ -159,8 +151,6 @@ fn lockfiles_under_their_own_names_are_untouched() {
 
 #[test]
 fn hashes_with_a_context_word_are_untouched_under_any_name() {
-    // The same text under a neutral name leans on the line contexts and the
-    // sha512- prefix alone. go.sum has no context words, so it is not listed.
     for name in [
         "package-lock.json",
         "Cargo.lock",

@@ -1,11 +1,3 @@
-//! The file walk: gitignore-aware, parallel, narrowed by globs.
-//!
-//! The walk only lists names. File contents are read later through the root's
-//! capability handle. Symlinks are never followed, so a link cannot lead the
-//! walk outside the root. Globs narrow the work in two ways: they choose the
-//! directories the walk starts from, and they filter names before any file is
-//! opened.
-
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -21,19 +13,13 @@ use crate::root::Root;
 use crate::types::{Control, WalkOptions, Withheld, WithheldFile};
 use hx_txn::paths::RelPath;
 
-/// Which files to list. `starts` holds canonical relative paths; the empty string is the root.
 pub(crate) struct WalkSpec<'a> {
-    /// Gitignore-style globs; empty means everything. A leading `!` excludes.
     pub globs: &'a [String],
-    /// Directories or files to start from; empty means the root.
     pub starts: &'a [String],
-    /// Extra name filter on the relative path, applied before globs.
     pub name_filter: Option<&'a (dyn Fn(&str) -> bool + Sync)>,
-    /// Skip list and size cap.
     pub opts: &'a WalkOptions,
 }
 
-/// A list of file paths, owned or shared with the walk cache.
 #[derive(Debug)]
 pub(crate) enum Files {
     Own(Vec<String>),
@@ -62,23 +48,18 @@ impl Files {
     }
 }
 
-/// The files a walk found, sorted by path, and the ones it withheld.
 #[derive(Debug, Default)]
 pub(crate) struct Walked {
     pub files: Files,
     pub withheld: Withheld,
 }
 
-/// A compiled glob list.
 pub(crate) struct GlobFilter {
     include: Option<GlobSet>,
     exclude: Option<GlobSet>,
-    /// Directories the includes are confined to; empty means the whole root.
     prefixes: Vec<String>,
 }
 
-/// A glob is a pattern, but it must not name a path outside the root. Wildcards are replaced
-/// by a letter and the result goes through the shared path parser.
 fn check_glob_path(body: &str) -> Result<()> {
     let probe = body.replace(['*', '?', '[', ']', '{', '}'], "x");
     match RelPath::parse(&probe) {
@@ -113,7 +94,6 @@ impl GlobFilter {
             if body.is_empty() {
                 return Err(Error::InvalidRequest("empty glob".into()));
             }
-            // Globs are patterns, but they must not name paths outside the root.
             check_glob_path(body)?;
             let body = body.trim_end_matches('/');
             let literal = !has_meta(body);
@@ -147,7 +127,6 @@ impl GlobFilter {
             b.build()
                 .map_err(|e| Error::InvalidRequest(format!("bad glob set: {e}")))
         };
-        // Without a positive glob every file passes; only excludes narrow it.
         if n_inc == 0 {
             unanchored = true;
         }
@@ -168,7 +147,6 @@ impl GlobFilter {
             && !self.exclude.as_ref().is_some_and(|s| s.is_match(rel))
     }
 
-    /// True when there are no globs at all.
     pub(crate) fn is_empty(&self) -> bool {
         self.include.is_none() && self.exclude.is_none()
     }
@@ -178,9 +156,6 @@ impl GlobFilter {
     }
 }
 
-/// The directory part of `glob` before its first wildcard segment, for globs
-/// anchored with a `/`. A glob without `/` matches at any depth, so it has no
-/// prefix and the walk must start at the root. A literal path is its own prefix.
 fn literal_prefix(glob: &str) -> Option<String> {
     if !glob.contains('/') {
         return None;
@@ -189,13 +164,6 @@ fn literal_prefix(glob: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
-/// Lists the files `spec` selects.
-///
-/// A walk of the whole root can be served from the control's [`WalkCache`].
-///
-/// # Errors
-/// Path errors for starts that escape the root, request errors for bad globs,
-/// and cancellation.
 pub(crate) fn collect(root: &Root, spec: &WalkSpec<'_>, ctl: &Control) -> Result<Walked> {
     let filter = GlobFilter::new(spec.globs)?;
     let starts = resolve_starts(root, spec.starts, &filter)?;
@@ -237,8 +205,6 @@ fn withheld_of(all: Vec<WithheldFile>) -> Withheld {
     w
 }
 
-/// Applies the glob and name filters to a cached list. With no filters the cached list is
-/// shared, not copied.
 fn filter_snapshot(
     snap: Arc<Snapshot>,
     globs: &GlobFilter,
@@ -266,15 +232,12 @@ fn filter_snapshot(
     }
 }
 
-/// The filters a walk applies while it lists, so non-matching names are never kept.
 #[derive(Clone, Copy)]
 struct Filters<'a> {
     globs: &'a GlobFilter,
     name: Option<&'a (dyn Fn(&str) -> bool + Sync)>,
 }
 
-/// Walks `starts` in parallel. With `record`, also notes the modification time of every
-/// directory and ignore file seen, which is what the cache validates against.
 fn walk_dirs(
     root: &Root,
     starts: &[String],
@@ -340,7 +303,6 @@ fn walk_dirs(
     out.files.dedup();
     out.withheld.sort_by(|a, b| a.path.cmp(&b.path));
     if record {
-        // Not walked (`.git` is skipped) but it holds ignore rules.
         out.stamps.push((
             ".git/info/exclude".to_owned(),
             root.modified(".git/info/exclude"),
@@ -350,11 +312,9 @@ fn walk_dirs(
     Ok(out)
 }
 
-/// Turns the request's starts and the globs' prefixes into the directories to walk.
 fn resolve_starts(root: &Root, starts: &[String], filter: &GlobFilter) -> Result<Vec<String>> {
     let mut wanted: Vec<String> = starts.to_vec();
     for p in filter.prefixes() {
-        // A prefix that names nothing matches nothing; one that escapes is an error.
         if let Some(t) = root.target_if_exists(p)? {
             wanted.push(t.rel);
         }
@@ -381,7 +341,6 @@ struct Local {
     stamps: Vec<(String, Option<SystemTime>)>,
 }
 
-/// File names whose content changes what a walk lists.
 const IGNORE_FILES: &[&str] = &[".gitignore", ".ignore", ".rgignore"];
 
 struct Visitor<'a> {
@@ -422,7 +381,7 @@ impl Visitor<'_> {
             return WalkState::Continue;
         };
         let Some(rel) = rel.to_str() else {
-            return WalkState::Continue; // names that are not UTF-8 cannot be reported
+            return WalkState::Continue;
         };
         if self.record
             && (file_type.is_dir()
@@ -443,8 +402,6 @@ impl Visitor<'_> {
         {
             return WalkState::Continue;
         }
-        // The walk lists names the file system returned, so they hold no `..`; every open
-        // still goes through the root's capability handle.
         if let Some(reason) = self.never.check(rel) {
             self.local.withheld.push(WithheldFile {
                 path: rel.to_owned(),

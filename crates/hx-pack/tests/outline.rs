@@ -1,7 +1,3 @@
-//! Outline snapshots, one per language, plus registry behaviour.
-// Test code: a failing unwrap is the failure report, and these pedantic style
-// lints (casts in assertions, `Default::default()` in fixtures, `format!` in
-// iterator chains) add noise without protecting anything.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -34,7 +30,6 @@ fn outline_of(tree: &Tree, paths: &[&str]) -> OutlineResponse {
     .unwrap()
 }
 
-/// One row per symbol: `start-end kind parent.name | signature (decl line)`.
 fn render(resp: &OutlineResponse) -> String {
     let mut out = String::new();
     for f in &resp.files {
@@ -90,4 +85,16 @@ fn python_outline() {
 #[test]
 fn go_outline() {
     insta::assert_snapshot!(snapshot("lang/sample.go"));
+}
+
+#[test]
+fn a_signature_never_carries_a_secret() {
+    let tree = Tree::new();
+    tree.write(
+        "a.py",
+        "def call(key=\"sk-ant-api03-abcdefghijklmnop\"):\n    pass\n",
+    );
+    let out = render(&outline_of(&tree, &["a.py"]));
+    assert!(out.contains("call"), "{out}");
+    assert!(!out.contains("sk-ant"), "{out}");
 }

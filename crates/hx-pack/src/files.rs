@@ -1,32 +1,20 @@
-//! Reading one file under the root, with the size cap and binary check.
-
 use std::io::Read;
 
 use crate::error::{Error, Result};
 use crate::root::Root;
 
-/// How many leading bytes are inspected for a NUL.
 const BINARY_PROBE: usize = 8192;
 
-/// What [`load`] found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Loaded {
-    /// Text; the bytes are in the caller's buffer.
     Text,
-    /// A NUL byte in the first 8 KiB.
     Binary,
-    /// Longer than the cap; nothing past the cap was read.
     TooLarge,
 }
 
-/// Reads `rel` into `buf` (cleared first) through the root's capability handle.
-///
-/// # Errors
-/// Path and I/O errors from [`Root::open_file`] or the read.
 pub(crate) fn load(root: &Root, rel: &str, max_bytes: u64, buf: &mut Vec<u8>) -> Result<Loaded> {
     buf.clear();
     let file = root.open_file(rel)?;
-    // `take` bounds the read even if the file grows while we read it.
     let mut limited = file.take(max_bytes.saturating_add(1));
     limited
         .read_to_end(buf)
@@ -42,7 +30,6 @@ pub(crate) fn load(root: &Root, rel: &str, max_bytes: u64, buf: &mut Vec<u8>) ->
     Ok(Loaded::Text)
 }
 
-/// Byte offset of the start of each line.
 pub(crate) fn line_starts(text: &str) -> Vec<usize> {
     let mut v = vec![0];
     v.extend(text.match_indices('\n').map(|(i, _)| i + 1));
@@ -55,7 +42,6 @@ pub(crate) fn line_starts(text: &str) -> Vec<usize> {
     v
 }
 
-/// The text of 1-based line `n`, without its line ending.
 pub(crate) fn line_text<'a>(text: &'a str, starts: &[usize], n: usize) -> &'a str {
     let Some(&s) = starts.get(n.wrapping_sub(1)) else {
         return "";
@@ -64,22 +50,13 @@ pub(crate) fn line_text<'a>(text: &'a str, starts: &[usize], n: usize) -> &'a st
     text[s..e].trim_end_matches(['\n', '\r'])
 }
 
-/// Why a walked file was left out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Skip {
-    /// A NUL byte in the first 8 KiB.
     Binary,
-    /// Over the per-file cap.
     TooLarge,
-    /// Could not be opened or read (deleted mid-walk, permissions).
     Unreadable,
 }
 
-/// Loads a file found by a walk. `Ok(None)` means the text is in `buf`;
-/// `Ok(Some(skip))` means the file was left out and `skip` says why.
-///
-/// # Errors
-/// Only errors that are not about this one file (none today; kept for symmetry).
 pub(crate) fn load_walked(
     root: &Root,
     rel: &str,

@@ -1,7 +1,3 @@
-//! `pack.symbol`: full source of named definitions.
-// Test code: a failing unwrap is the failure report, and these pedantic style
-// lints (casts in assertions, `Default::default()` in fixtures, `format!` in
-// iterator chains) add noise without protecting anything.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -65,7 +61,6 @@ fn returns_the_full_source_with_docs_and_attributes() {
         s.text,
         "5|/// A point in the plane.\n6|#[derive(Debug, Clone)]\n7|pub struct Point {\n8|    pub x: f64,\n9|    pub y: f64,\n10|}\n"
     );
-    // The two impl blocks are definitions named Point as well.
     assert_eq!(r.definitions.iter().filter(|d| d.kind == "impl").count(), 2);
 }
 
@@ -90,7 +85,6 @@ fn qualified_names_select_by_parent() {
     let r = run(&t, params("Server.Start")).unwrap();
     assert_eq!(r.definitions.len(), 1);
     assert_eq!(r.definitions[0].path, "go/sample.go");
-    // The same name in two files comes back for both, in path order.
     let r = run(&t, params("find")).unwrap();
     assert_eq!(
         r.definitions
@@ -163,7 +157,6 @@ fn secrets_inside_a_definition_are_redacted() {
 #[test]
 fn definition_and_byte_limits() {
     let t = Tree::new();
-    // Ten files each define `dup`; the cap stops after three, in path order.
     for i in 0..10 {
         t.write(&format!("m{i}.py"), "def dup():\n    return 1\n");
     }

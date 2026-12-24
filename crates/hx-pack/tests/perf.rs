@@ -1,13 +1,3 @@
-//! Performance budget (`docs/STANDARDS.md` section 6): `pack.search` on a
-//! 100k-file tree under 300 ms p95, a known file range under 50 ms.
-//!
-//! Run with `cargo test -p hx-pack --release --test perf -- --ignored --nocapture`.
-//! The fixture is generated, never checked in: 100,000 source-like files across
-//! 1,000 directories, plus 20,000 files under `node_modules` and `target` that
-//! the walk must skip, plus a `.gitignore`.
-// Test code: a failing unwrap is the failure report, and these pedantic style
-// lints (casts in assertions, `Default::default()` in fixtures, `format!` in
-// iterator chains) add noise without protecting anything.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -39,7 +29,6 @@ const FILES: usize = 100_000;
 const DIRS: usize = 1_000;
 const RUNS: usize = 20;
 
-/// A small xorshift generator so the fixture is the same on every run.
 struct Rng(u64);
 
 impl Rng {
@@ -96,7 +85,6 @@ fn generate(root: &Path) {
                         let ext = ["rs", "py", "ts", "go", "rs", "ts"][f % 6];
                         let id = d * 1000 + f;
                         let mut body = source_file(&mut rng, ext, id);
-                        // Rare needles: 5 files in the whole tree.
                         if id % 20_011 == 7 {
                             body.push_str("// RARE_NEEDLE_7f3a\n");
                         }
@@ -126,7 +114,7 @@ fn percentile(samples: &mut [Duration], p: f64) -> Duration {
 }
 
 fn measure(label: &str, mut f: impl FnMut()) -> Duration {
-    f(); // warm the page cache and the compiled-pattern paths
+    f();
     let mut samples = Vec::with_capacity(RUNS);
     for _ in 0..RUNS {
         let t = Instant::now();
@@ -207,8 +195,6 @@ fn search_on_a_100k_file_tree() {
     worst = worst.max(measure("rare literal, glob *.go", || {
         search(by_ext.clone());
     }));
-    // A per-root cached file list, as `hx serve` keeps. The fixture was written a moment
-    // ago, and a tree changed in the last two seconds is deliberately not cached, so wait.
     std::thread::sleep(Duration::from_secs(3));
     let cache = Arc::new(WalkCache::default());
     let ctl = Control::none().with_cache(Arc::clone(&cache));

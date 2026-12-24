@@ -1,72 +1,44 @@
-//! The one error type of this crate.
-//!
-//! Every variant maps to a stable string code from the catalog in
-//! `crates/hx-proto/errors.json` ([`Error::code`]): the `hx.pack.*` codes, plus the shared
-//! `hx.cancelled`. A test keeps this list and the catalog in step.
-//!
-//! Tool *outcomes* are not errors: a file that was withheld, a binary file or
-//! a symbol that matched nothing are fields of a successful result
-//! (`docs/STANDARDS.md` section 3).
-
 use std::io;
 
 use hx_proto::{AppError, codes};
 use serde::Serialize;
 
-/// A `Result` whose error is [`Error`].
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// Everything that can make a pack call fail as a whole.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum Error {
-    /// A parameter is out of range or malformed.
     #[error("invalid request: {0}")]
     InvalidRequest(String),
-    /// The search pattern does not compile.
     #[error("invalid pattern: {0}")]
     InvalidPattern(String),
-    /// `root` is not an existing directory.
     #[error("invalid root: {0}")]
     InvalidRoot(String),
-    /// A path would leave the root.
     #[error("path escapes the root: {0}")]
     PathEscape(String),
-    /// A named path does not exist.
     #[error("not found: {0}")]
     NotFound(String),
-    /// No grammar is registered for the requested language.
     #[error("unsupported language: {0}")]
     UnsupportedLanguage(String),
-    /// tree-sitter produced no tree.
     #[error("parse failed: {0}")]
     ParseFailed(String),
-    /// The git CLI failed.
     #[error("git failed: {0}")]
     GitFailed(String),
-    /// The deadline passed.
     #[error("deadline exceeded")]
     Timeout,
-    /// The caller cancelled.
     #[error("cancelled")]
     Cancelled,
-    /// An embedded data file or query does not load.
     #[error("config invalid: {0}")]
     ConfigInvalid(String),
-    /// An unexpected operating-system error.
     #[error("io error on {path}: {source}")]
     Io {
-        /// The path, relative to the root where possible.
         path: String,
-        /// The underlying error.
         #[source]
         source: io::Error,
     },
 }
 
 impl Error {
-    /// Every code this crate can produce, in the catalog's order. `Cancelled` uses the
-    /// catalog's shared `hx.cancelled`; pack changes nothing, so the contract holds.
     pub const ALL_CODES: &'static [&'static str] = &[
         codes::HX_PACK_INVALID_REQUEST,
         codes::HX_PACK_INVALID_PATTERN,
@@ -82,7 +54,6 @@ impl Error {
         codes::HX_PACK_IO,
     ];
 
-    /// The stable wire code from the catalog (`crates/hx-proto/errors.json`).
     #[must_use]
     pub fn code(&self) -> &'static str {
         match self {
@@ -101,7 +72,6 @@ impl Error {
         }
     }
 
-    /// Wraps an I/O error, mapping "not found" to [`Error::NotFound`].
     pub(crate) fn from_io(path: &str, source: io::Error) -> Self {
         match source.kind() {
             io::ErrorKind::NotFound => Self::NotFound(path.to_owned()),
@@ -112,7 +82,6 @@ impl Error {
         }
     }
 
-    /// The error as `{code, message}`, the shape of the wire error object.
     #[must_use]
     pub fn to_body(&self) -> ErrorBody {
         ErrorBody {

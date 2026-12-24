@@ -1,7 +1,3 @@
-//! `pack.search`: matching, windows, filters, limits, redaction.
-// Test code: a failing unwrap is the failure report, and these pedantic style
-// lints (casts in assertions, `Default::default()` in fixtures, `format!` in
-// iterator chains) add noise without protecting anything.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -79,7 +75,6 @@ fn overlapping_and_touching_windows_merge() {
     p.context_before = 2;
     p.context_after = 2;
     let r = run(&t, p);
-    // 5 and 8: windows 3-7 and 6-10 overlap; 13: 11-15 touches 10; 25 stands alone.
     assert_eq!(r.blocks.len(), 2, "{:#?}", r.blocks);
     assert_eq!((r.blocks[0].start_line, r.blocks[0].end_line), (3, 15));
     assert_eq!(r.blocks[0].match_lines, vec![5, 8, 13]);
@@ -161,7 +156,6 @@ fn globs_narrow_the_walk() {
     );
     assert_eq!(paths(&with(&["top.rs", "docs"])), ["docs/d.md", "top.rs"]);
     assert_eq!(paths(&with(&["*.rs", "!src/deep"])), ["src/a.rs", "top.rs"]);
-    // A glob anchored in a directory only visits that directory.
     assert_eq!(with(&["docs/**"]).files_walked, 1);
     assert_eq!(with(&["src/deep/*.rs"]).files_walked, 1);
     assert_eq!(with(&["*.rs"]).files_walked, 3);
@@ -181,7 +175,6 @@ fn ignored_and_skipped_directories_are_not_walked() {
     let r = find(&t, "needle");
     let paths: Vec<_> = r.blocks.iter().map(|b| b.path.as_str()).collect();
     assert_eq!(paths, [".hidden/ok.txt", "src/ok.rs"]);
-    // The skip list is configurable.
     let mut p = SearchParams::new("needle");
     p.walk.skip_dirs = Some(vec!["src".into(), "build".into()]);
     let paths: Vec<_> = run(&t, p).blocks.iter().map(|b| b.path.clone()).collect();
@@ -232,14 +225,11 @@ fn secrets_are_redacted_and_cannot_be_probed_by_pattern() {
     );
     assert_eq!(r.redactions.total, 1);
     assert_eq!(r.redactions.by_rule["anthropic_key"], 1);
-    // A pattern that only the hidden secret can satisfy finds nothing.
     for probe in ["sk-ant-api03-abc", "abcdefghijklmnopqrstuv", "api03-a"] {
         let r = find(&t, probe);
         assert!(r.blocks.is_empty(), "{probe} leaked: {:?}", r.blocks);
         assert_eq!(r.matches, 0);
     }
-    // Candidate files are found on the raw text, so the placeholder text itself
-    // is not searchable. That is the price of closing the probing channel.
     assert_eq!(find(&t, "REDACTED:anthropic_key").matches, 0);
 }
 
@@ -390,7 +380,6 @@ fn cancellation_and_deadlines_abort_the_call() {
     let ctl = hx_pack::Control::none().with_deadline(Instant::now());
     let e = hx_pack::handle_search_with(&req, &ctl).unwrap_err();
     assert_eq!(e.code(), "hx.pack.timeout");
-    // A control that never fires changes nothing.
     let ok = hx_pack::handle_search_with(&req, &hx_pack::Control::none()).unwrap();
     assert_eq!(ok.matches, 50);
 }

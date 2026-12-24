@@ -1,12 +1,10 @@
-//! Helpers shared by the integration tests.
-#![allow(dead_code)] // each test binary uses a different subset
+#![allow(dead_code)]
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
 
-/// A temporary tree under which tests create files.
 pub struct Tree {
     dir: TempDir,
 }
@@ -39,7 +37,6 @@ impl Tree {
         fs::write(p, content).unwrap();
     }
 
-    /// Copies a fixture file from `tests/fixtures`.
     pub fn fixture(&self, from: &str, to: &str) {
         let src = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures")

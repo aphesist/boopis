@@ -1,5 +1,3 @@
-//! `pack.read`: a whole file or line ranges, with line numbers.
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -66,7 +64,6 @@ pub struct ReadParams {
 }
 
 impl ReadParams {
-    /// The output budget in force: `max_bytes` or the default.
     #[must_use]
     pub fn max_bytes(&self) -> usize {
         self.max_bytes.unwrap_or(DEFAULT_MAX_BYTES)
@@ -124,11 +121,8 @@ impl ReadResponse {
 
 const MAX_RANGES: usize = 100;
 
-/// Merged line ranges to read, and the requested ones that start past the end.
 type RangePlan = (Vec<(usize, usize)>, Vec<LineRange>);
 
-/// Sorts and merges overlapping or touching ranges; clamps to `total`.
-/// Returns the merged ranges and the ones that start past the end.
 fn plan_ranges(ranges: &[LineRange], total: usize) -> Result<RangePlan> {
     if ranges.len() > MAX_RANGES {
         return Err(Error::InvalidRequest(format!(
@@ -164,8 +158,6 @@ fn plan_ranges(ranges: &[LineRange], total: usize) -> Result<RangePlan> {
     Ok((merged, unsatisfied))
 }
 
-/// Takes lines `first..=last` of `text` into a [`Segment`] while the budget
-/// allows. Returns the segment (if any line fit) and whether all lines fit.
 pub(crate) fn take_segment(
     text: &str,
     starts: &[usize],
@@ -203,11 +195,6 @@ pub(crate) fn take_segment(
     (seg, complete)
 }
 
-/// Runs `pack.read` against an open root.
-///
-/// # Errors
-/// Request, path and I/O errors. A withheld, binary or oversized file is a
-/// successful result with the matching `status`.
 pub fn read(root: &Root, p: &ReadParams) -> Result<ReadResponse> {
     if p.path.is_empty() {
         return Err(Error::InvalidRequest("path is empty".into()));
@@ -215,7 +202,6 @@ pub fn read(root: &Root, p: &ReadParams) -> Result<ReadResponse> {
     if p.max_bytes() == 0 {
         return Err(Error::InvalidRequest("max_bytes must be positive".into()));
     }
-    // Resolve first: the never-pack check must see the real file, not the name it was asked by.
     let target = root.target(&p.path)?;
     let rel = target.rel.as_str();
     if let Some(reason) = NeverPack::embedded()?.check(rel) {
@@ -239,8 +225,6 @@ pub fn read(root: &Root, p: &ReadParams) -> Result<ReadResponse> {
     }
     let redactor = Redactor::embedded()?;
     let lossy = String::from_utf8_lossy(&buf);
-    // The whole file is redacted before any slicing, so a secret that spans
-    // the edge of a requested range is still caught.
     let (text, _) = redactor.redact(rel, &lossy);
     let starts = files::line_starts(&text);
     let total = starts.len();
@@ -276,10 +260,6 @@ pub fn read(root: &Root, p: &ReadParams) -> Result<ReadResponse> {
     Ok(resp)
 }
 
-/// `pack.read`: the entry point a dispatcher calls.
-///
-/// # Errors
-/// See [`read`].
 pub fn handle_read(req: &ReadRequest) -> Result<ReadResponse> {
     read(&Root::open(&req.root)?, &req.params)
 }

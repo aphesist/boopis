@@ -1,11 +1,3 @@
-//! `pack.search`: matches with surrounding lines.
-//!
-//! Search runs on the raw bytes to find candidate files quickly. A file with
-//! a hit is then redacted as a whole and searched *again* on the redacted
-//! text, and only that second result is reported. So a pattern can never
-//! match a secret that the output hides, which would otherwise let a caller
-//! recover it one regex at a time.
-
 use std::io;
 
 use grep_regex::{RegexMatcher, RegexMatcherBuilder};
@@ -92,13 +84,11 @@ pub struct SearchParams {
 }
 
 impl SearchParams {
-    /// The output budget in force: `max_bytes` or the default.
     #[must_use]
     pub fn max_bytes(&self) -> usize {
         self.max_bytes.unwrap_or(DEFAULT_MAX_BYTES)
     }
 
-    /// Params for `pattern` with every default.
     #[must_use]
     pub fn new(pattern: impl Into<String>) -> Self {
         Self {
@@ -199,7 +189,6 @@ fn matcher(p: &SearchParams) -> Result<RegexMatcher> {
         .map_err(|e| Error::InvalidPattern(e.to_string()))
 }
 
-/// A file window: consecutive lines already clipped.
 struct Window {
     lines: Vec<Line>,
 }
@@ -237,8 +226,6 @@ struct Ctx<'a> {
     max_file: u64,
 }
 
-/// Runs the pattern over `haystack` and returns the 1-based matching lines
-/// (at most `limit`) and whether the limit cut the list.
 fn match_lines(
     matcher: &RegexMatcher,
     searcher: &mut Searcher,
@@ -271,12 +258,10 @@ fn search_file(ctx: &Ctx<'_>, rel: &str, sc: &mut Scratch) -> Result<FileResult>
         return Ok(out);
     }
     let limit = ctx.p.max_matches;
-    // Phase one, on the raw bytes: cheap, finds candidate files.
     let (raw_hits, _) = match_lines(ctx.matcher, &mut sc.searcher, &sc.buf, 1)?;
     if raw_hits.is_empty() {
         return Ok(out);
     }
-    // Phase two, on the redacted text: what is reported.
     let text = String::from_utf8_lossy(&sc.buf);
     let (red, counts) = ctx.redactor.redact(rel, &text);
     let haystack = if counts.total == 0 {
@@ -298,7 +283,6 @@ fn search_file(ctx: &Ctx<'_>, rel: &str, sc: &mut Scratch) -> Result<FileResult>
         let first = hits[i].saturating_sub(before).max(1);
         let mut last = hits[i];
         let mut j = i + 1;
-        // Merge windows that overlap or touch.
         while j < hits.len()
             && hits[j].saturating_sub(before).max(1) <= (last + after).min(starts.len()) + 1
         {
@@ -322,10 +306,6 @@ fn search_file(ctx: &Ctx<'_>, rel: &str, sc: &mut Scratch) -> Result<FileResult>
     Ok(out)
 }
 
-/// Runs `pack.search` against an open root.
-///
-/// # Errors
-/// Request, pattern, path, cancellation and configuration errors.
 pub fn search(root: &Root, p: &SearchParams, ctl: &Control) -> Result<SearchResponse> {
     validate(p)?;
     let matcher = matcher(p)?;
@@ -388,7 +368,6 @@ fn assemble(
     let total = slots.len();
     'files: for (idx, (rel, slot)) in walked.files.as_slice().iter().zip(slots).enumerate() {
         let Some(fr) = slot else {
-            // The scan stopped early because the finished prefix met a limit.
             note(
                 &mut resp.truncated,
                 if resp.matches >= p.max_matches {
@@ -436,9 +415,6 @@ fn assemble(
     resp
 }
 
-/// Cuts a window after its `keep`-th match plus the trailing context. Lines
-/// past that match that also matched are shown as context, so the window
-/// never counts more than `keep` matches.
 fn trim_to_matches(w: &mut Window, keep: usize, after: usize) {
     let mut seen = 0;
     let mut cut_at = None;
@@ -457,8 +433,6 @@ fn trim_to_matches(w: &mut Window, keep: usize, after: usize) {
     }
 }
 
-/// Adds `w` as a block if it fits; otherwise adds the longest prefix that
-/// fits (if any) and returns false.
 fn push_block(resp: &mut SearchResponse, budget: &mut Budget, path: &str, mut w: Window) -> bool {
     let fits = budget.try_take(w.cost(path));
     if !fits {
@@ -478,7 +452,6 @@ fn push_block(resp: &mut SearchResponse, budget: &mut Budget, path: &str, mut w:
             return false;
         }
         w.lines.truncate(keep);
-        // Charged exactly what was kept: this cannot exceed the room computed above.
         let _ = budget.try_take(w.cost(path));
     }
     let mut text = String::new();
@@ -504,18 +477,10 @@ fn push_block(resp: &mut SearchResponse, budget: &mut Budget, path: &str, mut w:
     fits
 }
 
-/// `pack.search`: the entry point a dispatcher calls.
-///
-/// # Errors
-/// See [`search`].
 pub fn handle_search(req: &SearchRequest) -> Result<SearchResponse> {
     handle_search_with(req, &Control::none())
 }
 
-/// [`handle_search`] with cancellation and a deadline.
-///
-/// # Errors
-/// See [`search`].
 pub fn handle_search_with(req: &SearchRequest, ctl: &Control) -> Result<SearchResponse> {
     search(&Root::open(&req.root)?, &req.params, ctl)
 }

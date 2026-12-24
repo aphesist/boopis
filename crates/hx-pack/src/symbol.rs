@@ -1,5 +1,3 @@
-//! `pack.symbol`: the full source of the definitions with a given name.
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -45,7 +43,6 @@ pub struct SymbolParams {
 }
 
 impl SymbolParams {
-    /// The output budget in force: `max_bytes` or the default.
     #[must_use]
     pub fn max_bytes(&self) -> usize {
         self.max_bytes.unwrap_or(DEFAULT_MAX_BYTES)
@@ -149,7 +146,6 @@ struct FileFound {
     skip: Option<Skip>,
 }
 
-/// The numbered source of `d`, cut at `cap` bytes on a line boundary.
 fn source_text(text: &str, starts: &[usize], d: &Symbol, cap: usize) -> String {
     let first = d.start_line as usize;
     let last = d.end_line as usize;
@@ -169,7 +165,6 @@ fn source_text(text: &str, starts: &[usize], d: &Symbol, cap: usize) -> String {
     out
 }
 
-/// What every worker needs to look for one name.
 struct Search<'a> {
     root: &'a Root,
     registry: &'a Registry,
@@ -196,7 +191,6 @@ impl Search<'_> {
         }
         let needle = self.target.last;
         let lossy = String::from_utf8_lossy(buf);
-        // Cheap prefilter: a file without the name cannot define it, so it is not parsed.
         if !lossy.contains(needle) {
             return Ok(out);
         }
@@ -228,7 +222,6 @@ impl Search<'_> {
     }
 }
 
-/// The files to look in: the named file, or a walk of the named directory.
 fn candidates(
     root: &Root,
     p: &SymbolParams,
@@ -268,18 +261,10 @@ fn candidates(
     }
 }
 
-/// Runs `pack.symbol` against an open root.
-///
-/// # Errors
-/// Request, path, language, cancellation and configuration errors.
 pub fn symbol(root: &Root, p: &SymbolParams, ctl: &Control) -> Result<SymbolResponse> {
     symbol_with(Registry::builtin()?, root, p, ctl)
 }
 
-/// [`symbol`] with a caller-supplied language registry.
-///
-/// # Errors
-/// As [`symbol`].
 pub fn symbol_with(
     registry: &Registry,
     root: &Root,
@@ -338,7 +323,6 @@ pub fn symbol_with(
     Ok(resp)
 }
 
-/// Adds definitions in order while the budget and the count allow.
 fn assemble(resp: &mut SymbolResponse, slots: Vec<Option<FileFound>>, p: &SymbolParams) {
     let mut budget = Budget::new(p.max_bytes());
     'files: for slot in slots {
@@ -368,7 +352,6 @@ fn assemble(resp: &mut SymbolResponse, slots: Vec<Option<FileFound>>, p: &Symbol
                 break 'files;
             }
             let cut = cut_to_room(&mut f, budget.remaining());
-            // Charged exactly what was kept, which fits by construction.
             let _ = budget.try_take(f.text.len());
             resp.definitions.push(f);
             if cut {
@@ -380,8 +363,6 @@ fn assemble(resp: &mut SymbolResponse, slots: Vec<Option<FileFound>>, p: &Symbol
     resp.bytes = budget.used();
 }
 
-/// Cuts `f.text` to whole lines that fit in `room` bytes and fixes `end_line`.
-/// Returns whether anything was cut.
 fn cut_to_room(f: &mut Found, room: usize) -> bool {
     if f.text.len() <= room {
         return false;
@@ -404,18 +385,10 @@ fn cut_to_room(f: &mut Found, room: usize) -> bool {
     true
 }
 
-/// `pack.symbol`: the entry point a dispatcher calls.
-///
-/// # Errors
-/// See [`symbol`].
 pub fn handle_symbol(req: &SymbolRequest) -> Result<SymbolResponse> {
     handle_symbol_with(req, &Control::none())
 }
 
-/// [`handle_symbol`] with cancellation and a deadline.
-///
-/// # Errors
-/// See [`symbol`].
 pub fn handle_symbol_with(req: &SymbolRequest, ctl: &Control) -> Result<SymbolResponse> {
     symbol(&Root::open(&req.root)?, &req.params, ctl)
 }

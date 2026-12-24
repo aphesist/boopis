@@ -1,5 +1,3 @@
-//! `pack.outline`: the definitions of files and directories.
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -57,7 +55,6 @@ pub struct OutlineParams {
 }
 
 impl OutlineParams {
-    /// The output budget in force: `max_bytes` or the default.
     #[must_use]
     pub fn max_bytes(&self) -> usize {
         self.max_bytes.unwrap_or(DEFAULT_MAX_BYTES)
@@ -100,7 +97,6 @@ pub struct OutlineResponse {
     pub bytes: usize,
 }
 
-/// Bytes a symbol costs in the output.
 fn symbol_cost(s: &Symbol) -> usize {
     s.kind.len() + s.name.len() + s.signature.len() + s.parent.as_ref().map_or(0, String::len) + 24
 }
@@ -133,7 +129,6 @@ fn outline_file(
         }
     }
     let lossy = String::from_utf8_lossy(buf);
-    // Parse the redacted text so that signatures cannot carry a secret.
     let (text, _) = redactor.redact(rel, &lossy);
     match symbols::definitions(lang, &text) {
         Ok(defs) => {
@@ -146,18 +141,10 @@ fn outline_file(
     Ok(out)
 }
 
-/// Runs `pack.outline` against an open root.
-///
-/// # Errors
-/// Request, path, cancellation and configuration errors.
 pub fn outline(root: &Root, p: &OutlineParams, ctl: &Control) -> Result<OutlineResponse> {
     outline_with(Registry::builtin()?, root, p, ctl)
 }
 
-/// [`outline`] with a caller-supplied language registry.
-///
-/// # Errors
-/// As [`outline`].
 pub fn outline_with(
     registry: &Registry,
     root: &Root,
@@ -262,18 +249,10 @@ pub fn outline_with(
     Ok(resp)
 }
 
-/// `pack.outline`: the entry point a dispatcher calls.
-///
-/// # Errors
-/// See [`outline`].
 pub fn handle_outline(req: &OutlineRequest) -> Result<OutlineResponse> {
     handle_outline_with(req, &Control::none())
 }
 
-/// [`handle_outline`] with cancellation and a deadline.
-///
-/// # Errors
-/// See [`outline`].
 pub fn handle_outline_with(req: &OutlineRequest, ctl: &Control) -> Result<OutlineResponse> {
     outline(&Root::open(&req.root)?, &req.params, ctl)
 }

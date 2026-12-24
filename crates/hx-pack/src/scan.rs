@@ -1,11 +1,3 @@
-//! Ordered parallel scan with early stop.
-//!
-//! Workers take files in sorted order and run in parallel, but results are
-//! consumed as a strictly ordered prefix. Scanning stops as soon as that
-//! prefix alone can fill the match or byte limit, so the answer is the first
-//! N matches in path order no matter how the threads interleave, and a common
-//! pattern does not read the whole tree.
-
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
@@ -13,17 +5,14 @@ use std::thread;
 use crate::error::{Error, Result};
 use crate::types::Control;
 
-/// Threads for walking and scanning: the core count, capped at 8.
 pub(crate) fn worker_count() -> usize {
     thread::available_parallelism()
         .map_or(2, usize::from)
         .clamp(1, 8)
 }
 
-/// Files a worker claims at once.
 const CHUNK: usize = 32;
 
-/// Prefix weights: when either limit is reached by the finished prefix, stop.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Weight {
     pub matches: usize,
@@ -36,8 +25,6 @@ struct State<T> {
     acc: Weight,
 }
 
-/// Runs `work` over `items` in parallel and returns one slot per item.
-/// Slots past the early-stop point are `None`.
 pub(crate) fn ordered<I, T, S, W>(
     items: &[I],
     ctl: &Control,
@@ -71,8 +58,6 @@ where
                     if stop.load(Ordering::Relaxed) {
                         return;
                     }
-                    // Work is claimed in chunks: one atomic and one lock per
-                    // CHUNK files instead of per file.
                     let first = next.fetch_add(CHUNK, Ordering::Relaxed);
                     if first >= n {
                         return;
@@ -97,7 +82,6 @@ where
                     for (i, out) in done.drain(..) {
                         st.slots[i] = Some(out);
                     }
-                    // Advance over the finished prefix and add its weight.
                     while st.frontier < n {
                         let f = st.frontier;
                         let Some(w) = st.slots[f].as_ref().map(&weigh) else {

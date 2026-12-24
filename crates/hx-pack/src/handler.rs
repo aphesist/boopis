@@ -1,10 +1,3 @@
-//! The `pack.*` methods for the `hx` dispatcher.
-//!
-//! The engine is blocking, so every call runs on the blocking pool with a [`Control`] built
-//! from the request's cancellation token, a deadline and the shared [`WalkCache`]. Pack never
-//! changes anything, so cancelling is always allowed and always truthful: a cancelled call
-//! answers `hx.cancelled`.
-
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -24,7 +17,6 @@ use crate::status::{StatusRequest, StatusResponse, handle_status};
 use crate::symbol::{SymbolRequest, SymbolResponse, handle_symbol_with};
 use crate::types::Control;
 
-/// A call that has not finished after this long is answered `hx.pack.timeout`.
 pub const DEFAULT_DEADLINE: Duration = Duration::from_mins(1);
 
 const METHODS: &[&str] = &[
@@ -36,8 +28,6 @@ const METHODS: &[&str] = &[
     method::PACK_BUNDLE,
 ];
 
-/// Serves `pack.search`, `pack.read`, `pack.symbol`, `pack.outline`, `pack.status` and
-/// `pack.bundle`.
 #[derive(Debug, Clone)]
 pub struct PackHandler {
     cache: Arc<WalkCache>,
@@ -45,8 +35,6 @@ pub struct PackHandler {
 }
 
 impl PackHandler {
-    /// A handler that serves whole-tree walks from `cache`. The caller keeps a clone of the
-    /// `Arc` to invalidate it after workspace changes.
     #[must_use]
     pub fn new(cache: Arc<WalkCache>) -> Self {
         Self {
@@ -55,7 +43,6 @@ impl PackHandler {
         }
     }
 
-    /// Changes the per-call deadline.
     #[must_use]
     pub fn with_deadline(mut self, deadline: Duration) -> Self {
         self.deadline = deadline;
@@ -63,7 +50,6 @@ impl PackHandler {
     }
 }
 
-/// Adds the `pack.*` methods to the schema.
 pub fn add_schema(b: &mut SchemaBuilder) {
     b.method::<SearchRequest, SearchResponse>(method::PACK_SEARCH);
     b.method::<ReadRequest, ReadResponse>(method::PACK_READ);

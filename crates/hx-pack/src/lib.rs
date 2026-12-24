@@ -1,26 +1,3 @@
-//! The engine behind boopis's `pack` tool.
-//!
-//! One call returns what a model needs to read: search hits with surrounding
-//! code, whole files, line ranges, single symbols, outlines and git status.
-//! Output is byte-capped, secrets are redacted, and `.env` and key files are
-//! never returned.
-//!
-//! This is a pure library. Each method has a request type, a response type
-//! and a `handle_*` function; a dispatcher (the `hx` binary) wires them to
-//! the `pack` namespace through [`PackHandler`]. See `INTEGRATION.md`.
-//!
-//! | method | request | handler |
-//! |---|---|---|
-//! | `pack.search` | [`SearchRequest`] | [`handle_search`] |
-//! | `pack.read` | [`ReadRequest`] | [`handle_read`] |
-//! | `pack.symbol` | [`SymbolRequest`] | [`handle_symbol`] |
-//! | `pack.outline` | [`OutlineRequest`] | [`handle_outline`] |
-//! | `pack.status` | [`StatusRequest`] | [`handle_status`] |
-//! | `pack.bundle` | [`BundleRequest`] | [`handle_bundle`] |
-//!
-//! The `handle_*` functions block; `PackHandler` runs them on the blocking pool. Pass a
-//! [`Control`] (the `*_with` variants) to cancel or set a deadline.
-
 mod files;
 mod proc;
 mod render;

@@ -1,6 +1,3 @@
-//! Types shared by every pack method: budgets, deadlines, truncation notes,
-//! redaction counts and the walk options.
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
@@ -13,15 +10,10 @@ use crate::cache::WalkCache;
 
 use crate::error::{Error, Result};
 
-/// Default per-file cap: larger files are skipped, never read.
 pub const DEFAULT_MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
-/// Default longest line kept in output; the rest of the line is cut and marked.
 pub const DEFAULT_MAX_LINE_BYTES: usize = 512;
-/// Default output budget for one call.
 pub const DEFAULT_MAX_BYTES: usize = 64 * 1024;
-/// Bytes charged for each output item on top of its text (path, header, gutter).
 pub const ITEM_OVERHEAD: usize = 32;
-/// Directories skipped by every walk unless the request overrides the list.
 pub const DEFAULT_SKIP_DIRS: &[&str] = &[
     ".git",
     ".hg",
@@ -52,7 +44,6 @@ pub struct WalkOptions {
 }
 
 impl WalkOptions {
-    /// The skip list in force.
     #[must_use]
     pub fn skip_dirs(&self) -> Vec<String> {
         self.skip_dirs
@@ -60,14 +51,12 @@ impl WalkOptions {
             .unwrap_or_else(|| DEFAULT_SKIP_DIRS.iter().map(|s| (*s).to_owned()).collect())
     }
 
-    /// The per-file cap in force.
     #[must_use]
     pub fn max_file_bytes(&self) -> u64 {
         self.max_file_bytes.unwrap_or(DEFAULT_MAX_FILE_BYTES)
     }
 }
 
-/// The per-call environment: cancellation, a deadline and an optional walk cache.
 #[derive(Debug, Clone, Default)]
 pub struct Control {
     cancel: Option<CancellationToken>,
@@ -76,20 +65,17 @@ pub struct Control {
 }
 
 impl Control {
-    /// No cancellation, no deadline.
     #[must_use]
     pub fn none() -> Self {
         Self::default()
     }
 
-    /// Cancel when `token` is cancelled.
     #[must_use]
     pub fn with_cancel(mut self, token: CancellationToken) -> Self {
         self.cancel = Some(token);
         self
     }
 
-    /// Serve whole-tree walks from `cache`.
     #[must_use]
     pub fn with_cache(mut self, cache: Arc<WalkCache>) -> Self {
         self.cache = Some(cache);
@@ -100,17 +86,12 @@ impl Control {
         self.cache.as_deref()
     }
 
-    /// Fail with [`Error::Timeout`] once `deadline` has passed.
     #[must_use]
     pub fn with_deadline(mut self, deadline: Instant) -> Self {
         self.deadline = Some(deadline);
         self
     }
 
-    /// `Ok` while the call may continue.
-    ///
-    /// # Errors
-    /// [`Error::Cancelled`] or [`Error::Timeout`].
     pub fn check(&self) -> Result<()> {
         if self
             .cancel
@@ -126,8 +107,6 @@ impl Control {
     }
 }
 
-/// A byte budget. Output is charged before it is added, so the total can
-/// never pass the limit; nothing is built and then cut.
 #[derive(Debug, Clone, Copy)]
 pub struct Budget {
     limit: usize,
@@ -135,31 +114,26 @@ pub struct Budget {
 }
 
 impl Budget {
-    /// A budget of `limit` bytes.
     #[must_use]
     pub fn new(limit: usize) -> Self {
         Self { limit, used: 0 }
     }
 
-    /// Bytes left.
     #[must_use]
     pub fn remaining(&self) -> usize {
         self.limit - self.used
     }
 
-    /// Bytes charged so far.
     #[must_use]
     pub fn used(&self) -> usize {
         self.used
     }
 
-    /// The limit this budget was made with.
     #[must_use]
     pub fn limit(&self) -> usize {
         self.limit
     }
 
-    /// Charges `n` bytes if they fit. Returns whether they did.
     pub fn try_take(&mut self, n: usize) -> bool {
         if n <= self.remaining() {
             self.used += n;
@@ -186,7 +160,6 @@ pub enum Truncation {
     LineClipped,
 }
 
-/// Adds `t` to `list` once.
 pub(crate) fn note(list: &mut Vec<Truncation>, t: Truncation) {
     if !list.contains(&t) {
         list.push(t);
@@ -204,7 +177,6 @@ pub struct Redactions {
 }
 
 impl Redactions {
-    /// Adds the counts of `other`.
     pub fn merge(&mut self, other: &Redactions) {
         self.total += other.total;
         for (rule, n) in &other.by_rule {
@@ -231,7 +203,6 @@ pub struct Withheld {
     pub files: Vec<WithheldFile>,
 }
 
-/// How many withheld files are listed by name.
 pub(crate) const WITHHELD_LISTED: usize = 20;
 
 impl Withheld {
@@ -265,7 +236,6 @@ pub struct Skipped {
 }
 
 impl Skipped {
-    /// Counts one skipped file.
     pub(crate) fn count(&mut self, skip: crate::files::Skip) {
         use crate::files::Skip;
         match skip {
@@ -276,8 +246,6 @@ impl Skipped {
     }
 }
 
-/// Cuts `line` to `max` bytes on a char boundary and marks the cut.
-/// Returns the text and whether it was cut.
 pub(crate) fn clip_line(line: &str, max: usize) -> (String, bool) {
     let line = line.trim_end_matches(['\r', '\n']);
     if line.len() <= max {

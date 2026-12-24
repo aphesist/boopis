@@ -1,7 +1,3 @@
-//! `pack.bundle`: many requests, one budget.
-// Test code: a failing unwrap is the failure report, and these pedantic style
-// lints (casts in assertions, `Default::default()` in fixtures, `format!` in
-// iterator chains) add noise without protecting anything.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -171,7 +167,6 @@ fn unused_share_goes_to_the_items_that_need_it() {
     let small = r.results[0].bytes;
     let big_bytes = r.results[1].bytes;
     assert!(small < 100);
-    // Equal shares would be 2000; the big item gets almost everything the small one left.
     assert!(big_bytes > 3_000, "big got {big_bytes}");
     assert!(r.bytes <= 4_000);
     assert_eq!(r.truncated.len(), 1);

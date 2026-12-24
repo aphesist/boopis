@@ -1,9 +1,3 @@
-//! The never-pack list: files whose contents are never returned.
-//!
-//! The patterns live in `never_pack.json`, shared with the other
-//! implementations. Matching is case-insensitive. A file that matches is
-//! withheld even when a request names it, and the response says so.
-
 use std::sync::OnceLock;
 
 use globset::{Glob, GlobBuilder, GlobSet, GlobSetBuilder};
@@ -29,7 +23,6 @@ struct File {
     paths: Vec<Entry>,
 }
 
-/// The compiled never-pack list.
 #[derive(Debug)]
 pub struct NeverPack {
     allow: GlobSet,
@@ -56,10 +49,6 @@ fn build(entries: &[Entry]) -> Result<(GlobSet, Vec<String>)> {
 }
 
 impl NeverPack {
-    /// Parses a rules document.
-    ///
-    /// # Errors
-    /// [`Error::ConfigInvalid`] when the JSON or a glob is bad.
     pub fn from_json(json: &str) -> Result<Self> {
         let file: File = serde_json::from_str(json)
             .map_err(|e| Error::ConfigInvalid(format!("never_pack.json: {e}")))?;
@@ -81,11 +70,6 @@ impl NeverPack {
         })
     }
 
-    /// The embedded list, compiled once.
-    ///
-    /// # Errors
-    /// [`Error::ConfigInvalid`] if the embedded file is broken. Callers fail
-    /// closed: nothing is returned without a working list.
     pub fn embedded() -> Result<&'static Self> {
         static CELL: OnceLock<std::result::Result<NeverPack, String>> = OnceLock::new();
         CELL.get_or_init(|| NeverPack::from_json(RULES_JSON).map_err(|e| e.to_string()))
@@ -93,7 +77,6 @@ impl NeverPack {
             .map_err(|msg| Error::ConfigInvalid(msg.clone()))
     }
 
-    /// The reason `path` is withheld, or `None` when it may be packed.
     #[must_use]
     pub fn check(&self, path: &str) -> Option<&str> {
         let name = file_name(path);
@@ -153,7 +136,6 @@ mod tests {
         ] {
             assert!(!withheld(p), "{p} should be readable");
         }
-        // The allow list is by name only: the path rules still apply.
         assert!(withheld(".aws/.env.example"));
         assert!(withheld(".ssh/.env.sample"));
     }
