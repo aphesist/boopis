@@ -1,17 +1,4 @@
 #!/usr/bin/env python3
-"""Compile what the engine imports in a first run, so a fresh install does not spend its first seconds on it.
-
-    <the payload's own python> -I -B compile_first_start.py <payload> <first-start.txt>
-
-The engine runs with PYTHONPYCACHEPREFIX, so Python never looks beside the sources: the files go to `<payload>/bytecode/`, laid
-out as the cache is, and the host moves that folder into the cache when it unpacks (`src-tauri/src/runtime/bytecode.rs`). The
-engine's package manager is the exception: its worker runs with -I, which ignores that variable, so its files go in `__pycache__`.
-Every file is marked unchecked: the archive's modification times do not survive the unpack.
-
-`first-start.txt` names the sources (`python/` is the standard library, `site/` the dependencies). To renew it for a new engine,
-run a first run to the end on a build made without this step and list `<app data>/cache/pycache`.
-"""
-
 import py_compile
 import sys
 from pathlib import Path
