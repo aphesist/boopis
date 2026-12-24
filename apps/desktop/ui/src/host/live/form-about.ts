@@ -33,7 +33,8 @@ export function askedFrom(raw: unknown): FormSpec[] {
 }
 
 export function aboutOf(raw: unknown): Pick<FormSpec, 'file' | 'code' | 'about'> {
-  const a = obj(raw), files = list(a['files']).map(fileOf), first = files[0];
+  const a = obj(raw), files = list(a['files']).map(fileOf), first = files[0], cut = a['cut'] === true ? { cut: true } : {};
   if (typeof a['code'] === 'string') return { code: a['code'], about: { files: [], ...masks(a['masked']) } };
-  return first ? { file: first.path, about: { files } } : {};
+  if (!first) return a['cut'] === true ? { about: { files, ...cut, ...masks(a['masked']) } } : {};
+  return { file: first.path, about: { files, ...cut } };
 }

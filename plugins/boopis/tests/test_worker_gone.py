@@ -210,3 +210,39 @@ def test_code_that_waits_ends_with_the_app_too(world: World, app: App, monkeypat
     world.question()
     app.quit()
     assert (call.done()["code"], ran) == ("ask_unanswered", [])
+
+
+def asked_all(world: World) -> list[dict[str, Any]]:
+    turns.worker_ended(world.rt, world.state, CHILD)
+    return [q["about"] for q in book(world)]
+
+
+def test_one_reply_holds_the_newest_questions_whole_and_the_older_without_rows(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    file = {"path": "a.py", "state": "added", "rows": [["+", 1, "x" * 900]], "add": 1, "del": 0}
+    about = {"files": [file], "whole": True}
+    size = len(json.dumps(about))
+    for n in range(5):
+        turns.asked(world.rt, world.state, f"f{n}", "child-1", "Change a.py?", about, "once")
+    monkeypatch.setattr(turns, "REPLY_MAX", 5 * size)
+    assert asked_all(world) == [about] * 5
+    monkeypatch.setattr(turns, "REPLY_MAX", 5 * size - 1)
+    kept = asked_all(world)
+    assert kept[1:] == [about] * 4
+    assert kept[0] == {"files": [file | {"rows": [], "hidden": {"lines": 1}}], "cut": True}
+    monkeypatch.setattr(turns, "REPLY_MAX", 2 * size + 20)
+    kept = asked_all(world)
+    assert kept[3:] == [about] * 2
+    assert kept[:3] == [{"files": [], "cut": True}] * 3
+
+
+def test_a_reply_has_a_bound() -> None:
+    assert turns.REPLY_MAX == 512 * 1024
+    assert turns.ABOUT_MAX < turns.REPLY_MAX
+
+
+def test_long_code_is_kept_as_cut_with_what_was_masked() -> None:
+    masked = {"lines": 1, "chars": 40}
+    kept = turns._kept_about({"code": "x" * turns.ABOUT_MAX, "whole": False, "masked": masked})
+    assert kept == {"files": [], "cut": True, "masked": masked}

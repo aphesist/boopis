@@ -24,6 +24,7 @@ SUMMARY_MAX = 1500
 GOAL_MAX = 400
 NAME_MAX = 200
 ABOUT_MAX = 32 * 1024
+REPLY_MAX = 512 * 1024
 MEMBER_STATES = frozenset({"waiting", "answered", "failed"})
 CHILD_STATUSES = frozenset({"queued", "running", "done", "failed", "stopped"})
 CONTEXT = (
@@ -261,16 +262,32 @@ def asked(
 
 
 def _kept_about(about: Mapping[str, Any]) -> dict[str, Any]:
-    if len(json.dumps(about)) <= ABOUT_MAX:
-        return dict(about)
-    if "files" not in about:
-        return {"files": [], "cut": True}
-    return {"files": [_kept_file(f) for f in about["files"]], "cut": True}
+    return dict(about) if len(json.dumps(about)) <= ABOUT_MAX else _without_rows(about)
+
+
+def _without_rows(about: Mapping[str, Any]) -> dict[str, Any]:
+    masked = {"masked": about["masked"]} if "masked" in about else {}
+    return {"files": [_kept_file(f) for f in about.get("files") or []], "cut": True} | masked
+
+
+def _within(questions: Sequence[dict[str, Any]], room: int) -> None:
+    whole = True
+    for question in reversed(questions):
+        about = question.get("about")
+        if not isinstance(about, dict):
+            continue
+        whole = whole and len(json.dumps(about)) <= room
+        if not whole:
+            about = _without_rows(about)
+            if len(json.dumps(about)) > room:
+                about = {"files": [], "cut": True}
+            question["about"] = about
+        room = max(0, room - len(json.dumps(about)))
 
 
 def _kept_file(file: Mapping[str, Any]) -> dict[str, Any]:
     gone = file.get("hidden") or {"lines": sum(1 for sign, _, _ in file["rows"] if sign != " ")}
-    return {**{k: v for k, v in file.items() if k != "masked"}, "rows": [], "hidden": gone}
+    return {**file, "rows": [], "hidden": gone}
 
 
 def dispatch_refused(rt: Runtime, state: SessionState, args: Mapping[str, Any], code: str) -> None:
@@ -312,7 +329,8 @@ def _with_workers(turn: dict[str, Any], workers: Sequence[Mapping[str, Any]]) ->
 def models(rt: Runtime, state: SessionState) -> dict[str, Any]:
     out: list[dict[str, Any]] = []
     workers: list[dict[str, Any]] = []
-    questions: dict[str, list[Mapping[str, Any]]] = {}
+    questions: dict[str, list[dict[str, Any]]] = {}
+    asked_all: list[dict[str, Any]] = []
     dispatches: dict[str, str] = {}
     try:
         text = book_path(rt, state).read_text(encoding="utf-8")
@@ -331,7 +349,8 @@ def models(rt: Runtime, state: SessionState) -> dict[str, Any]:
             workers.append(dict(worker))
             continue
         question = item.get("question") if isinstance(item, dict) else None
-        if isinstance(question, Mapping):
+        if isinstance(question, dict):
+            asked_all.append(question)
             questions.setdefault(str(question.get("child_session_id")), []).append(question)
             continue
         refused = item.get("refused") if isinstance(item, dict) else None
@@ -340,6 +359,7 @@ def models(rt: Runtime, state: SessionState) -> dict[str, Any]:
             continue
         if isinstance(item, dict) and isinstance(item.get("model"), str) and isinstance(item.get("row_ids"), list):
             out.append(item)
+    _within(asked_all, REPLY_MAX)
     for ended in workers:
         if ended["child_session_id"] in questions:
             ended["asked"] = questions[ended["child_session_id"]]

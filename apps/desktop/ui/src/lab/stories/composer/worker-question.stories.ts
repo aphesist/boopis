@@ -40,6 +40,7 @@ export default [
       'stopped, its change open': stage(['expired', 'open'], async ({ root, wait }) => { fill(root, thread(question(INVOICE), STOPPED)); await openChange(root, wait); }, { width: W }),
       'no answer': stage(['expired'], ({ root }) => { fill(root, thread(question(INVOICE), NO_ANSWER)); }, { width: W }),
       'no answer, its change open': stage(['expired', 'open'], async ({ root, wait }) => { fill(root, thread(question(INVOICE), NO_ANSWER)); await openChange(root, wait); }, { width: W }),
+      'after a relaunch, too long to show again': stage(['expired', 'many'], ({ root }) => { fill(root, thread({ ...question(INVOICE), ...aboutOf({ files: [{ ...TABLE, rows: [], hidden: { lines: 400 } }], cut: true }) }, { status: 'submitted', choice: 'once', at: '09:43' })); }, { width: W }),
       long: stage(['long'], ({ root }) => { fill(root, thread(question(file('src/' + UNBROKEN + '.ts', 'changed', [['-', 1, UNBROKEN], ['+', 1, UNBROKEN + UNBROKEN]]), NOTE, INVOICE))); }, { width: 420 })
     }
   }
