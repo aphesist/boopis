@@ -82,11 +82,11 @@ describe('the contrast guard (a mod’s colours that would make text hard to rea
     expect(guardColors({ '--text-quiet': '#222222' }, base).skipped.map((x) => x.token)).toEqual(['--text-quiet']);
     expect(guardColors({ '--text-dim': '#222222' }, base).skipped.map((x) => x.token)).toEqual(['--text-dim']);
     expect(guardColors({ '--text-strong': '#222222' }, base).skipped.map((x) => x.token)).toEqual(['--text-strong']);
-    expect(guardColors({ '--text-quiet': '#a59d90' }, base).skipped).toEqual([]);   // a lighter quiet text is fine
+    expect(guardColors({ '--text-quiet': '#a59d90' }, base).skipped).toEqual([]);
   });
   it('ink on the selected fill: ink too close to the fill is skipped, and so is a fill too close to the theme’s own ink', () => {
     expect(guardColors({ '--text-on-light': '#e0e0e0' }, base).skipped.map((x) => x.token)).toEqual(['--text-on-light']);
-    expect(guardColors({ '--selected': '#101010' }, base).skipped.map((x) => x.token)).toEqual(['--selected']);   // a dark fill would sink the theme's own dark ink
+    expect(guardColors({ '--selected': '#101010' }, base).skipped.map((x) => x.token)).toEqual(['--selected']);
   });
   it('a surface that would bury the theme’s own text is the colour skipped (its text is not the mod’s)', () => {
     const g = guardColors({ '--bg-2': '#f4f0e8', '--brass': '#b8a4f0' }, base);
@@ -94,7 +94,6 @@ describe('the contrast guard (a mod’s colours that would make text hard to rea
     expect(g.applied).toEqual({ '--brass': '#b8a4f0' });
   });
   it('a colour that fails only because of another one the mod gave is checked again once that one is gone', () => {
-    /* dark text and a light ground: the text fails on the theme's dark frames and goes; the ground then fails under the theme's own light text and goes too */
     const g = guardColors({ '--text': '#1a1a1a', '--bg-2': '#f4f0e8' }, base);
     expect(g.skipped.map((x) => x.token)).toEqual(['--text', '--bg-2']);
     expect(g.applied).toEqual({});
@@ -175,7 +174,7 @@ describe('previewing colours (a mod offers a theme: DESIGN-SYSTEM.md 5.2 and 14.
     expect(themeApi.previewing()).toBe(true);
     expect(root.style.getPropertyValue('--brass')).toBe('#b8a4f0');
     expect(root.style.getPropertyValue('--text')).toBe('#e7e4f2');
-    expect(themeApi.get().colors).toEqual({});   // get() is the saved theme while a preview shows
+    expect(themeApi.get().colors).toEqual({});
     expect(JSON.stringify(saved())).toBe(before);
     expect(seen).toEqual([true]);
   });
@@ -242,7 +241,7 @@ describe('previewing colours (a mod offers a theme: DESIGN-SYSTEM.md 5.2 and 14.
     expect((saved() as { colors: Record<string, string> }).colors).toEqual({ '--brass': '#b8a4f0' });
   });
   it('a new preview reads the saved theme, not the colours the last one showed', () => {
-    themeApi.preview({ colors: { '--bg-2': '#f4f0e8' } });   // would bury the theme's light text: left out
+    themeApi.preview({ colors: { '--bg-2': '#f4f0e8' } });
     expect(root.style.getPropertyValue('--bg-2')).toBe('');
     themeApi.preview({ colors: { '--brass': '#b8a4f0' } });
     expect(root.style.getPropertyValue('--bg-2')).toBe('');

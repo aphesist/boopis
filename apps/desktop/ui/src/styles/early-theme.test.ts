@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The first frame's theme (QA G6): public/early-theme.js puts the saved theme on the body before the app's script runs, and the page's
-   index.html makes the body a v7 root with a classic script of its own (the CSP allows scripts of its own origin only). */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
