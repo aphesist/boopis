@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fixtures from '../../../../../shared/data/store.fixtures.json';
 import type { InstallPlan, StoreItem, UpdateDiff } from '../../data';
-import { ageWords, byKind, countsWords, endWord, freshness, goneWords, hostsWords, markRef, needsWord, remoteUrl, repairedWords, reviewSpec, rowLine, sourceState, stateOf, takenDownWords, TIER_WORDS } from './model';
+import { ageWords, byKind, countsWords, endWord, errorText, freshness, goneWords, hostsWords, markRef, needsWord, remoteUrl, repairedWords, reviewSpec, rowLine, sourceState, stateOf, takenDownWords, TIER_WORDS } from './model';
 
 const FX = fixtures as unknown as { items: StoreItem[]; plans: InstallPlan[]; diffs: UpdateDiff[] };
 const plan = (id: string): InstallPlan => FX.plans.find((p) => p.item_id === id) as InstallPlan;
@@ -24,6 +24,8 @@ describe('the store\'s words', () => {
     expect(stateOf({ id: 'a:b', removed: null }, [rec], [{ item_id: 'a:b', status: 'available' } as never])).toBe('update');
     expect(stateOf({ id: 'a:b', removed: null }, [rec], [])).toBe('installed');
     expect(stateOf({ id: 'a:b', removed: null }, [], [])).toBeNull();
+    expect(stateOf({ id: 'a:b', removed: { reason: 'x', by: 'source' } }, [rec], [{ item_id: 'a:b', status: 'available' } as never])).toBe('removed');
+    expect(stateOf({ id: 'a:b', removed: null }, [{ item_id: 'a:b', kill_listed: true } as never], [])).toBe('removed');
   });
   it('shows a source with unverified terms as off, with the reason', () => {
     const s = sourceState({ id: 'anthropic', label: 'x', kinds: [], fetch: 'git-repo', default_tier: 'verified', default_on: false, user_added: false, engine_origin: false, terms: 'unverified', note: 'Terms not read.', enabled: false });
@@ -166,11 +168,18 @@ describe('how an item reads in a list', () => {
     expect(markRef(item('boopis:firecrawl'))).toMatchObject({ name: 'Firecrawl', kind: 'connector', collection: 'firecrawl' });
     expect(markRef(item('boopis:release-notes'))).toMatchObject({ publisher: 'Example Org', proven: true });
     expect(markRef({ ...item('local:focus-theme'), provenance: { ...item('local:focus-theme').provenance, namespace_proof: 'none' } }).proven).toBe(false);
-    expect(markRef({ item_id: 'boopis:skills/pdf', kind: 'skill', source: 'boopis' })).toMatchObject({ publisher: null, proven: false });   /* a receipt names no publisher */
+    expect(markRef({ item_id: 'boopis:skills/pdf', kind: 'skill', source: 'boopis' })).toMatchObject({ publisher: null, proven: false });
     expect(markRef(item('boopis:release-notes')).collection).toBeNull();
     expect(markRef(item('mcp-registry:com.example/tickets')).collection).toBeNull();
     expect(remoteUrl({ type: 'version', value: 'hosted', repo: 'remote:https://mcp.notion.com/mcp' })).toBe('https://mcp.notion.com/mcp');
     expect(remoteUrl({ type: 'commit', value: 'abc', repo: 'https://github.com/x/y' })).toBeNull();
     expect(markRef({ item_id: 'boopis:notion', kind: 'connector', source: 'boopis', pinned: { type: 'version', value: 'hosted', repo: 'remote:https://mcp.notion.com/mcp' } })).toMatchObject({ name: 'notion', collection: 'notion', url: 'https://mcp.notion.com/mcp' });
+  });
+});
+
+describe('a failure', () => {
+  it('is the host’s own sentence, and boopis’s where there is none: never raw text', () => {
+    expect(errorText({ code: 'hx.store.x', message: 'That source is off.' })).toBe('That source is off.');
+    for (const raw of ['Traceback: KeyError', { message: { detail: 'x' } }, { code: 'hx.store.x' }, null]) expect(errorText(raw)).toBe('boopis could not do that.');
   });
 });

@@ -1,5 +1,3 @@
-/* A project's switch "no engine plugins and no plugin hooks" (docs/STORE.md 5.8): a Card row with the kit's Switch, on by default for a
-   governed project, and the words that say what it does. It is the plugin's setting, read and written through the provider. */
 import { kit } from '@boopis/ui';
 import type { ProjectPolicy, StoreProvider } from '../../data';
 import { errorText } from './model';
@@ -16,9 +14,8 @@ export const choiceOf = (e: Event): boolean | null => {
   return picked ? picked === 'off' : null;
 };
 
-const seen = new Map<string, ProjectPolicy>();   // the last answer per project, so a redrawn page shows it at once
+const seen = new Map<string, ProjectPolicy>();
 
-/** the row for `project`, filled when the plugin answers; `say` reports a failure in words */
 export function projectSwitch(store: Pick<StoreProvider, 'projectPolicy' | 'setProjectPolicy'>, project: string, say: (text: string) => void): HTMLElement {
   const host = document.createElement('div');
   host.dataset['storePolicy'] = project;

@@ -1,8 +1,6 @@
-/* The Store's placement (board 15: screens.js store). Every look is the kit's: the wide Dialog, the search Field, filter Chips, the
-   StatusLine, SectionHeads, item ListRows, Cards of rows, Notices, Switches and Buttons. Only where they stand lives here. */
 .hx-dialog.hx-store-dialog, .hx-dialog.hx-keysheet { padding: 0; border: 0; background: transparent; color: inherit; overflow: visible;
   width: min(var(--dialog-l), calc(100% - 2 * var(--sp-4))); height: min(var(--wide-h), calc(100% - 2 * var(--sp-4))); max-width: none; max-height: none;
-  margin: auto; }   /* board 15: 900 by 640; centred in the window with equal margins, as Settings (the owner, test 1, 10, over board 15's 70 from the top) */
+  margin: auto; }
 .hx-dialog.hx-store-dialog::backdrop, .hx-dialog.hx-keysheet::backdrop { background: var(--scrim); }
 :is(.hx-store-dialog, .hx-keysheet) > .k7-dialog { width: 100%; height: 100%; }
 
@@ -10,17 +8,15 @@
 .hx-store__end { display: flex; justify-content: flex-end; }
 .hx-store__main { min-width: 0; }
 .hx-store__stack { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; padding-top: var(--gap-row); }
-/* board 15: the search 10 under the head, the chips 10 under it, the first section's head 18 under them */
 .hx-store__filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-s); min-width: 0; margin-top: var(--gap-hair); }
 .hx-store__chips { display: flex; flex-wrap: wrap; gap: var(--gap-s); min-width: 0; }
 .hx-store__line { flex: 1 1 auto; display: flex; justify-content: flex-end; min-width: 0; }
-.hx-store__note { padding: var(--sp-1); margin: calc(-1 * var(--sp-1)); }   /* room for a control's ring inside the Notice */
+.hx-store__note { padding: var(--sp-1); margin: calc(-1 * var(--sp-1)); }
 .hx-store__note:empty { display: none; }
-.hx-store__list { display: flex; flex-direction: column; gap: var(--gap-s); min-width: 0; margin-top: calc(-1 * var(--sp-1)); }   /* a section's head 18 under the line over it (its own 12 over its words, board 15) */
+.hx-store__list { display: flex; flex-direction: column; gap: var(--gap-s); min-width: 0; margin-top: calc(-1 * var(--sp-1)); }
 .hx-store__list > .k7-btn { align-self: flex-start; }
-/* a list of item rows: two columns 16 apart and 2 between rows; the section's head (its own 10 in) stands over the rows' tiles */
 .hx-store__group { min-width: 0; }
-.hx-store__group > .k7-shead { padding-bottom: var(--gap-s); }   /* board 15's `.set-head`: 6 under its words */
+.hx-store__group > .k7-shead { padding-bottom: var(--gap-s); }
 .hx-store__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-hair) var(--sp-4); min-width: 0; }
 .hx-store__grid[data-one] { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 719px) { .hx-store__grid { grid-template-columns: minmax(0, 1fr); } }
@@ -28,10 +24,9 @@
 .hx-store__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .hx-store__stack > [data-store-back] { align-self: flex-start; }
 .hx-store__hero { min-width: 0; }
-.hx-store__sheet, .hx-store__facts { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; padding: var(--gap-hair); margin: calc(-1 * var(--gap-hair)); }   /* room for a Card's ring */
+.hx-store__sheet, .hx-store__facts { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; padding: var(--gap-hair); margin: calc(-1 * var(--gap-hair)); }
 .hx-store__sheet .k7-row__sub { overflow-wrap: anywhere; }
 .hx-store__scope { display: flex; flex-direction: column; gap: var(--sp-2); align-items: flex-start; }
 
-/* the shortcut sheet: the keymap's groups in two columns */
 .hx-keys { columns: 2 calc(var(--set-nav-w) + var(--sp-7)); column-gap: var(--sp-5); padding-top: var(--sp-3); }
 .hx-keys__group { break-inside: avoid; padding-bottom: var(--sp-4); }

@@ -1,6 +1,3 @@
-/* What the store says, without a DOM (docs/STORE.md): the words for tiers, kinds, states, hosts and pins, the filters, and the
-   review card's form built from an `InstallPlan`. Every sentence is boopis's: a tier is words (never colour alone), an unknown
-   is said as unknown, and the engine is never named (an item's own text is data, marked `data-store-item` where it is drawn). */
 import type { ItemRef } from '@boopis/ui';
 import type {
   FormSpec, InstallPlan, InstallReceipt, StoreBrowse, StoreCodeRun, StoreComponent, StoreError, StoreFilter, StoreHosts, StoreItem, StoreKind, StorePin, StoreRepair, StoreScanVerdict, StoreSource, StoreTier, UpdateDiff
@@ -25,7 +22,6 @@ export const KIND_FILTERS: ReadonlyArray<readonly [value: 'all' | StoreKind, lab
 export type ItemState = 'installed' | 'update' | 'removed';
 export const STATE_WORDS: Readonly<Record<ItemState, string>> = { installed: 'Installed', update: 'Update', removed: 'Removed' };
 
-/** the state a row shows: removed wins (a kill-listed item cannot be installed), then an update, then installed */
 export function stateOf(item: Pick<StoreItem, 'id' | 'removed'>, installed: readonly InstallReceipt[], updates: readonly UpdateDiff[]): ItemState | null {
   const have = installed.find((r) => r.item_id === item.id);
   if (item.removed || have?.kill_listed) return 'removed';
@@ -33,60 +29,42 @@ export function stateOf(item: Pick<StoreItem, 'id' | 'removed'>, installed: read
   return updates.some((d) => d.item_id === item.id && d.status === 'available') ? 'update' : 'installed';
 }
 
-/* ───────── how an item reads in a list (the redesign of 23 November 2026) ─────────
-   A row is the item's tile, its title, one line that says what it is (kind, publisher, "not reviewed" when nobody has, then
-   its own summary) and, at its end, the one word a person needs before opening it: its state when it has one, else what it
-   needs. Each word is the data's; nothing here ranks, counts or features anything. */
 export const KIND_SHORT: Readonly<Record<StoreKind, string>> = { skill: 'Skill', connector: 'Connector', plugin: 'Plugin', mod: 'Mod', 'engine-plugin': 'Engine plugin' };
-/** the order kinds are grouped in on the front page: the kind filter's order */
 export const KIND_ORDER: readonly StoreKind[] = KIND_FILTERS.map(([v]) => v).filter((v): v is StoreKind => v !== 'all');
 export const KIND_GROUP: Readonly<Record<StoreKind, string>> = { skill: 'Skills', connector: 'Connectors', plugin: 'Plugins', mod: 'Mods', 'engine-plugin': 'Engine plugins' };
 
-/** the row's second line: what it is and who published it ("Skill by Supabase", so a publisher's mark on the tile reads as who made
-    it, not as the item being that company's product), a missing review, then its summary; a publisher whose name is the title
-    ("Notion" by Notion) is said once, by the title */
 export function rowLine(item: Pick<StoreItem, 'kind' | 'publisher' | 'tier' | 'summary' | 'title'>): string {
-  /* a publisher whose name is the item's own (Notion's Notion) is said once, by the title */
   const by = item.publisher.trim().toLowerCase() === item.title.trim().toLowerCase() ? '' : item.publisher;
   return [KIND_SHORT[item.kind] + (by ? ' by ' + by : ''), item.tier === 'not-reviewed' ? 'not reviewed' : '', item.summary.trim()].filter(Boolean).join(' · ');
 }
-/** what an item needs before it can work, in two words: the keys it cannot do without, or that boopis will not install it */
 export function needsWord(item: Pick<StoreItem, 'secrets' | 'pinned' | 'removed'>): string {
   if (item.removed) return 'taken down';
   if (!item.pinned) return 'not pinned';
   const keys = item.secrets.filter((s) => !s.optional).length;
   return keys ? (keys === 1 ? 'needs a key' : 'needs ' + String(keys) + ' keys') : '';
 }
-/** the word at a row's end: its state (installed, an update, taken down) first, else what it needs, else nothing */
 export function endWord(item: Pick<StoreItem, 'secrets' | 'pinned' | 'removed'>, state: ItemState | null): { word: string; tone: 'attention' | 'busy' | null } {
   if (state === 'removed') return { word: 'taken down', tone: 'attention' };
   if (state === 'update') return { word: 'update', tone: 'busy' };
   if (state === 'installed') return { word: 'installed', tone: null };
   return { word: needsWord(item), tone: null };
 }
-/** the items, grouped by kind in the kind filter's order, each keeping the order it came in (the host's own order) */
 export function byKind<T extends { kind: StoreKind }>(items: readonly T[]): Array<{ kind: StoreKind; label: string; items: T[] }> {
   return KIND_ORDER.map((kind) => ({ kind, label: KIND_GROUP[kind], items: items.filter((i) => i.kind === kind) })).filter((g) => g.items.length > 0);
 }
-/** a remote connector's address, from its pin (`remote:<url>`); null for anything that runs from code */
 export const remoteUrl = (p: StorePin | null | undefined): string | null => (isRemote(p) ? (p?.repo ?? '').slice('remote:'.length) || null : null);
-/** what the tile is drawn from: the item's own evidence (docs: components/item-mark.ts). A curated connector's id is its id in
-    boopis's collection; a hosted one connects to its pinned address; a skill, plugin or mod shows its publisher's mark when its
-    provenance proves the publisher. */
 export function markRef(item: { id?: string; item_id?: string; title?: string | undefined; kind: StoreKind; source: string; homepage?: string | null; pinned?: StorePin | null; publisher?: string; provenance?: { namespace_proof: string } }): ItemRef {
   const id = item.id ?? item.item_id ?? '';
   return {
     name: item.title ?? id.replace(/^[^:]*:/, ''), kind: item.kind,
     collection: item.source === 'boopis' && item.kind === 'connector' ? id.replace(/^boopis:/, '') : null,
     url: remoteUrl(item.pinned), homepage: item.homepage ?? null,
-    /* a publisher's mark only for a publisher the source proved: a receipt carries neither, so an installed item keeps its monogram */
     publisher: item.publisher ?? null, proven: !!item.provenance && item.provenance.namespace_proof !== 'none'
   };
 }
 
 export const forWhom = (bot: string): string => 'for ' + (bot === 'default' ? 'the main profile' : bot);
 
-/** "3 hours ago", from an ISO time; null stays unknown */
 export function ageWords(iso: string | null | undefined, now: number = Date.now()): string {
   const t = iso ? Date.parse(iso) : NaN;
   if (!Number.isFinite(t)) return 'not known';
@@ -98,7 +76,6 @@ export function ageWords(iso: string | null | undefined, now: number = Date.now(
 }
 export const plural = (n: number, one: string, many = one + 's'): string => String(n) + ' ' + (n === 1 ? one : many);
 
-/** where an item reaches, in words: declared is the publisher's word and enforced by nothing; unknown is never "none" */
 export function hostsWords(h: StoreHosts, verified?: string | null): string {
   if (h.basis === 'unknown') return 'The publisher didn’t say which hosts it reaches.';
   if (h.basis === 'loopback') return 'This computer only.';
@@ -106,7 +83,6 @@ export function hostsWords(h: StoreHosts, verified?: string | null): string {
   return h.basis === 'verified' ? `${list}, checked by boopis${verified ? ' on ' + verified : ''}.` : `${list}, declared by the publisher and not enforced.`;
 }
 export const REMOTE_WORDS = 'Hosted by the publisher, can change without a new version.';
-/** a hosted connector has no code or digest to pin: the host pins it as `remote:<url>` */
 export const isRemote = (p: StorePin | null | undefined): boolean => !!p?.repo?.startsWith('remote:');
 export function pinWords(p: StorePin | null): string {
   if (!p) return 'boopis won’t install an unpinned item.';
@@ -131,11 +107,8 @@ function runPlace(r: StoreCodeRun): string {
 }
 export const componentWords = (c: StoreComponent): string => `${c.type.replace('-', ' ')} ${c.name}${c.detail ? ' (' + c.detail + ')' : ''}`;
 
-/** the item's own sentence for an engine plugin, said plainly on its page and its card */
 export const ENGINE_PLUGIN_NOTE = 'Python that runs in the engine in every session, outside the sandbox and your rules.';
 
-/** a source's state in words: off (and why), being read, why it could not be read, what it holds and when it was read, or, for a
-    source a read does not reach, what it is (built in; GitHub without a sign-in; empty until you add one) */
 export function sourceState(s: StoreSource, now: number = Date.now(), reading?: ReadState): { word: 'off' | 'on' | 'trouble' | 'reading'; text: string } {
   if (s.enabled === false) {
     return { word: 'off', text: s.terms === 'unverified' ? 'Off until its terms are checked. ' + (s.note ?? '') : (s.note ?? 'Switched off.') };
@@ -143,7 +116,6 @@ export function sourceState(s: StoreSource, now: number = Date.now(), reading?: 
   if (reading === 'reading') return { word: 'reading', text: 'Reading it now…' };
   if (reading === 'waiting') return { word: 'reading', text: 'Waiting for its turn to be read…' };
   if (s.error) return { word: 'trouble', text: s.error };
-  /* a source that was never read holds nothing yet: no count, only that it is read when the store opens */
   const n = s.items == null || (isRefreshable(s) && !s.refreshed_at) ? '' : plural(s.items, 'item') + '. ';
   if (!isRefreshable(s)) {
     if (s.fetch === 'compiled-in') return { word: 'on', text: n + 'Built into this version of boopis.' };
@@ -153,7 +125,6 @@ export function sourceState(s: StoreSource, now: number = Date.now(), reading?: 
   return { word: 'on', text: n + (s.refreshed_at ? 'Read ' + ageWords(s.refreshed_at, now) + '.' : 'Read when the store opens.') };
 }
 
-/** the progress of a read in words: how far it is, then how it ended */
 export function readingWords(r: Pick<Reading, 'running' | 'done' | 'total' | 'last'>): string {
   if (r.running) return `Reading the sources: ${r.done} of ${r.total} read…`;
   if (!r.last) return '';
@@ -162,37 +133,27 @@ export function readingWords(r: Pick<Reading, 'running' | 'done' | 'total' | 'la
     : `${plural(r.last.total - r.last.failed, 'source')} read; ${r.last.failed} could not be, and ${r.last.failed === 1 ? 'its row says' : 'their rows say'} why.`;
 }
 
-/** the sentence for a failure: the host's own (a stable `hx.*` code) and never raw engine text */
 export const errorText = (e: unknown): string => {
   const o = (e && typeof e === 'object' ? e : {}) as Partial<StoreError>;
   return typeof o.message === 'string' && o.message ? o.message : 'boopis could not do that.';
 };
 export const errorCode = (e: unknown): string => ((e && typeof e === 'object' ? (e as Partial<StoreError>).code : '') ?? '') as string;
 
-/** the filter a screen asks for: `all` is no kind, `any` no source */
 export function filterOf(kind: 'all' | StoreKind, source: string): StoreFilter {
   return { ...(kind !== 'all' ? { kind } : {}), ...(source !== 'any' ? { source } : {}) };
 }
 export const isFront = (f: StoreFilter, query: string): boolean => !query.trim() && Object.keys(f).length === 0;
-/** why a list is out of date, and what puts it right */
 export interface OutOfDate {
-  /** the sentence over Browse: what is old, and why (the host's own reason when a source could not be read) */
   text: string;
-  /** the cause: you are offline; a source could not be read; a source was never read; a source is older than its period */
   why: 'offline' | 'failed' | 'unread' | 'old' | 'unknown';
-  /** how many sources could not be read: Sources says why for each, so the line offers to show it */
   failed: number;
 }
-/** `a`, `a and b`, `a, b and c`, `a, b and 2 more` */
 export function listWords(names: readonly string[]): string {
   if (names.length <= 1) return names[0] ?? '';
   if (names.length === 2) return `${names[0] ?? ''} and ${names[1] ?? ''}`;
   if (names.length === 3) return `${names[0] ?? ''}, ${names[1] ?? ''} and ${names[2] ?? ''}`;
   return `${names[0] ?? ''}, ${names[1] ?? ''} and ${String(names.length - 2)} more`;
 }
-/** what a browse page says when the catalogue is old, and why: you are offline, the sources that could not be read (with the
-    reason when there is one), the ones not read yet, or the ones older than their period and how old. Null when it is current.
-    `sources` are the store's sources. */
 export function outOfDate(b: Pick<StoreBrowse, 'offline' | 'stale' | 'refreshed_at'>, now: number = Date.now(), sources: readonly StoreSource[] = []): OutOfDate | null {
   if (b.offline) return { why: 'offline', failed: 0, text: `You are offline, and this is the last saved copy${b.refreshed_at ? ', from ' + ageWords(b.refreshed_at, now) : ''}.` };
   if (!b.stale) return null;
@@ -213,20 +174,15 @@ export function outOfDate(b: Pick<StoreBrowse, 'offline' | 'stale' | 'refreshed_
 }
 export const freshness = (b: Pick<StoreBrowse, 'offline' | 'stale' | 'refreshed_at'>, now: number = Date.now(), sources: readonly StoreSource[] = []): string | null => outOfDate(b, now, sources)?.text ?? null;
 
-/** the line after a read, once it has put the list right: the check that the fix worked */
 export function upToDateWords(r: Pick<Reading, 'last'>): string {
   const n = r.last?.total ?? 0;
   if (!n) return '';
   return `The list is up to date: ${n === 1 ? 'the source was' : `the ${String(n)} sources were`} read just now.`;
 }
-/** the words on a source's badge in the progress of a read */
 export const READ_BADGE = { waiting: 'Waiting', reading: 'Reading', done: 'Read', failed: 'Could not read' } as const;
 
-/* ───────── the review card ───────── */
 export interface ReviewOpts {
-  /** the card is for an update: its title and what changed lead */
   update?: UpdateDiff | null;
-  /** the project the scope choice offers trust for, when the session has one */
   project?: string | null;
   verified?: string | null;
 }

@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-/* Reading the sources: which sources a read covers, the read's progress row by row, how it ends (so many items read just now, or
-   the host's plain reason), and the store's view while it runs: it reads the due sources when it opens, the rows and the line over
-   Browse say where each one stands, and a source is never left at "Not read yet" with no attempt. */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import type { StoreSource } from '../../data';
@@ -101,7 +98,6 @@ describe('the reader', () => {
     expect(after.get('skills-hub')).toMatchObject({ error: HUB_DOWN, stale: true });
     for (const id of ['engine-plugins', 'anthropic', 'mcp-registry']) expect(after.get(id)).toMatchObject({ error: null, stale: false });
     expect(after.get('anthropic')?.refreshed_at).toBeTruthy();
-    // read again when the store opens next: only the source that failed is due
     expect(dueSources(store.sources.get(), false).map((s) => s.id)).toEqual(['skills-hub']);
   });
   it('reads nothing when nothing is due', async () => {
@@ -191,22 +187,22 @@ describe('the sources that fall due while the store stays open', () => {
     const stop = keepFresh(store, { open: () => open, every: 10, now: () => clock.t });
     clock.t = NOW + 2 * HOUR;
     await tick(40);
-    expect(calls).toEqual([]);                           // closed: nothing is read, however old
+    expect(calls).toEqual([]);
     open = true;
     await vi.waitFor(() => { expect(calls).toEqual(['mcp-registry']); }, { timeout: 1000 });
     await tick(60);
-    expect(calls).toEqual(['mcp-registry']);             // it failed: it waits, though it is still due
+    expect(calls).toEqual(['mcp-registry']);
     expect(base.sources.get().find((s) => s.id === 'mcp-registry')).toMatchObject({ error: REG_DOWN, stale: true });
     clock.t += retryWait(1);
     await vi.waitFor(() => { expect(calls).toEqual(['mcp-registry', 'mcp-registry']); }, { timeout: 1000 });
     clock.t += retryWait(1);
     await tick(60);
-    expect(calls).toHaveLength(2);                       // the second failure waits twice as long
+    expect(calls).toHaveLength(2);
     clock.t += retryWait(2) - retryWait(1);
     await vi.waitFor(() => { expect(calls).toHaveLength(3); }, { timeout: 1000 });
     stop();
     clock.t += 10 * HOUR; await tick(60);
-    expect(calls).toHaveLength(3);                       // stopped
+    expect(calls).toHaveLength(3);
   });
   it('waits longer after each failure, at most an hour', () => {
     expect([1, 2, 3, 4, 5, 9].map(retryWait)).toEqual([5, 10, 20, 40, 60, 60].map((m) => m * 60_000));
@@ -226,7 +222,7 @@ describe('the sources that fall due while the store stays open', () => {
   });
   it('a store that is not in the document reads nothing', async () => {
     const clock = { t: NOW + 2 * HOUR };
-    const root = document.createElement('div');             // never attached
+    const root = document.createElement('div');
     const store = createMockStore({ now: () => NOW, reads: {} });
     const seen: string[] = [];
     const wrapped = { ...store, refresh: (id?: string) => { seen.push(String(id)); return store.refresh(id); } };
@@ -271,13 +267,11 @@ describe('the read on Browse (board 15: one line, "Reading sources 0 of 1")', ()
     await tick(10);
     await view.readDue();
     await vi.waitFor(() => { expect(root.querySelector('[data-store-fresh]')?.textContent).toContain('A source could not be read.'); }, { timeout: 2000 });
-    // the first press, with the engine still not running: the list is still out of date, and the Notice still says so
     const press = (): void => { [...root.querySelectorAll<HTMLElement>('[data-store-fresh] button')].find((b) => b.textContent === 'Read again')?.click(); };
     press();
     await vi.waitFor(() => { expect(line(root)).toMatch(/^Reading sources ?\d of 4$/); }, { timeout: 2000, interval: 3 });
     await vi.waitFor(() => { expect(root.querySelector('[data-store-fresh]')?.textContent).toContain('A source could not be read.'); expect(line(root)).not.toMatch(/Reading/); }, { timeout: 3000 });
     expect(line(root)).not.toBe('Up to date');
-    // the engine has started: the same press now puts the list right, and the line says so
     delete reads['skills-hub'];
     (document.activeElement as HTMLElement | null)?.blur();
     press();

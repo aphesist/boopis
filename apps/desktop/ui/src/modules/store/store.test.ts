@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-/* The store view over the mock store, on the kit (board 15): the front page and its kinds, search, an item's page (licence, undeclared
-   egress, the engine plugin's plain words), the review card with its hold, the install, Installed (switches, an update, a banner) and
-   Sources (one off for unverified terms, adding one). The rendered text is checked for the engine's name outside an item's own text. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { engineWordsIn } from '../../core/engine-words';
 import { setProvider } from '../../data';
@@ -194,7 +191,7 @@ describe('the store view', () => {
     row.click(); await tick(20);
     expect(root.querySelector('.hx-store__hero .k7-lrow__title')?.textContent).toBe('Tickets');
     const facts = [...root.querySelectorAll('.hx-store__sheet .k7-row__label')].map((d) => d.childNodes[0]?.textContent);
-    expect(facts.indexOf('Keys')).toBeLessThan(facts.indexOf('Contents'));   /* what it needs comes before what it adds */
+    expect(facts.indexOf('Keys')).toBeLessThan(facts.indexOf('Contents'));
     (root.querySelector('[data-store-back]') as HTMLElement).click(); await tick(20);
     expect(search(root)).not.toBeNull();
   });
@@ -246,7 +243,7 @@ describe('the store view', () => {
   });
   it('board 15\'s items take the kit\'s one tile rule: brand marks in colour, a proven publisher\'s mark, a mod\'s glyph, letters where none is known', () => {
     const t = [...BOARD15_ITEMS, ...BOARD15_MODS].map((i) => { const x = itemTile(markRef(i), i.title); return 'markText' in x ? x.markText : /data-mark="([^"]+)"/.exec(x.markHTML)?.[1] ?? 'glyph'; });
-    expect(t).toEqual(['context7', 'anthropic', 'github', 'playwright', 'linear', 'supabase', 'glyph', 'glyph']);   /* Context7 and Playwright from the brands' own files (2a) */
+    expect(t).toEqual(['context7', 'anthropic', 'github', 'playwright', 'linear', 'supabase', 'glyph', 'glyph']);
   });
   it('board 15\'s tile letters: two from the name', () => {
     expect([letters('Context7'), letters('GitHub'), letters('Linear'), letters('Frontend design'), letters('Pomodoro band')]).toEqual(['C7', 'GH', 'LN', 'FD', 'PB']);

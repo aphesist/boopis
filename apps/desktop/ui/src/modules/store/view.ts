@@ -1,12 +1,3 @@
-/* The Store (board 15; docs/STORE.md, ADR-0038): one in-app marketplace for everything installable, on the v7 kit. The shell draws it
-   in the kit's wide Dialog (900 by 640): its head is "Store" with what stands at its end ("3 installed", "Sources"), its body this view.
-
-   Browse is board 15's front page: the search Field, the kinds as filter Chips with the read's StatusLine at the line's end, then
-   Recommended and every other kind as two columns of the kit's item rows (a 40 tile of letters or a mod's glyph, the name, one line
-   of what it does, Get or Open). A search or a filter is one list of results under the count the host gives. An item's page leads with
-   its item row and holds its facts as Cards of rows; the review is the form card with its hold; Installed is the item rows with their
-   Switches; Sources is a Card of rows with Switches. The view never fetches: it reads and writes through `StoreProvider`, and shows each
-   failure as the host's own sentence. An item's own text is marked `data-store-item`. */
 import { itemTile, kit } from '@boopis/ui';
 import { clipSpots, tipsIfClipped, watchCuts } from '../../core/clip';
 import { STORE_ITEM } from '../../core/engine-words';
@@ -30,22 +21,16 @@ export type StoreScreen = 'browse' | 'installed' | 'sources';
 export interface StoreDeps {
   store: StoreProvider;
   notify: (text: string) => void;
-  /** the project the session is in, for the scope choice and the project switch; null: none */
   project?: () => string | null;
-  /** the delay before the next card replaces one that just answered, so its receipt shows (0 in tests) */
   settle?: number;
   now?: () => number;
-  /** how often, while the store is open, to look at which sources have fallen due and read them (ms; default a minute) */
   every?: number;
-  /** false: a card appears at once, without its entrance (the lab's checks measure a settled card) */
   enter?: boolean;
 }
 export interface StoreView {
   show(screen: StoreScreen, itemId?: string): void;
   refresh(): Promise<void>;
-  /** read the sources that are due (never read, failed last time, or old): the store calls it each time it is opened */
   readDue(): Promise<void>;
-  /** stop reading by itself (the view is going away) */
   stop(): void;
 }
 
@@ -55,14 +40,11 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<Record
   node.append(...kids);
   return node;
 }
-/** kit markup as an element, wired */
 const make = (html: string): HTMLElement => { const t = document.createElement('template'); t.innerHTML = html.trim(); const n = t.content.firstElementChild as HTMLElement; kit.wire(n); return n; };
 const sinkOf = (h: { submit(id: string, o: FormOutcome): Promise<void>; cancel(id: string): Promise<void> }): FormsSource => ({
   submit: h.submit, cancel: h.cancel, signin: () => Promise.reject(new Error('There is nothing to sign in to here.')),
   can: { signin: false, upload: false, folder: false }, pickerItems: () => [], pickFolder: () => Promise.resolve(null)
 });
-/** an item's tile: the kit's one rule (`itemTile`: a mod's glyph, board 15's Mods; else its brand's mark in colour, the owner, 27 November:
-    conflict 30; else its letters) */
 const tile = (i: Parameters<typeof markRef>[0]): { markText: string } | { markHTML: string } => itemTile(markRef(i), i.title ?? i.item_id ?? '');
 
 export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
@@ -71,14 +53,13 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
   const now = (): number => (deps.now ? deps.now() : Date.now());
   const later = (fn: () => void): void => { window.setTimeout(fn, settle); };
   root.classList.add('hx-store');
-  /* what stands at the head's end: the Dialog's own slot when the view is in one, else a line of its own over the view (a test's host) */
   const headEnd = root.closest('.k7-dialog')?.querySelector<HTMLElement>('.k7-dialog__end') ?? null;
   const end = headEnd ?? el('div', { class: 'hx-store__end' });
   const main = el('div', { class: 'hx-store__main', id: 'hx-store-main' });
   root.replaceChildren(...(headEnd ? [] : [end]), main);
   let screen: StoreScreen = 'browse';
-  let came: StoreScreen = 'browse';   // where Sources goes back to
-  let gen = 0;   // a screen drawn for an older request is dropped
+  let came: StoreScreen = 'browse';
+  let gen = 0;
   const reader = readerFor(store);
 
   const release = (): void => { useFormsHost(null); };
@@ -105,8 +86,6 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     end.replaceChildren(...(go ? [kit.button({ label: go.label, size: 28, variant: 'ghost', iconEnd: 'chevron', attrs: { 'data-store-go': go.to } })] : []));
     end.querySelector('[data-store-go]')?.addEventListener('click', () => { came = screen; show(go?.to ?? 'browse'); });
   };
-  /* when the store opens, nothing in it holds the focus yet (the dialog's frame or the page does): the search field takes it, since
-     finding a thing is what a person opens the store for. A redraw keeps the focus on the control with the same id. */
   const nothingFocused = (): boolean => {
     const a = document.activeElement;
     if (!root.isConnected || (a && root.contains(a))) return false;
@@ -120,16 +99,11 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     if (key) (a?.id ? main.querySelector<HTMLElement>('#' + CSS.escape(key)) : main.querySelector<HTMLElement>(key))?.focus({ preventScroll: true });
   };
 
-  /* ───────── item rows ───────── */
   const installedList = (): readonly InstallReceipt[] => store.installed.get();
   const updatesList = (): readonly UpdateDiff[] => store.updates.get();
-  /* an item is board 15's row: its tile, its name, what it does (with "Not reviewed" first when nobody has), and at its end Get, or Open
-     once it is installed; a word before it only where the person needs one (an update, taken down, a key it needs). Get and Open both
-     open its page: installing starts there, with the review. */
   function itemRow(item: StoreItem, same?: ReadonlySet<string>): string {
     const st = stateOf(item, installedList(), updatesList()), w = endWord(item, st);
     const word = st === 'installed' ? '' : w.word;
-    /* two items of one name (a skill and the plugin that carries it) say which they are, so the rows are not twins (QA F9) */
     const kind = same?.has(item.title) ? KIND_SHORT[item.kind] + ' · ' : '';
     return kit.html.listRow({
       variant: 'item', title: item.title, sub: kind + (item.tier === 'not-reviewed' ? 'Not reviewed · ' : '') + item.summary.trim(), ...tile(item),
@@ -138,19 +112,15 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
       attrs: { [STORE_ITEM]: '', 'data-store-item-row': item.id }
     });
   }
-  /** the titles a list holds more than once */
   const twins = (items: readonly StoreItem[]): ReadonlySet<string> => { const seen = new Set<string>(), dup = new Set<string>(); for (const i of items) { if (seen.has(i.title)) dup.add(i.title); seen.add(i.title); } return dup; };
-  /** a list of rows under its head, two columns wide (board 15) */
   function rowsSection(id: string, label: string, items: readonly StoreItem[]): HTMLElement {
     const s = el('section', { class: 'hx-store__group', 'aria-labelledby': id }), dup = twins(items);
     s.innerHTML = head(id, label) + '<div class="hx-store__grid" role="list" aria-labelledby="' + id + '">' + items.map((i) => itemRow(i, dup)).join('') + '</div>';
     kit.wire(s);
     return s;
   }
-  /* a title or a line cut by the row's width shows whole in the tooltip while it is cut */
   let stopCuts: (() => void) | null = null;
   const watchList = (host: HTMLElement): void => { stopCuts?.(); stopCuts = watchCuts(host); };
-  /* a press anywhere on a row opens its page, as its button does (the button is the keyboard's way) */
   main.addEventListener('click', (e) => {
     const t = e.target as Element;
     const b = t.closest<HTMLElement>('[data-store-open]');
@@ -159,19 +129,16 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     if (r && !t.closest('button, a, input')) void openItem(r.dataset['storeItemRow'] ?? '');
   });
 
-  /* ───────── browse ───────── */
   const B = { query: '', kind: 'all' as 'all' | StoreKind, source: 'any', items: [] as StoreItem[], page: null as StoreBrowse | null, error: '' };
   async function drawBrowse(keep?: { focus?: string }): Promise<void> {
     const mine = ++gen;
     const sources = store.sources.get().filter((s) => s.enabled !== false);
-    /* a kind shows its chip while a source that is on can list it (board 15: All, Skills, Connectors, Plugins, Mods) */
     const listed = new Set(sources.flatMap((s) => s.kinds));
     const kinds = KIND_FILTERS.filter(([v]) => v === 'all' || listed.has(v) || v === B.kind);
     const search = make(kit.html.field({ id: 'hx-store-q', kind: 'search', ariaLabel: 'Search the store', placeholder: 'Search skills, connectors, plugins and mods', value: B.query }));
     const chips = el('div', { class: 'hx-store__chips', role: 'group', 'aria-label': 'Kind' });
     chips.innerHTML = kinds.map(([value, label, name]) => kit.html.chip({ label, value, chosen: B.kind === value, attrs: { 'aria-label': name } })).join('');
     kit.wire(chips);
-    /* the source, where more than one that is on has listed something: a select after the kinds (board 15 has one, so none) */
     const listing = sources.filter((s) => (s.items ?? 0) > 0);
     const srcName = (): string => B.source === 'any' ? 'All sources' : sources.find((s) => s.id === B.source)?.label ?? B.source;
     const pick = listing.length > 1 || B.source !== 'any' ? make(kit.html.selectorItem({ variant: 'field', label: 'Source', value: srcName(), attrs: { id: 'hx-store-source' } })) : null;
@@ -182,9 +149,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     place(board(search, strip, note, list, status()));
     drawEnd();
     let page0: StoreBrowse | null = null;
-    let sawRead = false;   // a read ran while this page was showing: when it ends the line says the list is now current
-    /* the line at the filters' end: the read as board 15 draws it ("Reading sources 0 of 1"), then "Up to date" once a read put the list
-       right; while the list is out of date, a Notice under the filters says why with its way to fix it */
+    let sawRead = false;
     const sayFresh = (): void => {
       const r = reader.state.get();
       const od = !r.running && page0 ? outOfDate(page0, now(), store.sources.get()) : null;
@@ -192,7 +157,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
       line.innerHTML = r.running ? kit.html.statusLine({ kind: 'system', phrase: 'Reading sources', count: `${String(r.done)} of ${String(r.total)}`, attrs: { 'data-store-read': '' } })
         : sawRead && page0 && !od ? kit.html.statusLine({ kind: 'system', phrase: 'Up to date', working: false, attrs: { 'data-store-read': '' } }) : '';
       const held = note.contains(document.activeElement);
-      if (held) return;   /* never taken away from under the focus: a keyboard user who pressed Read again stays on it */
+      if (held) return;
       note.replaceChildren(...(od ? [make(kit.html.notice({ text: freshWords(od.why, od.failed, page0?.refreshed_at ?? null), tone: od.why === 'failed' ? 'owe' : 'neutral',
         actions: [{ label: 'Read again', value: 'read' }, ...(od.failed ? [{ label: 'Show why', value: 'why', ghost: true }] : [])], attrs: { 'data-store-fresh': '' } }))] : []));
     };
@@ -202,13 +167,11 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
       if (v === 'why') { came = 'browse'; show('sources'); }
     });
     const input = search.querySelector<HTMLInputElement>('input');
-    /* Down from the field goes to the first result's button; Enter opens the only result */
     input?.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown') { const r = list.querySelector<HTMLElement>('[data-store-open]'); if (r) { e.preventDefault(); r.focus(); } }
       if (e.key === 'Enter') { const rows = list.querySelectorAll<HTMLElement>('[data-store-open]'); if (rows.length === 1) { e.preventDefault(); rows[0]?.click(); } }
       if (e.key === 'Escape' && input.value) { e.preventDefault(); e.stopPropagation(); input.value = ''; B.query = ''; void load(false); }
     });
-    /* the rows' buttons are one list for Up and Down, two columns read row by row; Up from the first goes back to the field */
     list.addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
       const all = [...list.querySelectorAll<HTMLElement>('[data-store-open]')], i = all.indexOf(document.activeElement as HTMLElement);
@@ -220,7 +183,6 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     watchList(list);
     let timer = 0;
     input?.addEventListener('input', () => { window.clearTimeout(timer); timer = window.setTimeout(() => { B.query = input.value; void load(false); }, 150); });
-    /* the kinds are one choice: a chip pressed is the kind, and the others let go */
     chips.addEventListener('ui:change', (e) => {
       const c = (e.target as Element).closest<HTMLElement>('[data-kit~="Chip"]'); if (!c) return;
       B.kind = (c.dataset['value'] ?? 'all') as typeof B.kind;
@@ -233,8 +195,6 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     });
     if (keep?.focus) main.querySelector<HTMLElement>(keep.focus)?.focus();
     else if (nothingFocused()) input?.focus({ preventScroll: true });
-    /* while the sources are read, the line says how far it is, and each source that finishes brings its items into the list (unless
-       the list holds the focus: a keyboard user is not moved) */
     let doneSeen = reader.state.get().done;
     const off = reader.state.subscribe((r) => {
       if (mine !== gen || !list.isConnected) { off(); return; }
@@ -263,8 +223,6 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
       const recIds = new Set(rec.map((i) => i.id));
       const rest = front ? B.items.filter((i) => !recIds.has(i.id)) : B.items;
       const parts: Node[] = [];
-      /* the front page: Recommended (the host's list), then everything else by kind; a search or a filter: one list of results under
-         the count the host gives */
       if (rec.length) parts.push(rowsSection('hx-store-rec', 'Recommended', rec));
       if (front) for (const g of byKind(rest)) parts.push(rowsSection('hx-store-k-' + g.kind, g.label, g.items));
       else if (rest.length) parts.push(rowsSection('hx-store-all', resultsWords(page.total, q), rest));
@@ -273,8 +231,6 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
           const clear = { label: q ? 'Clear the search' : 'Show everything', attrs: { 'data-store-clear': '' }, run: (): void => { B.query = ''; B.kind = 'all'; B.source = 'any'; void drawBrowse({ focus: '#hx-store-q' }); } };
           const e = empty(q ? `Nothing matches “${q}”.` : 'Nothing listed here yet.', clear);
           parts.push(e);
-          /* a search narrowed by kind or source that finds nothing may still find something without it: the empty state's one action
-             becomes the wider search, with the host's own count */
           if (q && (B.kind !== 'all' || B.source !== 'any')) {
             store.search(q, filterOf('all', 'any'), null).then((wide) => {
               if (mine !== gen || !e.isConnected || !wide.total) return;
@@ -291,7 +247,6 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
       list.replaceChildren(...parts);
       tipsIfClipped(clipSpots(list));
     }
-    /* "3 results for “git” in Skills": the host's count, then what narrowed it */
     function resultsWords(total: number, q: string): string {
       const kind = B.kind !== 'all' ? KIND_GROUP[B.kind] : '';
       const src = B.source !== 'any' ? sources.find((s) => s.id === B.source)?.label ?? B.source : '';
@@ -299,7 +254,6 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     }
     await load(false);
   }
-  /** the out-of-date Notice's one sentence: what is wrong (its reasons are on Sources) */
   function freshWords(why: string, failed: number, at: string | null): string {
     if (why === 'offline') return at ? `You are offline, and this copy is from ${ageWords(at, now())}.` : 'You are offline, and this is the last saved copy.';
     if (why === 'failed') return failed === 1 ? 'A source could not be read.' : `${String(failed)} sources could not be read.`;
@@ -307,7 +261,6 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     return 'This list is out of date.';
   }
 
-  /* ───────── an item's page ───────── */
   async function openItem(id: string, from: StoreScreen = screen): Promise<void> {
     let d: StoreDetail;
     try { d = await store.detail(id); } catch (e) { place(board(back(from === 'installed' ? 'Installed' : 'Store', () => { show(from); }), empty(errorText(e)), status())); return; }
@@ -343,13 +296,11 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
       cardOf('gov', 'In governed sessions', [['Governed mode', d.governed.text]]),
       d.installed ? cardOf('have', 'Installed', [['Version', `${d.installed.version ?? 'not stated'}, ${d.installed.enabled ? 'on' : 'off'}, ${forWhom(d.installed.scope.bot)}${d.installed.scope.project ? ' and ' + d.installed.scope.project : ''}`]]) : ''
     ].join('');
-    /* the head is the item's own row: its tile, its name, what it is (kind, publisher, tier, state), and the one action */
     const canInstall = !d.installed && !it.removed && !!it.pinned;
     const primary = d.update?.status === 'available' ? 'Review the update' : canInstall ? 'Review and install' : '';
     const blocked = !!primary && !store.can.install;
     const meta = [KIND_SHORT[it.kind] + ' by ' + it.publisher, TIER_WORDS[it.tier], st ? STATE_WORDS[st] : ''].filter(Boolean).join(' · ');
     const hero = make('<div class="hx-store__hero" role="list" aria-label="' + it.title.replace(/[&<>"]/g, '') + '">' + kit.html.listRow({ variant: 'item', title: it.title, sub: meta, ...tile(it), ...(primary ? { action: primary, actionAttrs: { 'data-store-review': it.id, ...(blocked ? { 'aria-disabled': 'true', 'data-tip': store.can.reason ?? 'This build cannot install' } : {}) } } : {}), attrs: { [STORE_ITEM]: '' } }) + '</div>');
-    /* an installed item's own actions: Roll back when a version is kept, Remove */
     const have = installedList().find((r) => r.item_id === it.id);
     const acts = have ? make('<div class="hx-store__acts">' + kit.html.actions({ buttonsHTML: [have.previous ? kit.html.button({ label: 'Roll back', size: 28, variant: 'tint', attrs: { 'data-store-rollback': it.id } }) : '', kit.html.button({ label: 'Remove', size: 28, variant: 'ghost', attrs: { 'data-store-remove': it.id } })].join('') }) + '</div>') : null;
     const body = el('div', { class: 'hx-store__sheet', 'aria-label': 'About ' + it.title, role: 'region' });
@@ -364,7 +315,6 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
   }
   const rollback = (id: string): void => { store.rollback(id).then((r) => { say(`${r.title ?? id} is back at ${r.version ?? 'its earlier version'}.`); }).catch((e: unknown) => { say(errorText(e)); }); };
 
-  /* ───────── review ───────── */
   async function startReview(id: string, mode: 'install' | 'update', from: StoreScreen, scope?: StoreScope): Promise<void> {
     place(board(make(kit.html.statusLine({ kind: 'system', phrase: 'Checking it. Nothing runs.' })), status()));
     let out: { stage: StageResult; plan: InstallPlan };
@@ -395,7 +345,6 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
         const restart = o.values['restart'];
         let r: InstallReceipt;
         try { r = await store.install({ stage_id: stage.stage_id, plan_hash: plan.plan_hash, ...(Object.keys(o.secrets).length ? { secrets: o.secrets } : {}), ...(restart === 'now' || restart === 'when-idle' ? { restart } : {}) }); } catch (e) {
-          /* what was shown is no longer what would be installed: the way on is a fresh review */
           if (['hx.store.plan_changed', 'hx.store.stage_missing'].includes(errorCode(e))) {
             const n = make(kit.html.notice({ text: 'It changed since the review, and nothing was installed.', actions: [{ label: 'Review again', primary: true, value: 'again' }] }));
             n.querySelector('[data-value="again"]')?.addEventListener('click', () => { void startReview(plan.item_id, mode, from); });
@@ -421,7 +370,6 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     into.replaceChildren(box);
   }
 
-  /* ───────── installed ───────── */
   async function drawInstalled(): Promise<void> {
     const list = installedList(), ups = updatesList();
     const byId = new Map(ups.map((d) => [d.item_id, d]));
@@ -479,7 +427,6 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     end.replaceChildren();
   }
 
-  /* ───────── sources ───────── */
   async function drawSources(): Promise<void> {
     const list: readonly StoreSource[] = store.sources.get();
     const reading: Reading = reader.state.get();
@@ -494,7 +441,6 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     sec.innerHTML = head('hx-store-src', 'Sources') + (list.length ? kit.html.card({ variant: 'settings', rows }) : kit.html.emptyState({ text: 'No sources.' })) +
       head('hx-store-add', 'Add a source') + kit.html.card({ variant: 'settings', rows: [{ label: 'A marketplace, repository or folder', sub: 'Its items start as not reviewed.', control: kit.html.button({ label: 'Add', size: 28, variant: 'tint', attrs: { 'data-store-src-add': '', 'aria-label': 'Add a source' } }) }] });
     kit.wire(sec);
-    /* not disabled while a read runs (the focus would be lost as the rows redraw): a second press joins the read in progress */
     const refresh = kit.button({ label: 'Read the sources again', size: 28, variant: 'tint', attrs: { id: 'hx-store-read' } });
     refresh.addEventListener('click', () => { void reader.read(true).then(() => { say(readingWords(reader.state.get())); }); });
     const line = reading.running ? make(kit.html.statusLine({ kind: 'system', phrase: 'Reading sources', count: `${String(reading.done)} of ${String(reading.total)}` })) : null;
@@ -526,7 +472,6 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     end.replaceChildren();
   }
 
-  /* ───────── the view's own frame ───────── */
   function show(s: StoreScreen, itemId?: string): void {
     screen = s; gen++; release();
     if (itemId) { void openItem(itemId, s); return; }
@@ -539,8 +484,6 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
   store.sources.subscribe(keep(() => { if (screen === 'sources') void drawSources(); }));
   reader.state.subscribe(keep(() => { if (screen === 'sources') void drawSources(); }));
   show('browse');
-  /* while the store stays open, the sources that fall due are read again: a copy ages whether or not anyone presses anything. A
-     closed store (its dialog shut, or the view gone) reads nothing. */
   const isOpen = (): boolean => { if (!root.isConnected) return false; const d = root.closest('dialog'); return !d || d.open; };
   const stopFresh = keepFresh(store, { open: isOpen, now, ...(deps.every ? { every: deps.every } : {}) });
   return { show, refresh: async () => { show(screen); }, readDue: () => reader.readDue(), stop: stopFresh };
