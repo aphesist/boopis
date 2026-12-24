@@ -203,6 +203,17 @@ describe('the badge follows what the open session draws', () => {
     f.ev.emit({ type: 'form-resolved', turnId: 'a1', formId: CARD.id, status: 'cancelled' });
     expect(f.got.at(-1)).toBe(0);
   });
+  it('a worker\'s question that Stop closed keeps its row and its change, and waits on nobody', async () => {
+    const f = await fresh([{ id: 's1', project: 'b', title: 'one', when: 'now' }]);
+    f.ev.emit({ type: 'form-opened', turnId: 'a1', form: { ...PERM, about: { files: [{ path: 'a.css', state: 'changed', rows: [['+', 1, 'new line']], add: 1, del: 0 }] } } });
+    expect(f.got.at(-1)).toBe(1);
+    f.ev.emit({ type: 'form-resolved', turnId: 'a1', formId: PERM.id, status: 'expired', stopped: true });
+    expect(f.got.at(-1)).toBe(0);
+    const row = document.querySelector('[data-form-id="f-perm"]');
+    expect(row?.classList.contains('k7-tool')).toBe(true);
+    expect(row?.textContent).toMatch(/Stopped \d\d:\d\d/);
+    expect(row?.textContent).toContain('new line');
+  });
 });
 
 describe('the Session tab\'s prepare', () => {

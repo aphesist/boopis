@@ -88,13 +88,22 @@ describe('what waits on you', () => {
     expect(toolRow(COMMAND, '').model).toBeUndefined();
     const file = (path: string, more: Partial<ShownFile> = {}): ShownFile => ({ path, state: 'changed', rows: [['+', 1, 'line of ' + path]], add: 1, del: 0, ...more });
     const worker = toolRow({ ...COMMAND, file: 'a.py', about: { files: [file('a.py'), file('b/prod.sh', { state: 'added' }), file('c.txt', { state: 'deleted', rows: [], del: 5000, hidden: { lines: 5000 } })] } }, '');
-    expect(worker).toMatchObject({ kind: 'edit', tool: 'a.py', add: 3, del: 5000, target: 'and 2 more' });
+    expect(worker).toMatchObject({ kind: 'edit', tool: '3 files', text: true, add: 3, del: 5000, target: 'a.py, b/prod.sh, c.txt' });
     for (const said of ['What changes', 'a.py', 'line of a.py', 'b/prod.sh, new file', 'line of b/prod.sh', 'c.txt, deleted', '5,000 lines not shown']) expect(worker.after).toContain(said);
     expect(toolRow({ ...COMMAND, file: 'a.py', about: { files: [file('a.py', { masked: { lines: 2, chars: 38 } })] } }, '').after).toContain('38 characters in 2 lines are masked as a secret');
     const code = toolRow({ ...COMMAND, code: 'print(1)', about: { files: [], masked: { lines: 1, chars: 9 } } }, '');
     expect(code).toMatchObject({ kind: 'command', tool: 'Python', command: 'print(1)', open: true });
     expect(code.after).toContain('9 characters in 1 line are masked');
     expect(toolRow({ ...COMMAND, file: 'a.py', about: { files: [file('a.py', { rows: [['+', 1, '++ a/f()'], ['-', 1, '<b>x</b>']] })] } }, '').after).toContain('++ a/f()');
+  });
+  it('a worker\'s question that nobody answered, or that Stop closed, keeps its row, its words and what it would have changed', () => {
+    const f: FormSpec = { ...COMMAND, file: 'a.py', about: { files: [{ path: 'a.py', state: 'changed', rows: [['+', 1, 'new line']], add: 1, del: 0 }] } };
+    const lapsed = toolRow(f, '', { status: 'expired', at: '09:44' }), stopped = toolRow(f, '', { status: 'expired', at: '09:44', stopped: true });
+    expect(lapsed).toMatchObject({ state: 'done', tool: 'a.py', word: 'No answer 09:44', wordTone: 'owe' });
+    expect(stopped).toMatchObject({ state: 'done', tool: 'a.py', word: 'Stopped 09:44' });
+    expect(stopped.wordTone).toBeUndefined();
+    for (const row of [lapsed, stopped]) { expect(row.after).toContain('new line'); expect(row.ask).toBeUndefined(); }
+    expect(toolRow({ ...f, resolved: 'submitted', ended: { choice: 'session', when: new Date(2026, 0, 1, 9, 5).getTime() } }, '').word).toBe('Allowed for this session 09:05');
   });
   it('says what became of it at the row\'s end, with a decline\'s feedback quoted', () => {
     expect(toolRow(EDIT, '', { status: 'submitted', choice: 'once', at: '09:43' })).toMatchObject({ state: 'done', word: 'Allowed once 09:43' });

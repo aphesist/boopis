@@ -2,7 +2,7 @@
 /* The tasks handed to other models on the kit (REPASS.md 6e): a ToolRow each, its word, Stop only while it runs, the transcript. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChildTask, Turn } from '../../data';
-import { childRow, childWord, childrenBlock, resetChildren, transcriptHTML } from './children';
+import { STOP_MISSED, childRow, childWord, childrenBlock, resetChildren, transcriptHTML } from './children';
 import type { ChildHost } from './children';
 
 const NOW = 1_000_000;
@@ -48,6 +48,19 @@ describe('a worker that changed nothing', () => {
     }
     expect(childRow(task({ ...claim, outcome: 'shipped' }), host())).toMatchObject({ word: 'done 4s', note: 'add now adds' });
     expect(childWord(task({ outcome: 'ask_declined' }), NOW).text).toBe('running 12s');
+  });
+});
+
+describe('a stop that was pressed', () => {
+  it('shows at once and stays shown until the task ends', () => {
+    const r = childRow(task({ stop: 'sent' }), host());
+    expect([r.word, r.end]).toEqual(['stopping', undefined]);
+    expect(childRow(task({ stop: 'sent', status: 'done', seconds: 3, outcome: 'stopped' }), host()).word).toBe('stopped');
+  });
+  it('that did not arrive is said, and can be pressed again', () => {
+    const r = childRow(task({ stop: 'missed' }), host());
+    expect([r.word, r.why]).toEqual(['running 12s', STOP_MISSED]);
+    expect(r.end).toContain('data-action="stop"');
   });
 });
 

@@ -5,9 +5,10 @@
    the session's own model is never written, so the session's default and the sticky pick stay as they were and nothing is put back.
    In a governed session the plugin is told first (`mode.once`) to run the turn outside governed mode (ADR-0036). */
 import { logger } from '../../core/log';
-import type { ChildStatus, ChildTask, CouncilMember, CouncilTurn } from '../../data/types';
+import type { ChildStatus, ChildTask, CouncilMember, CouncilTurn, FormSpec } from '../../data/types';
 import type { GatewayClient } from '../gateway';
 import { outcomeOf } from './children';
+import { askedFrom } from './form-about';
 import { valueOfSlot } from './council';
 import { splitValue } from './models';
 import { overrideOf } from './model-switch';
@@ -27,7 +28,7 @@ export interface TurnRecord {
   children?: readonly RestoredChild[];
 }
 /** a task card read back: everything a card shows except its id, which the transcript gives it (`transcriptToTurns`) */
-export type RestoredChild = Omit<ChildTask, 'id'>;
+export type RestoredChild = Omit<ChildTask, 'id'> & { asked?: readonly FormSpec[] };
 /** the recorded turns of a session by each stored row they own */
 export type TurnBook = ReadonlyMap<number, TurnRecord>;
 export const EMPTY_BOOK: TurnBook = new Map();
@@ -74,12 +75,13 @@ export function childrenFromWire(v: unknown): RestoredChild[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const out: RestoredChild[] = [];
   for (const [index, c] of (v as unknown[]).entries()) {
+    const asked = wire(c) ? askedFrom(c['asked']) : [];
     if (!wire(c) || !isStr(c['status']) || !STATUSES.has(c['status'])) continue;
     const live = c['status'] === 'queued' || c['status'] === 'running';
     out.push({
       subagentId: '', childSession: isStr(c['child_session_id']) ? c['child_session_id'] : '', index, goal: isStr(c['goal']) ? c['goal'] : '', model: isStr(c['model']) ? c['model'] : '',
       status: live ? 'stopped' : c['status'] as ChildStatus, startedAt: null, seconds: typeof c['duration_ms'] === 'number' ? c['duration_ms'] / 1000 : null,
-      tools: typeof c['tool_count'] === 'number' ? c['tool_count'] : 0, now: '', summary: isStr(c['summary']) ? c['summary'] : '', ...(c['cut'] === true ? { cut: true } : {}), ...outcomeOf(c['outcome'])
+      tools: typeof c['tool_count'] === 'number' ? c['tool_count'] : 0, now: '', summary: isStr(c['summary']) ? c['summary'] : '', ...(c['cut'] === true ? { cut: true } : {}), ...outcomeOf(c['outcome']), ...(asked.length ? { asked } : {})
     });
   }
   return out.length ? out : undefined;

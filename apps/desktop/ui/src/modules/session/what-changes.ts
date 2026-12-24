@@ -7,10 +7,10 @@ const said = (text: string): string => kit.html.systemLine({ text });
 const maskedLine = (m: Masked | undefined): string => (m ? said(n(m.chars, 'character') + ' in ' + n(m.lines, 'line') + (m.chars === 1 ? ' is' : ' are') + ' masked as a secret') : '');
 const STATE: Readonly<Record<ShownFile['state'], string>> = { added: ', new file', changed: '', deleted: ', deleted' };
 
-export function totals(a: FormAbout): { more: number; add?: number; del?: number } {
+export function totals(a: FormAbout): { add?: number; del?: number } {
   const sum = (key: 'add' | 'del'): number | undefined => (a.files.every((f) => f[key] !== undefined) ? a.files.reduce((t, f) => t + (f[key] ?? 0), 0) : undefined);
   const add = sum('add'), del = sum('del');
-  return { more: Math.max(0, a.files.length - 1), ...(add === undefined || del === undefined ? {} : { add, del }) };
+  return add === undefined || del === undefined ? {} : { add, del };
 }
 
 function oneFile(f: ShownFile, open: boolean): string {

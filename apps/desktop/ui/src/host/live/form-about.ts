@@ -20,6 +20,18 @@ function fileOf(v: unknown): ShownFile {
   };
 }
 
+const ENDED: Readonly<Record<string, Pick<FormSpec, 'resolved' | 'ended'>>> = {
+  once: { resolved: 'submitted', ended: { choice: 'once' } }, session: { resolved: 'submitted', ended: { choice: 'session' } },
+  ask_declined: { resolved: 'cancelled' }, ask_withdrawn: { resolved: 'expired', ended: { stopped: true } }, ask_unanswered: { resolved: 'expired' }
+};
+export function askedFrom(raw: unknown): FormSpec[] {
+  return list(raw).map(obj).flatMap((q) => {
+    const how = ENDED[String(q['ended'])], at = count(q['at']);
+    if (!how || typeof q['form_id'] !== 'string') return [];
+    return [{ id: q['form_id'], kind: 'permission', title: typeof q['title'] === 'string' ? q['title'] : '', schema: { properties: { choice: { type: 'string', enum: ['once'] } } }, about: { files: [] }, ...aboutOf(q['about']), ...how, ended: { ...how.ended, ...(at ? { when: at * 1000 } : {}) } }];
+  });
+}
+
 export function aboutOf(raw: unknown): Pick<FormSpec, 'file' | 'code' | 'about'> {
   const a = obj(raw), files = list(a['files']).map(fileOf), first = files[0];
   if (typeof a['code'] === 'string') return { code: a['code'], about: { files: [], ...masks(a['masked']) } };

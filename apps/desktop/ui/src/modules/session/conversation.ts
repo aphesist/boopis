@@ -224,8 +224,8 @@ function partsOf(a: AgentTurn): Part[] {
     if (askShape(f) !== 'tool') continue;
     const st = formState(f), status = st.status ?? f.resolved;
     /* a change whose approval lapsed becomes the ask card (S09) */
-    if (status === 'expired') out.push(['ask:' + f.id, 'lapsed', () => kit.askCard(lapsedCard(f, last))]);
-    else out.push(['tool:' + f.id, JSON.stringify([status ?? 'open', st.choice, st.at, st.note]), () => wireAsk(kit.toolRow(toolRow(f, last, st)), f)]);
+    if (status === 'expired' && !f.about) out.push(['ask:' + f.id, 'lapsed', () => kit.askCard(lapsedCard(f, last))]);
+    else out.push(['tool:' + f.id, JSON.stringify([status ?? 'open', st.choice, st.at, st.note, st.stopped]), () => wireAsk(kit.toolRow(toolRow(f, last, st)), f)]);
   }
   if (a.children?.length) out.push(['children', 'children', () => childrenBlock(a.children ?? [], childHost())]);
   /* a ship that did not pass its gate (board S38): the check and its verdict, what it printed, what became of the change, and the one
@@ -529,7 +529,7 @@ function onConversationEvent(ev: ConversationEvent): void {
   } else if (ev.type === 'reset') renderConversation();
   else if (ev.type === 'blank-opened') { change(ev.turnId, (a) => ({ ...a, blank: ev.blank })); VIEW.blank = ev.blank.answer ?? null; reportAttention(); VIEW.composer?.sync(); }
   else if (ev.type === 'form-opened') { change(ev.turnId, (a) => ({ ...a, forms: [...(a.forms ?? []).filter((f) => f.id !== ev.form.id), ev.form] })); VIEW.composer?.sync(); reportAttention(); }
-  else if (ev.type === 'form-resolved') resolveForm(ev.formId, ev.status);
+  else if (ev.type === 'form-resolved') resolveForm(ev.formId, ev.status, ev.stopped);
   else if (ev.type === 'child-updated') { change(ev.turnId, (a) => ({ ...a, children: [...(a.children ?? []).filter((c) => c.id !== ev.child.id), ev.child] })); upsertChild(ev.turnId, ev.child, childHost()); }
   else if (ev.type === 'turn-retrying') change(ev.turnId, (a) => ({ ...a, retrying: ev.on }));
   else if (ev.type === 'turn-model') { change(ev.turnId, (a) => ({ ...a, model: ev.model })); syncDividers(col); }
@@ -548,8 +548,8 @@ function onConversationEvent(ev: ConversationEvent): void {
   }
 }
 /** a form was answered, cancelled or lapsed (here, in the dock or by its clock) */
-function resolveForm(formId: string, status: FormStatus): void {
-  if (!ASKS.get(formId)?.status) ASKS.set(formId, { ...ASKS.get(formId), status, at: clock(new Date()) });
+function resolveForm(formId: string, status: FormStatus, stopped = false): void {
+  if (!ASKS.get(formId)?.status) ASKS.set(formId, { ...ASKS.get(formId), status, at: clock(new Date()), ...(stopped ? { stopped } : {}) });
   redrawOf(formId);
   for (const c of VIEW.col?.querySelectorAll<HTMLElement & { update(p: Record<string, unknown>): unknown; state: string }>('hx-card[data-kind="form"]') ?? []) {
     if ((c as unknown as { data: { id?: string } }).data.id === formId && c.state !== FORM_STATE[status]) c.update({ state: FORM_STATE[status] });

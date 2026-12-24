@@ -102,6 +102,7 @@ export function transcriptToTurns(rows: readonly TranscriptMessage[], idPrefix: 
     const combiner = council?.combiner ? valueOfSlot(council.combiner) : '';
     const a: AgentTurn = {
       id, role: 'assistant', model: council ? combiner : rec ? answeredBy(rec) : '', ...(rec?.ungoverned ? { ungoverned: true } : {}), ...(council ? { ...(council.members.length ? { why: 'Council of ' + council.members.length } : {}), council } : {}),
+      ...(rec?.children?.some((c) => c.asked) ? { forms: rec.children.flatMap((c) => c.asked ?? []) } : {}),
       ...(rec?.children ? { children: rec.children.map((c, i): ChildTask => ({ ...c, id: id + ':k' + i })) } : {}),
       time: '', cost: '', stepCount: agent.steps.length, steps: agent.steps, paragraphs: agent.texts.flatMap((t) => paragraphs(t)), bullets: [], status: agent.stopped || agent.refused ? 'stopped' : 'done', ...(agent.refused ? { failed: true, refused: agent.refused } : {}),
       ...(rec?.turnId ? { engineTurn: rec.turnId } : {}), ...(agent.gate ? { gate: agent.gate } : {})

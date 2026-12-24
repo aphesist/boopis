@@ -18,7 +18,7 @@ import { createLiveGroups } from './live/groups';
 import { todosFromResume } from './live/map-details';
 import { createBlankFlow } from './live/blank-flow';
 import { createModsHost } from './live/mods';
-import { foldChild, isSubagentEvent, turnOf, workerEnded } from './live/children';
+import { foldChild, isSubagentEvent, markStop, turnOf, workerEnded } from './live/children'; import { stopTask } from './live/stop-task';
 import { sendRoster } from './live/dispatch';
 import { loadModelsView } from './setup-bridge';
 import { tiersFromHost } from './live/models';
@@ -375,10 +375,10 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
         const t = c ? raisingTurn(c) : undefined;
         if (c && t) { t.forms = [...(t.forms ?? []), entry.spec]; c.events.emit({ type: 'form-opened', turnId: t.id, form: entry.spec }); }
       },
-      resolved(entry: FormEntry, status: FormStatus) {
+      resolved(entry: FormEntry, status: FormStatus, stopped = false) {
         const uiId = byGw.get(entry.gwSession), c = uiId ? convos.get(uiId) : undefined;
         const t = c?.turns.find((x): x is AgentTurn => x.role === 'assistant' && !!x.forms?.some((f) => f.id === entry.spec.id));
-        if (c && t) { t.forms = (t.forms ?? []).map((f) => (f.id === entry.spec.id ? { ...f, resolved: status } : f)); c.events.emit({ type: 'form-resolved', turnId: t.id, formId: entry.spec.id, status }); }
+        if (c && t) { t.forms = (t.forms ?? []).map((f) => (f.id === entry.spec.id ? { ...f, resolved: status, ...(stopped ? { ended: { stopped } } : {}) } : f)); c.events.emit({ type: 'form-resolved', turnId: t.id, formId: entry.spec.id, status, ...(stopped ? { stopped } : {}) }); }
         settle(entry.spec.id, status);
       }
     }
@@ -811,8 +811,8 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     answerBlank, blankToAnswer: (id) => blanks.sendAnswers(id),
     stopChild(id, childId) {
       const hit = childOf(id, childId); if (!hit?.child.subagentId) return;
-      if (hit.child.childSession) client.requestRaw('plugin.boopis.worker.stop', { session_id: hit.gw, child_session_id: hit.child.childSession }).catch((e: unknown) => { log.warn('the plugin was not told of the stop', e); });
-      client.request('subagent.interrupt', { session_id: hit.gw, subagent_id: hit.child.subagentId }).catch((e: unknown) => { log.warn('could not stop the task', e); });
+      const c = convos.get(id);
+      if (c) stopTask(client, hit.gw, hit.child, (stop) => { markStop(c.turns, childId, stop, (e) => { c.events.emit(e); }); });
     },
     async childTranscript(id, childId) {
       const hit = childOf(id, childId);

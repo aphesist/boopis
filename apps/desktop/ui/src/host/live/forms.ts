@@ -24,7 +24,7 @@ const log = logger('forms');
 export interface FormEntry { model: FormModel; spec: FormSpec; /** the gateway's session id */ gwSession: string }
 export interface FormHooks {
   opened(entry: FormEntry): void;
-  resolved(entry: FormEntry, status: FormStatus, receipt?: string): void;
+  resolved(entry: FormEntry, status: FormStatus, stopped?: boolean): void;
 }
 export interface FormsOptions {
   client: GatewayClient; secrets: SecretsBridge; hooks: FormHooks;
@@ -74,12 +74,12 @@ export function createFormsHost(opts: FormsOptions): FormsHost {
     open.set(model.id, entry);
     hooks.opened(entry);
   }
-  function settle(id: string, status: FormStatus): void {
+  function settle(id: string, status: FormStatus, stopped = false): void {
     const entry = open.get(id);
     if (!entry) return;
     open.delete(id);
     closed.add(id);
-    hooks.resolved(entry, status);
+    hooks.resolved(entry, status, stopped);
   }
 
   function restore(gwSession: string, openRequests: unknown): void {
@@ -162,7 +162,7 @@ export function createFormsHost(opts: FormsOptions): FormsHost {
         case 'plugin.boopis.form.opened': add(fromPluginEvent(ctx.gwSession, p, ctx.model), ctx.gwSession); return true;
         case 'plugin.boopis.form.resolved': {
           const status = p['status'];
-          settle(String(p['form_id'] ?? ''), status === 'cancelled' || status === 'expired' ? status : 'submitted');
+          settle(String(p['form_id'] ?? ''), status === 'cancelled' || status === 'expired' ? status : 'submitted', p['why'] === 'stopped');
           return true;
         }
         case 'clarify.request': add(fromGatewayEvent('clarify.request', ctx.gwSession, { ...p, ...(typeof ev['execution_generation'] === 'number' && p['execution_generation'] === undefined ? { execution_generation: ev['execution_generation'] } : {}) }, ctx.model), ctx.gwSession); return true;

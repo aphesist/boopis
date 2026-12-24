@@ -246,7 +246,7 @@ export interface FormSpec {
   /** the form lapses at this time (ms since the epoch); `expires` is its words ("expires in 9 min") */
   expiresAt?: number; expires?: string;
   /** what shows before the fields: a config diff, a plan, a connector's contents */
-  diff?: string; file?: string; code?: string; about?: import('./worker').FormAbout; plan?: readonly string[]; contents?: ReadonlyArray<readonly [string, string?]>; pinned?: string; review?: import('./form-review').FormReview;
+  diff?: string; file?: string; code?: string; about?: import('./worker').FormAbout; ended?: import('./worker').AskEnded; plan?: readonly string[]; contents?: ReadonlyArray<readonly [string, string?]>; pinned?: string; review?: import('./form-review').FormReview;
   provider?: string; name?: string; scope?: string; receipt?: string;
   /** a theme card (`kind: 'theme'`): the colours on offer as [label, hex] swatches, and whether the app shows them live while the card is open */
   swatches?: ReadonlyArray<readonly [label: string, hex: string]>; preview?: boolean;
@@ -346,7 +346,7 @@ export interface ChildTask {
   startedAt: number | null;
   /** how long it ran, once it ended (seconds); null while it runs or when the engine did not say */
   seconds: number | null;
-  tools: number; outcome?: import('./worker').WorkerOutcome;
+  tools: number; outcome?: import('./worker').WorkerOutcome; stop?: 'sent' | 'missed';
   /** what it is doing now: the last tool it called, or a line of its thinking */
   now: string;
   /** what it reported, or why it failed ('' until it ends) */
@@ -407,7 +407,7 @@ export type ConversationEvent =
   | { type: 'blank-opened'; turnId: string; blank: BlankData }
   /** a form was opened where this turn raised it, and later answered, cancelled or lapsed (here or in another place) */
   | { type: 'form-opened'; turnId: string; form: FormSpec }
-  | { type: 'form-resolved'; turnId: string; formId: string; status: FormStatus; receipt?: string }
+  | { type: 'form-resolved'; turnId: string; formId: string; status: FormStatus; receipt?: string; stopped?: boolean }
   /** a task handed to another model started, progressed or ended (the whole card, again) */
   | { type: 'child-updated'; turnId: string; child: ChildTask }
   /** the running turn waits to try its model again (the engine's retry after a provider error, QA B2); false once it goes on */

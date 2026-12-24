@@ -27,6 +27,7 @@ let clock = 0;
 
 /** a resumed report that was longer than the turn book keeps (ADR-0036): said, never passed off as the whole report */
 export const CUT_NOTE = ' (Shortened when it was saved: the rest is not kept.)';
+export const STOP_MISSED = 'Stop did not reach it, press it again.';
 export const LOADING = 'Reading what it did…';
 
 const ENDED: Readonly<Partial<Record<WorkerOutcome, readonly [word: string, tone: 'neutral' | 'red' | 'owe', why: string]>>> = {
@@ -43,9 +44,10 @@ const ENDED: Readonly<Partial<Record<WorkerOutcome, readonly [word: string, tone
 };
 const endedAs = (c: Pick<ChildTask, 'status' | 'outcome'>): readonly [string, 'neutral' | 'red' | 'owe', string] | undefined => (isLive(c) || !c.outcome ? undefined : ENDED[c.outcome]);
 /** the StatusWord of a task, with its clock where it has one */
-export function childWord(c: Pick<ChildTask, 'status' | 'startedAt' | 'seconds' | 'outcome'>, now: number): { text: string; tone: 'neutral' | 'red' | 'ok' | 'owe' } {
+export function childWord(c: Pick<ChildTask, 'status' | 'startedAt' | 'seconds' | 'outcome' | 'stop'>, now: number): { text: string; tone: 'neutral' | 'red' | 'ok' | 'owe' } {
   const t = childTime(c, now), ended = endedAs(c);
   if (ended) return { text: ended[0], tone: ended[1] };
+  if (isLive(c) && c.stop === 'sent') return { text: 'stopping', tone: 'neutral' };
   if (c.status === 'running') return { text: 'running' + (t ? ' ' + t : ''), tone: 'neutral' };
   if (c.status === 'done') return { text: 'done' + (t ? ' ' + t : ''), tone: 'neutral' };
   if (c.status === 'failed') return { text: 'error', tone: 'red' };
@@ -56,14 +58,14 @@ const shortModel = (m: string): string => (m ? modelMark.short(m) || modelMark.c
 /** what a task's row shows, as the kit's ToolRow */
 export function childRow(c: ChildTask, h: Pick<ChildHost, 'now' | 'stop' | 'transcript'>): ToolRowOpts {
   const w = childWord(c, h.now()), live = isLive(c), ended = endedAs(c);
-  const canOpen = !!h.transcript && !!c.childSession, canStop = !!h.stop && !!c.subagentId && live;
+  const canOpen = !!h.transcript && !!c.childSession, canStop = !!h.stop && !!c.subagentId && live && c.stop !== 'sent';
   const summary = c.summary ? c.summary + (c.cut ? CUT_NOTE : '') : '';
   const open = OPEN.has(c.id);
   return {
     kind: 'command', icon: '', text: true, tool: shortModel(c.model), target: c.goal || 'a task', ...(c.model ? { model: c.model } : {}),
     state: c.status === 'running' ? 'running' : c.status === 'failed' ? 'failed' : 'done', word: w.text, wordTone: w.tone,
     ...(c.status === 'failed' ? { wordTip: summary || 'It stopped with an error, and said nothing of why.' } : c.status === 'running' && c.now ? { wordTip: 'Now: ' + c.now } : {}),
-    ...(ended ? { why: ended[2] } : c.status === 'done' && summary ? { note: summary } : {}),
+    ...(ended ? { why: ended[2] } : live && c.stop === 'missed' ? { why: STOP_MISSED } : c.status === 'done' && summary ? { note: summary } : {}),
     ...(canStop ? { end: kit.html.button({ label: 'Stop', variant: 'ghost', size: 28, attrs: { 'data-action': 'stop', 'aria-label': 'Stop: ' + (c.goal || 'this task') } }) } : {}),
     ...(canOpen ? { after: kit.html.disclosure({ summary: 'Transcript', open, after: kit.html.well({ kind: 'thread', text: '', html: READ.get(c.id) ?? '<p>' + esc(LOADING) + '</p>', label: 'What this task did, read only' }), attrs: { 'data-action': 'open' } }) } : {}),
     attrs: { 'data-child-id': c.id, 'data-status': c.status }

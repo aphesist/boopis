@@ -9,6 +9,7 @@ import { toolWords, workKind, workSummary } from '../../data/tool-words';
 import { choiceNames, formShape } from '../../data/needs';
 import { totals, whatChanges } from './what-changes';
 import { UNGOVERNED_TIP, UNKNOWN_MODEL } from './attribution';
+import { clock } from '../../host/map';
 
 /* ───────── the work line ───────── */
 /** "Read 6 files, ran 2 commands" while the turn works or waits; "Worked for 59s: changed 2 files, ran 1 command" once it ended
@@ -94,18 +95,19 @@ export function toolAnswers(f: FormSpec): AskAnswer[] {
 const count = (diff: string | undefined, sign: string): number => (diff ?? '').split('\n').filter((l) => l.startsWith(sign)).length;
 /** what the answer is called afterwards, at the row's end: "Allowed once 09:43", "Denied 09:44" */
 export const RECEIPT: Readonly<Record<string, string>> = { once: 'Allowed once', session: 'Allowed for this session', always: 'Always allowed', deny: 'Denied' };
-export interface AskState { status?: FormStatus | undefined; choice?: string | undefined; at?: string | undefined; note?: string | undefined }
+export interface AskState { status?: FormStatus | undefined; choice?: string | undefined; at?: string | undefined; note?: string | undefined; stopped?: boolean | undefined }
 /** a change or a command that asked to run, as its tool row: waiting with its answers, or with what became of it */
 export function toolRow(f: FormSpec, model: string, st: AskState = {}): ToolRowOpts {
   const edit = !!f.file;
   const command = (f.why ?? '').split('\n').filter(Boolean).pop() ?? '';
   const status = st.status ?? f.resolved;
-  const word = status === 'cancelled' ? RECEIPT['deny'] : status === 'submitted' ? RECEIPT[st.choice ?? 'once'] ?? 'Allowed' : '';
-  const after = whatChanges(f.about, !status), n = f.about ? totals(f.about) : { more: 0, add: count(f.diff, '+'), del: count(f.diff, '-') };
+  const lapsed = status === 'expired', stopped = st.stopped ?? f.ended?.stopped, files = f.about?.files ?? [], at = st.at ?? (f.ended?.when ? clock(new Date(f.ended.when)) : undefined);
+  const word = lapsed ? (stopped ? 'Stopped' : 'No answer') : status === 'cancelled' ? RECEIPT['deny'] : status === 'submitted' ? RECEIPT[st.choice ?? f.ended?.choice ?? 'once'] ?? 'Allowed' : '';
+  const after = whatChanges(f.about, !status), n = f.about ? totals(f.about) : { add: count(f.diff, '+'), del: count(f.diff, '-') };
   return {
-    kind: edit ? 'edit' : 'command', tool: f.file ?? (f.code ? 'Python' : command || f.title), ...(n.more ? { target: 'and ' + n.more + ' more' } : {}), ...(model ? { model } : {}),
+    kind: edit ? 'edit' : 'command', ...(files.length > 1 ? { tool: files.length + ' files', text: true, target: files.map((x) => x.path).join(', ') } : { tool: f.file ?? (f.code ? 'Python' : command || f.title) }), ...(model ? { model } : {}),
     ...(edit && (f.diff || f.about) && n.add !== undefined ? { add: n.add, del: n.del } : {}), ...(f.code ? { command: f.code, open: !status } : {}), ...(after ? { after } : {}),
-    ...(status ? { state: 'done', word: [word, st.at].filter(Boolean).join(' '), ...(st.note ? { note: st.note } : {}) } : { state: 'waiting', ask: { variant: 'attached', ask: f.title, answers: toolAnswers(f) } }),
+    ...(status ? { state: 'done', word: [word, at].filter(Boolean).join(' '), ...(lapsed && !stopped ? { wordTone: 'owe' as const } : {}), ...(st.note ? { note: st.note } : {}) } : { state: 'waiting', ask: { variant: 'attached', ask: f.title, answers: toolAnswers(f) } }),
     attrs: { 'data-form-id': f.id }
   };
 }

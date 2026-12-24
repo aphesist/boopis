@@ -41,6 +41,15 @@ export function workerEnded(turns: readonly Turn[], p: Record<string, unknown>, 
     emit({ type: 'child-updated', turnId: t.id, child: ended.child });
   }
 }
+export function markStop(turns: readonly Turn[], id: string, stop: 'sent' | 'missed', emit: (e: ConversationEvent) => void): void {
+  for (const t of turns) {
+    const was = t.role === 'assistant' ? t.children?.find((c) => c.id === id) : undefined;
+    if (t.role !== 'assistant' || !was || !isLive(was)) continue;
+    const child = { ...was, stop };
+    t.children = t.children?.map((c) => (c === was ? child : c)) ?? [];
+    emit({ type: 'child-updated', turnId: t.id, child });
+  }
+}
 export const turnOf = (turns: readonly Turn[], p: Record<string, unknown>): AgentTurn | undefined => turns.findLast((t): t is AgentTurn => t.role === 'assistant' && holdsChild(t.children, p));
 
 const clip = (t: string, n = 140): string => { const one = t.replace(/\s+/g, ' ').trim(); return one.length > n ? one.slice(0, n - 1) + '…' : one; };
