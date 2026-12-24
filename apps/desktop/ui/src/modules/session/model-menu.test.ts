@@ -1,4 +1,3 @@
-/* The menu the Governed chip opens when governed mode cannot run (ADR-0037): plain words, the allowed models, a way out. */
 import { describe, expect, it } from 'vitest';
 import type { ModelChoice } from '../../data/types';
 import { SETTINGS_VALUE, governedUnavailableEntries, smartPreview } from './model-menu';

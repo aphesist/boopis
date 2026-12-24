@@ -1,10 +1,3 @@
-/* The tasks a turn handed to other models, on the v7 kit (REPASS.md step 6e; the lead's design, no board draws it): a ToolRow each,
-   where the turn raised them: the model's mark and short name, the task's title, and its StatusWord (queued, running with its clock,
-   done with the time it took, error in red with why in its Tooltip, stopped). What it reported when it ended is quoted under it. A
-   Disclosure, "Transcript", opens what it did in a Well, as a compact thread, read only (it is read when first opened). Stop is a ghost
-   Button at the row's end, shown only while it runs. A row is drawn again whole when the engine sends a frame (an open transcript stays
-   open), and a running clock ticks between frames. Nothing here talks to the engine: it reads `ChildTask`s and calls the provider's
-   `stopChild` and `childTranscript`, which are absent where there is nothing to stop or read (the page build). */
 import { el } from '../../core/dom';
 import { announce, esc, inlineCodeHTML, kit, modelMark } from '@boopis/ui';
 import type { ToolRowOpts } from '@boopis/ui';
@@ -13,19 +6,17 @@ import type { WorkerOutcome } from '../../data/worker';
 import { childTime, isLive } from '../../host/live/children';
 
 export interface ChildHost {
-  /** the conversation's column, where the turns are */
   col(): HTMLElement | null;
   stop?: ((childId: string) => void) | undefined;
   transcript?: ((childId: string) => Promise<readonly Turn[]>) | undefined;
   now(): number;
 }
 
-const SEEN = new Map<string, ChildTask>();   /* the latest state of every row on screen: what the clock reads */
-const OPEN = new Set<string>();              /* the children whose transcript is open */
-const READ = new Map<string, string>();      /* a transcript once read, as the Well's markup (a redraw keeps it) */
+const SEEN = new Map<string, ChildTask>();
+const OPEN = new Set<string>();
+const READ = new Map<string, string>();
 let clock = 0;
 
-/** a resumed report that was longer than the turn book keeps (ADR-0036): said, never passed off as the whole report */
 export const CUT_NOTE = ' (Shortened when it was saved: the rest is not kept.)';
 export const STOP_MISSED = 'Stop did not reach it.';
 export const LOADING = 'Reading what it did…';
@@ -43,7 +34,6 @@ const ENDED: Readonly<Partial<Record<WorkerOutcome, readonly [word: string, tone
   ask_unshowable: ['not asked', 'red', 'boopis could not show it to you safely.']
 };
 const endedAs = (c: Pick<ChildTask, 'status' | 'outcome'>): readonly [string, 'neutral' | 'red' | 'owe', string] | undefined => (isLive(c) || !c.outcome ? undefined : ENDED[c.outcome]);
-/** the StatusWord of a task, with its clock where it has one */
 export function childWord(c: Pick<ChildTask, 'status' | 'startedAt' | 'seconds' | 'outcome' | 'stop'>, now: number): { text: string; tone: 'neutral' | 'red' | 'ok' | 'owe' } {
   const t = childTime(c, now), ended = endedAs(c);
   if (ended) return { text: ended[0], tone: ended[1] };
@@ -51,11 +41,10 @@ export function childWord(c: Pick<ChildTask, 'status' | 'startedAt' | 'seconds' 
   if (c.status === 'running') return { text: 'running' + (t ? ' ' + t : ''), tone: 'neutral' };
   if (c.status === 'done') return { text: 'done' + (t ? ' ' + t : ''), tone: 'neutral' };
   if (c.status === 'failed') return { text: 'error', tone: 'red' };
-  return { text: c.status, tone: 'neutral' };   /* queued, stopped */
+  return { text: c.status, tone: 'neutral' };
 }
 const shortModel = (m: string): string => (m ? modelMark.short(m) || modelMark.called(m) || m : 'a model');
 
-/** what a task's row shows, as the kit's ToolRow */
 export function childRow(c: ChildTask, h: Pick<ChildHost, 'now' | 'stop' | 'transcript'>): ToolRowOpts {
   const w = childWord(c, h.now()), live = isLive(c), ended = endedAs(c);
   const canOpen = !!h.transcript && !!c.childSession, canStop = !!h.stop && !!c.subagentId && live && (!c.stop || c.stop === 'missed');
@@ -78,7 +67,6 @@ function rowEl(c: ChildTask, h: ChildHost): HTMLElement {
   return node;
 }
 
-/** the rows a turn carries (a turn drawn from a snapshot) */
 export function childrenBlock(children: readonly ChildTask[], h: ChildHost): HTMLElement {
   const box = el('div', { class: 'ss-children' });
   for (const c of children) { SEEN.set(c.id, c); box.append(rowEl(c, h)); }
@@ -87,7 +75,6 @@ export function childrenBlock(children: readonly ChildTask[], h: ChildHost): HTM
   return box;
 }
 
-/** a child started, progressed or ended while its turn is on screen */
 export function upsertChild(turnId: string, c: ChildTask, h: ChildHost): void {
   const t = h.col()?.querySelector<HTMLElement>('[data-turn-id="' + turnId + '"]');
   if (!t) return;
@@ -98,7 +85,6 @@ export function upsertChild(turnId: string, c: ChildTask, h: ChildHost): void {
   const at = box.querySelector<HTMLElement>('[data-child-id="' + CSS.escape(c.id) + '"]');
   if (!at) box.append(rowEl(c, h));
   else {
-    /* focus inside it stays where it was: the row is drawn again and the focus goes back to the same control */
     const had = at.contains(document.activeElement) ? (document.activeElement as HTMLElement).closest('[data-action]')?.getAttribute('data-action') ?? 'disc' : null;
     const fresh = rowEl(c, h);
     at.replaceWith(fresh);
@@ -108,7 +94,6 @@ export function upsertChild(turnId: string, c: ChildTask, h: ChildHost): void {
   tick(h);
 }
 
-/** the clock of every running child, once a second, until none runs */
 function tick(h: ChildHost): void {
   if (clock) return;
   clock = window.setInterval(() => {
@@ -122,7 +107,6 @@ function tick(h: ChildHost): void {
 }
 export const resetChildren = (): void => { SEEN.clear(); OPEN.clear(); READ.clear(); if (clock) { clearInterval(clock); clock = 0; } };
 
-/** what a task did, as a compact thread: what it was asked, the steps it took, what it said */
 export function transcriptHTML(turns: readonly Turn[]): string {
   if (!turns.length) return '<p>' + esc('It has not written anything yet.') + '</p>';
   return turns.map((t) => {

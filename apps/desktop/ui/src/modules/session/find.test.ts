@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* Find in a conversation (6e): every place the words are, in reading order, case ignored, never in a control or what is hidden. */
 import { describe, expect, it } from 'vitest';
 import { findRanges } from './find';
 

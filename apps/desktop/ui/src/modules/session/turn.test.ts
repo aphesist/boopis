@@ -1,5 +1,3 @@
-/* What a session's turn holds, as the kit's parts read it (boards S09, S20, S23): the work line, the tool row a change waits on and
-   what becomes of it, an approval, the foot's actions (each only where it exists), the status line. */
 import { describe, expect, it } from 'vitest';
 import type { AgentTurn, FormSpec, Step } from '../../data';
 import { workSummary } from '../../data/tool-words';
@@ -43,9 +41,7 @@ describe('the work line', () => {
     expect(stepRows(turn({ steps, status: 'done' }))).toEqual([
       { text: 'Changed dock.css', state: 'log', icon: 'pen' },
       { text: 'Ran pnpm test dock', state: 'log', icon: 'terminal', word: 'failed', time: '3s' }]);
-    /* the failure is the command already counted, never another step, and never the tool's raw name */
     expect(workLine(turn({ steps, status: 'done', time: '0m 9s' }))).toBe('Worked for 9s: changed 1 file, ran 1 command');
-    /* a failure with no call before it (a transcript read back) is its own row, in the same words */
     expect(stepRows(turn({ steps: [steps[2] as (typeof steps)[2]], status: 'done' }))[0]).toEqual({ text: 'Ran pnpm test dock', state: 'log', icon: 'terminal', word: 'failed', time: '3s' });
   });
   it('a refused call is its own row: its words, "refused" in red and why; the line counts it apart from the work (QA B1)', () => {
@@ -79,7 +75,6 @@ describe('what waits on you', () => {
     expect(toolAnswers(EDIT).map((a) => a.label)).toEqual(['Deny', 'Always allow this session', 'Always allow', 'Hold to allow once']);
     expect(toolAnswers(EDIT)[0]).toMatchObject({ value: 'deny', keys: 'esc', outline: true });
     expect(toolAnswers(EDIT).at(-1)).toMatchObject({ value: 'once', hold: true, primary: true });
-    /* an answer the engine does not offer is not shown */
     expect(toolAnswers(COMMAND).map((a) => a.label)).toEqual(['Deny', 'Hold to allow once']);
   });
   it('an edit\'s row names the file and counts its lines; a command\'s names the command', () => {
@@ -146,6 +141,6 @@ describe('the foot and the status line', () => {
     expect(statusOf(turn({ steps: tools('read_file', 1) }), false)).toEqual({ phrase: 'Reading a file', working: true });
     expect(statusOf(turn(), false)).toEqual({ phrase: 'Working', working: true });
     expect(statusOf(turn({ status: 'done' }), true)).toBeNull();
-    expect(statusOf(turn({ retrying: true }), false)).toEqual({ phrase: 'Retrying', working: false });   /* quiet (QA B2) */
+    expect(statusOf(turn({ retrying: true }), false)).toEqual({ phrase: 'Retrying', working: false });
   });
 });

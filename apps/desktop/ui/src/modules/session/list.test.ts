@@ -1,4 +1,3 @@
-/* The Sessions inbox's sections (board S17; SESSION-TAB.md 9): which section a session is in, and the word of what it waits for. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { on } from '../../core/bus';
 import { setProvider } from '../../data';
@@ -30,10 +29,6 @@ describe('the inbox\'s sections', () => {
   });
 });
 
-/* board S41: nothing yet. The list says so in one line where its rows would start; the switch and "+" over it are the shell's and never
-   depend on the list (index.html `.hx-side__head`), so a person with no sessions still reaches Bots. The title pill names the tab until
-   there is a folder to start a session in. */
-
 describe('no sessions (board S41)', () => {
   let p: DataProvider;
   const draft: SessionSummary = { id: 'new-1', project: '', title: 'New session', when: '', draft: true };
@@ -61,7 +56,7 @@ describe('no sessions (board S41)', () => {
   }
   beforeEach(() => {
     localStorage.clear();
-    (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } };
+    (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class { observe(): void { } unobserve(): void { } disconnect(): void { } };
   });
   it('the list says "No sessions yet" as the kit\'s EmptyState in a list, and draws no row for a session that has not started', () => {
     const { list } = boot(null);

@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* The tasks handed to other models on the kit (REPASS.md 6e): a ToolRow each, its word, Stop only while it runs, the transcript. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChildTask, Turn } from '../../data';
 import { STOP_MISSED, childRow, childWord, childrenBlock, resetChildren, transcriptHTML } from './children';

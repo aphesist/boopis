@@ -1,5 +1,3 @@
-/* Switching sessions never stops a running turn (docs/specs/session-launch.md 2.2, acceptance tests 1 and 3): selecting another
-   session sends no stop; the stop key stops the session on screen only; running is each session's own. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';

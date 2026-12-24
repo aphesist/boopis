@@ -1,0 +1,192 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { kit } from '@boopis/ui';
+import { setState } from '../../core/state';
+import { data, setProvider } from '../../data';
+import type { AgentTurn, ChildTask, Conversation, ConversationEvent, DataProvider, FormSpec, Turn } from '../../data';
+import { createMockProvider } from '../../data/mock-provider';
+import { emitter, store } from '../../data/store';
+import { syncDividers } from './attribution';
+import { childrenBlock, resetChildren, upsertChild } from './children';
+import type { ChildHost } from './children';
+import { openWhoAnswers } from './composer';
+import { VIEW, mountView, sessionHasDetails } from './conversation';
+import { openCouncilForm } from './council';
+import { detailsHTML, mountDetails, overflowEntries } from './details';
+
+const you = (id = 'u1'): Turn => ({ id, role: 'user', at: '09:42', text: 'Fix it.' });
+const agent = (o: Partial<AgentTurn> = {}): AgentTurn => ({ id: 'a1', role: 'assistant', model: 'sonnet 5.5', time: '', cost: '', stepCount: 0, steps: [], paragraphs: ['Reading the dock first.'], bullets: [], status: 'running', ...o });
+const EDIT: FormSpec = { id: 'f1', kind: 'permission', title: 'Allow this change?', file: 'dock.css', diff: '+a\n-b', schema: { properties: { choice: { type: 'string', enum: ['once', 'session', 'deny'] } } } };
+const YES = { ok: true };
+const GATE = { checks: ['tests'], output: ['FAIL'], files: ['dock.css'], note: 'Nothing was kept.' };
+const tick = (ms = 0): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
+let root: HTMLElement, ev: ReturnType<typeof emitter<ConversationEvent>>, turns: Turn[];
+const q = <T extends HTMLElement = HTMLElement>(s: string): T => { const n = root.querySelector<T>(s); if (!n) throw new Error('missing ' + s); return n; };
+const text = (): HTMLElement => q('.ss-composer .k7-composer__text');
+const menuRows = (): string[] => [...document.querySelectorAll('.k7-menu[data-floating] [data-kit~="MenuRow"] .k7-mrow__name')].map((r) => r.textContent ?? '');
+function boot(start: Turn[], more: (p: DataProvider) => Partial<DataProvider> = () => ({})): void {
+  const p = createMockProvider({ simulate: false });
+  turns = start; ev = emitter<ConversationEvent>();
+  setProvider({ ...p, details: { ...p.details, todos: store([]) },
+    sessions: { ...p.sessions, list: store([{ id: 's1', project: 'boopis', title: 'Fix the dock', when: '', branch: 'w32/dock' }]), draft: () => '', conversation: () => ({ snapshot: (): Conversation => ({ turns }), subscribe: (fn) => ev.subscribe(fn) }) }, ...more(p) });
+  document.body.innerHTML = '<div id="v"></div>';
+  root = document.getElementById('v') as HTMLElement;
+  mountView(root);
+}
+beforeEach(() => {
+  localStorage.clear(); kit.notifyReset();
+  Element.prototype.scrollIntoView = () => undefined;
+  vi.stubGlobal('ResizeObserver', class { observe(): void { return; } unobserve(): void { return; } disconnect(): void { return; } });
+});
+afterEach(() => { kit.closeMenu(); document.body.replaceChildren(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+describe('who answered', () => {
+  it('a turn whose model is unknown draws no line, and hides none that stands between two known ones', () => {
+    const col = document.createElement('div'), at = (...models: string[]): number => {
+      col.innerHTML = models.map((m) => '<article data-hx-turn data-answered="' + m + '"></article>').join('');
+      syncDividers(col);
+      return col.querySelectorAll('.ss-divider').length;
+    };
+    expect([at('sonnet 5.5', '', 'sonnet 5.5'), at('sonnet 5.5', '', 'haiku 5.5'), at('', 'haiku 5.5')]).toEqual([0, 1, 0]);
+  });
+});
+
+describe('a task handed to another model', () => {
+  const task = (o: Partial<ChildTask> = {}): ChildTask => ({ id: 't1', subagentId: 'sa', childSession: 'cs', index: 0, goal: 'Review', model: 'haiku 5.5', status: 'running', startedAt: 0, seconds: null, summary: '', ...o } as ChildTask);
+  const host = (): ChildHost => ({ col: () => document.body, now: () => Date.now(), stop: vi.fn(), transcript: () => Promise.resolve([]) });
+  beforeEach(() => { resetChildren(); });
+  it('drawn again under the focus, it gives the focus back to the same control', () => {
+    document.body.innerHTML = '<div data-turn-id="a1"></div>';
+    document.querySelector('[data-turn-id]')?.append(childrenBlock([task()], host()));
+    const stop = (): HTMLElement => { const n = document.querySelector<HTMLElement>('[data-action="stop"] button, button[data-action="stop"]'); if (!n) throw new Error('no Stop'); return n; };
+    const was = stop();
+    was.focus();
+    upsertChild('a1', task({ goal: 'Review the diff' }), host());
+    expect(stop()).not.toBe(was);
+    expect(document.activeElement).toBe(stop());
+  });
+  it('has a clock only while one runs', () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = '<div data-turn-id="a1"></div>';
+    document.querySelector('[data-turn-id]')?.append(childrenBlock([task()], host()));
+    expect(vi.getTimerCount()).toBe(1);
+    upsertChild('a1', task({ status: 'done', seconds: 3 }), host());
+    vi.advanceTimersByTime(1000);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('the composer', () => {
+  it('draws its line again only when what the line says changed', () => {
+    boot([you(), agent({ status: 'done' })]);
+    const line = q('.ss-composer .k7-composer__line');
+    VIEW.composer?.redrawLine();
+    expect(q('.ss-composer .k7-composer__line')).toBe(line);
+  });
+  it('a menu it opens stands over its box; the control pressed says it is open, and as it closes the focus is in the text', async () => {
+    boot([you(), agent({ status: 'done' })]);
+    const plus = q('.ss-composer [data-plus]'), box = q('.ss-composer .k7-composer__box');
+    plus.focus(); plus.click();
+    expect([plus.getAttribute('aria-expanded'), box.getAttribute('aria-expanded')]).toEqual(['true', null]);
+    kit.closeMenu();
+    document.querySelector('.k7-menu[data-floating]')?.remove();
+    await tick(60);
+    expect(plus.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(text());
+  });
+  it('says why an effort was refused', async () => {
+    boot([you()], (p) => ({ sessionControls: { ...p.sessionControls, launch: store({ folder: '/w', careful: 'auto', effort: null, fellBack: false }), capabilities: store({ launch: { efforts: ['low'], careful: { supervised: YES, auto_edits: YES, auto: YES, full: YES } }, session: { changeEffort: YES, changeModel: YES } }), setEffort: () => Promise.resolve('This engine cannot change the effort now.') } as never }));
+    let pickOf: (v: string) => void = () => undefined;
+    openWhoAnswers(root, { sessionId: 's1', place: 'above', align: 'start', open: (_a, m) => { pickOf = m.onSelect as (v: string) => void; return null; } });
+    pickOf('__effort:low');
+    await tick();
+    expect(kit.notifyText()).toBe('This engine cannot change the effort now.');
+  });
+});
+
+describe('a turn', () => {
+  it('whose answer the provider refuses keeps its form open, and the reason is said', async () => {
+    boot([you(), agent({ forms: [EDIT] })], (p) => ({ forms: { ...p.forms, submit: () => Promise.reject(new Error('The engine is not answering.')) } }));
+    q('.k7-tool [data-value="session"]').click();
+    await tick();
+    expect(kit.notifyText()).toBe('The engine is not answering.');
+    expect(root.querySelector('.k7-tool [data-value="deny"]')).not.toBeNull();
+  });
+  it('that is over offers Retry only as the last answer, with nothing running', async () => {
+    boot([you(), agent({ status: 'done' }), you('u2'), agent({ id: 'a2', status: 'done' })]);
+    const more = async (id: string): Promise<string[]> => {
+      kit.closeMenu(); document.querySelector('.k7-menu[data-floating]')?.remove();
+      q('[data-turn-id="' + id + '"] .k7-hoverbar [data-act="more"]').click(); await tick();
+      return menuRows();
+    };
+    expect(await more('a1')).not.toContain('Retry');
+    expect(await more('a2')).toContain('Retry');
+    turns = [...turns, agent({ id: 'a3' })];
+    expect(await more('a2')).not.toContain('Retry');
+  });
+  it('has the thread’s keys on itself; a control inside it keeps Enter and the arrows', () => {
+    boot([you(), agent({ status: 'done', steps: [{ title: 'read_file', mono: true, time: '' }] }), you('u2')]);
+    const t = q('[data-turn-id="a1"]'), inner = q('[data-turn-id="a1"] .k7-disc__sum');
+    const down = (el: HTMLElement): boolean => { const e = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; };
+    inner.focus();
+    expect(down(inner)).toBe(false);
+    expect(document.activeElement).toBe(inner);
+    t.focus();
+    expect(down(t)).toBe(true);
+    expect(document.activeElement).toBe(q('[data-turn-id="u2"]'));
+  });
+  it('gives up what only the last turn shows as the next one starts', () => {
+    boot([you(), agent({ status: 'done', gate: GATE }), you('u2')]);
+    const fix = (): boolean => [...root.querySelectorAll('[data-turn-id="a1"] button')].some((b) => b.textContent?.includes('Fix and retry'));
+    expect(fix()).toBe(true);
+    ev.emit({ type: 'turn-added', turn: agent({ id: 'a2' }) });
+    expect(fix()).toBe(false);
+  });
+  it('with two blanks: each card stands for its own answer', () => {
+    const blank = (id: string, answer?: string): object => ({ id, question: 'Which ' + id + '?', short: id, options: ['yes', 'no'], ...(answer ? { answer } : {}) });
+    boot([you(), agent({ status: 'done', blank: { ...blank('b2'), before: [blank('b1', 'yes')] } as never })]);
+    const state = (part: string): string | undefined => { const c = q('[data-part="' + part + '"]'); return (c.matches('[data-kit~="AskCard"]') ? c : c.querySelector<HTMLElement>('[data-kit~="AskCard"]'))?.dataset['state']; };
+    expect([state('blank:b1'), state('blank')]).toEqual(['asked', 'needs']);
+  });
+});
+
+describe('the details', () => {
+  it('a new session with nothing in it has none; its first turn gives it some', () => {
+    boot([], (p) => ({ sessions: { ...data().sessions, ...p.sessions, list: store([{ id: 's1', project: 'boopis', title: 'New session', when: '', branch: '', draft: true }]), conversation: () => ({ snapshot: (): Conversation => ({ turns }), subscribe: (fn) => ev.subscribe(fn) }) }, sessionControls: undefined as never }));
+    VIEW.current = 's1';
+    expect(sessionHasDetails()).toBe(false);
+    turns = [you()];
+    expect(sessionHasDetails()).toBe(true);
+  });
+  it('offer no Fork where the engine cannot, and say an unknown context is unknown', () => {
+    boot([you()], (p) => ({ info: { ...p.info, unavailable: { ...p.info.unavailable, 'sessions.fork': 'Not in this engine.' } }, details: { ...p.details, todos: store([]), context: store({ ...p.details.context.get(), used: 0, total: 0 }) } }));
+    VIEW.current = 's1';
+    expect(overflowEntries().map((e) => e.label)).toEqual(['Settle']);
+    const pane = document.createElement('div');
+    pane.innerHTML = detailsHTML();
+    expect(pane.querySelector('[data-pane="context"]')?.textContent).toContain('unknown');
+  });
+  it('drawn again, keep the focus on the control it was on', () => {
+    boot([you()]);
+    const host = document.createElement('div');
+    document.body.append(host);
+    setState({ right: 'closed' });
+    mountDetails(host);
+    setState({ right: 'open' });
+    const row = (): HTMLElement => host.querySelector('[data-pane="context"]') as HTMLElement, was = row();
+    was.focus();
+    was.click();
+    expect(row()).not.toBe(was);
+    expect(document.activeElement).toBe(row());
+    setState({ right: 'closed' });
+  });
+});
+
+describe('a council', () => {
+  it('of fewer than two models that can be used is said, and no form opens', async () => {
+    boot([you()], (p) => ({ council: { ...p.council, can: () => ({ ok: true }), prepare: () => Promise.resolve({ options: [{ value: 'haiku 5.5', label: 'Haiku' }], choice: { members: [], combiner: '' } }) } as never }));
+    await openCouncilForm(q('.ss-composer [data-plus]'), 's1', () => undefined);
+    expect(kit.notifyText()).toBe('A council needs at least 2 models you can use.');
+    expect(document.querySelector('.k7-menu[data-floating]')).toBeNull();
+  });
+});

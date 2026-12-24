@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The details pane mounts on first need (shell/stages.ts): a request that mounts it opens it at the width and part it asked for, the
-   diff (the tools' 520), a mod's pane (the tools), the context row, and `d`'s plain details (the pane's 356). Each case on a fresh module. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Mod = typeof import('./details');
@@ -15,7 +13,6 @@ async function cold(): Promise<{ m: Mod; root: HTMLElement; surface: { openTools
   st.setState({ right: 'closed' });
   const m = await import('./details'), conv = await import('./conversation'), mods = await import('../mods/surfaces');
   conv.VIEW.current = createMockProvider({ simulate: false }).sessions.list.get()[0]?.id ?? '';
-  /* the shell's part: the pane mounts before the event goes out, and the event opens the panel */
   let mounted = false;
   bus.setBeforeEmit((type) => { if (type === 'hx:open-panel' && !mounted) { mounted = true; m.mountDetails(root); } });
   bus.on('hx:open-panel', () => { st.setState({ right: 'open' }); });
@@ -43,7 +40,7 @@ describe('the details pane opened cold', () => {
   it('`d` (the details as they are) opens at the pane\'s width', async () => {
     const { m, root } = await cold();
     const st = await import('../../core/state');
-    st.setState({ right: 'open' });   /* the key opens the panel through the state, the shell mounting the pane first */
+    st.setState({ right: 'open' });
     m.mountDetails(root); m.openDetails();
     expect([m.panelKind(), document.documentElement.hasAttribute('data-right-tools')]).toEqual(['details', false]);
   });

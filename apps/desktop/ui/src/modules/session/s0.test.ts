@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-/* The new session's canvas when something is missing (boards S37 and S41; s0.ts `launchCanvas`): with no model signed in the mark is
-   asleep, the launch row asks for a model and the canvas offers the sign-ins; with no folder it asks for one. What each control does
-   is said to the screen that owns the canvas (`LaunchActions`). */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NO_MODEL, launchCanvas, lineEl } from './s0';
 import type { LaunchActions, LaunchView } from './s0';
@@ -25,7 +22,7 @@ describe('no model is signed in (board S37)', () => {
     expect(ways.slice(0, 3).every((b) => !!b.querySelector('.ui-mm'))).toBe(true);
     expect(ways[3]?.getAttribute('data-variant')).toBe('ghost');
     expect(c.querySelector('[data-launch="model"]')?.textContent).toContain('Choose a model');
-    expect(c.querySelector('[data-launch="effort"]')).toBeNull();   /* no model, no effort to set yet */
+    expect(c.querySelector('[data-launch="effort"]')).toBeNull();
   });
   it('a lab goes to that lab\'s sign-in, More to every way; "+ Choose a model" is the launch row\'s own', () => {
     const c = draw({ model: null });
@@ -73,8 +70,6 @@ describe('the rewind sheet (6e)', () => {
   });
 });
 
-/* owner test 1, 20b and 20c: a message that was not sent is a line with its fix, never the agent's reply; with no folder, Enter keeps the
-   text and opens the folder picker */
 describe('a send that failed, and no folder yet', () => {
   it('is a red SystemLine with one sentence and "Add a folder", which opens the picker', async () => {
     const { lineEl } = await import('./s0');

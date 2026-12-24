@@ -1,23 +1,11 @@
-/* The Session tab (owner: session agent). Placement only for the screens on the v7 kit (boards S17, S20 and S23): the view and its
-   scroller, where the thread's column and the composer sit, and what a turn's parts keep from each other; every look is the kit's
-   (components/v7). Tokens only. */
-
-/* ───────────── the view ───────────── */
-.ss-view:not(.hx-view) { position: relative; height: 100%; }   /* inside the shell the slot is the absolutely placed .hx-view */
+.ss-view:not(.hx-view) { position: relative; height: 100%; }
 .ss-view { min-height: 0; overflow: hidden; background: var(--bg-2); font: 400 var(--fs-m)/var(--lh) var(--sans); color: var(--text); }
 .ss-view *, .ss-view *::before, .ss-view *::after { box-sizing: border-box; }
 .ss-frame { position: absolute; inset: 0; }
-/* the thread fills the frame by position, not as a grid item: WebKitGTK paints a scrolling grid item slower (J4, 10 points more frames over budget) */
+/* HAZARD: WebKitGTK paints a scrolling grid item slower, so the thread fills its frame by position. */
 .ss-frame > .ss-scroll { position: absolute; inset: 0; }
-/* the thread's foot keeps the room of the whole stack under it: the composer, the dock under the composer, a Notice that shows (notices.ts).
-   --hx-dock-space is the shell's animated length, which never inherits: the scroller takes its own, as the composer does (QA on 0.1.10, B3:
-   with the dock showing, the newest line sat under the composer) */
 .ss-scroll { --hx-dock-space: var(--hx-dock-space-to); padding-bottom: calc(var(--ss-comp-h, 68px) + var(--hx-dock-space, 0px) + var(--composer-bottom) + var(--sp-5) + var(--hx-notify-room, 0px)); }
 
-/* ================================================================ boards S20 and S23 (docs/design/v7/boards: sessiontab.js shell, s2, s4)
-   The thread's column: 640 wide on the work's centre, its first line 72 under the window's top. A turn is the kit's session thread
-   (blocks.css); between turns: 16 from your message to the agent's turn (12 where the turn starts with its work line, board S23), the
-   kit's own for the rest. The composer: 720 wide on the same centre, 24 over the dock (the board's 96 over the window's foot). */
 .ss-col { display: flex; flex-direction: column; width: var(--col-w); max-width: calc(100% - 2 * var(--sp-5)); margin: 0 auto; padding-top: calc(var(--thread-top) - var(--drag-h)); box-sizing: border-box; }
 .ss-turn { position: relative; min-width: 0; }
 .ss-turn + .ss-turn { margin-top: var(--sp-4); }
@@ -25,70 +13,45 @@
 .ss-turn:focus { outline: none; }
 .ss-turn:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); border-radius: var(--r-xs); }
 .ss-turn .k7-bubble { min-width: 0; max-width: min(var(--bubble-max), 100%); }
-/* an answer's hover actions stay in the column, beside the bubble and never on it (owner test 1, 20a: Copy and the more button sat on the
-   bubble's edge): the bubble leaves the column room for them */
 @media (min-width: 900px) { .ss-turn .k7-gutter > .k7-hoverrow { max-width: min(var(--bubble-max), calc(100% - 2 * var(--hover-ctl) - var(--gap-hair) - var(--gap-s))); } }
 .ss-turn .k7-bubble > .ui-md { font-size: var(--fs-l); line-height: var(--lh-l); }
 .ss-turn .k7-bubble > .ui-md > :first-child { margin-top: 0; }
 .ss-turn .k7-bubble > .ui-md > :last-child { margin-bottom: 0; }
-/* what the kit does not draw yet sits in the same gutter: the form card, the tasks handed to other models, a council */
 .ss-turn > :is(.ss-forms, .ss-children, .ss-council) { margin-inline-start: var(--gutter); }
 .ss-forms { display: flex; flex-direction: column; gap: var(--sp-3); }
 .ss-q { margin: 0; }
-/* what a sent message carried: its files, pictures and folders, each a reference chip under your words */
 .ss-attached { display: flex; flex-wrap: wrap; gap: var(--gap-s); margin: var(--gap-s) 0 0; }
-/* a line about the thread (a setting changed, a rewind, the answering model changed): the kit's SystemLine, centred, 12 over and under */
 .ss-s0-line, .ss-divider { display: flex; justify-content: center; margin-block: var(--sp-3); }
-/* board S36: the line the thread ends with while the engine is stopped, 12 under the last message (kit.css `.sysline`) */
 .ss-col > .k7-sys { margin-block: var(--sp-3); }
 .ss-col > .k7-empty { margin-top: var(--sp-6); }
 
-/* beside the open details the composer is 600 (board S40), beside the diff 560 (boards S25 to S27: the tools take 520) */
 .hx[data-right="open"] :is(.ss-composer, .ss-new__zone) { width: var(--composer-w-pane); }
 html[data-right-tools] .hx[data-right="open"] :is(.ss-composer, .ss-new__zone) { width: calc(var(--composer-w-pane) - var(--sp-5) - var(--sp-4)); }
 .ss-composer { --hx-dock-space: var(--hx-dock-space-to); position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); bottom: calc(var(--hx-dock-space, 0px) + var(--composer-bottom)); width: var(--composer-w); max-width: calc(100% - 2 * var(--sp-5)); }
 
-/* find in the conversation (6e): the kit's FindBar floats at the conversation's top right, over the thread */
 .ss-find { position: absolute; top: var(--sp-3); right: var(--sp-5); z-index: 3; }
 
-/* ================================================================ boards S40 and S24: the right panel (modules/session/details.ts)
-   Placement only: the kit's Pane fills the shell's slot from the window's top (the chrome's controls float over it) and scrolls its
-   body; what the Context row opens sits under the Use card, 4 from its pieces; a mod's pane takes the body under the strip. */
 .ss-pane { position: relative; height: 100%; }
 .ss-pane > .k7-pane { position: absolute; inset: 0; width: auto; }
-.ss-pane > .k7-pane > .k7-pane__frame { flex: 1 1 0; }   /* the body scrolls inside it */
-.ss-pane .k7-pane__body > .k7-disc { margin: var(--sp-2) var(--pad-btn-card) 0 var(--sp-1); }   /* its values end where the card's do */
+.ss-pane > .k7-pane > .k7-pane__frame { flex: 1 1 0; }
+.ss-pane .k7-pane__body > .k7-disc { margin: var(--sp-2) var(--pad-btn-card) 0 var(--sp-1); }
 .ss-pane .k7-disc__after > .k7-pane__note { margin: 0; }
 .ss-pane__mod { min-width: 0; }
-/* the diff's files, 10 apart (board S24) */
 .ss-pane > .k7-pane[data-variant="tools"] .k7-pane__body { gap: var(--gap-row); }
 
-/* ── wave S0 on the v7 kit (modules/session/s0.ts) ── */
 .ss-s0-why, .ss-s0-more { margin: var(--sp-2) 0 0; color: var(--text-dim); }
-/* the floating Notice (s0.ts `say`): bottom centre of the window, above the composer (the kit's floating placement) */
-/* the rewind sheet over the window: the kit's scrim fills it and centres the dialog */
 .ss-s0-sheet { position: fixed; inset: 0; z-index: var(--z-overlay); }
 .ss-s0-sheet > * { height: 100%; box-sizing: border-box; }
 
-/* ================================================================ board S17 (docs/design/v7/boards: sessiontab.js inbox, sessionnew.js newSess)
-   Placement only: every part is a kit component (ListRow, SectionHead, Badge, SelectorItem, Notice, Composer, the logomark).
-   The Sessions sidebar: the kit's rows and heads on the sidebar's 10 inset. */
 .ssl { padding: 0 var(--gap-row); box-sizing: border-box; }
-/* The new session's screen: the canvas between 64 under the window's top and 250 over its foot, its pieces centred: the logomark 16 over
-   the greeting, the greeting 14 over the launch row (its selectors 4 apart), Waiting on you 40 under it and 520 wide. At the foot the
-   composer, 720 wide on the work's centre line, 24 over the dock; a limit's Notice 8 over it. */
 .ss-view[data-new] > :is(.ss-frame, .ss-composer, .ss-find) { display: none; }
 .ss-new { position: absolute; inset: 0; }
 .ss-new__canvas { position: absolute; left: 0; right: 0; top: calc(var(--ns-top) - var(--drag-h)); bottom: var(--ns-bottom); display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .ss-new__canvas > .k7-logomark { display: grid; place-items: center; margin-bottom: var(--sp-4); }
 .ss-new__h { margin-bottom: var(--pad-chip); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-/* a row that does not fit (a long folder name, a narrow window) wraps, and a selector is never wider than the row */
 .ss-new__launch { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-1); max-width: 100%; }
 .ss-new__launch > .k7-sel { flex: 0 1 auto; min-width: 0; max-width: 100%; }
 .ss-new__canvas > .k7-block[data-variant="offer"] { margin-top: var(--ns-offer-top); }
-/* the first run's steps on the canvas (ob3.css: .ob3-nss, .ob3-gap, .ob3-nsq, .ob3-chips, .ob3-auto, .ob3-pair): the line under the
-   heading, the question's Block 16 under the row and 440 wide, its foot on the rows' edge; the three ways to start 24 under, 6 apart;
-   the hand-off's line and Later, or its two buttons, centred */
 .ss-new__say { margin: calc(0px - var(--gap-s)) 0 var(--sp-4); text-align: center; color: var(--text-dim); }
 .ss-new__canvas > .k7-block[data-first-q] { width: var(--ns-q-w); max-width: 100%; margin-top: var(--sp-4); }
 .ss-new__rows { display: flex; flex-direction: column; gap: var(--gap-hair); }

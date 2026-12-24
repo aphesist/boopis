@@ -1,20 +1,3 @@
-/* The session's right panel, on the kit's Pane.
-
-   Its details, as board S40 draws them (docs/design/v7/boards: sessiontab2.js `s20`), opened by the chrome's details button or
-   mod+I: the session's name with its overflow (Fork and Settle where they exist), the folder and the branch; "Session" (Model,
-   Effort, How careful, each opening the menu the composer's line opens; Workspace); "Use" (Context, Cost; Pull request once that
-   exists). Under them what S40 draws no place for and Settings will hold (the lead, 26 November: kept here as plain rows until
-   step 7, so nothing is lost): the Context row opens what fills the context with "Compact conversation"; the Cost row changes
-   the cap; "Environment" (folder, branch, sandbox, runtime, harness, gate); "Connectors" (each with its switch or its sign-in,
-   the store; the project's "no engine plugins and no plugin hooks" moved to Settings › Sessions, This project, at step 7a).
-
-   Its diff, as board S24 draws the tools' Diff tab, shown alone (no strip of tabs until a second tab exists): the turn's changed
-   files, each a kit DiffView that folds; a FilesCard's "Open diff" (or D on a turn) opens it. Review comments, the scope and
-   Split are 0.3.0 and are not drawn.
-
-   A mod's pane is a tab of the tools after their fixed tabs (2b, the lead's decision for conflict 32: here, after Diff, the one this
-   screen has; MODS.md section 3; `surface.panelTabs`). Reads the provider's details and sends its
-   commands (compact, the cap, a connector, a sign-in); nothing here is kept, so a redraw is the whole state. */
 import { emit, on } from '../../core/bus';
 import { cap1, esc } from '../../core/dom';
 import { setState, state } from '../../core/state';
@@ -36,47 +19,37 @@ import type { PanelTabs } from '../mods/surfaces';
 export type PanelKind = 'details' | 'diff';
 const P = {
   kind: 'details' as PanelKind,
-  /** the Context row is open: what fills the context shows under the card */ context: false,
-  /** what the last compaction did, said once under the button */ note: null as string | null,
-  /** the diff's files that are open (the first is, until the reader folds it) */ folded: new Set<string>(), opened: new Set<string>(),
+  context: false,
+  note: null as string | null,
+  folded: new Set<string>(), opened: new Set<string>(),
   refresh: null as (() => void) | null
 };
 const d = () => data().details;
 const base = (path: string): string => path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
 const summary = () => data().sessions.list.get().find((s) => s.id === VIEW.current) ?? data().sessions.archived.get().find((s) => s.id === VIEW.current);
-/** the caps the cost row offers (what the v6 control offered) */
 export const CAPS = ['$0.30', '$0.60', '$1.00', '$2.00'] as const;
 const COMPACT_NOTE = 'Summarises older turns, and runs on its own at 90%.';
 
-/* ───────── opening it ───────── */
 function show(kind: PanelKind): void {
-  /* the shell opens the panel and lays the window out again (the width follows what the panel shows). First: a pane mounted on its
-     first need (shell/stages.ts) mounts in it, so its first draw, with the panel still closed, cannot undo what is written below */
   emit('hx:open-panel', { panel: kind === 'diff' ? 'changes' : 'details', from: 'session' });
   P.kind = kind;
-  /* the diff is the tools' width (520), the details the pane's (356): the shell measures `--right-w` (shell.css) */
   document.documentElement.toggleAttribute('data-right-tools', kind === 'diff');
   P.refresh?.();
 }
-/** the session's details; `part` opens what its row holds ("context": what fills the context, with Compact) and scrolls to it */
 export function openDetails(part?: string): void {
   if (part === 'context') P.context = true;
   show('details');
   const at = part ? document.querySelector<HTMLElement>('#hx-right [data-pane-part="' + part + '"]') : null;
   if (at) { at.scrollIntoView({ block: 'nearest' }); at.setAttribute('data-flash', ''); setTimeout(() => { at.removeAttribute('data-flash'); }, 1200); }
 }
-/** the session's changed files, as the tools' Diff */
 export function openDiff(): void { show('diff'); }
-/** a mod's pane comes forward (its mod asked, `focus`): the tools open on its tab */
 surface.openTools = (): void => { show('diff'); };
 export const panelKind = (): PanelKind => P.kind;
 
-/* ───────── the details (board S40) ───────── */
 const note = (name: string): string => { const t = (d().notes.get() as Record<string, string | undefined>)[name]; return t ? '<p class="k7-pane__note" role="status">' + esc(t) + '</p>' : ''; };
 const sel = (part: string, label: string, value: string, o: { leadHTML?: string; icon?: string } = {}): string =>
   kit.html.selectorItem({ variant: 'field', label, value, ...(o.leadHTML ? { leadHTML: o.leadHTML } : {}), ...(o.icon ? { icon: o.icon } : {}), attrs: { 'data-pane': part } });
 
-/** what the overflow holds: only what exists (Pin does not yet; Fork where the engine can; Settle puts the session away) */
 export function overflowEntries(): Array<{ label: string; value: string; icon: string }> {
   const s = summary();
   if (!s) return [];
@@ -92,7 +65,6 @@ function sessionCard(): string {
     { label: 'Model', control: sel('model', 'Model', who.name, who.model ? { leadHTML: markHTML(who.model, { size: 14, label: false }) } : { icon: who.icon ?? 'spark' }) },
     ...(view.effort !== null ? [{ label: 'Effort', control: sel('effort', 'Effort', view.effort) }] : []),
     ...(controls ? [{ label: 'How careful', control: sel('careful', 'How careful', CAREFUL[view.careful].name) }] : []),
-    /* where it works: a worktree once that choice exists (S40); until then the folder it was started in, which is what is known */
     ...(later('worktree') ? [{ label: 'Workspace', value: 'worktree' }] : view.folder || d().environment.get().cwd ? [{ label: 'Workspace', value: view.folder ?? base(d().environment.get().cwd), mono: true }] : [])
   ];
   return '<h3 class="k7-pane__sec">Session</h3>' + kit.html.card({ variant: 'pane', rows });
@@ -103,14 +75,11 @@ function useCard(): string {
   const cost = G.spent ? (G.governed && G.cap ? G.spent + ' of ' + G.cap : G.spent) : G.governed && G.cap ? 'cap ' + G.cap : '';
   const rows = [
     { label: 'Context', value: known ? kTokens(c.used) + ' / ' + kTokens(c.total) : 'unknown', mono: known, action: P.context ? 'hides what fills it' : 'shows what fills it', attrs: { 'data-pane': 'context', 'data-pane-part': 'context', 'aria-expanded': String(P.context), 'aria-controls': 'ss-pane-context' } },
-    /* the cap is a governed session's: its row changes it (what the v6 "Change cap" did); an ungoverned session has no cap to change */
     ...(cost ? [G.governed ? { label: 'Cost', value: cost, mono: true, action: 'changes the cap', attrs: { 'data-pane': 'cap', 'data-tip': 'Change cap', 'aria-haspopup': 'menu' } } : { label: 'Cost', value: cost, mono: true }] : []),
     ...(later('pull-request') && s?.pullRequest ? [{ label: 'Pull request', valueHTML: '<span class="k7-row__link">' + esc(s.pullRequest) + '</span>', value: s.pullRequest, action: 'opens it', attrs: { 'data-pane': 'pr' } }] : [])
   ];
-  /* what the engine cannot say of the cost, or why governance does not apply, in words under the card */
   return '<h3 class="k7-pane__sec">Use</h3>' + kit.html.card({ variant: 'pane', rows }) + (P.context ? contextMore() : '') + note('governance');
 }
-/** what fills the context, part by part, and the way to shrink it: the kit's Disclosure under the Use card, opened by the Context row */
 function contextMore(): string {
   const c = d().context.get(), can = d().can.get().compact;
   const said = P.note; P.note = null;
@@ -123,8 +92,6 @@ function contextMore(): string {
 }
 function environmentCard(): string {
   const e = d().environment.get();
-  /* what helps the person (QA B8): where it works, whether it is sandboxed, what checks it, and the app's version; the engine's own
-     version and names are in Diagnostics */
   const rows = ([['Folder', e.cwd], ['Branch', e.branch], ['Sandbox', e.sandbox], ['Gate', e.gate], ['Version', e.harness]] as const)
     .filter(([, v]) => !!v).map(([label, v]) => ({ label, value: v.split(/\s+·\s+/).join(', '), mono: true, attrs: { 'data-tip': v.split(/\s+·\s+/).join(', '), tabindex: '0' } }));
   if (!rows.length && !note('environment')) return '';
@@ -132,11 +99,7 @@ function environmentCard(): string {
 }
 function connectorsCard(): string {
   const can = d().can.get(), list = d().connectors.get();
-  /* each connector on one line of the pane's Card: its own name as it is (ADR-0031), what it gives as the row's quiet value, and its
-     Switch, or Sign in where it owes one; the store at the foot */
   const rows = list.map((c) => ({
-    /* its service's brand mark in colour where one is known (the owner, 27 November: conflict 30): the kit's one rule, `itemTile`; the
-       pane's Card row draws no letters, so a connector with no known mark leads with nothing */
     ...((t) => ('markHTML' in t ? { leadHTML: t.markHTML } : {}))(itemTile({ name: c.name, collection: c.name })),
     label: c.name, value: c.hint ?? (c.tools === 1 ? '1 tool' : String(c.tools) + ' tools'),
     control: c.state === 'sign in'
@@ -146,7 +109,6 @@ function connectorsCard(): string {
   const none = !list.length && data().info.live ? kit.html.emptyState({ text: 'No connectors yet.' }) : '';
   return '<h3 class="k7-pane__sec" data-pane-part="connectors">Connectors</h3>' + none + kit.html.card({ variant: 'pane', rows: [...rows, { label: 'Browse the store', action: 'opens the store', attrs: { 'data-pane': 'store' } }] });
 }
-/** the details pane's markup for the open session (pure but for its reads): the tests and the lab read it as the app draws it */
 export function detailsHTML(o: { overlay?: boolean; strip?: Parameters<typeof kit.html.pane>[0]['strip'] } = {}): string {
   const s = summary(), e = d().environment.get();
   const title = s?.title ?? 'New session';
@@ -157,8 +119,6 @@ export function detailsHTML(o: { overlay?: boolean; strip?: Parameters<typeof ki
   });
 }
 
-/* ───────── the diff (board S24's Diff tab, alone) ───────── */
-/** a file's hunks as the kit DiffView's lines: a hunk's header gives its first line's number; a removed line keeps the old one */
 export function diffLines(f: DiffFile): DiffLine[] {
   const out: DiffLine[] = [];
   for (const [h, lines] of f.hunks) {
@@ -180,7 +140,6 @@ export function diffHTML(o: { overlay?: boolean; tabs?: PanelTabs | null } = {})
     ? files.map((f, i) => kit.html.diffView({ path: f.path, lines: diffLines(f), add: f.add, del: f.del, fold: true, open: P.opened.has(f.path) || (i === 0 && !P.folded.has(f.path)), attrs: { 'data-file': f.path } })).join('')
     : kit.html.emptyState({ text: said || (data().info.live ? 'Nothing has shipped in this session.' : 'No changes yet.') });
   const under = files.length ? note('changes') : '';
-  /* a mod's panes are tabs after the fixed ones (Diff, the one this screen has): the strip shows only while there is one */
   if (o.tabs) {
     const modTab = o.tabs.value !== 'diff';
     return kit.html.pane({ variant: 'tools', frame: true, fixed: ['diff'], extra: o.tabs.items, tab: o.tabs.value, label: modTab ? o.tabs.label : 'Diff', ...(o.overlay ? { overlay: true } : {}), body: modTab ? '<div class="ss-pane__mod" role="tabpanel" aria-label="' + esc(o.tabs.label) + '"></div>' : body + under });
@@ -188,9 +147,7 @@ export function diffHTML(o: { overlay?: boolean; tabs?: PanelTabs | null } = {})
   return kit.html.pane({ variant: 'tools', frame: true, tabs: false, summary: summaryHTML, label: 'Diff', ...(o.overlay ? { overlay: true } : {}), body: body + under });
 }
 
-/* ───────── drawing and wiring ───────── */
 export function mountDetails(root: HTMLElement): void {
-  /* P starts as it is declared: a request that mounted this pane on first need (the diff, the context row) has already written it */
   root.classList.add('ss-pane');
   const isOpen = (): boolean => state.right === 'open';
   const overlay = (): boolean => document.getElementById('hx-app')?.dataset['rightMode'] === 'overlay';
@@ -198,7 +155,6 @@ export function mountDetails(root: HTMLElement): void {
 
   function draw(): void {
     if (!isOpen()) { if (last) { root.replaceChildren(); last = ''; } if (P.kind === 'diff') { P.kind = 'details'; document.documentElement.removeAttribute('data-right-tools'); } return; }
-    /* a mod's panes are tabs of the tools, after their fixed tabs (2b): the strip shows only while there is one */
     const tabs = P.kind === 'diff' ? surface.panelTabs?.() ?? null : null;
     const mod = tabs && tabs.value !== 'diff' ? tabs.body() : null;
     const html = P.kind === 'diff' ? diffHTML({ overlay: overlay(), tabs }) : detailsHTML({ overlay: overlay() });
@@ -213,7 +169,6 @@ export function mountDetails(root: HTMLElement): void {
     const body = root.querySelector<HTMLElement>('.k7-pane__body');
     if (body) body.scrollTop = scroll;
     root.querySelector<HTMLElement>('[data-pane="model"], [data-pane-close]')?.setAttribute('data-hx-focus', 'panel');
-    /* the focus stays on the control it was on across a redraw */
     if (held) {
       const key = held.dataset['pane'] ? '[data-pane="' + held.dataset['pane'] + '"]' : held.dataset['conn'] ? '[data-conn="' + CSS.escape(held.dataset['conn']) + '"]' : held.dataset['file'] ? '[data-file="' + CSS.escape(held.dataset['file']) + '"] > button' : held.hasAttribute('data-pane-more') ? '[data-pane-more]' : '[data-pane-close]';
       root.querySelector<HTMLElement>(key)?.focus({ preventScroll: true });
@@ -243,20 +198,16 @@ export function mountDetails(root: HTMLElement): void {
     const t = e.target as HTMLElement, v = (e as CustomEvent<{ value: boolean | string }>).detail.value;
     const conn = t.closest<HTMLElement>('[data-conn]');
     if (conn) { d().setConnector(conn.dataset['conn'] as string, v === true); return; }
-    /* the tools' strip: the Diff, or a mod's pane */
     if (t.closest('.k7-pane__tabs')) { surface.panelTabs?.()?.select(String(v)); draw(); requestAnimationFrame(() => { root.querySelector<HTMLElement>('.k7-pane__tabs [aria-selected="true"], .k7-pane__tabs [aria-checked="true"]')?.focus(); }); }
   });
-  /* which of the diff's files are open is the reader's, kept across a redraw; the context's own chevron folds it away again */
   root.addEventListener('ui:toggle', (e) => {
     if ((e.target as HTMLElement).closest('[data-pane-open="context"]')) { e.preventDefault(); P.context = false; draw(); root.querySelector<HTMLElement>('[data-pane="context"]')?.focus({ preventScroll: true }); return; }
     const f = (e.target as HTMLElement).closest<HTMLElement>('[data-file]')?.dataset['file'];
     if (!f) return;
     const open = (e as CustomEvent<{ open: boolean }>).detail.open;
     if (open) { P.opened.add(f); P.folded.delete(f); } else { P.folded.add(f); P.opened.delete(f); }
-    last = '';   /* the page now differs from what was written: the next draw writes it again, as the reader left it */
+    last = '';
   });
-  /* KEYMAP section 9: the arrows move between the panel's stops (its selectors, the rows that open something, its switches and
-     buttons); Esc in the diff closes it (the details stay until their button closes them) */
   root.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && P.kind === 'diff' && !e.defaultPrevented) { e.preventDefault(); setState({ right: 'closed' }); return; }
     if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -283,7 +234,6 @@ export function mountDetails(root: HTMLElement): void {
   surface.redrawRight = () => { last = ''; draw(); };
   on('hx:state', draw);
   on('hx:layout', draw);
-  /* the palette's and the keys' ways in: a part of the details, or the diff ("changes") */
   on('hx:open-panel', (e) => { if (e.from === 'session') return; if (e.panel === 'changes') openDiff(); else openDetails(e.panel === 'context' ? 'context' : e.panel === 'connectors' || e.panel === 'environment' ? e.panel : undefined); });
   for (const w of [d().context, d().governance, d().notes, d().can, d().changes, d().connectors, d().environment, d().choices]) (w as { subscribe(fn: () => void): unknown }).subscribe(draw);
   data().sessions.list.subscribe(draw); data().sessions.archived.subscribe(draw); data().council.subscribe(draw);

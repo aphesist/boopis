@@ -1,6 +1,3 @@
-/* The session's right panel on the kit's Pane, driven as a person drives it: the details (board S40) with every row doing its job,
-   what the v6 panel held and S40 draws no place for (the context's parts and Compact, the cap, the environment, the connectors and
-   the project's switch), the diff a FilesCard opens (board S24's Diff, alone), a mod's pane as a tab, and the ways in. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { emit, on } from '../../core/bus';
 import { setState, state } from '../../core/state';
@@ -73,7 +70,6 @@ describe('the session\'s details (board S40)', () => {
     expect([...q('.k7-pane__where').querySelectorAll('.k7-mono')].map((x) => x.textContent)).toEqual(['boopis', 'cents/proration']);
     expect(rows('Session')).toEqual([['Model', 'sonnet 5.5'], ['Effort', 'Default'], ['How careful', 'Auto-accept edits'], ['Workspace', 'boopis']]);
     expect(rows('Use')).toEqual([['Context', '76k / 200k'], ['Cost', '$0.37 of $0.60']]);
-    /* nothing of the v6 panel is in it */
     expect(root.querySelector('.ui-panel, .ui-sec, .ssr-panel, .ui-measure-btn')).toBeNull();
   });
   it('closed, it draws nothing (the collapsed context strip is gone: the context is on the composer\'s line)', () => {
@@ -164,7 +160,6 @@ describe('what S40 draws no place for, kept in the pane (the lead, 26 November)'
     await tick();
     expect(rows('Connectors').map((r) => r[0])).toEqual(expect.arrayContaining(['github', 'postgres', 'linear', 'Browse the store']));
     expect(rows('Connectors').map((r) => r[0])).not.toContain('No engine plugins and no plugin hooks');
-    /* every connector of the pane leads with its brand's mark (the kit's one rule, itemTile; conflict 30) */
     expect([...document.querySelectorAll('[data-pane-part="connectors"] + * svg[data-mark]')].map((m) => m.getAttribute('data-mark'))).toEqual(['github', 'postgresql', 'linear', 'sentry']);
     q<HTMLButtonElement>('[data-conn="github"]').click();
     expect(calls).toContainEqual(['connector', 'github', false]);
@@ -210,7 +205,6 @@ describe('the diff (board S24\'s Diff tab, alone)', () => {
     expect(views[0]?.querySelectorAll('.k7-diff__row').length).toBe(diffLines(files[0] as (typeof files)[number]).length);
     views[1]?.querySelector<HTMLButtonElement>('.k7-diff__head')?.click();
     expect(views[1]?.hasAttribute('data-open')).toBe(true);
-    /* what the reader opened stays open across a redraw */
     surface.redrawRight?.();
     expect([...root.querySelectorAll<HTMLElement>('[data-kit~="DiffView"]')].map((v) => v.hasAttribute('data-open')).slice(0, 2)).toEqual([true, true]);
   });
@@ -243,7 +237,7 @@ describe('the ways in, a mod\'s pane, and a narrow window', () => {
     boot();
     setState({ right: 'closed' });
     emit('hx:open-panel', { panel: 'context', from: 'shell' });
-    setState({ right: 'open' });   /* the shell opens the panel on that event */
+    setState({ right: 'open' });
     expect(q('[data-pane-open="context"]')).toBeTruthy();
     emit('hx:open-panel', { panel: 'changes', from: 'shell' });
     expect(q('[data-kit~="Pane"]').dataset['variant']).toBe('tools');
@@ -256,7 +250,7 @@ describe('the ways in, a mod\'s pane, and a narrow window', () => {
     const body = document.createElement('div'); body.className = 'ss-mod-pane'; body.textContent = 'tests pane';
     surface.panelTabs = () => ({ items: [{ value: 'tests', label: 'TESTS', tip: 'test-runner mod' }], value: active, label: active === 'diff' ? 'Diff' : 'TESTS, test-runner mod', sig: active, body: () => (active === 'diff' ? null : body), select: (id) => { active = id; } });
     openDetails();
-    expect(root.querySelector('.k7-pane__tabs')).toBeNull();   /* the details have no strip: a mod's pane is the tools' */
+    expect(root.querySelector('.k7-pane__tabs')).toBeNull();
     openDiff();
     const tabs = [...root.querySelectorAll<HTMLElement>('.k7-pane__tabs .k7-seg__item')];
     expect(tabs.map((t) => t.textContent)).toEqual(['Diff', 'TESTS']);
@@ -264,7 +258,6 @@ describe('the ways in, a mod\'s pane, and a narrow window', () => {
     expect(active).toBe('tests');
     expect(q('.ss-pane__mod').textContent).toBe('tests pane');
     expect(q('[data-kit~="Pane"]').getAttribute('aria-label')).toBe('TESTS, test-runner mod');
-    /* with no pane left the Diff is alone again, with no strip */
     surface.panelTabs = () => null;
     surface.redrawRight?.();
     expect(root.querySelector('.k7-pane__tabs .k7-seg__item')).toBeNull();

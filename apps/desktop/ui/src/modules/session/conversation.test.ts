@@ -24,7 +24,7 @@ function boot(start: Turn[], more: Partial<DataProvider> = {}): void {
   calls.length = 0;
   p = {
     ...base,
-    details: { ...base.details, todos: store([]) },   /* a session with no list of tasks, unless a test gives it one */
+    details: { ...base.details, todos: store([]) },
     sessions: { ...base.sessions, list: store([{ id: 's1', project: 'boopis', title: 'Fix the dock', when: '', branch: 'w32/dock-paint' }]), draft: () => '',
       conversation: () => ({ snapshot: (): Conversation => ({ turns }), subscribe: (fn) => ev.subscribe(fn) }),
       send: (...a: unknown[]) => { calls.push(['send', ...a]); }, stop: (...a: unknown[]) => { calls.push(['stop', ...a]); }, answerBlank: (...a: unknown[]) => { calls.push(['blank', ...a]); } },
@@ -40,7 +40,7 @@ const type = (t: string): void => { const c = q('.ss-composer .k7-composer__text
 const enter = (): void => { q('.ss-composer .k7-composer__text').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); };
 beforeEach(() => {
   localStorage.clear();
-  (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } };
+  (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class { observe(): void { } unobserve(): void { } disconnect(): void { } };
 });
 
 describe('the thread', () => {
@@ -60,7 +60,7 @@ describe('the thread', () => {
     expect(q('.ss-col .k7-time').textContent).toBe('Today 09:42');
     expect(q('[data-turn="user"] .k7-bubble').dataset['kind']).toBe('user');
     expect(parts()).toEqual(['text', 'log', 'tool:f1', 'status']);
-    expect(q('[data-part="text"] .k7-brand')).toBeTruthy();   /* the answering model's mark in the gutter */
+    expect(q('[data-part="text"] .k7-brand')).toBeTruthy();
     expect(q('.k7-disc__sum').textContent).toBe('Read 1 file');
     expect(q('.k7-tool__name').textContent).toBe('modules/dock/dock.css');
     expect(q('.k7-status').textContent).toBe('Waiting for your approval');
@@ -177,7 +177,7 @@ describe('the gate failed (board S38)', () => {
     acts[0]?.click();
     expect(calls.filter((c) => c[0] === 'send').map((c) => c[2])).toEqual(['The gate failed. Fix what it found and ship the change again.']);
     ev.emit({ type: 'turn-gate', turnId: 'a1', gate: null });
-    expect(root.querySelectorAll('[data-part="gate"]').length).toBe(1);   /* the earlier turn's stays: it is that turn's history */
+    expect(root.querySelectorAll('[data-part="gate"]').length).toBe(1);
   });
 });
 
@@ -216,7 +216,7 @@ describe('a new session with no model signed in (board S37)', () => {
     expect(rows[0]?.querySelector('.k7-orow__label')?.textContent).toBe('Automatic');
     expect(rows[0]?.querySelector('.k7-orow__meaning')?.textContent).toBe('Smart picks a model for each message');
     expect(rows.length).toBeGreaterThan(1);
-    expect(rows.slice(1).every((r) => !!r.querySelector('.k7-orow__meaning')?.textContent)).toBe(true);   /* every model says whose it is */
+    expect(rows.slice(1).every((r) => !!r.querySelector('.k7-orow__meaning')?.textContent)).toBe(true);
     expect(rows.filter((r) => r.getAttribute('aria-checked') === 'true').length).toBe(1);
   });
 });
@@ -288,7 +288,7 @@ describe('an answer\'s hover actions (the ones a bot\'s message has)', () => {
     await tick();
     expect(copied[0]).toBe('Fixed. The pages are centred by layout now.');
     q('[data-turn="agent"] .k7-hoverbar [data-act="more"]').click();
-    const menus = document.querySelectorAll<HTMLElement>('.k7-menu[data-floating]');   /* an earlier test's menu may still be leaving the page: the one now open is the last */
+    const menus = document.querySelectorAll<HTMLElement>('.k7-menu[data-floating]');
     const rows = [...(menus[menus.length - 1] as HTMLElement).querySelectorAll<HTMLElement>('[data-kit~="MenuRow"]')];
     expect(rows.map((r) => r.querySelector('.k7-mrow__name')?.textContent), 'only what exists: Retry on the last answer (QA B11)').toEqual(['Copy text', 'Copy as Markdown', 'Retry']);
     rows[1]?.click();
@@ -424,7 +424,7 @@ describe('the composer', () => {
     const rows = Object.fromEntries([...menu.querySelectorAll<HTMLElement>('[data-kit~="MenuRow"]')].map((r) => [r.dataset['value'] ?? '', r.querySelector('.k7-mrow__desc')?.textContent ?? null]));
     expect(rows['branch']).toBe(p.details.environment.get().branch);
     expect(rows['context']).toMatch(/\d+k \/ \d+k/);
-    expect([rows['model'], rows['cost']]).toEqual([null, null]);   /* they still show on the line */
+    expect([rows['model'], rows['cost']]).toEqual([null, null]);
     spy.mockRestore();
     kit.closeMenu();
   });
@@ -434,13 +434,13 @@ describe('the composer', () => {
     expect([...document.querySelectorAll('.k7-menu[data-floating] .k7-mrow__name')].map((x) => x.textContent)).toEqual(['Attach a file', 'Add a folder to context', 'Commands', 'Show under the composer']);
     const set = vi.spyOn(p.details, 'setGovernance');
     q('.ss-composer [data-line="model"]').click();
-    const menus = document.querySelectorAll<HTMLElement>('.k7-menu[data-floating]');   /* the add menu is still leaving the page: the list now open is the last */
+    const menus = document.querySelectorAll<HTMLElement>('.k7-menu[data-floating]');
     const rows = [...(menus[menus.length - 1] as HTMLElement).querySelectorAll<HTMLElement>('[data-kit~="OptionRow"]')];
     expect(rows[0]?.querySelector('.k7-orow__label')?.textContent).toBe('Automatic (Smart)');
     expect((menus[menus.length - 1] as HTMLElement).dataset['variant']).toBe('options');
     expect(rows[0]?.querySelector('.k7-orow__meaning')?.textContent).toBe(SMART_DESC);
     expect(rows.filter((r) => r.getAttribute('aria-checked') === 'true').length).toBe(1);
-    expect(rows.find((r) => r.querySelector('.ui-model, [data-model], svg'))).toBeTruthy();   /* a model's mark leads its name */
+    expect(rows.find((r) => r.querySelector('.ui-model, [data-model], svg'))).toBeTruthy();
     rows.find((r) => r.dataset['value'] && r.dataset['value'] !== '__smart' && r.dataset['value'] !== '__council' && r.getAttribute('aria-disabled') !== 'true')?.click();
     expect(set).toHaveBeenCalledWith(expect.objectContaining({ smart: false }));
   });

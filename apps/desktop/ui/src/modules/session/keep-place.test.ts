@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The session's thread through a resize (L-scroll-16): a reader at its end stays there in the frame the thread grows (a reply streaming,
-   a narrower window), with no frame of lag; one who scrolled up keeps the turn they were on where it stood */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -9,7 +7,6 @@ import type { Conversation, ConversationEvent, Turn } from '../../data';
 import { VIEW, mountView } from './conversation';
 
 let watching: Array<{ targets: Element[]; f: (e: Array<{ target: Element }>) => void }> = [];
-/* the engine's resize observers after a layout: the scroller's box and the thread, in the one frame, before any timer runs */
 const report = (...els: Element[]): void => { for (const o of watching) { const hit = els.filter((e) => o.targets.includes(e)); if (hit.length) o.f(hit.map((target) => ({ target }))); } };
 const frames = (): void => { vi.advanceTimersByTime(50); };
 const g = { w: 800, h: 600, content: 3000, at: 1200 };
@@ -43,23 +40,23 @@ beforeEach(() => {
     if (this === turn) return new DOMRect(0, g.at - sc.scrollTop, g.w, 120);
     return new DOMRect(0, -sc.scrollTop, g.w, 10);
   });
-  report(sc, col); frames();   /* its first layout */
+  report(sc, col); frames();
 });
 afterEach(() => { vi.advanceTimersByTime(100); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.replaceChildren(); });
 
 describe('the session\'s thread through a resize', () => {
   it('a reader at the end follows a streaming reply and a narrower window in the same frame', () => {
     scrolled(2400);
-    g.content = 3200; report(col);   /* a reply grows */
+    g.content = 3200; report(col);
     expect(sc.scrollTop).toBe(2600);
-    Object.assign(g, { w: 390, content: 5000 }); report(sc, col);   /* the window narrows */
+    Object.assign(g, { w: 390, content: 5000 }); report(sc, col);
     expect(sc.scrollTop).toBe(4400);
     frames();
     expect(sc.scrollTop).toBe(4400);
   });
   it('a reader who scrolled up keeps the turn they were on where it stood, and the end does not take them', () => {
     turn.focus({ preventScroll: true });
-    scrolled(1000);   /* the turn stands 200 below the view's top */
+    scrolled(1000);
     Object.assign(g, { w: 390, content: 5000, at: 2000 }); report(sc, col);
     expect(sc.scrollTop).toBe(1000);
     frames();
@@ -70,7 +67,7 @@ describe('the session\'s thread through a resize', () => {
   it('a reader at the end is not pulled off it by the anchor, in that frame or the next, while the turn moves', () => {
     turn.focus({ preventScroll: true });
     Object.assign(g, { at: 2500 });
-    scrolled(2400);   /* at the end, the focused turn in view 100 below the top */
+    scrolled(2400);
     Object.assign(g, { w: 390, content: 5000, at: 4000 }); report(sc, col);
     expect(sc.scrollTop).toBe(4400);
     frames();

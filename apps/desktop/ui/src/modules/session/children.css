@@ -1,3 +1,1 @@
-/* the tasks a turn handed to other models (children.ts): every piece is the kit's ToolRow; this only places their stack in the turn,
-   where a tool row stands (30 in, as wide as the column, 6 apart and 6 under what it follows). Tokens only. */
 .ss-children { display: flex; flex-direction: column; gap: var(--gap-s); margin-top: var(--gap-s); margin-inline-start: var(--gutter); min-width: 0; }

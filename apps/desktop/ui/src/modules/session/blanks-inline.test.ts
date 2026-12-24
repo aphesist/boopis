@@ -1,5 +1,3 @@
-/* A session's blank inline in its reply (docs/specs/blanks-inline.md section 4): waiting with the countdown to the plugin's deadline, answered
-   with the reply going on in the same bubble, lapsed to the guess with the question as the card under the reply; Send answers it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -34,7 +32,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
   vi.setSystemTime(NOW);
   open = null;
-  (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } };
+  (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class { observe(): void { } unobserve(): void { } disconnect(): void { } };
 });
 afterEach(() => { vi.useRealTimers(); });
 
@@ -93,7 +91,7 @@ describe('a blank inline in the reply', () => {
     expect(cards.map((c) => c.dataset['variant'])).toEqual(['lapsed', 'question']);
     (cards[0]?.querySelector('[data-value="production"]') as HTMLElement).click();
     (cards[1]?.querySelector('[data-value="eu"]') as HTMLElement).click();
-    expect(calls).toEqual([['blank', 's1', 'production', 'b1'], ['blank', 's1', 'eu', 'b2']]);    /* the earlier blank answered late: its sentence in the reply is drawn filled */
+    expect(calls).toEqual([['blank', 's1', 'production', 'b1'], ['blank', 's1', 'eu', 'b2']]);
     ev.emit({ type: 'blank-opened', turnId: 'a1', blank: { ...second, before: [{ ...first, answer: 'production' }] } });
     expect(q('[data-blank="filled"]').textContent).toBe('production');
   });

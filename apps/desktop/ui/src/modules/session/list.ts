@@ -1,11 +1,3 @@
-/* The Sessions sidebar as an inbox, as board S17 draws it (docs/design/v7/boards: sessiontab.js `inbox`, kit.css `.inbox-h`, `.sess-row`):
-   sections with their counts (Needs you, Working, Pinned, Recent, and Settled folded), a row per session: the mark of the model that
-   answers in it, its title, under it its branch in mono and when it last moved, and at the end what it waits on you for (an amber
-   badge), a dot while it works, or nothing. The sections are the provider's own facts: a session that waits on an approval needs
-   you; one that runs is working (a question does not stop it); a pinned one is pinned; the rest are recent; the archived ones are
-   settled. Keys (KEYMAP section 4): arrows and j k move, Enter or a click opens, F2 renames, Esc goes to the conversation.
-   The board's hover actions (S30: Snooze, Settle) are that board's; until then a row's menu (the context menu, or shift+F10) holds
-   Rename, Fork and Settle. */
 import { emit } from '../../core/bus';
 import { esc, frag } from '../../core/dom';
 import { announce, kit } from '@boopis/ui';
@@ -20,29 +12,21 @@ export function mountList(root: HTMLElement): void {
   root.classList.add('ssl');
   let settledOpen = false, renaming: string | null = null;
   const sessions = () => data().sessions;
-  /* a row is the kit's ListRow, a section's name the kit's SectionHead: this file only orders them */
   function rowHTML(s: SessionSummary, o: { current: boolean; settled: boolean }): string {
-    /* the badge is the Needs you section's (board S17: a working session with a question open shows its dot; the canvas lists it under Waiting on you) */
     const need = o.settled || sectionOf(s) !== 'needs' ? '' : needWord(s);
     return kit.html.listRow({
       variant: 'session', title: s.title, current: o.current, ...(s.model ? { model: s.model } : {}), ...(s.branch ? { branch: s.branch } : {}),
       ...(need ? { needs: true, count: need } : s.running && !o.settled ? { working: true } : s.when ? { time: s.when } : {}),
       attrs: { 'data-id': s.id, 'data-settled': o.settled ? '' : null, 'data-hx-focus': o.current ? 'list' : null,
-        /* the name holds the row's visible words in their order, with nothing between them that is not drawn (WCAG 2.5.3; a comma
-           between the title and the branch broke it): its title, its branch, then its badge or when it ran; what it is doing follows */
         'aria-label': [s.title, s.branch, need || (s.running && !o.settled ? '' : s.when)].filter(Boolean).join(' ') + (need ? ', needs you' : s.running && !o.settled ? ', working' : '') + (o.settled ? ', settled' : '') }
     });
   }
-  /* a section's rows are a listbox of their own, named by the section; its head sits outside it (a listbox holds options only), as the
-     Bots list's do. The panel itself stays the Sessions tab's (index.html: a tabpanel) */
   const listOf = (title: string, rowsHTML: string): string => '<div class="k7-list" role="listbox" aria-label="' + esc(title) + ' sessions">' + rowsHTML + '</div>';
   const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('[data-kit~="ListRow"]')];
   function rove(r: HTMLElement | null | undefined): void { rows().forEach((x) => { x.tabIndex = x === r ? 0 : -1; }); }
   function draw(): void {
     const a = document.activeElement as HTMLElement | null;
     const focusId = a && root.contains(a) ? a.closest<HTMLElement>('[data-id]')?.dataset['id'] ?? null : null;
-    /* a session that has not started (the new session's canvas is its place) is not a row yet; while its canvas is open, the session
-       you came from keeps its mark (board S17) */
     const list = sessions().list.get().filter((s) => !isDraft(s.id)), settled = sessions().archived.get();
     const cur = isDraft(VIEW.current) ? VIEW.from : VIEW.current;
     let out = '';
@@ -53,7 +37,7 @@ export function mountList(root: HTMLElement): void {
     if (settled.length) {
       out += kit.html.sectionHead({ title: 'Settled', count: String(settled.length), disclosure: true, collapsed: !settledOpen, attrs: { 'data-fold': '' } }) + (settledOpen ? listOf('Settled', settled.map((s) => rowHTML(s, { current: false, settled: true })).join('')) : '');
     }
-    if (!list.length && !settled.length) out = kit.html.emptyState({ text: 'No sessions yet', place: 'list' });   /* board S41: the switch and "+" stay over it (the shell's head) */
+    if (!list.length && !settled.length) out = kit.html.emptyState({ text: 'No sessions yet', place: 'list' });
     root.innerHTML = out;
     if (!rows().some((r) => r.tabIndex === 0)) rove(rows()[0]);
     if (renaming) startRename(renaming);
@@ -80,7 +64,6 @@ export function mountList(root: HTMLElement): void {
     });
   }
   root.addEventListener('contextmenu', (e) => { const r = (e.target as Element).closest<HTMLElement>('[data-kit~="ListRow"]'); if (r) { e.preventDefault(); menu(r); } });
-  /* ↑ ↓ j k Home End across the sections; Enter opens and keeps focus; Esc to the conversation */
   root.addEventListener('keydown', (e) => {
     const r = (e.target as Element).closest?.<HTMLElement>('[data-kit~="ListRow"]') ?? null;
     if (e.key === 'Escape' && !renaming) { e.preventDefault(); e.stopPropagation(); toConversation(); return; }

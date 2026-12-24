@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The Session tab's answers from the store (session/index.ts): F8's stops are the list's Needs you flag (a key press loads nothing), a stop
-   lands on what waits in its session (a form card, a hold); before the tab mounts its attention follows the session it would open. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -46,7 +44,7 @@ function mount(): void {
 }
 beforeEach(() => {
   vi.useFakeTimers(); resetBus();
-  (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } };
+  (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class { observe(): void { } unobserve(): void { } disconnect(): void { } };
   Element.prototype.scrollIntoView = (): void => undefined;
 });
 
@@ -120,13 +118,12 @@ describe('F8 after the person opens another session', () => {
     for (let k = 0; k < 3; k++) {
       nextAttention(1); vi.advanceTimersByTime(200);
       got.push(VIEW.current + ' ' + (document.getElementById('hx-sr')?.textContent ?? ''));
-      if (k === 0) session.select('s2');   /* the person clicks s2 */
+      if (k === 0) session.select('s2');
     }
     expect(got).toEqual(['s4 1 of 2 that need you', 's2 2 of 2 that need you', 's4 1 of 2 that need you']);
   });
 });
 
-/* fresh modules: the badge's list subscription and its last count are the module's own */
 async function fresh(first: SessionSummary[]): Promise<{ rows: Store<readonly SessionSummary[]>; ev: ReturnType<typeof emitter<ConversationEvent>>; got: number[]; ids: () => string[] | undefined; current: () => string; f8: (dir?: 1 | -1) => string; select: (id: string) => void }> {
   vi.resetModules();
   const bus = await import('../../core/bus'), reg = await import('../../core/registry'), st = await import('../../core/state');
@@ -142,7 +139,6 @@ async function fresh(first: SessionSummary[]): Promise<{ rows: Store<readonly Se
   Object.assign(st.state, { tab: 'session' });
   reg.registered('session-list')?.mount(document.getElementById('hx-list-session') as HTMLElement);
   reg.registered('session')?.mount(document.getElementById('hx-view-session') as HTMLElement);
-  /* where F8 lands: the session, and what kind of part */
   const where = (): string => { const a = document.activeElement as HTMLElement;
     return view.current + ':' + (a.closest('[data-hold]') ? (a.closest('[data-kit~="AskCard"]') ? 'approval' : 'row') : a.closest('[data-blank]') ? 'blank' : a.closest('hx-card') ? 'card:' + String((a.closest('hx-card') as unknown as { data: { id: string } }).data.id) : a.id || a.tagName); };
   const f8 = (dir: 1 | -1 = 1): string => { next(dir); vi.advanceTimersByTime(200); return where(); };
@@ -189,7 +185,6 @@ describe('the badge follows what the open session draws', () => {
   it('goes to 0 once the blank is drawn answered, though the list cleared its flag before the redraw', async () => {
     const f = await fresh([{ id: 's4', project: 'b', title: 'four', when: 'now', needs: 'question' }, { id: 's1', project: 'b', title: 'one', when: '1h' }]);
     expect([f.current(), f.got.at(-1)]).toEqual(['s4', 1]);
-    /* the live provider's order: the row's flag goes first, while the blank is still drawn open, then the answer */
     f.rows.set([{ id: 's4', project: 'b', title: 'four', when: 'now' }, { id: 's1', project: 'b', title: 'one', when: '1h' }]);
     f.ev.emit({ type: 'blank-answered', turnId: 'a4', answer: 'yes' });
     expect(f.got.at(-1)).toBe(0);

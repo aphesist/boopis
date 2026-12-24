@@ -1,7 +1,3 @@
-/* What the Session tab's S0 controls show and do (ADR-0057): the launch row's values, the folder chooser, the effort menu and
-   the "How careful" menu, in the canvas before the first message and on the composer's line after it. Everything is read
-   from the provider's `sessionControls` (the capability map, the launch settings) and the details' governance; a change is
-   a command on it, and why it was refused is said, never swallowed. */
 import { cap1 } from '../../core/dom';
 import { kit, markHTML, modelMark } from '@boopis/ui';
 import { data } from '../../data';
@@ -16,14 +12,12 @@ import { openCarefulMenu, say, v7Attrs } from './s0';
 const controls = () => data().sessionControls;
 const base = (path: string): string => path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
 
-/** the effort as ticks of five, as the launch row draws it: the profile's own (Default) is the middle */
 const EFFORT_TICKS: Readonly<Record<string, number>> = { minimal: 1, low: 2, medium: 3, high: 4, xhigh: 5, max: 5 };
 export function launchView(): LaunchView {
   const c = controls();
   const l = c?.launch.get(), caps = c?.capabilities.get();
   const g = data().details.governance.get();
   const choices = data().details.choices.get(), model = g.smart || (!g.model && choices.some((c) => c.tier !== undefined)) ? 'Smart' : g.model;
-  /* the sessions waiting on you: an approval or a question, each with the folder and the branch it works in */
   const waiting = data().sessions.list.get().filter((s) => s.needs).map((s) => ({ id: s.id, title: s.title, sub: [s.project, s.branch].filter(Boolean).join(', '), word: s.needs === 'approval' ? 'Approval' : 'Question', model: s.model ?? null }));
   return {
     folder: l?.folder ? base(l.folder) : null,
@@ -39,7 +33,6 @@ export function launchView(): LaunchView {
   };
 }
 
-/** the "How careful" menu: the launch step before the first message, the session's own after it (in place, or continued) */
 export function openCarefulFor(anchor: HTMLElement, place: 'above' | 'below'): void {
   const c = controls();
   if (!c) return;
@@ -51,12 +44,10 @@ export function openCarefulFor(anchor: HTMLElement, place: 'above' | 'below'): v
   });
 }
 
-/** who answers the new session: Automatic (Smart picks a tier for each message), or one of the models the person can use now */
 export const SMART = '__smart';
 export function openModel(anchor: HTMLElement): void {
   const d = data().details, g = d.governance.get();
   const now = g.smart || !g.model ? SMART : g.model;
-  /* S19's two-line rows: the name, and under it whose model it is; the one that answers now is the chosen row */
   const entries = [{ label: 'Automatic', meaning: 'Smart picks a model for each message', value: SMART, icon: 'spark', chosen: now === SMART },
     ...d.choices.get().map((c) => ({ label: modelMark.short(c.model) || c.model, value: c.value, leadHTML: markHTML(c.value, { size: 16, label: false }), meaning: c.providerName, chosen: now !== SMART && modelMark.same(c.value, now) }))];
   kit.openMenu(anchor, { label: 'Model', variant: 'options', entries, place: 'below', align: 'center', attrs: v7Attrs(), onSelect: (v) => { const why = d.setGovernance(v === SMART ? { smart: true } : { smart: false, model: v }); if (why) say(why); } });

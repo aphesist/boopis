@@ -1,15 +1,3 @@
-/* The session's composer: the kit's one-row Composer with the session's line under it, as boards S20 and S05 B draw it
-   (docs/design/v7/boards: sessiontab.js `comp`, `underSess`).
-
-   The line says how the session runs, each item its own control: how careful (the S0 scale's menu, alt+G), the branch, the model
-   that answers next with its effort (the "who answers next" menu, alt+M, which holds the effort's levels too; alt+S turns Smart on or
-   off; a change of either while the session runs leaves its line in the thread, S33), and at the end how full the
-   context is and what the session has spent. The quick menu (a press on the line, or "+") turns items off (S05 B); where the line has
-   no room (under 900 wide) the branch and the context fold into it first, and it says what they hold. "+" opens the add
-   menu: attach a file or a folder (each a chip in the text, sent with the message), mention a file, start a command. "@" names the
-   file or a bot, "/" a command and "$" a skill (triggers.ts, QA B4); a model named in the text still answers that message only (ADR-0036). The words the text is read by carry the kit's Mark (feedforward): a press on one,
-   or alt ArrowDown in it, opens what it is read as. While a change waits for your answer, what you type declines it with those
-   words (S09). Stop is the composer's own button while a turn runs. */
 import { emit, on } from '../../core/bus';
 import { LINE_ITEMS, LINE_NAMES, loadLineHidden, saveLineHidden } from '../../core/settings';
 import type { LineItemId } from '../../core/settings';
@@ -30,12 +18,10 @@ import { surface } from '../mods/surfaces';
 import { wireTriggers } from './triggers';
 
 export { SMART_VALUE };
-/** an entry of the kit's Menu */
 type MenuEntry = Parameters<typeof kit.html.menu>[0]['entries'][number];
 const gov = (): GovernanceState => data().details.governance.get();
 const called = (m: string): string => modelMark.called(m);
 
-/** the one way the session changes governance: the provider owns the state, the UI announces the change */
 export function setGovernance(patch: Partial<Pick<GovernanceState, 'governed' | 'smart' | 'model' | 'cap'>>): void {
   const why = data().details.setGovernance(patch);
   if (why) say(why);
@@ -46,22 +32,19 @@ export function setGovernance(patch: Partial<Pick<GovernanceState, 'governed' | 
 export interface SessionComposer {
   el: HTMLElement; readonly input: HTMLElement | null; readonly value: string;
   setValue(t: string): void; focus(): void; setRunning(on: boolean): void;
-  /** the line, the placeholder and whether a typed message has somewhere to go, read again */ sync(): void;
-  /** the line alone, again (a mod's status changed: it joins the line, 2b) */ redrawLine(): void;
-  /** put another session's draft in the text (its chips with it) and give back the one that was there (QA D2: drafts are per session) */
+  sync(): void;
+  redrawLine(): void;
   swap(html: string): string;
 }
 export interface SessionComposerOpts {
   draft: string; sessionId(): string;
-  /** what your words do now: decline a change that waits (with feedback), answer the one blank that waits, or '' (nothing waits) */ waits(): '' | 'decline' | 'answer';
-  /** the last turn ended: the next message is a follow-up */ after(): boolean;
+  waits(): '' | 'decline' | 'answer';
+  after(): boolean;
   send(text: string, meta: Pick<SendMeta, 'assume' | 'attachments' | 'feedforward'>): void; stop(): void;
-  /** your last message, for ArrowUp in an empty composer */ lastMessage(): string | null;
+  lastMessage(): string | null;
 }
-/** how full the context is, as the line's five ticks */
 export const contextTicks = (used: number, total: number): number => (total > 0 ? Math.max(0, Math.min(5, Math.ceil((used / total) * 5))) : 0);
 
-/** the line's items for the state the providers hold now (pure but for the reads): what S20 draws, less what the quick menu turned off */
 export function lineItems(o: { text: string; attachments: number; sessionId: string; hidden: readonly LineItemId[] }): LineItem[] {
   const G = gov(), controls = data().sessionControls, d = data().details;
   const items: Array<readonly [LineItemId, LineItem]> = [];
@@ -71,7 +54,6 @@ export function lineItems(o: { text: string; attachments: number; sessionId: str
   }
   const branch = d.environment.get().branch;
   if (branch) items.push(['branch', { label: 'Branch', value: branch, icon: 'fork', mono: true, plain: true, still: true, fold: true, attrs: { 'data-line': 'branch' } }]);
-  /* who answers next: a model's mark and name, Smart (with what it would pick for the text being typed), or a council */
   const choices = d.choices.get();
   const prev = G.smart ? smartPreview(choices, { text: o.text, attachments: o.attachments }) : null;
   const armed = data().council.armed(o.sessionId), asking = armed?.members.length ?? G.council ?? 0;
@@ -87,8 +69,6 @@ export function lineItems(o: { text: string; attachments: number; sessionId: str
   if (G.spent) items.push(['cost', { label: 'Cost', value: G.governed && G.cap ? G.spent + ' of ' + G.cap : G.spent, mono: true, end: true, attrs: { 'data-line': 'cost' } }]);
   return items.filter(([id]) => !o.hidden.includes(id)).map(([, item]) => item);
 }
-/** the "who answers next" list (model-menu.ts) as the kit's option Menu (board S19's rows): Automatic first, a council where one can sit,
-    then every model by provider, each with what it is on a second line; the effort's levels under them */
 export function modelMenu(o: { current: string; governed: boolean; smart: boolean; sessionId: string }): MenuEntry[] {
   const choices = data().details.choices.get();
   const now = o.smart ? SMART_VALUE : currentChoice(choices, o.current)?.value ?? o.current;
@@ -96,16 +76,12 @@ export function modelMenu(o: { current: string; governed: boolean; smart: boolea
   for (const e of modelEntries(choices, { current: o.current, governed: o.governed, council: data().council.can(o.sessionId) })) {
     if ('options' in e) {
       out.push({ heading: e.label ?? '' });
-      /* S19's two-line rows: the model's mark and name, and what it is on the second line, whole */
       for (const x of e.options) out.push({ label: x.label ?? '', value: x.value, meaning: x.desc ?? '', leadHTML: markHTML(x.value, { size: 16, label: false }), chosen: x.value === now || (now !== SMART_VALUE && modelMark.same(x.value, now)), ...(x.disabled ? { disabled: true } : {}) });
     } else out.push({ label: e.label ?? '', value: e.value, meaning: e.desc ?? '', ...(e.icon ? { icon: e.icon } : {}), ...(e.keys ? { keys: e.keys } : {}), chosen: e.value === SMART_VALUE && now === SMART_VALUE, ...(e.disabled ? { disabled: true } : {}) });
   }
   return [...out, ...effortEntries(), '-', { heading: o.governed ? FOOT_GOVERNED : FOOT_UNGOVERNED }];
 }
-/** an effort row's value in the "who answers next" menu */
 export const EFFORT_VALUE = '__effort:';
-/** the effort, under the models (the line's item is "model and effort", S05 B): the engine's levels, the session's own checked. A level
-    that cannot be chosen now says why (the capability map) */
 function effortEntries(): MenuEntry[] {
   const c = data().sessionControls; if (!c) return [];
   const caps = c.capabilities.get(), levels = caps.launch.efforts;
@@ -114,8 +90,6 @@ function effortEntries(): MenuEntry[] {
   return ['-', { heading: 'Effort' }, ...levels.map((e): MenuEntry => ({ label: e.charAt(0).toUpperCase() + e.slice(1), value: EFFORT_VALUE + e, checked: now === e, role: 'menuitemradio', ...(can.ok ? {} : { disabled: true, desc: can.why }) }))];
 }
 
-/** open "who answers next" against `anchor`: the composer's line opens it over the composer, the details pane under its Model row. A pick
-    changes who answers the next messages; an effort changes in place (a started session's thread gets its line, S33); a refusal is said */
 export function openWhoAnswers(anchor: HTMLElement, o: { sessionId: string; place: 'above' | 'below'; align: 'start' | 'end'; open?: (anchor: HTMLElement, m: Parameters<typeof kit.openMenu>[1]) => HTMLElement | null; council?: () => void; then?: () => void }): void {
   const G = gov(), controls = data().sessionControls;
   (o.open ?? kit.openMenu)(anchor, {
@@ -128,14 +102,12 @@ export function openWhoAnswers(anchor: HTMLElement, o: { sessionId: string; plac
     }
   });
 }
-/** the effort alone (the details pane's Effort row, board S40): the engine's levels, the session's own checked */
 export function openEffortMenu(anchor: HTMLElement, place: 'above' | 'below' = 'below'): void {
   const controls = data().sessionControls;
-  const entries = effortEntries().slice(1);   /* without the rule that parts it from the models */
+  const entries = effortEntries().slice(1);
   if (!controls || !entries.length) return;
   kit.openMenu(anchor, { label: 'Effort', entries, place, align: 'end', attrs: v7Attrs(), onSelect: (v) => { void controls.setEffort(v.slice(EFFORT_VALUE.length)).then((why) => { if (why) say(why); }); } });
 }
-/** who answers next, as the line and the details pane name it: a council, Smart, or the model's short name */
 export function answersNext(sessionId: string): { name: string; model: string | null; icon: string | null } {
   const G = gov(), asking = data().council.armed(sessionId)?.members.length ?? G.council ?? 0;
   if (asking) return { name: 'Council of ' + asking, model: null, icon: 'bots' };
@@ -145,29 +117,20 @@ export function answersNext(sessionId: string): { name: string; model: string | 
 
 export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): SessionComposer {
   const controls = data().sessionControls;
-  /* the draft's reader (feedforward, reading.ts): its marks, the line's hints, a mark's menu, what travels */
   const ff = composerReading(slot, { sessionId: () => o.sessionId(), attachments: () => present().length, text: () => text(), answersBlank: () => o.waits() === 'answer', redraw: () => { drawLine(); } });
   let running = false, hidden = loadLineHidden(), lineSig = '', ph = '';
   const text = (): HTMLElement | null => slot.querySelector<HTMLElement>('.k7-composer__text');
   const root = (): HTMLElement | null => slot.querySelector<HTMLElement>('.k7-composer');
   const value = (): string => text()?.textContent ?? '';
-  /* what is attached: each a chip in the text; the send carries those whose chip is still there */
   const attached = new Map<string, Attached>();
   let chipN = 0;
   const present = (): Attached[] => [...(text()?.querySelectorAll<HTMLElement>('[data-att]') ?? [])].map((n) => attached.get(n.dataset['att'] ?? '')).filter((a): a is Attached => !!a);
 
-  /* as the boards write it: S20 while a change waits, S23 after a turn, "Message" otherwise (S33 and the later boards) */
-  /* one placeholder for a session's conversation, the same before, during and after a run (QA C1: it switched between "What next?"
-     and "Message" while a turn ran); what typing does while a request waits is the line's hint */
   const placeholder = (): string => 'Message';
   const waitHint = (): string => (o.waits() === 'decline' ? 'Your words decline the request' : '');
-  /* the session's line, then what its mods say (2b: a mod's status joins the composer's own line, nothing rises) */
   const line = (): LineItem[] => [...lineItems({ text: value(), attachments: present().length, sessionId: o.sessionId(), hidden }), ...(surface.lineItems?.() ?? [])];
-  /* a model named in the text ("@sonnet") still routes that message (ADR-0036); "@" itself lists files and bots (QA B4) */
   const choicesNow = () => data().details.choices.get();
-  /** to whom the message goes when it names one model: said on the line */
   const routeHint = (t: string): string => { const r = routeMentions(t, choicesNow(), called); return r.kind === 'one' ? 'to ' + mentionName(r.choice, called) + ' only' + (gov().governed ? ', ungoverned' : '') : ''; };
-  /* the line's hints: to whom it goes or what typing does, else what the reading will assume; at its end what was picked */
   const hints = (t: string) => ff.hints(routeHint(t) || waitHint());
   let hintNow = '', hintEndNow = '';
   function draw(): void {
@@ -177,13 +140,11 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
     lineSig = JSON.stringify([items, hintNow, hintEndNow]);
     slot.replaceChildren(kit.composer({ kind: 'session', placeholder: ph, label: 'Message the coding agent', running, line: items, ...(hintNow ? { hint: hintNow } : {}), ...(hintEndNow ? { hintEnd: hintEndNow } : {}), voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), queueOff: !later('queue') && !o.waits(), stopKeys: 'mod+period', ...(keep ? { textHTML: keep } : {}) }));
     const c = root() as HTMLElement;
-    /* "@" files and bots, "/" commands, "$" skills (QA B4); the model that answers is the line's own menu, never "@" */
     wireTriggers(c, { sessionId: () => o.sessionId(), cwd: () => null });
     c.setAttribute('data-hx-composer', '');
     text()?.setAttribute('data-hx-focus', 'composer');
     marks();
   }
-  /** the line alone, again (typing changes what Smart would pick and to whom the message goes): the text and its caret are not touched */
   function drawLine(): void {
     const items = line(), h = hints(value()), sig = JSON.stringify([items, h.hint, h.hintEnd]);
     if (sig === lineSig) return;
@@ -203,16 +164,12 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
     drawLine();
   }
 
-  /** a menu of the composer opens over the whole composer, placed against its box, never over the text (a second line of text would lie
-      under a menu placed against a button in the row); the control that opened it is what says it is open */
   function openOver(trigger: HTMLElement, o: Parameters<typeof kit.openMenu>[1]): HTMLElement | null {
     const box = slot.querySelector<HTMLElement>('.k7-composer__box');
     if (!box) return kit.openMenu(trigger, o);
-    /* one menu at a time: another of the composer's may be open against the same box (a second opening there would only close it) */
     if (document.querySelector('.k7-menu[data-floating]')) kit.closeMenu();
     const menu = kit.openMenu(box, o);
     const says = trigger.tagName === 'BUTTON';
-    /* the layer writes aria-expanded on what the menu is placed against: here that is the box, so it is said on the control instead */
     box.removeAttribute('aria-expanded');
     if (says) trigger.setAttribute('aria-expanded', 'true');
     const host = menu?.parentNode;
@@ -222,7 +179,6 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
         gone.disconnect();
         box.removeAttribute('aria-expanded');
         if (says) trigger.setAttribute('aria-expanded', 'false');
-        /* the menu gave the focus back to the box, which takes none: it goes to the text */
         requestAnimationFrame(() => { const a = document.activeElement; if (!a || a === document.body || a === box) text()?.focus(); });
       });
       gone.observe(host, { childList: true });
@@ -230,11 +186,9 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
     return menu;
   }
 
-  /* ───────── the line's controls ───────── */
   function toggleGoverned(anchor: HTMLElement): void {
     const G = gov(), f = G.frontier;
     if (!G.governed && f) {
-      /* governed mode cannot run (ADR-0037): it says so and offers the way to a model that can */
       const entries = governedUnavailableEntries(f).map((e): MenuEntry => (e === '-' ? '-' : 'title' in e ? { heading: e.title ?? '' } : 'foot' in e ? { heading: e.foot ?? '' } : { label: e.label ?? '', ...(e.value != null ? { value: String(e.value) } : {}), ...(e.icon ? { icon: e.icon } : {}) }));
       openOver(anchor, { label: 'Governed mode is unavailable', entries, place: 'above', align: 'start', attrs: v7Attrs(), onSelect: (v) => { if (v === SETTINGS_VALUE) emit('hx:open-settings', { section: 'models', from: 'composer' }); } });
       return;
@@ -250,14 +204,11 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
       then: () => { sync(); if (viaKeyboard) api.focus(); }
     });
   }
-  /** what an item holds when the line has folded it away (a narrow composer, a window under 900 wide: the branch and the context go
-      first, S05): the quick menu says it beside the item's name, so nothing is lost with the room. Null for an item that shows */
   function folded(id: LineItemId): string | null {
     const el = slot.querySelector<HTMLElement>('.k7-composer__line > [data-line="' + id + '"][data-fold]');
     if (!el || getComputedStyle(el).display !== 'none') return null;
     return lineItems({ text: value(), attachments: present().length, sessionId: o.sessionId(), hidden: [] }).find((x) => x.attrs?.['data-line'] === id)?.value ?? null;
   }
-  /** the quick menu (S05 B): which items show under the composer; a check toggles in place */
   function openQuick(anchor: HTMLElement): void {
     const menu = openOver(anchor, {
       label: 'Quick menu: show under the composer', variant: 'quick', place: 'above', align: 'end', attrs: v7Attrs(),
@@ -270,7 +221,6 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
       drawLine();
     });
   }
-  /* ───────── "+": attach, mention a file, a command, the quick menu ───────── */
   function addAttached(list: readonly Attached[]): void {
     const t = text(); if (!t) return;
     t.focus();
@@ -278,7 +228,6 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
       if (present().some((x) => (a.path ? x.path === a.path : x.name === a.name))) continue;
       const id = 'a' + (++chipN);
       attached.set(id, a);
-      /* a chip in the text (owner, 25 November): its name shows; the file rides with the message, so the chip adds no words */
       kit.composerInsertChip(t, kit.html.inlineChip({ kind: 'reference', text: a.name, words: '', attrs: { 'data-att': id, 'data-tip': a.path ?? a.name, 'data-att-kind': a.kind } }));
     }
     drawLine();
@@ -287,7 +236,6 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
     data().files.pick(kind).then(addAttached).catch((e: unknown) => { say(e instanceof Error ? e.message : 'Attaching did not work'); }).finally(() => { api.focus(); });
   }
   const insert = (s: string): void => { const t = text(); if (!t) return; t.focus(); kit.composerInsert(t, (value() && !/\s$/.test(value()) ? ' ' : '') + s); };
-  /** mention a file: the gateway completes the word; a folder opens, a file is written as its reference */
   function openMention(word: string): void {
     void data().files.complete(word, o.sessionId()).then((r) => {
       const anchor = slot.querySelector<HTMLElement>('[data-plus]') ?? slot;
@@ -316,25 +264,24 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
     });
   }
 
-  /* ───────── events: the slot's, so they hold across a redraw ───────── */
   slot.addEventListener('ui:add', (e) => { e.preventDefault(); openAdd(slot.querySelector<HTMLElement>('[data-plus]') ?? slot); });
   slot.addEventListener('ui:send', (e) => {
     const t = (e as CustomEvent<{ text: string }>).detail.text;
-    const attachments = present(), sent = ff.send(hints(t).shows);   /* what travels: what the row shows (section 7.1) */
+    const attachments = present(), sent = ff.send(hints(t).shows);
     attached.clear();
     o.send(t, { ...sent, attachments });
     requestAnimationFrame(sync);
   });
-  slot.addEventListener('ui:steer', (e) => { e.preventDefault(); const c = root(); if (c) (c.querySelector('[data-send]') as HTMLElement | null)?.click(); });   /* ctrl Enter sends as Enter does until the keys get their own pass (owner, 25 November) */
+  slot.addEventListener('ui:steer', (e) => { e.preventDefault(); const c = root(); if (c) (c.querySelector('[data-send]') as HTMLElement | null)?.click(); });
   slot.addEventListener('ui:refused', () => { say('The agent is still working.'); });
   slot.addEventListener('ui:stop', () => { o.stop(); });
-  voiceTool(slot, () => null);   /* the voice circle: it talks once a voice model is set up, and says what it needs until then */
-  micTool(slot);                 /* a build with no dictation says so at the mic */
+  voiceTool(slot, () => null);
+  micTool(slot);
   slot.addEventListener('ui:mark', (e) => { ff.open((e as CustomEvent<{ el: HTMLElement }>).detail.el, openOver, () => { drawLine(); requestAnimationFrame(() => api.focus()); }); });
   let stopHearing: (() => void) | null = null;
   slot.addEventListener('ui:dictate', (e) => {
     stopHearing?.(); stopHearing = null;
-    if ((e as CustomEvent<{ on: boolean }>).detail.on) stopHearing = dictate(slot, null);   /* the words arrive in the text where the caret stands (the kit's Composer) */
+    if ((e as CustomEvent<{ on: boolean }>).detail.on) stopHearing = dictate(slot, null);
   });
   slot.addEventListener('input', () => { ff.typed(); marks(); drawLine(); });
   slot.addEventListener('click', (e) => {
@@ -342,13 +289,9 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
     const item = t.closest<HTMLElement>('[data-line]');
     if (item?.dataset['line'] === 'careful') { if (controls) openCarefulFor(item, 'above'); return; }
     if (item?.dataset['line'] === 'model') { openModel(false, item); return; }
-    /* a press on the line itself (not on one of its controls) opens the quick menu (S05 B) */
     const l = t.closest<HTMLElement>('.k7-composer__line');
     if (l && !t.closest('button')) openQuick(lineItem('model'));
   });
-  /* KEYMAP section 7: alt+G (how careful, or governed where there is no scale), alt+S (Smart), alt+M (who answers next), alt+C (a
-     council), alt+A (attach); alt+V (talk) and Esc while dictating are the kit Composer's own; ArrowUp in an empty composer brings your
-     last message back */
   slot.addEventListener('keydown', (e) => {
     if (!(e.target as Element).closest('.k7-composer__text')) return;
     if (e.key === 'ArrowUp' && !e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && !value().trim()) { const last = o.lastMessage(); if (last) { e.preventDefault(); api.setValue(last); } return; }
@@ -359,15 +302,12 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
     else if (e.code === 'KeyM') { e.preventDefault(); requestAnimationFrame(() => openModel(true)); }
     else if (e.code === 'KeyA') { e.preventDefault(); openAdd(slot.querySelector<HTMLElement>('[data-plus]') ?? slot); }
   });
-  /* files dropped on the composer or pasted into it: each a chip, as "+" attaches one (the desktop app's host reports its drags with
-     the files' paths; the page's own drop and paste know names only) */
   composerFiles(slot, addAttached);
   const d = data().details;
   d.governance.subscribe(sync); d.choices.subscribe(sync); d.context.subscribe(sync); d.environment.subscribe(sync);
   data().council.subscribe(sync);
   controls?.launch.subscribe(sync); controls?.capabilities.subscribe(sync);
 
-  /* Settings › General › Under the composer turns the same items on and off: the line follows */
   const offLine = on('hx:session-line', () => { if (!slot.isConnected) { offLine(); return; } hidden = loadLineHidden(); drawLine(); });
   const api: SessionComposer = {
     el: slot,
@@ -380,7 +320,7 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
     swap(html) {
       const n = text(); if (!n) return '';
       const was = (n.textContent ?? '').trim() || n.querySelector('[data-att]') ? n.innerHTML : '';
-      ff.forget();   /* another draft: this one's readings are forgotten, the one put back is read at once */
+      ff.forget();
       n.innerHTML = html;
       n.dispatchEvent(new Event('input', { bubbles: true }));
       ff.typed(true);

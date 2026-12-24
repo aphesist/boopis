@@ -1,4 +1,3 @@
-/* find in a conversation (6e): where the words are, as ranges the CSS Custom Highlight API washes (nothing in the thread is rewritten) */
 // HAZARD: WebKitGTK 2.52 leaves a replaced Highlight's ranges painted, so one Highlight per name is kept and emptied.
 type Marks = { clear(): void; add(r: Range): unknown };
 const KEPT = new Map<string, Marks>();
@@ -11,7 +10,6 @@ export function wash(name: string, ranges: readonly Range[]): void {
   h.clear();
   for (const r of ranges) h.add(r);
 }
-/** every place `q` is found in the thread's words, in reading order (case is ignored) */
 export function findRanges(col: HTMLElement, q: string): Range[] {
   const out: Range[] = [], needle = q.toLowerCase();
   if (!needle) return out;

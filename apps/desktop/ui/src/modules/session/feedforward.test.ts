@@ -14,7 +14,6 @@ const mark = (text: string, over: Partial<ReadMark> = {}, draft = DRAFT): ReadMa
 });
 const answer = (req: ReadRequest, marks: ReadMark[], over: Partial<ReadResult> = {}): ReadResult => ({ rev: req.rev, stale: false, marks, assumptions: [], level: null, ...over });
 
-/** a reader whose read calls wait until the test answers them */
 function harness(over: Partial<ReaderDeps> = {}) {
   const calls: Array<{ req: ReadRequest; resolve: (r: ReadResult) => void; reject: (e: unknown) => void }> = [];
   let changed = 0, on = true, busy = false, n = 0;
@@ -59,11 +58,13 @@ describe('feedforward: when a draft is read (section 4)', () => {
 
   it('never reads a short draft, while an input method composes, with no model to answer, or when it is off', () => {
     const h = harness();
-    h.r.input('fix it now', 10);   /* under 12 characters */
-    h.r.input('refactorbilling!', 16);   /* one word */
+    h.r.input('fix it now', 10);
+    vi.advanceTimersByTime(5000);
+    h.r.input('refactorbilling!', 16);
     vi.advanceTimersByTime(5000);
     expect(h.calls).toHaveLength(0);
     h.set({ busy: true });
+    h.r.input(DRAFT, DRAFT.length, true);
     h.r.input(DRAFT, DRAFT.length);
     vi.advanceTimersByTime(5000);
     expect(h.calls).toHaveLength(0);
@@ -130,7 +131,7 @@ describe('feedforward: revisions, one read in flight (section 4, test 12)', () =
     h.calls[0]?.resolve(answer(h.calls[0].req, [mark('ship it')]));
     await flush();
     expect(h.r.marks()).toEqual([]);
-    h.r.input(DRAFT, DRAFT.length, true);   /* a new draft, its own id, and it reads at once (the old read is not waited for) */
+    h.r.input(DRAFT, DRAFT.length, true);
     expect(h.calls.map((c) => c.req.draftId)).toEqual(['draft-1', 'draft-2']);
   });
 
@@ -162,7 +163,7 @@ describe('feedforward: re-anchoring (section 5, test 14)', () => {
   it('an answer for an older text lands where its words are now', async () => {
     const h = harness();
     h.r.input(DRAFT, DRAFT.length, true);
-    h.r.input('now ' + DRAFT, 0);   /* typed while the read ran */
+    h.r.input('now ' + DRAFT, 0);
     h.calls[0]?.resolve(answer(h.calls[0].req, [mark('ship it')]));
     await flush();
     expect(h.r.marks().map((m) => m.at)).toEqual([('now ' + DRAFT).indexOf('ship it')]);
