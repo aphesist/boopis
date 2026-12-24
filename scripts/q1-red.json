@@ -1,6 +1,6 @@
 {
   "jscpd": {
-    "rust crates/hx-pack": 3.81
+    "rust crates/hx-pack": 3.26
   },
   "knip-exports": {
     "apps/desktop/ui/src/components/orb-states.ts": 1,
