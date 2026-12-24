@@ -249,7 +249,8 @@ w33/shell-bots) boot the whole app and scope their checks to the part that is on
 
 The `lab` job runs `pnpm lab:check --jobs 2 --shard i/4` on four runners, then `node tests/lab/gate.mjs` on each report: it fails on any
 finding whose check is not `visual`, except the v7 checks outside what `LAB_V7_BLOCKING` names. `LAB_VISUAL_BLOCKING: "1"` beside it makes
-`visual` fail too; it is `"0"` until the goldens come from the runner. Shard 1 alone runs the source scans and the accents' contrast.
+`visual` fail too, and it is set: the goldens come from the runner. A change that moves pixels, or a new state, has its goldens re-taken there
+(run `ci.yml` with `lab_goldens`; the `lab-goldens` artifact is for a person to commit). Shard 1 alone runs the source scans and the accents' contrast.
 The `lab-report` job joins the four reports (`tests/lab/merge.mjs`; it refuses when a shard or a state is missing), runs the gate on the
 whole, and uploads it as `lab-report`. `same-component` compares renders across states, so in CI only this job can report it.
 The `lab-once` job runs the lab's own node tests and the inline-chips runs at DPR 2 and 1.6 through the gate. The `lab-orbs` job runs
