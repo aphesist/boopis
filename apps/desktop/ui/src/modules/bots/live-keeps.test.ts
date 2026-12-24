@@ -16,7 +16,6 @@ import { openSettings } from './settings';
 let admin: BotsAdmin, p: DataProvider, removed: string[];
 const q = <T extends HTMLElement = HTMLElement>(s: string): T => { const n = document.querySelector<T>(s); if (!n) throw new Error('missing ' + s); return n; };
 const flush = async (ms = 40): Promise<void> => { await vi.advanceTimersByTimeAsync(ms); };
-const button = (t: string): HTMLButtonElement => [...document.querySelectorAll<HTMLButtonElement>('.bt-sheet button')].find((b) => b.textContent?.includes(t)) as HTMLButtonElement;
 beforeEach(() => {
   localStorage.clear(); vi.useFakeTimers(); removed = [];
   vi.stubGlobal('ResizeObserver', class { observe = (): void => undefined; unobserve = (): void => undefined; disconnect = (): void => undefined; });
@@ -63,11 +62,29 @@ describe('a new bot', () => {
   });
 });
 
-describe('a live bot’s details', () => {
-  it('skills the engine could not list are unknown, never none', async () => {
+describe('what the engine could not say of a live bot', () => {
+  const without = (info: object): void => {
     const base = p.bots.snapshot;
-    setProvider({ ...p, bots: { ...p.bots, snapshot: () => { const s = base(); return { ...s, bots: s.bots.map((b) => (b.info ? { ...b, info: { ...b.info, skills: null } } : b)) }; } } } as never);
+    setProvider({ ...p, bots: { ...p.bots, snapshot: () => { const s = base(); return { ...s, bots: s.bots.map((b) => (b.info ? { ...b, info: { ...b.info, ...info } } : b)) }; } } } as never);
     S.bots = [];
+  };
+  it('of its routines and its tools is said in the sheet, with why, and is never none', async () => {
+    const sheet = async (info: object): Promise<string> => {
+      without(info);
+      registered('bots')?.mount(document.body.children[1] as HTMLElement);
+      openBot('atlas'); openSettings('atlas'); await flush();
+      return q('.bt-sheet').textContent ?? '';
+    };
+    const none = await sheet({ jobs: [], toolsets: [] }), routines = q('.bt-sheet .bt-routines').textContent;
+    const said = await sheet({ jobs: null, toolsets: null, notes: { jobs: 'The schedule did not answer.', detail: 'Its settings did not answer.' } });
+    expect(none).not.toContain('did not answer');
+    expect(said).toContain('The schedule did not answer.');
+    expect(q('.bt-sheet .bt-routines').textContent).not.toContain(routines);
+    expect(said).toContain('Its settings did not answer.');
+    expect(document.querySelector('.bt-sheet [data-switch^="ts-"]')).toBeNull();
+  });
+  it('skills the engine could not list are unknown, never none', async () => {
+    without({ skills: null });
     const shell = document.createElement('aside');
     shell.id = 'hx-right-shell';
     document.body.append(shell);
@@ -85,8 +102,9 @@ describe('a live bot’s sheet', () => {
   beforeEach(async () => { openSettings('atlas'); await flush(); });
   it('a refused delete is said, and the buttons can be pressed again', async () => {
     admin.remove = () => Promise.reject(new Error('its folder is in use'));
-    button('Delete').click(); await flush();
-    button('Delete permanently').click(); button('Click again to delete').click(); await flush();
+    q('.bt-sheet [data-act="delete"]').click(); await flush();
+    const sure = q('[data-delete-act="sure"]');
+    sure.click(); sure.click(); await flush();
     expect(q('[data-delete-error]').textContent).toContain('its folder is in use');
     expect(['cancel', 'sure', 'archive'].map((a) => q<HTMLButtonElement>('[data-delete-act="' + a + '"]').disabled)).toEqual([false, false, false]);
   });

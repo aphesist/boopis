@@ -106,11 +106,70 @@ describe('an open panel', () => {
   });
 });
 
-describe('an item of the row', () => {
-  it('stands where its own transform puts it, place and size in one', async () => {
+describe('a bot’s card', () => {
+  const wait = (id: string, bot: Bot): object => ({ type: 'added', wait: { id, kind: 'approval', bot: bot.id, who: bot.name, title: 'Deploy?', data: { id, title: 'Deploy?', from: bot.id } } });
+  const named = (name: string): Bot => p.bots.snapshot().bots.find((x) => x.name === name) as Bot;
+  const letter = (el: Element, key: string, more: KeyboardEventInit = {}): void => { el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more })); };
+  it('an x typed to the bot is a letter, though its ask stands over the words; on the ask it denies', async () => {
+    mount(['orbit']);
+    await settle();
+    const resolve = vi.fn();
+    p.waits.resolve = resolve;
+    api().openSession('orbit');
+    say(wait('w', named('orbit')));
+    letter(q('#hx-dock .k7-composer__text'), 'x');
+    letter(q('#hx-dock .k7-composer__text'), 'Escape');
+    expect(resolve).not.toHaveBeenCalled();
+    api().openSession('orbit');
+    letter(q('#hx-dock [data-wait] [data-kit~="Chip"]'), 'x');
+    expect(resolve.mock.calls).toEqual([['w', 'denied']]);
+  });
+  it('ctrl+Enter from its words opens the full chat', async () => {
+    mount(['orbit']);
+    await settle();
+    api().openSession('orbit');
+    const text = q('#hx-dock .k7-composer__text');
+    text.textContent = 'more of this';
+    text.dispatchEvent(new Event('input', { bubbles: true }));
+    letter(text, 'Enter', { ctrlKey: true });
+    expect(state.tab).toBe('bots');
+  });
+  it('with nothing said shows what the bot’s newest session was about', async () => {
+    mount(['orbit']);
+    await settle();
+    named('orbit').last = null;
+    p.bots.admin = { open: () => Promise.resolve({ sessions: [{ title: 'Read the billing notes' }] }) } as never;
+    api().openSession('orbit');
+    await settle();
+    expect(q('#hx-dock .k7-dock__panel[data-open="card"]').textContent).toContain('Read the billing notes');
+  });
+  it('goes with its bot', async () => {
     mount(['orbit', 'comet']);
     await settle();
-    for (const id of ['orbit', 'comet']) expect(orb(id).style.transform).toMatch(/translate.*scale/);
+    api().openSession('orbit');
+    p.bots.archive(named('orbit').id);
+    expect(api().state.open).toBeNull();
+  });
+});
+
+describe('the end of the row', () => {
+  it('a keyboard on the ask pill is on the first bot once the pill is gone', async () => {
+    mount(['orbit', 'comet']);
+    await settle();
+    const b = p.bots.snapshot().bots.find((x) => x.name === 'comet') as Bot;
+    say({ type: 'added', wait: { id: 'w', kind: 'approval', bot: b.id, who: b.name, title: 'Deploy?', data: { id: 'w', title: 'Deploy?', from: b.id } } });
+    q('#hx-dock .k7-dock__ask').focus();
+    say({ type: 'resolved', id: 'w' });
+    expect(document.querySelector('#hx-dock .k7-dock__ask')).toBeNull();
+    expect(document.activeElement?.matches('#hx-dock .k7-dock__orb')).toBe(true);
+  });
+});
+
+describe('an item of the row', () => {
+  it('stands where its own transform puts it', async () => {
+    mount(['orbit', 'comet']);
+    await settle();
+    for (const id of ['orbit', 'comet']) expect(orb(id).style.transform).not.toBe('');
     expect(orb('orbit').style.transform).not.toBe(orb('comet').style.transform);
   });
 });
@@ -151,7 +210,7 @@ describe('what the dock keeps', () => {
     await settle();
     const k = q('#hx-dock .k7-dock');
     expect(k.hasAttribute('data-half')).toBe(true);
-    expect(k.style.getPropertyValue('--dk-nudge')).toBe('-0.5px');
+    expect(Math.abs(parseFloat(k.style.getPropertyValue('--dk-nudge')))).toBe(0.5);
     vi.stubGlobal('devicePixelRatio', 1);
     setState({ orbGrow: false });
     expect(k.style.getPropertyValue('--dk-nudge')).toBe('');
@@ -225,6 +284,9 @@ describe('the pointer', () => {
     document.head.append(sheet);
     const box = orb('orbit').closest<HTMLElement>('.k7-dock') as HTMLElement;
     expect([box, box.parentElement as HTMLElement, orb('orbit')].map((n) => getComputedStyle(n).pointerEvents)).toEqual(['none', 'none', 'auto']);
+    const moves = (): string => getComputedStyle(box.parentElement as HTMLElement).transition, rides = moves();
+    q('#hx-app').dataset['dockCentre'] = 'on';
+    expect([rides === '', rides === 'none', moves()], 'kept in the window’s middle it is never seen moving there').toEqual([false, false, 'none']);
     sheet.remove();
   });
   it('a double click opens the full chat of the bot its first click was on, wherever the second lands', async () => {

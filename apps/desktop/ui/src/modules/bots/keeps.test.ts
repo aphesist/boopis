@@ -155,6 +155,24 @@ describe('an approval in the thread', () => {
     expect(card().querySelector('[data-edited]')).toBeNull();
     expect(decide).toHaveBeenCalledTimes(2);
   });
+  it('offers no standing answer until there are rules to keep one in', async () => {
+    const standing = (): string[] => ['turn', 'always'].filter((v) => document.querySelector('.bt-log [data-kit~="AskCard"] [data-value="' + v + '"]'));
+    thread([{ ...APPROVAL }]);
+    expect(standing()).toEqual([]);
+    await boot((b) => ({ info: { ...b.info, later: new Set(['approval-rules']) } as DataProvider['info'] }));
+    thread([{ ...APPROVAL }]);
+    expect(standing()).toEqual(['turn', 'always']);
+  });
+  it('held while its text is edited, it approves what was written and not the request as it came', async () => {
+    const edited = vi.fn();
+    await boot((b) => ({ info: { ...b.info, later: new Set(['approval-edit']) } as DataProvider['info'], bots: { ...b.bots, decideEdited: edited } as DataProvider['bots'] }));
+    thread([{ ...APPROVAL }]);
+    chip('edit').click();
+    q<HTMLTextAreaElement>('.bt-log [data-edited]').value = 'make deploy STAGE=test';
+    card().dispatchEvent(new CustomEvent('ui:commit', { bubbles: true }));
+    expect(edited.mock.calls).toEqual([['atlas', 'ap', 'make deploy STAGE=test']]);
+    expect(decide).not.toHaveBeenCalled();
+  });
   it('F8 stops at a card’s hold, never at the hold of a step the host keeps', () => {
     thread([{ ...APPROVAL }]);
     const held = document.createElement('div');
@@ -197,13 +215,23 @@ describe('a room', () => {
 
 describe('a proposed team plan in the boopis bot’s chat', () => {
   const plan = { ...FIRST_RUN_PLAN, hash: 'p-live', bot: BOOPIS_ID, state: 'proposed', undoes: null } as TeamPlan;
+  const no = vi.fn((): Promise<never> => Promise.reject(new Error('no')));
   const open = async (bots: 'later' | 'done'): Promise<number> => {
     writeJSON(KEYS.onboarding, { version: 4, sessions: 'done', bots, met: true });
-    const no = (): Promise<never> => Promise.reject(new Error('no'));
     await boot((b) => { const first = boardFirstRunBots(true)(b) as DataProvider; return { ...first, teamPlans: { list: () => Promise.resolve([plan]), apply: no, reject: no, undo: no, subscribe: () => () => undefined } } as Partial<DataProvider>; });
     openBot(BOOPIS_ID); await flush(120);
     return document.querySelectorAll('.bt-held [data-plan-hash]').length;
   };
+  it('put off with Later is only put off: nothing is told to the host, and it can be opened again', async () => {
+    await open('done');
+    no.mockClear();
+    q('.bt-held [data-plan-hash] [data-value="later"]').click(); await flush();
+    expect(no).not.toHaveBeenCalled();
+    expect(document.querySelector('.bt-held [data-plan-hash] [data-hold]')).toBeNull();
+    q('.bt-held [data-plan-hash] [data-plan="open"]').click(); await flush();
+    expect(document.querySelector('.bt-held [data-plan-hash] [data-hold]')).not.toBeNull();
+    expect(no).not.toHaveBeenCalled();
+  });
   it('stands under the thread, except while the first run’s part has its own card of it', async () => {
     expect(await open('done')).toBe(1);
     expect(await open('later')).toBe(0);

@@ -24,7 +24,7 @@ const mount = (s: FormSpec): HxCard => { const c = createCard('form', s as never
 const tick = (ms = 0): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
 const secret = (c: HTMLElement): HTMLInputElement => c.querySelector<HTMLInputElement>('input[data-secret]') as HTMLInputElement;
 const type = (i: HTMLInputElement, v: string): void => { i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); };
-const answer = (c: HTMLElement, words: string): HTMLElement => [...c.querySelectorAll<HTMLElement>('.k7-ask__answers .k7-chip')].find((x) => x.textContent?.includes(words)) as HTMLElement;
+const answer = (c: HTMLElement, action: 'submit' | 'defer' | 'cancel'): HTMLElement => c.querySelector<HTMLElement>('.k7-ask__answers [data-action="' + action + '"]') as HTMLElement;
 const kept = (c: HxCard): string => JSON.stringify((c.formState as { sec?: Record<string, string> } | null)?.sec ?? {});
 
 beforeAll(() => { setProvider(createMockProvider({ simulate: false })); });
@@ -45,7 +45,7 @@ describe('a typed secret', () => {
     const flat = laidOut(), c = mount(fixture('credential')), at: string[] = [];
     type(secret(c), KEY);
     c.addEventListener('hx:card-state', () => { at.push(kept(c) + [...document.querySelectorAll('input')].map((i) => i.value).join()); });
-    answer(c, 'Save key').click();
+    answer(c, 'submit').click();
     await tick();
     expect(sent.map((x) => x.outcome.secrets)).toEqual([{ key: KEY }]);
     expect(at.length).toBeGreaterThan(0);
@@ -54,8 +54,8 @@ describe('a typed secret', () => {
     flat();
   });
   it('is forgotten by Later and by Cancel, and by a card drawn again with an empty field', () => {
-    for (const how of ['Later', 'Cancel']) {
-      const c = mount(fixture('credential', how === 'Later' ? { defer: true } : {}));
+    for (const how of ['defer', 'cancel'] as const) {
+      const c = mount(fixture('credential', how === 'defer' ? { defer: true } : {}));
       type(secret(c), KEY);
       expect(kept(c)).toContain(KEY);
       answer(c, how).click();
@@ -66,6 +66,17 @@ describe('a typed secret', () => {
     c.update({ why: 'Another reason to ask.' });
     expect(secret(c).value).toBe('');
     expect(kept(c)).not.toContain(KEY);
+  });
+  it('is forgotten when the time to answer runs out', () => {
+    vi.useFakeTimers();
+    const c = mount(fixture('credential', { expiresAt: Date.now() + 5000 }));
+    type(secret(c), KEY);
+    expect(kept(c)).toContain(KEY);
+    vi.advanceTimersByTime(10_000);
+    expect(c.state).toBe('expired');
+    expect(kept(c)).not.toContain(KEY);
+    expect(secret(c)?.value ?? '').not.toContain(KEY);
+    vi.useRealTimers();
   });
   it('is trimmed when it is pasted', async () => {
     const c = mount(fixture('credential')), i = secret(c);
@@ -82,11 +93,11 @@ describe('one ask, drawn in more than one place', () => {
   it('an answer given in one is every one’s; a typed secret and what is being typed stay where they are', async () => {
     const [a, b] = twins('credential');
     type(secret(a), 'x');
-    answer(a, 'Save key').click();
+    answer(a, 'submit').click();
     expect([a.state, b.state]).toEqual(['invalid', 'open']);
     type(secret(a), KEY);
     expect(kept(b)).toBe('{}');
-    answer(a, 'Save key').click();
+    answer(a, 'submit').click();
     expect([a.state, b.state]).toEqual(['submitting', 'submitting']);
     expect(kept(b)).toBe('{}');
     await tick();
@@ -96,14 +107,14 @@ describe('one ask, drawn in more than one place', () => {
   });
   it('put off in one place, it still waits in the other', () => {
     const [a, b] = twins('approval');
-    answer(a, 'Later').click();
+    answer(a, 'defer').click();
     expect([a.state, b.state]).toEqual(['deferred', 'open']);
   });
   it('a send that failed opens them all again', async () => {
     refuse = 'The keychain is locked.';
     const [a, b] = twins('credential');
     type(secret(a), KEY);
-    answer(a, 'Save key').click();
+    answer(a, 'submit').click();
     await tick();
     expect([a.state, b.state]).toEqual(['open', 'open']);
   });
@@ -123,7 +134,7 @@ describe('the card around a form', () => {
     expect(c.querySelectorAll('[data-hx-attention]')).toHaveLength(1);
     expect(secret(c).hasAttribute('data-hx-attention')).toBe(true);
     type(secret(c), KEY);
-    answer(c, 'Save key').click();
+    answer(c, 'submit').click();
     expect(c.getAttribute('aria-busy')).toBe('true');
     await tick();
     expect(c.hasAttribute('aria-busy')).toBe(false);
@@ -134,7 +145,7 @@ describe('the card around a form', () => {
     let h = 300;
     c.getBoundingClientRect = () => ({ height: (h -= 100), width: 400 }) as DOMRect;
     type(secret(c), KEY);
-    answer(c, 'Save key').click();
+    answer(c, 'submit').click();
     await tick();
     const ghost = c.querySelector<HTMLElement>('.cd-ghost');
     expect(ghost?.inert).toBe(true);
@@ -154,8 +165,8 @@ describe('what a form lets through', () => {
     expect(document.activeElement).toBe(hold);
   });
   it('a theme is answered in the app: neither Keep nor Reject is told to the asker', async () => {
-    answer(mount(fixture('theme')), 'Keep').click();
-    answer(mount(fixture('theme')), 'Reject').click();
+    answer(mount(fixture('theme')), 'submit').click();
+    answer(mount(fixture('theme')), 'cancel').click();
     await tick();
     expect([sent, cancelled]).toEqual([[], []]);
   });

@@ -11,6 +11,7 @@ import { createMockProvider } from '../../data/mock-provider';
 import { openNewMenu, openPanel, togglePanel } from './actions';
 import { reportAttention } from './attention';
 import { fitChrome } from './chrome';
+import { go } from './history';
 import { computeNow, layoutNow } from './layout';
 import { boot } from './index';
 
@@ -148,6 +149,31 @@ describe('the chrome’s room', () => {
   });
 });
 
+describe('where you were', () => {
+  it('back returns there, and a new place chosen from there is what comes next', () => {
+    const ids = data().sessions.list.get().slice(0, 3).map((s) => s.id), at: string[] = [], off = on('hx:session-select', (d) => { at.push(d.id); });
+    expect(ids).toHaveLength(3);
+    for (const id of ids.slice(0, 2)) emit('hx:session-select', { id, from: 'list' });
+    go(-1);
+    expect(at.at(-1)).toBe(ids[0]);
+    emit('hx:session-select', { id: ids[2] ?? '', from: 'list' });
+    go(1);
+    expect(at.at(-1)).toBe(ids[2]);
+    go(-1);
+    expect(at.at(-1)).toBe(ids[0]);
+    off();
+  });
+  it('in a narrow window a press beside an open panel closes it', () => {
+    const app = q('#hx-app');
+    Object.defineProperty(app, 'clientWidth', { value: 700, configurable: true });
+    vi.stubGlobal('innerWidth', 700);
+    setState({ right: 'open' });
+    layoutNow(true);
+    q('#hx-scrim').click();
+    expect(state.right).toBe('closed');
+  });
+});
+
 describe('what waits on you, per tab', () => {
   it('the cards and the dock report the same items again: they add to no tab', () => {
     reportAttention('session', 0, 'session', undefined);
@@ -170,8 +196,7 @@ describe('the menus', () => {
     setProvider({ ...p, groups: { ...p.groups, note: () => 'Group chat needs a newer engine.' } });
     setState({ tab: 'bots' });
     openNewMenu(q('#hx-btn-new'));
-    const row = [...document.querySelectorAll<HTMLElement>('.k7-menu[data-floating] [data-kit~="MenuRow"]')].find((r) => r.textContent?.includes('New group'));
-    expect(row?.textContent).toContain('Group chat needs a newer engine.');
+    const row = [...document.querySelectorAll<HTMLElement>('.k7-menu[data-floating] [data-kit~="MenuRow"]')].find((r) => r.textContent?.includes('Group chat needs a newer engine.'));
     expect(row?.getAttribute('aria-disabled')).toBe('true');
     kit.closeMenu();
     document.querySelector('.k7-menu[data-floating]')?.remove();
@@ -205,6 +230,13 @@ describe('a dialog and the keys', () => {
     window.addEventListener('keydown', greedy);
     key(field, { key: 'Escape' });
     window.removeEventListener('keydown', greedy);
+    expect(sheet().open).toBe(false);
+  });
+  it('a press beside it shuts it, a press in it does not', () => {
+    key(document.body, mod('Slash', '/'));
+    q('#hx-keys-filter').click();
+    expect(sheet().open).toBe(true);
+    sheet().click();
     expect(sheet().open).toBe(false);
   });
   it('Tab goes round inside it', () => {

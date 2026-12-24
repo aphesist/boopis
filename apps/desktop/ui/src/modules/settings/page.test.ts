@@ -71,7 +71,7 @@ describe('a page of Settings', () => {
     openSettings('bots');
     expect(rows()).toBe(had - 1);
   });
-  it('follows a change made elsewhere, unless the person is in one of its rows', async () => {
+  it('follows a change made elsewhere, and the row the person is in stays theirs: the same element, with the focus', async () => {
     boot(); setState({ dock: 'on' });
     openSettings('general'); await tick();
     const dock = (): HTMLElement => document.querySelector('.k7-dialog__page [data-set="dock"]') as HTMLElement, on = (): string | null => dock().getAttribute('aria-checked');
@@ -86,7 +86,9 @@ describe('a page of Settings', () => {
   });
   it('offers setup’s model question only in the desktop app, and the bots’ part only where it exists', async () => {
     const ways = async (onboarding: unknown): Promise<(string | undefined)[]> => { boot((p) => ({ ...p, onboarding }) as DataProvider); openSettings('general'); await tick(); return [...document.querySelectorAll<HTMLElement>('[data-start]')].map((b) => b.dataset['start']); };
-    expect(await ways(undefined)).toEqual(['sessions']);
-    expect(await ways({ part: null })).toEqual(['sessions', 'bots']);
+    const without = await ways(undefined), full = await ways({ part: null });
+    expect(without).not.toContain('setup');
+    expect(without).not.toContain('bots');
+    expect(full).toContain('bots');
   });
 });

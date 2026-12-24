@@ -60,12 +60,16 @@ describe('This computer, in Settings', () => {
     expect(host.querySelector('[data-computer="install"]')).toBeNull();
   });
   it('puts the switch back and says why when the host refuses', async () => {
+    const said = vi.spyOn(kit, 'notify').mockImplementation(() => undefined as never);
     const { src } = fake([{ ...BOX, state: 'needs_runtime', installs: 'Docker', isDefault: false }, { ...HERE, isDefault: true }]);
     src.setDefault = vi.fn(() => Promise.reject(new Error('Containers are ready, so bots work in them.')));
     const host = mount(src);
     host.querySelector('[data-set="computer-here"]')?.dispatchEvent(new CustomEvent('ui:change', { detail: { value: false }, bubbles: true }));
     await new Promise((r) => setTimeout(r, 0));
     expect(src.setDefault).toHaveBeenCalledWith('auto');
+    expect(said.mock.calls.map((c) => c[0])).toEqual(['Containers are ready, so bots work in them.']);
+    expect(host.querySelector('[data-set="computer-here"]')?.getAttribute('aria-checked')).toBe('true');
+    said.mockRestore();
   });
   it('Without containers, turned off while none is ready, stays on and says why', async () => {
     const said = vi.spyOn(kit, 'notify').mockImplementation(() => undefined as never);

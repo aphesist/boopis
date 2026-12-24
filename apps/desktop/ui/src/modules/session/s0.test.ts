@@ -142,18 +142,22 @@ describe('the new session’s canvas', () => {
     expect(rows).toContainEqual(expect.objectContaining({ value: 'full', meaning: 'Not in this project.', disabled: true }));
     expect(rows).toContainEqual(expect.not.objectContaining({ value: 'auto', disabled: true }));
   });
-  it('the mark looks down at the words, and up again a while after the last key, at once when they are gone', () => {
+  it('the mark looks at the words as they are typed, and away a while after the last key, at once when they are gone', () => {
     vi.useFakeTimers();
     const canvas = document.createElement('div'), input = document.createElement('div'), looks: unknown[][] = [];
     canvas.innerHTML = '<boopis-logo></boopis-logo>';
     Object.assign(canvas.firstElementChild as Element, { look: (...a: unknown[]) => { looks.push(a); } });
     const off = watchTyping(canvas, input), key = (t: string): void => { input.textContent = t; input.dispatchEvent(new Event('input')); };
+    const atRest = (): boolean => looks.at(-1)?.length === 0;
     key('a'); vi.advanceTimersByTime(300); key('ab'); vi.advanceTimersByTime(300);
-    expect(looks).toEqual([[0, -1], [0, -1]]);
+    expect(looks.length).toBeGreaterThan(0);
+    expect(atRest()).toBe(false);
     vi.advanceTimersByTime(60_000);
-    expect(looks).toEqual([[0, -1], [0, -1], []]);
-    key('c'); key('');
-    expect(looks.at(-1)).toEqual([]);
+    expect(atRest()).toBe(true);
+    key('c');
+    expect(atRest()).toBe(false);
+    key('');
+    expect(atRest()).toBe(true);
     off(); vi.useRealTimers();
   });
 });

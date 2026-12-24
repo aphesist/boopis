@@ -60,6 +60,15 @@ describe('this computer', () => {
     done(); await tick();
     expect(document.querySelector('.hx-add-server')).toBeNull();
   });
+  it('takes no yes before there is a code to compare', async () => {
+    const pairing = vi.fn((_a: string) => Promise.resolve({ step: 'connecting', code: null }));
+    openPair(src({ discover: () => Promise.resolve([{ name: 'Mac mini', address: '192.168.1.20' }]), pair: () => new Promise(() => undefined), pairing } as unknown as Partial<PlacesSource>));
+    await tick();
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-step="code-here"] .k7-dialog__foot .k7-btn')];
+    expect(buttons.length).toBeGreaterThan(1);
+    buttons.at(-1)?.click(); await tick();
+    expect(pairing).not.toHaveBeenCalledWith('yes');
+  });
   it('takes an address and a name when it is on another network, and "They don\'t match" ends the attempt', async () => {
     const pair = vi.fn(() => new Promise<unknown>(() => undefined));
     const pairing = vi.fn(() => Promise.resolve({ step: 'connecting', code: null }));
@@ -134,10 +143,14 @@ describe('the lent computer', () => {
     press('Not now');
     expect([lend.mock.calls.map((c) => (c as unknown[])[0]), done.mock.calls.length, document.querySelector('.hx-add-server')]).toEqual([['state'], 1, null]);
   });
-  it('offers no waking where the host cannot turn it on', async () => {
-    openLend(src({ lend: () => Promise.resolve({ ...LEND, offers: { ...LEND.offers, wake: false } }) } as unknown as Partial<PlacesSource>), () => undefined);
-    await tick();
-    expect(document.querySelector('[data-step="lend"]')?.textContent).not.toContain('Turn on waking over the network');
+  it('offers waking only where the host can turn it on', async () => {
+    const rows = async (wake: boolean): Promise<number> => {
+      document.body.replaceChildren();
+      openLend(src({ lend: () => Promise.resolve({ ...LEND, offers: { ...LEND.offers, wake } }) } as unknown as Partial<PlacesSource>), () => undefined);
+      await tick();
+      return document.querySelectorAll('[data-step="lend"] .k7-row').length;
+    };
+    expect(await rows(true)).toBe(await rows(false) + 1);
   });
   it('draws the wake row once the host says it can, and no Docker row even when the host offers it (Q23)', async () => {
     const lend = vi.fn(() => Promise.resolve({ ...LEND }));

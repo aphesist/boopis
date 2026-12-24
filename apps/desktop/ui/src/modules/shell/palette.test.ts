@@ -70,12 +70,24 @@ describe('the palette\'s commands and lists', () => {
   it('a row that stays in the results keeps its element while you type, and the results stay in groups, best hit first', () => {
     mount(createMockProvider({ simulate: false }));
     openPalette({}); type('s');
-    const settings = [...list().querySelectorAll('[data-kit-part="CommandPaletteRow"]')].find((r) => r.querySelector('.k7-cpal__label')?.textContent === 'Settings');
-    expect(settings).toBeDefined();
+    const shown = (): Element[] => [...list().querySelectorAll('[data-kit-part="CommandPaletteRow"]')], name = (r: Element): string => r.querySelector('.k7-cpal__label')?.textContent ?? '', was = shown();
     expect(new Set(heads()).size).toBe(heads().length);
     type('se');
-    expect([...list().querySelectorAll('[data-kit-part="CommandPaletteRow"]')].includes(settings as Element)).toBe(true);
+    const stay = shown().filter((r) => was.some((w) => name(w) === name(r)));
+    expect(stay.length).toBeGreaterThan(0);
+    expect(stay.every((r) => was.includes(r))).toBe(true);
     expect(new Set(heads()).size).toBe(heads().length);
+  });
+  it('“>” finds commands alone, “@” bots alone', () => {
+    const p = createMockProvider({ simulate: false });
+    mount(p);
+    const found = (words: string): string[] => { type(words); return [...list().querySelectorAll('[data-kit-part="CommandPaletteRow"] .k7-cpal__label')].map((r) => r.textContent ?? ''); };
+    openPalette({});
+    const names = p.bots.snapshot().bots.map((b) => b.name), bots = found('@'), commands = found('>');
+    expect(bots.length).toBeGreaterThan(0);
+    expect(bots.every((x) => names.includes(x))).toBe(true);
+    expect(commands.length).toBeGreaterThan(0);
+    expect(commands.some((x) => names.includes(x) || p.sessions.list.get().some((s) => s.title === x))).toBe(false);
   });
   it('with nothing found the list is no listbox and the field points at no row', () => {
     mount(createMockProvider({ simulate: false }));

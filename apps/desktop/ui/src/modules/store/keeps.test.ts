@@ -36,6 +36,27 @@ describe('the search field', () => {
   });
 });
 
+describe('an answer that comes after its screen was left', () => {
+  const away = async (): Promise<{ late: Array<{ ok(id: string): void }>; cursors: unknown[] }> => {
+    const base = createMockStore({}), whole = await base.browse({}, null), late: Array<{ ok(id: string): void }> = [], cursors: unknown[] = [];
+    const page = (id: string): unknown => ({ ...whole, recommended: [], total: 2, next_cursor: 'after-' + id, items: [{ ...whole.items[0], id, title: id }] });
+    open({ ...base, browse: (_f: unknown, cursor: unknown) => { cursors.push(cursor); return new Promise((ok) => { late.push({ ok: (id) => { ok(page(id)); } }); }); } } as unknown as StoreProvider);
+    await tick(10);
+    view?.show('sources'); await tick(10);
+    view?.show('browse'); await tick(10);
+    late[1]?.ok('newer'); await tick(10);
+    return { late, cursors };
+  };
+  it('changes neither what shows nor what Show more goes on from', async () => {
+    const { late, cursors } = await away();
+    late[0]?.ok('older'); await tick(10);
+    root.querySelector<HTMLElement>('[data-store-more]')?.click(); await tick(10);
+    expect(cursors.at(-1)).toBe('after-newer');
+    late[2]?.ok('next'); await tick(10);
+    expect(rows()).toEqual(['newer', 'next']);
+  });
+});
+
 describe('what the person is on', () => {
   const unread = (o: MockStoreOptions = {}): ReturnType<typeof createMockStore> => createMockStore({ start: 'unread', now: () => NOW, ...o });
   it('the Notice that says why the list is old stays while the focus is in it, though its cause is gone', async () => {

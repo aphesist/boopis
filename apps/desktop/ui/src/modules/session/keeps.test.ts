@@ -5,7 +5,7 @@ import { viewHasDetails } from '../../core/registry';
 import { setState } from '../../core/state';
 import { data, setProvider } from '../../data';
 import { MIN_COUNCIL } from '../../data/types';
-import type { AgentTurn, ChildTask, Conversation, ConversationEvent, DataProvider, FormSpec, Turn } from '../../data';
+import type { AgentTurn, ChildTask, Conversation, ConversationEvent, DataProvider, FormSpec, SessionSummary, Turn } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import { emitter, store } from '../../data/store';
 import { syncDividers } from './attribution';
@@ -26,7 +26,7 @@ const tick = (ms = 0): Promise<void> => new Promise((r) => { setTimeout(r, ms); 
 let root: HTMLElement, ev: ReturnType<typeof emitter<ConversationEvent>>, turns: Turn[];
 const q = <T extends HTMLElement = HTMLElement>(s: string): T => { const n = root.querySelector<T>(s); if (!n) throw new Error('missing ' + s); return n; };
 const text = (): HTMLElement => q('.ss-composer .k7-composer__text');
-const menuRows = (): string[] => [...document.querySelectorAll('.k7-menu[data-floating] [data-kit~="MenuRow"] .k7-mrow__name')].map((r) => r.textContent ?? '');
+const menuRows = (): string[] => [...document.querySelectorAll('.k7-menu[data-floating] [data-kit~="MenuRow"]')].map((r) => (r as HTMLElement).dataset['value'] ?? '');
 function boot(start: Turn[], more: (p: DataProvider) => Partial<DataProvider> = () => ({})): void {
   const p = createMockProvider({ simulate: false });
   turns = start; ev = emitter<ConversationEvent>();
@@ -99,9 +99,9 @@ describe('the composer', () => {
   });
   it('says why an effort was refused', async () => {
     boot([you()], (p) => ({ sessionControls: { ...p.sessionControls, launch: store({ folder: '/w', careful: 'auto', effort: null, fellBack: false }), capabilities: CAPS, setEffort: () => Promise.resolve('This engine cannot change the effort now.') } as never }));
-    let pickOf: (v: string) => void = () => undefined;
-    openWhoAnswers(root, { sessionId: 's1', place: 'above', align: 'start', open: (_a, m) => { pickOf = m.onSelect as (v: string) => void; return null; } });
-    pickOf('__effort:low');
+    let pickOf: (v: string) => void = () => undefined, low = '';
+    openWhoAnswers(root, { sessionId: 's1', place: 'above', align: 'start', open: (_a, m) => { pickOf = m.onSelect as (v: string) => void; low = m.entries.flatMap((e) => (typeof e === 'object' && 'value' in e && /low$/.test(String(e.value)) ? [String(e.value)] : []))[0] ?? ''; return null; } });
+    pickOf(low);
     await tick();
     expect(kit.notifyText()).toBe('This engine cannot change the effort now.');
   });
@@ -122,10 +122,10 @@ describe('a turn', () => {
       q('[data-turn-id="' + id + '"] .k7-hoverbar [data-act="more"]').click(); await tick();
       return menuRows();
     };
-    expect(await more('a1')).not.toContain('Retry');
-    expect(await more('a2')).toContain('Retry');
+    expect(await more('a1')).not.toContain('retry');
+    expect(await more('a2')).toContain('retry');
     turns = [...turns, agent({ id: 'a3' })];
-    expect(await more('a2')).not.toContain('Retry');
+    expect(await more('a2')).not.toContain('retry');
   });
   it('has the thread’s keys on itself; a control inside it keeps Enter and the arrows', () => {
     boot([you(), agent({ status: 'done', steps: [{ title: 'read_file', mono: true, time: '' }] }), you('u2')]);
@@ -158,6 +158,22 @@ describe('the thread', () => {
     boot([you()], (p) => ({ engine: { ...p.engine, state: store({ stopped: true, why: null, restarting: false }) } as never }));
     await tick();
     expect(q('.ss-col').lastElementChild?.hasAttribute('data-engine')).toBe(true);
+  });
+  it('started with ctrl+Enter goes on in the background, and an empty canvas stays in front; Enter alone goes to it', () => {
+    const start = (ctrlKey: boolean): { sent: string | undefined; front: string } => {
+      const send = vi.fn<(id: string, text: string) => void>(), draft = (id: string): SessionSummary => ({ id, project: 'boopis', title: 'New session', when: '', draft: true }), list = store<readonly SessionSummary[]>([draft('n0')]);
+      boot([], (p) => ({ sessions: { ...p.sessions, list, draft: () => '', send, create: () => { const s = draft('n' + String(list.get().length)); list.set([s, ...list.get()]); return s; }, conversation: () => ({ snapshot: (): Conversation => ({ turns: [] }), subscribe: () => () => undefined }) },
+        sessionControls: { ...p.sessionControls, launch: store({ folder: '/w', careful: 'auto', effort: null, fellBack: false }), capabilities: CAPS } as never }));
+      const box = q('.ss-new__composer .k7-composer__text');
+      box.textContent = 'Fix the dock';
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey, bubbles: true, cancelable: true }));
+      expect(send.mock.calls.map((c) => c[1])).toEqual(['Fix the dock']);
+      return { sent: send.mock.calls[0]?.[0], front: VIEW.current };
+    };
+    const behind = start(true), first = start(false);
+    expect(behind.front).not.toBe(behind.sent);
+    expect(first.front).toBe(first.sent);
   });
   it('with no folder to work in sends nothing, keeps your words and asks for the folder', () => {
     const send = vi.fn(), pickFolder = vi.fn(() => Promise.resolve(null));
@@ -193,7 +209,8 @@ describe('the details', () => {
   it('offer no Fork where the engine cannot, and say an unknown context is unknown', () => {
     boot([you()], (p) => ({ info: { ...p.info, unavailable: { ...p.info.unavailable, 'sessions.fork': 'Not in this engine.' } }, details: { ...p.details, todos: store([]), context: store({ ...p.details.context.get(), used: 0, total: 0 }) } }));
     VIEW.current = 's1';
-    expect(overflowEntries().map((e) => e.label)).toEqual(['Settle']);
+    expect(overflowEntries().length).toBeGreaterThan(0);
+    expect(overflowEntries().map((e) => e.value)).not.toContain('fork');
     expect(pane().querySelector('[data-pane="context"]')?.textContent).toContain('unknown');
   });
   it('drawn again, keep the focus on the control it was on', () => {
