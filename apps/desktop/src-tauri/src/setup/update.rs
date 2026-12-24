@@ -55,6 +55,10 @@ pub const NOT_OURS_LATER_LINE: &str =
 /// The line when the bots worked the whole time the update could wait.
 pub const LATER_LINE: &str = "The bots kept working, and the engine updates when it next starts.";
 
+pub(crate) const ENGINE_DONE_LINE: &str = "Updated the engine to this version.";
+pub(crate) const ENGINE_FAILED_LINE: &str = "boopis could not update its engine.";
+pub(crate) const ENGINE_ASKS_LINE: &str = "Setup has a question for you.";
+
 /// What an automatic update came to, as the app shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Notice {
@@ -92,6 +96,7 @@ enum Tried {
 /// What is outdated, by content (`install::needs_install`, `install::hx_differs`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Outdated {
+    pub(crate) engine: bool,
     /// The boopis plugin.
     pub plugin: bool,
     /// The plugins the runtime carries whose copy differs.
@@ -104,12 +109,15 @@ impl Outdated {
     /// Nothing differs.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        !self.plugin && self.carried.is_empty() && !self.hx
+        !self.engine && !self.plugin && self.carried.is_empty() && !self.hx
     }
 
     /// The done line: what was updated, in the app's words.
     #[must_use]
     pub fn done_line(&self) -> String {
+        if self.engine {
+            return ENGINE_DONE_LINE.to_owned();
+        }
         let plugins = usize::from(self.plugin) + self.carried.len();
         let what = match (plugins, self.hx) {
             (0, _) => "the hx tool".to_owned(),
@@ -124,6 +132,9 @@ impl Outdated {
     /// The failure line: what could not be updated, that the earlier code is still in use, and the way out.
     #[must_use]
     pub fn failed_line(&self) -> String {
+        if self.engine {
+            return ENGINE_FAILED_LINE.to_owned();
+        }
         let what = if self.plugin || !self.carried.is_empty() {
             "the engine's plugin"
         } else {
@@ -148,15 +159,50 @@ fn failed_line(outdated: &Outdated, e: &Error) -> String {
     }
 }
 
+const STEP_CODES: &[&str] = &[
+    "hx.setup.runtime_missing",
+    "hx.setup.runtime_manifest_invalid",
+    "hx.setup.runtime_hash_mismatch",
+    "hx.setup.runtime_corrupt",
+    "hx.setup.runtime_unpack_failed",
+    "hx.setup.plugin_install_failed",
+    "hx.setup.config_failed",
+    "hx.engine.unavailable",
+];
+
+enum Ended {
+    Done,
+    Asks,
+    Failed(Error),
+}
+
+fn blocked(status: &super::Status) -> Option<Error> {
+    let step = status
+        .steps
+        .iter()
+        .find(|step| step.state == super::StepState::Blocked)?;
+    if let Some(space) = step.space.clone() {
+        return Some(Error::DiskFull(space));
+    }
+    let code = STEP_CODES
+        .iter()
+        .copied()
+        .find(|code| step.code.as_deref() == Some(code))
+        .unwrap_or("hx.setup.verify_failed");
+    Some(Error::Setup(code, step.detail.clone()))
+}
+
 impl Setup {
     /// What differs from this app's code now.
-    async fn outdated(&self) -> Outdated {
+    pub(super) async fn outdated(&self) -> Outdated {
         let (bundle, home) = (self.bundle.clone(), self.ops.home());
         let root = self
             .runtime
             .as_ref()
             .map(|plan| plan.runtime.layout(&plan.runtimes_dir()).root);
+        let engine = self.engine_pending();
         tokio::task::spawn_blocking(move || Outdated {
+            engine,
             plugin: bundle
                 .plugin_dir
                 .as_deref()
@@ -187,6 +233,13 @@ impl Setup {
         if outdated.is_empty() {
             return None;
         }
+        if outdated.engine {
+            if !self.set_up_before() {
+                return None;
+            }
+            return Some(self.engine_update(&outdated, closed).await);
+        }
+        self.stage("update");
         let gate = closed.gate().clone();
         let first = self.try_now(&outdated, closed).await;
         let last = std::sync::Mutex::new(first.as_ref().ok().copied());
@@ -226,6 +279,70 @@ impl Setup {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             == Some(Tried::NotOurs);
         Some(self.finish(&outdated, result, not_ours).await)
+    }
+
+    pub(crate) fn engine_pending(&self) -> bool {
+        self.runtime
+            .as_ref()
+            .is_some_and(|plan| !plan.runtime.is_installed(&plan.runtimes_dir()))
+    }
+
+    pub(super) fn engine_check(&self) -> Option<(super::Check, bool)> {
+        if !self.engine_pending() {
+            return None;
+        }
+        let update = self.set_up_before();
+        let reason = if update {
+            "this app's engine has not been unpacked yet"
+        } else {
+            "boopis's engine has not been unpacked yet"
+        };
+        let check = super::Check {
+            hermes_installed: false,
+            needed: !update,
+            reason: reason.into(),
+        };
+        Some((check, update))
+    }
+
+    pub(super) fn set_up_before(&self) -> bool {
+        state::load(&self.ops.home()).is_ok_and(|st| st.done_at.is_some() && !st.update_failed)
+    }
+
+    async fn engine_update(&self, outdated: &Outdated, closed: Closed) -> Notice {
+        let ended = match self.advance(None).await {
+            Ok(status) if status.done => Ended::Done,
+            Ok(status) => blocked(&status).map_or(Ended::Asks, Ended::Failed),
+            Err(e) => Ended::Failed(e),
+        };
+        if matches!(ended, Ended::Failed(_)) {
+            let home = self.ops.home();
+            match state::load(&home) {
+                Ok(mut st) => {
+                    st.update_failed = true;
+                    if let Err(e) = state::save(&home, &st) {
+                        tracing::warn!(error = %e, "could not record how the update ended");
+                    }
+                }
+                Err(e) => tracing::warn!(error = %e, "could not record how the update ended"),
+            }
+        }
+        drop(closed);
+        match ended {
+            Ended::Done => {
+                tracing::info!("this app's engine was unpacked over an earlier one and started");
+                Notice::Done(outdated.done_line())
+            }
+            Ended::Asks => {
+                tracing::info!("this app's engine was unpacked; setup has a question its screen asks");
+                Notice::Failed(ENGINE_ASKS_LINE.to_owned())
+            }
+            Ended::Failed(e) => {
+                crate::error::keep(e.code(), &e.to_string());
+                tracing::warn!(error = %e, "this app's engine was not put in place; the setup screen is the way to try again");
+                Notice::Failed(failed_line(outdated, &e))
+            }
+        }
     }
 
     /// Whether a try may succeed now: the gateway, if one runs, is boopis's own, and nothing works. The owner is asked

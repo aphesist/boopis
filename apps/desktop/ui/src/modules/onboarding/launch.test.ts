@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { emit } from '../../core/bus';
 import { state } from '../../core/state';
-import { launchWait, untilFirstView } from './launch';
+import { launchWait, stagePhrase, untilFirstView } from './launch';
 import type { SetupProgress } from '../../host/setup-bridge';
 import type { WindowControls } from '../../host/window-controls';
 import { runFirstRun } from './setup';
@@ -17,6 +17,7 @@ beforeEach(() => { document.body.replaceChildren(); });
 afterEach(() => { document.body.replaceChildren(); });
 
 describe('scene: the launch\'s wait', () => {
+  it('says that the engine is being updated', () => { expect(stagePhrase({ step: 'update', phase: 'verify', read: 0, total: 0 } as SetupProgress)).toBe('Updating boopis’s engine'); });
   it('a fast launch never flashes it', async () => {
     let seen = false;
     const mo = new MutationObserver(() => { if (page()) seen = true; }); mo.observe(document.body, { childList: true, subtree: true });

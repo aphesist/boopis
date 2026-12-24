@@ -762,8 +762,6 @@ fn quick() -> super::update::Waits {
     }
 }
 
-/// The owner's second decision of 23 November 2026: the update never stops the gateway over running work. While a turn runs
-/// the app's links dial (the app runs on the earlier plugin) and the app says it waits; as soon as nothing works, it updates.
 #[tokio::test]
 async fn the_update_waits_while_a_turn_runs_and_updates_once_nothing_works() {
     let r = rig(main_provider());
@@ -4015,6 +4013,8 @@ async fn a_bad_answer_to_the_openai_key_form_is_invalid() {
 }
 
 mod early;
+mod engine_update;
+mod first_look;
 mod programs;
 mod refused;
 mod settled;

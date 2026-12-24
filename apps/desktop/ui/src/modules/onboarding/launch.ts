@@ -15,6 +15,7 @@ export function percentOf(p: SetupProgress | null): string {
     says the model's name where the wait has one (the model's own wait), else nothing new */
 export function stagePhrase(p: SetupProgress, name = ''): string | null {
   if (p.step === 'restart') return 'Restarting boopis’s engine';
+  if (p.step === 'update') return 'Updating boopis’s engine';
   if (p.step === 'verify') return 'Checking that boopis answers';
   return p.step === 'models' && name ? 'Getting boopis ready to think with ' + name : null;
 }

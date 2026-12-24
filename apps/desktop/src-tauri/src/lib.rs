@@ -629,8 +629,6 @@ pub fn run() {
                 std::time::Duration::from_secs(5),
             ));
             let update_gate = endpoint::Gate::default();
-            // Dictation (ADR-0059). Nothing is opened, read or fetched here: the microphone and the speech model wait for
-            // the person's first press. The model's name is read once (a change needs a restart).
             let speech_model = app
                 .store("settings.json")
                 .ok()
@@ -675,9 +673,11 @@ pub fn run() {
                 house: house.clone(),
                 store,
                 bundle,
+                first_look: setup::first_look::FirstLook::at(&update_gate),
                 update_gate,
                 updating: std::sync::atomic::AtomicBool::new(false),
             });
+            setup::first_look::begin(app.handle());
             let ops_api = local_api.clone();
             tauri::async_runtime::spawn(async move { local_api.start().await });
             // The host-ops channel. Like the secret channel, a failure is logged and the app works; the plugin's

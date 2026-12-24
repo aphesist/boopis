@@ -17,6 +17,7 @@
 
 mod agy_way;
 mod early;
+pub(crate) mod first_look;
 pub mod install;
 pub mod ops;
 pub mod providers;
@@ -438,10 +439,8 @@ impl Setup {
             needed: true,
             reason: reason.into(),
         };
-        if let Some(plan) = &self.runtime
-            && !plan.runtime.is_installed(&plan.runtimes_dir())
-        {
-            return Ok((screen("boopis's engine has not been unpacked yet"), false));
+        if let Some(answer) = self.engine_check() {
+            return Ok(answer);
         }
         if self.ops.version().await.is_err() {
             return Ok((screen("no engine was found on this computer"), false));

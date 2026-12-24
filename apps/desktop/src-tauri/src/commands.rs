@@ -85,8 +85,9 @@ pub struct AppState {
     pub rules: Arc<crate::rules::RulesHost>,
     /// Team operations (ADR-0061): the plans the owner's hold applies, owner grants, the house bot's jobs.
     pub house: Arc<crate::house::House>,
-    /// Where the app's links wait while the host puts this app's code in place for the gateway (`setup::update`).
+    /// Where the app's links wait while the engine's code is replaced (`setup::update`).
     pub update_gate: crate::endpoint::Gate,
+    pub(crate) first_look: crate::setup::first_look::FirstLook,
     /// The automatic update was started in this run (once per run).
     pub updating: std::sync::atomic::AtomicBool,
     /// Dictation (ADR-0059): the one holder of the microphone. Only `dictation_start` and `dictation_stop` use it, and the
@@ -202,7 +203,11 @@ pub fn hermes_install(consent: bool) -> std::result::Result<InstallReport, HostE
     Ok(install::plan(consent)?)
 }
 
-fn setup_engine(app: &AppHandle, state: &AppState, profile: Option<String>) -> Result<Setup> {
+pub(crate) fn setup_engine(
+    app: &AppHandle,
+    state: &AppState,
+    profile: Option<String>,
+) -> Result<Setup> {
     let profile = profile_of(app, profile)?;
     let home = state
         .supervisor
@@ -243,45 +248,7 @@ pub async fn setup_check(
     state: State<'_, AppState>,
     profile: Option<String>,
 ) -> std::result::Result<Check, HostError> {
-    let setup = setup_engine(&app, &state, profile)?;
-    let (check, update) = setup.assess().await?;
-    if update
-        && !state
-            .updating
-            .swap(true, std::sync::atomic::Ordering::SeqCst)
-    {
-        let closed = state.update_gate.close();
-        let waits = crate::setup::update::Waits {
-            every: state.limits.update_poll_every,
-            longest: state.limits.restart_wait_max,
-        };
-        let events = app.clone();
-        let (bots, layout) = (state.bots.clone(), bots_layout(&state));
-        tauri::async_runtime::spawn(async move {
-            use crate::setup::update::Notice;
-            // An update that waited (for the bots, or for a gateway this run did not start) opened the gate meanwhile, so the
-            // start-up repair may have asked the earlier plugin; once the new one is in, the bots are repaired again (the
-            // hand-off skill is the host's to give).
-            let waited = std::sync::atomic::AtomicBool::new(false);
-            let say = |notice: Notice| {
-                if matches!(notice, Notice::Waiting(_)) {
-                    waited.store(true, std::sync::atomic::Ordering::SeqCst);
-                }
-                let event = EngineUpdateEvent::from(notice);
-                if let Err(e) = tauri_specta::Event::emit(&event, &events) {
-                    tracing::debug!(error = %e, "could not emit the engine update notice");
-                }
-            };
-            if let Some(notice) = setup.update(closed, waits, &say).await {
-                let done = matches!(notice, Notice::Done(_));
-                say(notice);
-                if done && waited.load(std::sync::atomic::Ordering::SeqCst) {
-                    bots.repair_again(layout);
-                }
-            }
-        });
-    }
-    Ok(check)
+    Ok(crate::setup::first_look::check(&app, &state, profile).await?)
 }
 
 /// How the automatic update of the engine's code goes (`setup::update`). The app shows `message` as a notice.
