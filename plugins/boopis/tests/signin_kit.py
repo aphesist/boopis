@@ -84,7 +84,8 @@ def clean_channel_state(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(channel_mod.SOCKET_ENV, raising=False)
     monkeypatch.delenv(channel_mod.TOKEN_ENV, raising=False)
     monkeypatch.setattr(channel_mod, "_captured", None)
-    monkeypatch.delitem(sys.modules, channel_mod.SLOT, raising=False)
+    monkeypatch.setitem(sys.modules, channel_mod.SLOT, None)
+    monkeypatch.delitem(sys.modules, channel_mod.SLOT)
 
 
 def serve(run: Path, secrets: list[str]) -> tuple[subprocess.Popen[str], dict[str, str]]:

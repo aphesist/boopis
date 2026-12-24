@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from boopis.hostsecrets import channel as channel_mod
 from boopis.hostsecrets.channel import ChannelError
 from boopis.signins import xai
 
@@ -20,6 +19,7 @@ SERVER = (
     Path(os.environ.get("CARGO_TARGET_DIR", "/home/user/hx-target")) / "debug" / "examples" / "secret_channel_server"
 )
 PLUGINS = Path(__file__).resolve().parents[2]
+pytestmark = pytest.mark.usefixtures("clean_channel_state")
 
 
 def jwt(exp: int) -> str:
@@ -151,13 +151,6 @@ def test_the_token_is_never_logged(caplog: pytest.LogCaptureFixture) -> None:
         xai.sync(gone, lambda: api)
     assert caplog.records, "the sync did log"
     assert token not in caplog.text and token.split(".")[1] not in caplog.text
-
-
-@pytest.fixture(autouse=True)
-def clean_channel_state(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(channel_mod.SOCKET_ENV, raising=False)
-    monkeypatch.delenv(channel_mod.TOKEN_ENV, raising=False)
-    monkeypatch.setattr(channel_mod, "_captured", None)
 
 
 def serve(run: Path, secrets: list[str]) -> tuple[subprocess.Popen[str], dict[str, str]]:

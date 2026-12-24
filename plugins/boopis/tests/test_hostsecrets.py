@@ -20,6 +20,7 @@ SERVER = (
 )
 KEY = "sk-test-from-the-keychain"
 REF = "secret://provider.main/api_key"
+pytestmark = pytest.mark.usefixtures("clean_channel_state")
 
 
 def test_the_reference_rule_matches_the_shared_examples() -> None:
@@ -34,14 +35,6 @@ def test_the_reference_rule_matches_the_shared_examples() -> None:
 def test_bad_references_are_refused(bad: Any) -> None:
     with pytest.raises(InvalidRefError):
         parse_ref(bad)
-
-
-@pytest.fixture(autouse=True)
-def clean_channel_state(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(channel_mod.SOCKET_ENV, raising=False)
-    monkeypatch.delenv(channel_mod.TOKEN_ENV, raising=False)
-    monkeypatch.setattr(channel_mod, "_captured", None)
-    monkeypatch.delitem(sys.modules, channel_mod.SLOT, raising=False)
 
 
 @pytest.fixture
