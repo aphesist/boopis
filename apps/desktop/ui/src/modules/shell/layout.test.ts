@@ -41,7 +41,6 @@ describe('the layout (LAYOUT.md): the dock is always centred with the chatbox', 
     const s = solveLayout({ ...base, tab: 'bots', right: 'open' });
     expect(s.rightVW).toBe(340);
     expect(s.viewRight).toBe(1440 - 340);
-    /* closed, v7 keeps no strip (shell.css sets --right-rail-w to 0) */
     const closed = solveLayout({ ...base, tab: 'bots', rr: 0 });
     expect(closed.rightVW).toBe(0);
     expect(closed.viewRight).toBe(1440);
@@ -51,7 +50,7 @@ describe('the layout (LAYOUT.md): the dock is always centred with the chatbox', 
     expect(solveLayout({ ...base, tab: 'bots', inset: { left: 0, right: 340 } }).centerX).toBe(plain - 170);
   });
   it('the column never outgrows the room, and the margin folds away on a narrow column', () => {
-    expect(solveLayout({ ...base, W: 700, left: 'closed' }).colWidth).toBe(700 - 28 - 48);   /* the boards' thread: max-width calc(100% - 48px) */
+    expect(solveLayout({ ...base, W: 700, left: 'closed' }).colWidth).toBe(700 - 28 - 48);
     expect(solveLayout(base).marginW).toBe(112);
     expect(solveLayout({ ...base, W: 700, left: 'closed' }).marginW).toBe(112);
     expect(solveLayout({ ...base, W: 600, left: 'closed' }).marginW).toBe(0);
@@ -71,12 +70,11 @@ describe('the layout (LAYOUT.md): the dock is always centred with the chatbox', 
     expect(solveLayout(base).dockSpace).toBe(72);
     expect(solveLayout({ ...base, dockHeight: 180 }).dockSpace).toBe(180);
     expect(solveLayout({ ...base, dock: 'off', dockHeight: 180 }).dockSpace).toBe(0);
-    expect(solveLayout({ ...base, dockHeight: 0 }).dockSpace).toBe(0);   // an empty dock (nothing in it) keeps no room; unknown keeps the default
+    expect(solveLayout({ ...base, dockHeight: 0 }).dockSpace).toBe(0);
     expect(solveLayout({ ...base, dockHeight: null }).dockSpace).toBe(72);
   });
 });
 
-/* the targets do not inherit (L-code-56): a rule that reads one gets it only if layout.ts writes it on that element */
 describe('every reader of a layout target is one layout.ts writes it on', () => {
   const css = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? css(join(d, e.name)) : e.name.endsWith('.css') ? [join(d, e.name)] : []);
   const top = (sel: string): string[] => { const out: string[] = []; let depth = 0, cur = ''; for (const c of sel) { if (c === '(') depth++; if (c === ')') depth--; if (c === ',' && !depth) { out.push(cur); cur = ''; } else cur += c; } return [...out, cur].map((x) => x.trim()).filter(Boolean); };
@@ -94,7 +92,6 @@ describe('every reader of a layout target is one layout.ts writes it on', () => 
         for (const v of body.matchAll(/var\((--hx-[a-z-]+-to)\b/g)) {
           const k = v[1] ?? '', list = (READERS[k] ?? '').split(',').map((x) => x.trim());
           for (const s of expand(sel)) {
-            /* a non-inherited target reaches a pseudo-element only when its rule says `inherit`; a compound reads it from the element it ends in */
             const pseudo = /::[a-z-]+$/.test(s), own = s.replace(/::[a-z-]+$/, ''), last = own.split(/\s*[ >+~]\s*/).pop() ?? own;
             if (pseudo && !new RegExp(k + '\\s*:\\s*inherit\\b').test(body)) missing.push(f.split('/src/')[1] + ': ' + s + ' reads ' + k + ' without inheriting it');
             if (!list.includes(own) && !list.includes(last)) missing.push(f.split('/src/')[1] + ': ' + s + ' reads ' + k);

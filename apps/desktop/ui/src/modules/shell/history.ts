@@ -1,4 +1,3 @@
-/* back and forward: the shell's own history of tabs and selections */
 import { emit } from '../../core/bus';
 import { setState } from '../../core/state';
 import type { Tab } from '../../core/types';

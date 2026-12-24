@@ -27,7 +27,6 @@ describe('palette scoring', () => {
   });
 });
 
-
 describe('the palette\'s commands and lists', () => {
   const input = (): HTMLInputElement => document.getElementById('hx-palette-input') as HTMLInputElement;
   const list = (): HTMLElement => document.getElementById('hx-palette-list') as HTMLElement;
@@ -67,6 +66,23 @@ describe('the palette\'s commands and lists', () => {
     openPalette({}); type('use theme');
     expect(rows()).toEqual(['Use the dark theme']);
     themeApi.use('dark');
+  });
+  it('a row that stays in the results keeps its element while you type, and the results stay in groups, best hit first', () => {
+    mount(createMockProvider({ simulate: false }));
+    openPalette({}); type('s');
+    const settings = [...list().querySelectorAll('[data-kit-part="CommandPaletteRow"]')].find((r) => r.querySelector('.k7-cpal__label')?.textContent === 'Settings');
+    expect(settings).toBeDefined();
+    expect(new Set(heads()).size).toBe(heads().length);
+    type('se');
+    expect([...list().querySelectorAll('[data-kit-part="CommandPaletteRow"]')].includes(settings as Element)).toBe(true);
+    expect(new Set(heads()).size).toBe(heads().length);
+  });
+  it('with nothing found the list is no listbox and the field points at no row', () => {
+    mount(createMockProvider({ simulate: false }));
+    openPalette({}); type('theme');
+    expect([list().getAttribute('role'), input().hasAttribute('aria-activedescendant')]).toEqual(['listbox', true]);
+    type('zzzz');
+    expect([list().getAttribute('role'), list().getAttribute('aria-label'), input().hasAttribute('aria-activedescendant')]).toEqual([null, null, false]);
   });
   it('Restore bot is a command while there are archived bots, and is not offered when there are none', () => {
     mount(createMockProvider({ simulate: false }));
@@ -117,7 +133,7 @@ describe('the palette\'s commands and lists', () => {
     openPalette({}); type('restore'); run('Restore bot…'); run('ledger');
     await flush();
     openPalette({}); type('restore');
-    expect(rows()).toEqual(['Restore bot…']);   // nina is still archived
+    expect(rows()).toEqual(['Restore bot…']);
   });
 });
 
@@ -138,7 +154,6 @@ describe('a new session with nothing in it is no palette row (QA A13)', () => {
   });
 });
 
-/* the scrim as the palette's background made the whole window one faded group, which the software compositor drew again every frame */
 describe('the palette scrim', () => {
   it('is its own layer after the palette, shown with it, and the palette has no background', () => {
     const css = readFileSync(join(__dirname, 'shell.css'), 'utf8'), page = readFileSync(join(__dirname, '..', '..', '..', 'index.html'), 'utf8');

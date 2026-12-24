@@ -1,12 +1,3 @@
-/* boopis v6 · shell (owner: wireframe agent). System: DESIGN.md. Geometry per slot: LAYOUT.md.
-   The cabinet (bg-1) is a title bar plus full-height sidebars; the work sits on the reading-room ground (bg-2),
-   which meets the cabinet with 14px concave corners. In the sidebar every icon sits on one axis (x = 28, the
-   rail's centre) and every label on one text line (x = 44), so collapsing to the rail moves nothing that stays.
-   Layout moves run on registered custom properties set by shell.js, so sidebars, views, corners, composer and
-   dock travel on one curve. */
-
-/* None of these inherits (STANDARDS section 6): each user declares `--hx-<name>: var(--hx-<name>-to)` and transitions its own copy.
-   The targets, `--hx-<name>-to`, do not inherit either; layout.ts writes them on their readers (L-code-56, ADR-0025). */
 @property --hx-side-w     { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --hx-view-left  { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --hx-view-right { syntax: "<length>"; inherits: false; initial-value: 0px; }
@@ -28,10 +19,6 @@
 @property --hx-dock-space-to { syntax: "*"; inherits: false; }
 
 html, body { height: 100%; }
-/* the window's ground (owner test 1, QA G6): the body is a v7 root (index.html) and takes the theme the app saved (public/early-theme.js puts it on the body,
-   the first thing in it), so the page's canvas is the theme's own ground, the one the host paints the window with, and not
-   the engine's default for a dark or a light page (a frame of #1e1e1e between the two). The app's root stays hidden until it is themed (syncV7Theme),
-   so no frame shows v6's warm ground or the other scheme's */
 body {
   margin: 0;
   background: transparent;
@@ -45,12 +32,10 @@ body[data-ui="v7"][data-theme] { background: var(--bg-2); }
 .hx:not([data-theme]) { visibility: hidden; }
 [hidden] { display: none !important; }
 
-/* ───────────── frame ───────────── */
 .hx {
   position: relative; height: 100%; overflow: hidden;
   background: var(--bg-2);
 }
-/* the users of the layout travel, by what they read. Each animates its own copy on --dur-3 / --spring (the shell's one curve). */
 .hx-side { --hx-side-w: var(--hx-side-w-to); transition: --hx-side-w var(--dur-3) var(--spring); }
 .hx-right { --hx-right-vw: var(--hx-right-vw-to); }
 .hx-view { --hx-view-left: var(--hx-view-left-to); --hx-view-right: var(--hx-view-right-to); }
@@ -61,23 +46,12 @@ body[data-ui="v7"][data-theme] { background: var(--bg-2); }
 .ss-composer { --hx-center-x: var(--hx-center-x-to); --hx-col-w: var(--hx-col-w-to); --hx-dock-space: var(--hx-dock-space-to);
   transition: --hx-center-x var(--dur-3) var(--spring), --hx-col-w var(--dur-3) var(--spring), --hx-dock-space var(--dur-3) var(--spring); }
 .ss-col { --hx-col-w: var(--hx-col-w-to); transition: --hx-dock-space var(--dur-3) var(--spring), --hx-col-w var(--dur-3) var(--spring); }
-/* the room's ground strip under the composer (bots.css) is a pseudo-element: a registered property is not inherited, so it animates its own copy of the dock's lift,
-   from the target written on its room */
 .bt-room::after { --hx-dock-space-to: inherit; --hx-dock-space: var(--hx-dock-space-to); transition: --hx-dock-space var(--dur-3) var(--spring); }
 .hx.is-booting, .hx.is-booting *, .hx.is-resizing, .hx.is-resizing * { transition: none !important; }
 .hx:is(.is-booting, .is-resizing) .bt-room::after { transition: none !important; }
-/* while the shell mounts what the first frame shows and the dock's orbs get their first frame (stages.ts): never drawn half made */
 .hx.is-veiled { opacity: 0; }
 :where(.hx) button { font: inherit; color: inherit; }
-/* base rules at zero specificity, so a module's own styling always wins */
 
-/* icon buttons */
-
-/* ───────────── the chrome (v7: no bar) ─────────────
-   DESIGN-SYSTEM.md v7 7 and 19: a 56 px drag region over the window's top, the kit's WindowChrome floating in it at y = 10 (the
-   sidebar toggle over the rail, the title pill centred, the search hint, details and the window glyphs). It paints nothing of its
-   own: the sidebar's --bg-1 and the ground's --bg-2 run under it to the window's top edge. */
-/* the chrome's height and the open sidebar's width are v7's for the whole window (the layout and every view read them) */
 .hx, .hx-probe { --chrome-h: 56px; --sb-w: 300px; --right-w: 356px; --right-rail-w: 0px; --col-w: 640px; }
 .hx-bar {
   position: absolute; inset: 0 0 auto 0; z-index: var(--z-chrome); height: var(--chrome-h);
@@ -86,20 +60,13 @@ body[data-ui="v7"][data-theme] { background: var(--bg-2); }
 .hx-bar > .k7-chrome { pointer-events: auto; }
 .hx-bar > .k7-chrome :is(.k7-chrome__start, .k7-chrome__centre, .k7-chrome__end) { pointer-events: auto; }
 .hx-bar .k7-chrome__start { width: var(--hx-rail-w); }
-/* the title pill is centred on the work: between the sidebar (or the rail) and the details pane, where the column is */
 .hx-bar .k7-chrome { --chrome-centre: var(--hx-title-x-to, 50%); --title-room: var(--hx-title-room-to, 100vw); }
-.hx-win [hidden] { display: none; }   /* a tiling window manager shows close alone (host/window.ts) */
-/* a layer that covers the whole window (first run, the startup notice) carries the same bar in its own flow, so the window's
-   controls and its drag area stay reachable over it (host/window-controls.ts `windowBar`) */
+.hx-win [hidden] { display: none; }
 .hx-bar--layer { position: relative; inset: auto; z-index: auto; flex: none; display: flex; align-items: center; justify-content: flex-end; height: var(--chrome-h); padding: 0 var(--sp-2); pointer-events: auto; }
 .hx-bar__end { display: flex; align-items: center; gap: var(--sp-2); }
 .hx-win { display: flex; gap: var(--gap-hair); }
-/* the title pill's glyph (a session): a 24 circle at --fill-2, where a bot's orb sits */
 .k7-title__ic { display: grid; place-items: center; width: var(--sp-5); height: var(--sp-5); border-radius: var(--r-pill); background: var(--fill-2); color: var(--icon); flex: none; }
 
-/* ───────────── left sidebar ─────────────
-   v7: 300 open (--sb-open-w), --bg-1, from the window's top: its head starts under the chrome's toggle row; the rail (88, or 64
-   compact) is the kit's Rail with the bots' tiles (the bots module draws it into #hx-rail). */
 .hx-side {
   position: absolute; z-index: var(--z-sidebar);
   top: 0; left: 0; bottom: 0;
@@ -108,43 +75,30 @@ body[data-ui="v7"][data-theme] { background: var(--bg-2); }
   overflow: hidden;
 }
 .hx-side__inner { position: relative; height: 100%; width: var(--sb-w); display: flex; flex-direction: column; padding-top: var(--drag-h); box-sizing: border-box; transition: opacity var(--dur-2) var(--ease-sharp); }
-/* the head: Sessions / Bots and New on one row (screen 13) */
 .hx-side__head { display: flex; flex: none; }
-/* kit.css `.sb-open` (padding 56 10 12) and its head row (0 6 6): the pill at 16, New a tinted 28 at the other end */
 .hx-side__open { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); flex: 1; min-width: 0; padding: 0 var(--sp-4) var(--gap-s); }
 .hx-side__open > .hx-new { width: var(--ctl-s); height: var(--ctl-s); }
 .hx-seg { margin-inline-end: auto; }
-/* list slot: one panel per tab, cross-faded */
 .hx-side__list { position: relative; flex: 1; min-height: 0; }
 .hx-list {
-  position: absolute; inset: 0;   /* a ScrollFrame: its edges fade with it */
+  position: absolute; inset: 0;
   opacity: 0; visibility: hidden; transform: translateX(var(--list-shift, calc(-1 * var(--sp-2))));
   transition: opacity var(--dur-out) var(--ease-out), transform var(--dur-2) var(--ease-sharp), visibility 0s linear var(--dur-2), content-visibility 0s linear var(--dur-2) allow-discrete;
 }
 .hx-list[data-list="bots"] { --list-shift: var(--sp-2); }
 .hx-list.is-active { opacity: 1; visibility: visible; transform: none; transition: opacity var(--dur-2) var(--ease-out) calc(var(--dur-out) / 2), transform var(--dur-3) var(--spring), visibility 0s; }
 
-/* the foot: you, Store, Settings (screen 12) */
-/* kit.css `.foot-ctl` in the open sidebar (12 6 0 inside the sidebar's 10 and 12): Store and Settings, tinted 28s 8 apart at the end */
 .hx-foot { padding: var(--sp-3) var(--sp-4); flex: none; }
-/* the Sessions side shows no "you" (boards S17 and 13 draw Store and Settings alone there) */
 .hx[data-tab="session"] .hx-foot .k7-sfoot__me { display: none; }
 
-/* the rail: the kit's Rail, shown while the sidebar is collapsed to it */
 .hx-rail { position: absolute; inset: 0 auto 0 0; width: var(--hx-rail-w); opacity: 0; visibility: hidden; transition: opacity var(--dur-out) var(--ease-out), visibility 0s linear var(--dur-out), content-visibility 0s linear var(--dur-out) allow-discrete; }
-#hx-rail > .k7-rail { min-height: 100%; }   /* the frame's scroller has no bar; its cut edges fade */
+#hx-rail > .k7-rail { min-height: 100%; }
 .hx[data-left="rail"] .hx-rail { opacity: 1; visibility: visible; transition: opacity var(--dur-2) var(--ease-out) var(--dur-out), visibility 0s; }
 .hx[data-left="rail"] .hx-side__inner { opacity: 0; visibility: hidden; transition: opacity var(--dur-press) var(--ease-out), visibility 0s linear var(--dur-press), content-visibility 0s linear var(--dur-press) allow-discrete; }
-/* A pane that is not shown is not rendered either: a modal's open and close restyle every rendered element (L-code-39). It goes
-   with visibility, after the fade; it comes back at once, with its scroll kept. */
 .hx-list:not(.is-active), .hx[data-left="rail"] .hx-side__inner, .hx:not([data-left="rail"]) .hx-rail, .hx-view:not(.is-active) { content-visibility: hidden; }
-/* a pane about to show settles what changed while it was hidden with no transition (index.ts `land`) */
 .hx [data-landing] *, .hx [data-landing] *::before, .hx [data-landing] *::after { transition: none !important; }
 
-/* ───────────── ground and views ───────────── */
 .hx-ground { position: absolute; top: var(--chrome-h); left: 0; right: 0; bottom: 0; background: var(--bg-2); }
-/* v7: the ground meets the sidebar on a straight edge; the concave corners of v6 are gone */
-/* No transform, filter or will-change on views: modules place fixed-position children on the viewport. */
 .hx-view {
   position: absolute; top: 0; bottom: 0;
   left: calc(var(--hx-view-left) + var(--hx-shift)); right: calc(var(--hx-view-right) - var(--hx-shift));
@@ -154,7 +108,6 @@ body[data-ui="v7"][data-theme] { background: var(--bg-2); }
 .hx-view[data-view="bots"] { --hx-shift: 12px; }
 .hx-view.is-active { --hx-shift: 0px; opacity: 1; visibility: visible; transition: opacity var(--dur-2) var(--ease) calc(var(--dur-out) / 2), --hx-shift var(--dur-3) var(--spring) calc(var(--dur-out) / 4), visibility 0s, --hx-view-left var(--dur-3) var(--spring), --hx-view-right var(--dur-3) var(--spring); }
 
-/* ───────────── the details pane (boards 11 and S40): from the window's top, 356, --bg-pane; the chrome's controls float over it ───────────── */
 .hx-right {
   position: absolute; z-index: var(--z-right);
   top: 0; right: 0; bottom: 0;
@@ -164,55 +117,41 @@ body[data-ui="v7"][data-theme] { background: var(--bg-2); }
 }
 .hx[data-right="open"] .hx-right { background: var(--bg-pane); transition: background-color var(--dur-press) var(--ease), box-shadow var(--dur-2) var(--ease), opacity var(--dur-2) var(--ease), visibility 0s, --hx-right-vw var(--dur-3) var(--spring); }
 .hx[data-right="open"][data-right-mode="overlay"] .hx-right { box-shadow: var(--shadow-side-r); }
-/* the slot keeps its open width while it slides, so the panel never reflows; it narrows after closing */
 .hx-right__slot { position: absolute; top: 0; bottom: 0; left: 0; width: var(--right-rail-w); transition: width 0s linear var(--dur-3); }
 .hx[data-right="open"] .hx-right__slot { width: var(--right-w); transition: width 0s; }
-/* each tab draws its own details into the pane: the session's slot, or the open bot's (modules/bots/details.ts) */
 .hx[data-tab="bots"] .hx-right > #hx-right, .hx[data-tab="session"] .hx-right > .bt-details { display: none; }
-/* the shell paints the pane's ground (above); the kit's Pane inside it paints none of its own, only its hairline */
 .hx-right .k7-pane { background: none; }
-/* the session's diff is the tools' width (board S24; the kit's `--tools-w`): the pane's own width while it shows (modules/session/details.ts) */
-html[data-right-tools] :is(.hx, .hx-probe) { --right-w: min(520px, 100vw); }   /* never wider than the window: under 520 the diff is the window's width (its overlay) */
+html[data-right-tools] :is(.hx, .hx-probe) { --right-w: min(520px, 100vw); }
 
-/* ───────────── dock slot: the dock draws itself; nothing depends on it ───────────── */
 .hx-dock-slot { position: absolute; z-index: var(--z-dock); left: 0; right: 0; bottom: 0; height: var(--dock-rest-h); pointer-events: none; }
 .hx-dock-slot > * { pointer-events: auto; }
 
-/* ───────────── scrim (drawers on narrow windows) ───────────── */
 .hx-scrim { position: absolute; inset: var(--chrome-h) 0 0 0; z-index: calc(var(--z-dock) + 1); background: var(--scrim); opacity: 0; transition: opacity var(--dur-2) var(--ease); }
 .hx-scrim.is-on { opacity: 1; }
 .hx[data-left-mode="overlay"] .hx-side { box-shadow: var(--shadow-side); }
 .hx[data-left-mode="overlay"][data-left="open"] .hx-side { z-index: calc(var(--z-dock) + 2); }
 .hx[data-right-mode="overlay"][data-right="open"] .hx-right { z-index: calc(var(--z-dock) + 2); }
 
-/* ───────────── surfaces that float: menu, palette, dialog, tooltip, notice ───────────── */
 @keyframes hx-drop { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes hx-fade { from { opacity: 0; } }
 
 .hx-palette { position: absolute; inset: 0; z-index: var(--z-palette); }
-/* the scrim is its own layer under the palette: as the palette's background, its fade made the whole window one faded group, which a
-   software compositor drew twice over every frame of the fade */
+/* HAZARD: a scrim as the palette's own background makes the whole window one faded group, drawn twice on the CPU each frame. */
 .hx-palette + .hx-palette-scrim { position: absolute; inset: 0; z-index: calc(var(--z-palette) - 1); background: var(--scrim); pointer-events: none; }
 .hx-palette, .hx-palette + .hx-palette-scrim { animation: hx-fade var(--dur-2) var(--ease); }
 .hx-palette[hidden] + .hx-palette-scrim { display: none; }
-/* the kit's CommandPalette (placement only): 48 under the window's top, on its centre line, 16 clear of its sides */
 .hx-palette > .k7-cpal { position: absolute; top: var(--sp-7); left: 50%; translate: -50% 0; width: min(var(--palette-w), calc(100% - 2 * var(--sp-4))); max-height: min(var(--palette-h), calc(100% - 2 * var(--sp-7))); animation: hx-drop var(--dur-2) var(--ease); }
-
 
 .hx-dialog { padding: 0; border: 0; background: transparent; color: var(--text); width: min(600px, calc(100% - 32px)); height: min(680px, calc(100% - 64px)); max-height: none; font-family: var(--sans); }
 .hx-dialog::backdrop { background: var(--scrim); transition: background-color var(--dur-2) var(--ease); }
 .hx-dialog[open] { animation: hx-drop var(--dur-2) var(--ease); }
 
-
 .hx-probe { position: absolute; left: -9999px; top: 0; visibility: hidden; pointer-events: none; }
 .hx-probe i { display: block; height: 1px; }
 
-
-/* ───────────── placeholders: shown only when a module never registered (the kit's EmptyState) ───────────── */
-.hx-stub { position: absolute; inset: 0; color: var(--text); }   /* a ScrollFrame */
+.hx-stub { position: absolute; inset: 0; color: var(--text); }
 .hx-stub-empty { position: absolute; inset: 0 0 var(--hx-dock-space); display: grid; place-content: center; justify-items: center; }
 
-/* ───────────── narrow windows ───────────── */
 @media (max-width: 639px) {
   .hx-bar { padding: 0 max(var(--gap-s), env(safe-area-inset-right, 0px)) 0 max(var(--sp-2), env(safe-area-inset-left, 0px)); }
   #hx-btn-back, #hx-btn-fwd, .hx-win { display: none; }
@@ -223,8 +162,6 @@ html[data-right-tools] :is(.hx, .hx-probe) { --right-w: min(520px, 100vw); }   /
   .hx, .hx * { transition-duration: 1ms !important; animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-delay: 0ms !important; }
 }
 
-
-/* ───────────── keyboard: sheet, go-to hint, region focus ───────────── */
 .hx-goto {
   position: absolute; z-index: var(--z-notify); top: calc(var(--chrome-h) + var(--sp-3)); left: 50%; translate: -50% 0;
   flex-wrap: wrap; row-gap: var(--sp-1); max-width: calc(100% - 2 * var(--sp-4)); box-sizing: border-box; white-space: normal; animation: hx-drop var(--dur-2) var(--ease);
@@ -233,26 +170,11 @@ html[data-right-tools] :is(.hx, .hx-probe) { --right-w: min(520px, 100vw); }   /
 .hx-goto__opt { display: inline-flex; align-items: center; gap: var(--gap-s); color: var(--text-dim); }
 .hx [data-hx-region-focus]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
-/* ───────────── drawn corners (DESIGN-SYSTEM.md §8; bound in boot() with HX.ui.squircle.auto) ─────────────
-   A bound element's inset line is --sq-line and a floating surface paints --sq-bg; the library draws both along the
-   continuous path and turns the box-shadow line off. */
-/* A drawn surface does not transition. Reduced motion gives every element a 1 ms transition (all properties), and a corner radius
-   that transitions is read half-way by the squircle after a preset change, which writes it into --r-outer and keeps the old
-   radius for good (a Settings dialog 30px in Typewriter, which wants 36). The surfaces animate with their own keyframes. */
-
-/* the floating Notice (conflict 31, step 2a: the v7 spec's "floating (bottom centre)"): on the column's centre line, just above the open
-   view's composer (`--hx-notify-bottom`, notices.ts), or above the dock where the view has none */
 .hx-notify { position: absolute; inset: 0; z-index: var(--z-notify); pointer-events: none; }
-/* its place is read from the layout's target directly: through the registered --hx-center-x the web view kept `left` at 0 (the notice half off the window's left edge) */
+/* HAZARD: read through the registered --hx-center-x, WebKitGTK kept left at 0, so the place is read from its target. */
 .hx-notify > .k7-notify { left: var(--hx-center-x-to, 50vw); max-width: calc(2 * min(var(--hx-center-x-to, 50vw), 100vw - var(--hx-center-x-to, 50vw)) - 2 * var(--sp-4)); bottom: calc(var(--hx-notify-bottom, var(--hx-dock-space-to, 0px)) + var(--sp-3)); }
-/* the rail's width (88, v7 7) for the whole window: the layout reads it from the probe */
 .hx, .hx-probe { --sb-rail-w: 88px; --hx-rail-w: 88px; }
 @media (max-width: 1199px) { .hx, .hx-probe { --sb-rail-w: 64px; --hx-rail-w: 64px; } }
-/* a rail size the person chose (Settings > Appearance > Rail size, chrome.ts `data-rail-size`) holds at every width: the rail's host,
-   the sidebar toggle's cell and the kit's Rail take the same width, so every item shares the toggle's axis (owner test 1, 12: a Compact
-   rail stood in the 88 host of a wide window, 12 px left of the toggle; a Standard one in the 64 host of a narrow window, cut) */
 .hx[data-rail-size="a"], .hx-probe[data-rail-size="a"] { --sb-rail-w: 88px; --hx-rail-w: 88px; }
 .hx[data-rail-size="b"], .hx-probe[data-rail-size="b"] { --sb-rail-w: var(--rail-b-w); --hx-rail-w: var(--rail-b-w); }
-/* the app's root is the v7 root: its --bg-2 is the ground under the floating chrome in both tabs */
-/* a phone-wide window has no room for the hint beside the title pill: ctrl K (and the palette's other ways) still open search */
 @media (max-width: 639px) { .hx-bar .k7-search-hint { display: none; } }

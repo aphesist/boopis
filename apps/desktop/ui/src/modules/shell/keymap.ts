@@ -1,7 +1,3 @@
-/* The keymap: KEYMAP.md is the spec; this table feeds the sheet, Settings and the palette, and `classifyKey` is the
-   dispatcher the shell's window handler runs (a pure function, unit-tested; the shell executes what it returns).
-   Spec syntax: alternatives ' | ', a sequence ' ' (press one after the other), a combination '+', 'hold:X' (press
-   and hold). 'mod' is Command on macOS and Ctrl elsewhere; 'alt' is Option on macOS. */
 import { kit } from '@boopis/ui';
 
 export const KEYGROUPS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [label: string, spec: string]>]> = [
@@ -99,8 +95,6 @@ export const KEYGROUPS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [
   ]]
 ];
 
-/** the shortcut sheet's list (mod+/), on the kit as Settings › Keyboard draws it: one section per group, each row the action and its keys
-    as the kit's key chips; `filter` keeps the rows whose group, action or keys hold it */
 export function keysTableHTML(filter?: string): string {
   const f = (filter || '').trim().toLowerCase();
   const html = KEYGROUPS.map(([group, rows]) => {
@@ -110,15 +104,12 @@ export function keysTableHTML(filter?: string): string {
   return html || kit.html.emptyState({ text: 'No shortcut matches “' + (filter ?? '').trim() + '”.' });
 }
 
-/* ───────── the dispatcher ───────── */
 export interface KeyLike {
   key: string; code: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean; defaultPrevented: boolean; isComposing: boolean;
 }
 export interface KeyCtx {
   isMac: boolean;
-  /** focus is in a text field (single keys then belong to the field) */
   typing: boolean;
-  /** a palette, dialog or popover is open (single keys then belong to it) */
   layerOpen: boolean;
 }
 export type KeyCommand =
@@ -127,14 +118,8 @@ export type KeyCommand =
   | { type: 'back' } | { type: 'forward' } | { type: 'settings'; section: 'general' | 'appearance' } | { type: 'light-dark' } | { type: 'keys' } | { type: 'store' }
   | { type: 'leader'; withMod: boolean } | { type: 'region'; dir: 1 | -1 } | { type: 'attention'; dir: 1 | -1 }
   | { type: 'tab'; tab: 'session' | 'bots' } | { type: 'composer' } | { type: 'escape' };
-/** `take`: the shell prevents the browser's default; `consume`: the shell has no action but the key must not reach the page */
 export interface Classified { command: KeyCommand; preventDefault: boolean }
 
-/**
- * Decide what a key press means. Modifier keys (mod, alt, F-keys) work everywhere, including while typing; single keys
- * (g, ?, /, i) only outside text fields and with no layer open. A match on `code` for letters and digits (never `key`).
- * `find` and `stop` are returned as commands whose default is prevented only if a module answers: the shell decides.
- */
 export function classifyKey(e: KeyLike, c: KeyCtx): Classified | null {
   if (e.defaultPrevented || e.isComposing) return null;
   const mod = c.isMac ? e.metaKey : e.ctrlKey;
@@ -142,7 +127,7 @@ export function classifyKey(e: KeyLike, c: KeyCtx): Classified | null {
   const code = e.code || '', k = (e.key || '').toLowerCase();
   const take = (command: KeyCommand): Classified => ({ command, preventDefault: true });
 
-  if (e.key === 'Escape') return { command: { type: 'escape' }, preventDefault: false };   // what Esc closes depends on what is open: the shell decides
+  if (e.key === 'Escape') return { command: { type: 'escape' }, preventDefault: false };
   if (e.key === 'F6' && !mod && !e.altKey) return take({ type: 'region', dir: e.shiftKey ? -1 : 1 });
   if (e.key === 'F8' && !mod && !e.altKey) return take({ type: 'attention', dir: e.shiftKey ? -1 : 1 });
 
@@ -168,7 +153,6 @@ export function classifyKey(e: KeyLike, c: KeyCtx): Classified | null {
     }
   }
   if (e.altKey && !mod && !other && !e.shiftKey && (code === 'Digit1' || code === 'Digit2')) return take({ type: 'tab', tab: code === 'Digit1' ? 'session' : 'bots' });
-  /* the navigation layer: single keys, only when not typing and no layer is open */
   if (!c.typing && !mod && !other && !e.altKey && !c.layerOpen) {
     if (e.key === '?') return take({ type: 'keys' });
     if (k === 'g' && !e.shiftKey) return take({ type: 'leader', withMod: false });

@@ -1,5 +1,3 @@
-/* Regions (F6, go to), the things that need you (F8), and the go-to leader (mod+G, or g outside text fields).
-   The shell focuses a region's default target and remembers the last focused element of each region (KEYMAP section 3). */
 import { emit } from '../../core/bus';
 import { $, esc, waitKey } from '../../core/dom';
 import { getDockApi, needsOf } from '../../core/registry';
@@ -63,7 +61,7 @@ function defaultTarget(r: RegionName, root: HTMLElement): HTMLElement {
     if (turns.length) return turns[turns.length - 1] as HTMLElement;
   }
   if (r !== 'messages') { const first = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].find(visible); if (first) return first; }
-  return root;   // the region itself, made focusable
+  return root;
 }
 export function focusRegion(r: RegionName, opts?: { fresh?: boolean }): void {
   if (r === 'list' && !regionRoot('list')) setState({ left: 'open' });
@@ -80,7 +78,6 @@ export function focusRegion(r: RegionName, opts?: { fresh?: boolean }): void {
     const sr = document.getElementById('hx-sr'); if (sr) sr.textContent = REGION_NAME[r];
     emit('hx:region', { region: r });
   };
-  // panels and sidebars that just opened need a frame to render
   if (regionRoot(r)) go2(); else setTimeout(go2, 60);
 }
 export function cycleRegion(dir: 1 | -1): void {
@@ -93,27 +90,20 @@ export function cycleRegion(dir: 1 | -1): void {
 }
 export function rememberFocus(target: Element): void { const r = regionOf(target); if (r) lastInRegion[r] = target; }
 
-/* ───────── things that need you (F8) ───────── */
-/* Every stop from the store (registry `needsOf`), in the sidebar's order, the front tab first; each waiting part its own stop once drawn.
-   F8 goes on from what is drawn now: a tab switch mid-stop leaves that stop's other parts for the next round. */
 type Need = { tab: Tab; id: string };
-const PART_WAIT_MS = 60, PART_TRIES = 10;   /* a stop's parts are looked for 600 ms at most once it opens, then its row or its view */
-/* where F8 last landed: the stop, the part's key (core/dom.ts `waitKey`, the same across redraws), the stop's part keys in their order then;
-   for this pass through the stop going this way, the parts visited, still ahead, and known; the stops' order then. Never back */
+const PART_WAIT_MS = 60, PART_TRIES = 10;
 type Pass = { seen: Set<string>; ahead: Set<string>; known: Set<string> };
 let lastNeed: ({ key: string; part: string | null; keys: string[]; dir: 1 | -1; order: string[]; bare: boolean } & Pass) | null = null;
-/** a pass that starts at `part`: what lies after it, going `dir`, is ahead */
 const passFrom = (keys: string[], part: string, dir: 1 | -1): Pass => {
   const walk = dir > 0 ? keys : [...keys].reverse();
   return { seen: new Set([part]), ahead: new Set(walk.slice(walk.indexOf(part) + 1)), known: new Set(keys) };
 };
-let press = 0;   /* each press makes every earlier press's wait stale */
+let press = 0;
 const keyOf = (n: Need): string => n.tab + ':' + n.id;
 function needs(): Need[] {
   const order: Tab[] = [state.tab, state.tab === 'session' ? 'bots' : 'session'];
   return order.flatMap((t) => (needsOf(t)?.ids() ?? []).map((id) => ({ tab: t, id })));
 }
-/** the stop after the last one landed on, in the direction asked: itself gone, the next of the old order still listed */
 function after(list: Need[], dir: 1 | -1): number {
   if (!lastNeed) return dir > 0 ? 0 : list.length - 1;
   const now = list.map(keyOf), here = now.indexOf(lastNeed.key);
@@ -122,7 +112,6 @@ function after(list: Need[], dir: 1 | -1): number {
   for (let k = 1; k <= old.length; k++) { const i = now.indexOf(old[(at + dir * k + old.length * k) % old.length] ?? ''); if (i >= 0) return i; }
   return dir > 0 ? 0 : list.length - 1;
 }
-/** focus a stop's element; one that takes no focus of its own is given it until it loses it, or at once when it takes none */
 function land(n: HTMLElement, need: Need, list: Need[], i: number, dir: 1 | -1): void {
   const lent = !n.matches(FOCUSABLE) && !n.hasAttribute('tabindex');
   if (lent) { n.setAttribute('tabindex', '-1'); n.addEventListener('blur', () => { n.removeAttribute('tabindex'); }, { once: true }); }
@@ -131,20 +120,16 @@ function land(n: HTMLElement, need: Need, list: Need[], i: number, dir: 1 | -1):
   if (lent && document.activeElement !== n) n.removeAttribute('tabindex');
   const part = waitKey(n), keys = (needsOf(need.tab)?.parts(need.id) ?? []).map(waitKey), into = keys.includes(part);
   const was = lastNeed, same = !!was?.part && was.key === keyOf(need) && was.dir === dir && into;
-  /* the same pass: this part visited, and what was drawn since it began is still to visit; else a pass begins here */
   const pass: Pass = same && was ? { seen: new Set([...was.seen, part]), ahead: new Set([...was.ahead, ...keys.filter((k) => !was.known.has(k))]), known: new Set([...was.known, ...keys]) } : passFrom(keys, part, dir);
   pass.ahead.delete(part);
-  lastNeed = { key: keyOf(need), part: into ? part : null, keys, dir, order: list.map(keyOf), bare: !into, ...pass };   /* bare: its row or view */
+  lastNeed = { key: keyOf(need), part: into ? part : null, keys, dir, order: list.map(keyOf), bare: !into, ...pass };
   const sr = document.getElementById('hx-sr'); if (sr) sr.textContent = (i + 1) + ' of ' + list.length + ' that need you';
 }
-/** the stop in hand's next part, by keys: of the parts still to visit in this pass (ahead of where it began, or drawn since), the first after
-    the part's place in today's order (its key gone: after its old previous neighbour still drawn, else from the start), else the first; none: null */
 function nextPart(parts: HTMLElement[], dir: 1 | -1): HTMLElement | null {
   const last = lastNeed; if (!last?.part) return null;
-  if (last.dir !== dir) Object.assign(last, passFrom(last.keys, last.part, dir));   /* turning round starts a pass from the part in hand */
+  if (last.dir !== dir) Object.assign(last, passFrom(last.keys, last.part, dir));
   const keys = parts.map(waitKey), walk = dir > 0 ? keys.map((_, k) => k) : keys.map((_, k) => keys.length - 1 - k);
   const due = (k: string): boolean => !last.seen.has(k) && (last.ahead.has(k) || !last.known.has(k));
-  /* the place to go on from, as a step of `walk`: the part itself, or its old previous neighbour still drawn, or the start of the stop */
   const old = dir > 0 ? last.keys : [...last.keys].reverse(), at = old.indexOf(last.part);
   const prev = old.slice(0, Math.max(0, at)).reverse().find((k) => keys.includes(k));
   const from = keys.includes(last.part) ? walk.indexOf(keys.indexOf(last.part)) : prev != null ? walk.indexOf(keys.indexOf(prev)) : -1;
@@ -158,24 +143,20 @@ export function nextAttention(dir: 1 | -1): void {
   const mine = ++press;
   const shown = needsOf(state.tab)?.shown(), drawnNow = shown ? list.findIndex((n) => n.tab === state.tab && n.id === shown) : -1;
   const here = lastNeed ? list.findIndex((n) => keyOf(n) === lastNeed?.key) : -1;
-  /* within the stop in hand, while it is the one drawn: its next part not visited this pass (nextPart); none left: the next stop */
   if (lastNeed && here >= 0 && here === drawnNow) {
     const need = list[here] as Need, parts = needsOf(need.tab)?.parts(need.id) ?? [];
-    /* F8 landed on its row or view as nothing was drawn yet; drawn since: its first part (its last, going back) */
     const next = lastNeed.bare ? (dir > 0 ? parts[0] : parts.at(-1)) : lastNeed.part != null ? nextPart(parts, dir) : null;
     if (next) { land(next, need, list, here, dir); return; }
   }
-  /* the person opened another stop meanwhile: F8 goes on from the one drawn now, at its first part (its last, going back) */
   let i = lastNeed && drawnNow >= 0 && drawnNow !== here ? drawnNow : after(list, dir);
-  /* the wait gives way to the person: another key, a pointer down or a tab switch stops it (F8 itself starts a newer wait) */
   let gone = false;
   const quit = (): void => { gone = true; removeEventListener('keydown', onKey, true); removeEventListener('pointerdown', quit, true); };
   const onKey = (e: KeyboardEvent): void => { if (e.key !== 'F8') quit(); };
   addEventListener('keydown', onKey, true); addEventListener('pointerdown', quit, true);
   const go = (tries: number): void => {
     const need = list[i] as Need, src = needsOf(need.tab);
-    lastNeed = { key: keyOf(need), part: null, keys: [], dir, order: list.map(keyOf), bare: false, seen: new Set(), ahead: new Set(), known: new Set() };   /* a quick press goes past */
-    if (need.tab !== state.tab) setState({ tab: need.tab });   /* the state hook mounts that tab on its first need */
+    lastNeed = { key: keyOf(need), part: null, keys: [], dir, order: list.map(keyOf), bare: false, seen: new Set(), ahead: new Set(), known: new Set() };
+    if (need.tab !== state.tab) setState({ tab: need.tab });
     src?.open(need.id);
     let n = 0;
     const look = (): void => {
@@ -184,7 +165,6 @@ export function nextAttention(dir: 1 | -1): void {
       const part = dir > 0 ? parts[0] : parts[parts.length - 1];
       if (part) { quit(); land(part, need, list, i, dir); return; }
       if (++n < PART_TRIES) { setTimeout(look, PART_WAIT_MS); return; }
-      /* nothing drawn: its row where the sidebar shows it, else its view */
       const row = src?.row(need.id), view = document.getElementById('hx-view-' + need.tab);
       const at = row && row.getClientRects().length ? row : view;
       if (at) { quit(); land(at, need, list, i, dir); return; }
@@ -196,7 +176,6 @@ export function nextAttention(dir: 1 | -1): void {
   go(0);
 }
 
-/* ───────── go to (mod+G, or g outside text fields) ───────── */
 let leader: { t: number; withMod: boolean } | null = null;
 const GOTO: Record<string, RegionName> = { l: 'list', m: 'messages', i: 'composer', p: 'panel', d: 'dock' };
 export const leaderActive = (): boolean => !!leader;
@@ -204,14 +183,12 @@ export function startLeader(withMod: boolean): void {
   if (leader) clearTimeout(leader.t);
   const hint = $('#hx-goto', sh.app);
   hint.hidden = false;
-  /* the kit's Tooltip surface (2b: its look is the kit's, shell.css only places it): "Go to", then each key and where it goes */
   hint.classList.add('k7-tip'); hint.setAttribute('data-kit', 'Tooltip');
   hint.innerHTML = '<span class="hx-goto__title">Go to</span>' + ([['L', 'list'], ['M', 'conversation'], ['I', 'composer'], ['P', 'panel'], ['D', 'dock'], ['S', 'Session'], ['B', 'Bots'], ['1-9', 'bot in the dock']] as Array<[string, string]>).concat(withMod ? [] : [['G', 'first turn']])
     .map(([k, l]) => '<span class="hx-goto__opt">' + kit.html.kbd({ keys: k }) + esc(l) + '</span>').join('');
   leader = { t: window.setTimeout(endLeader, 1600), withMod };
 }
 export function endLeader(): void { if (!leader) return; clearTimeout(leader.t); leader = null; const h = document.getElementById('hx-goto'); if (h) h.hidden = true; }
-/** the second key of a go-to; true when it was consumed */
 export function leaderKey(e: KeyboardEvent): boolean {
   if (!leader) return false;
   const code = e.code || '', k = (e.key || '').toLowerCase();

@@ -14,15 +14,11 @@ export function syncV7Theme(): void {
   for (const n of [document.body, ...V7_SURFACES.map((sel) => document.querySelector<HTMLElement>(sel))]) { if (n) { n.setAttribute('data-ui', 'v7'); n.setAttribute('data-theme', mode); } }
   if (mode === lastMode) return;
   lastMode = mode;
-  /* orbs re-read the colours they resolved (the boopis bot's ink, the cut-out eyes): the app's one theme event, as kit.applyTheme says it */
   emit('hx:theme', { scheme: mode, from: 'kit' });
 }
 
-/** the search control's handles (the shell wires the click once, by delegation on the chrome) */
 const SEARCH_PARTS = { id: 'hx-btn-search', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' };
 const searchShows = (): 'hint' | 'button' | 'pill' | 'off' => { const c = loadChrome(); return c.search ? c.searchAs : 'off'; };
-/** Settings › General › Layout (board 14): the rail's size (written on the window's root and the layout's probe, which read its width)
-    and how search shows (the hint, a button, a pill, or none: ctrl K and the palette's other ways still open it) */
 export function applyChromePrefs(app: HTMLElement): void {
   const c = loadChrome();
   for (const n of [app, document.querySelector<HTMLElement>('.hx-probe')]) { if (!n) continue; if (c.rail === 'auto') n.removeAttribute('data-rail-size'); else n.setAttribute('data-rail-size', c.rail); }
@@ -51,14 +47,12 @@ export function drawChrome(app: HTMLElement): void {
   host.querySelector('.k7-chrome__wc')?.classList.add('hx-win');
 }
 
-/** the sidebar's two lists and the rail: each a ScrollFrame on the sidebar's ground, the frame the element that fades between tabs and the scroller what the modules fill */
 export function drawSideLists(app: HTMLElement): void {
   const lists = (['session', 'bots'] as const).map((k) => kit.scrollFrame({ ground: 'side', stable: true, class: 'hx-list', frameAttrs: { 'data-list': k }, attrs: { id: 'hx-list-' + k, role: 'tabpanel', 'aria-labelledby': 'hx-tab-' + k } }));
   $('#hx-sidebar-list', app).replaceChildren(...lists);
   $('#hx-side', app).append(kit.scrollFrame({ ground: 'side', bare: true, class: 'hx-rail', frameAttrs: { 'aria-hidden': 'true' }, attrs: { id: 'hx-rail' } }));
 }
 
-/** the open sidebar's head: Sessions / Bots (the kit's Segmented, a tab list over the two lists) and New, a floating 36 circle */
 export function drawSideHead(app: HTMLElement): void {
   const seg = kit.segmented({
     label: 'View', variant: 'tabs', value: 'session', attrs: { id: 'hx-seg' },
@@ -75,14 +69,12 @@ export function drawSideHead(app: HTMLElement): void {
   $('#hx-btn-new', app).replaceWith(add);
 }
 
-/** the foot: you (the account menu), Store and Settings: the kit's SidebarFoot */
 export function drawSideFoot(app: HTMLElement): void {
   const U = data().user.get();
   const foot = $('#hx-foot', app);
   foot.replaceChildren(kit.sidebarFoot({ name: U.name, parts: { account: { id: 'hx-btn-account' }, store: { id: 'hx-btn-store' }, settings: { id: 'hx-btn-settings' } } }));
 }
 
-/** select a tab of the kit's Segmented without telling anyone (the state did it) */
 export function selectTab(seg: HTMLElement, value: string): void {
   const items = [...seg.querySelectorAll<HTMLButtonElement>('.k7-seg__item')];
   items.forEach((b, i) => {
@@ -93,27 +85,19 @@ export function selectTab(seg: HTMLElement, value: string): void {
   });
 }
 
-/* ── the title pill: the open bot's orb (24), a room's stack, or a session's glyph, then the name ── */
-export interface TitleLead { bot?: BotLike | null; members?: readonly BotLike[] | null; icon?: string | null; /** a session's branch, after its name */ sub?: string | null }
-/* The pill's lead (owner test 1, 17): the open bot's own orb (its colour and shape, its eyes cut to the pill), a room's cluster, a
-   session's glyph. One lead box holds the three as layers; the one in use is shown and the others fade out of it, kept (never
-   removed: finding 15). Bot to bot, the same orb takes the next bot's look in place, and orb2 morphs shape and colour as New bot's
-   preview does when you pick a look or roll (the same calls: a poke for a new shape, a blink for a colour); a rapid switch writes
-   the next look over the one still morphing, so it retargets with no queue. Bot, room and session cross-fade (--dur-2); reduced
-   motion: the cross-fade alone. */
+export interface TitleLead { bot?: BotLike | null; members?: readonly BotLike[] | null; icon?: string | null; sub?: string | null }
 const LAYERS = ['orb', 'stack', 'icon'] as const;
 type LeadKind = typeof LAYERS[number] | 'none';
 let stackSig = '', iconSig = '';
 function leadBox(pill: HTMLElement): HTMLElement {
   let box = pill.querySelector<HTMLElement>(':scope > .k7-title__lead');
   if (!box) {
-    pill.querySelector('.k7-title__name')?.previousElementSibling?.remove();   /* the kit's first draw: one lead, now the box's */
+    pill.querySelector('.k7-title__name')?.previousElementSibling?.remove();
     pill.insertAdjacentHTML('afterbegin', '<span class="k7-title__lead" aria-hidden="true" data-show="none">' + LAYERS.map((l) => '<span class="k7-title__layer" data-layer="' + l + '"></span>').join('') + '</span>');
     box = pill.querySelector<HTMLElement>(':scope > .k7-title__lead') as HTMLElement;
   }
   return box;
 }
-/** the lead's markup for one layer, as the kit draws it in a pill */
 function leadHTML(o: Parameters<typeof kit.html.titlePill>[0]): string {
   const next = frag(kit.html.titlePill(o));
   return next.querySelector('.k7-title__name')?.previousElementSibling?.outerHTML ?? '';
@@ -124,21 +108,20 @@ function paintLead(pill: HTMLElement, lead: TitleLead): LeadKind {
   if (kind === 'orb' && lead.bot) {
     const L = layer('orb'), b = lead.bot;
     const orb = L.querySelector<HTMLElement>('orb-avatar');
-    /* written into the page as markup once (an orb made in a template and moved in is not painted by its worker), then kept */
+    // HAZARD: an orb made in a template and moved into the page is not painted by its worker, so it is written in place as markup.
     if (!orb) L.innerHTML = leadHTML({ title: '', bot: b });
     else {
       const wrap = orb.closest<HTMLElement>('.ui-orb');
-      if (wrap && b.id && wrap.getAttribute('data-bot') !== b.id) { wrap.setAttribute('data-bot', b.id); forgetState(orb, botState(b).reaction); }   /* its look changes reach it (repaintLook) */
+      if (wrap && b.id && wrap.getAttribute('data-bot') !== b.id) { wrap.setAttribute('data-bot', b.id); forgetState(orb, botState(b).reaction); }
       const ink = isInkBot(b), was = orb.hasAttribute('data-ink');
       const reshape = ink ? !was : orb.getAttribute('shape') !== (b.shape ?? 'circle'), recolour = ink ? false : was || orb.getAttribute('color') !== drawnColour(b.color ?? '');
       paintLook(orb, lookOf(b));
-      /* the boopis bot wears the theme's ink and the next bot its own colour: the orb is the same element, so the mark follows the bot */
       if (isInkBot(b)) { orb.setAttribute('data-ink', ''); orb.setAttribute('color', 'var(--text-strong)'); orb.setAttribute('shape', 'squircle'); }
       else if (orb.hasAttribute('data-ink')) { orb.removeAttribute('data-ink'); paintLook(orb, lookOf(b)); }
       if (reshape) oc(orb, 'poke', 0.5, { react: false }); else if (recolour) oc(orb, 'blink');
       if (b.name) orb.setAttribute('label', b.name);
     }
-    followState(L.querySelector('orb-avatar'), botState(b).reaction);   /* board 17: the pill wears the bot's working face */
+    followState(L.querySelector('orb-avatar'), botState(b).reaction);
   }
   if (kind === 'stack' && lead.members) {
     const sig = lead.members.map((m) => (m.id ?? '') + (m.color ?? '') + (m.shape ?? '')).join();
@@ -153,21 +136,17 @@ export function setTitle(name: string, lead: TitleLead, label: string): void {
   if (!pill) return;
   const nameEl = pill.querySelector('.k7-title__name');
   if (nameEl && nameEl.textContent !== name) nameEl.textContent = name;
-  /* a session's branch follows its name (board S20) */
   const subEl = pill.querySelector('.k7-title__sub');
   if (!lead.sub) subEl?.remove();
   else if (subEl) { if (subEl.textContent !== lead.sub) subEl.textContent = lead.sub; }
-  else nameEl?.insertAdjacentHTML('afterend', ' <span class="k7-title__sub k7-mono">' + esc(lead.sub) + '</span>');   /* a word break before it: the pill's name holds its visible words (the pill is a flex row: the space takes no room) */
+  else nameEl?.insertAdjacentHTML('afterend', ' <span class="k7-title__sub k7-mono">' + esc(lead.sub) + '</span>');
   const kind = paintLead(pill, lead);
   pill.toggleAttribute('data-lead', kind !== 'none');
   pill.setAttribute('aria-label', label);
-  if (pill.dataset['tip'] !== name) pill.dataset['tip'] = name;   /* its name, whole, where the pill cuts it (QA A4: no tooltip) */
+  if (pill.dataset['tip'] !== name) pill.dataset['tip'] = name;
   fitChrome();
 }
 
-/* The pill and the chrome's other items never meet (owner test 1, QA at 960 and 1000 px: the pill covered Search): where the pill would
-   reach the end group, Search shows as its glyph alone first (`data-compact` on the hint), then the pill is held to the room left and
-   its name is cut. Read everything, then write; run when the title or the layout changes, never per frame. */
 let fitQueued = 0;
 export function fitChrome(): void {
   if (fitQueued) return;

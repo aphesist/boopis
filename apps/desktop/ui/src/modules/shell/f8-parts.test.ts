@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* F8 inside a stop of several parts, by each part's key (core/dom.ts `waitKey`; here `data-wait-key`): a full redraw, a reorder, a part
-   inserted before or answered in place, the person opening another stop; never back to a part already passed. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 type Reg = typeof import('../../core/registry');
 let provideNeeds: Reg['provideNeeds'], state: typeof import('../../core/state').state, nextAttention: typeof import('./regions').nextAttention;
@@ -82,7 +80,7 @@ describe('F8 by part keys', () => {
   it('a part answered in place (still drawn, no longer waiting) is passed', () => {
     bots(() => ['nina', 'iris'], { nina: 3 });
     expect(step()).toBe('nina0');
-    drawn['nina'] = (drawn['nina'] ?? []).filter((b) => b.textContent !== 'nina1');   /* answered: drawn as a receipt, not a part */
+    drawn['nina'] = (drawn['nina'] ?? []).filter((b) => b.textContent !== 'nina1');
     expect([step(), step()]).toEqual(['nina2', 'iris0']);
   });
   it('the part in hand answered and gone: the next waiting part of the same stop, then the next stop, never part 0', () => {
@@ -118,7 +116,7 @@ describe('F8 by part keys', () => {
     nextAttention(1); vi.advanceTimersByTime(1100);
     draw('nina', 2);
     expect([step(), step(), step()]).toEqual(['nina0', 'nina1', 'iris0']);
-    nextAttention(-1); vi.advanceTimersByTime(1100);   /* back to nina, drawn again with nothing: its view */
+    nextAttention(-1); vi.advanceTimersByTime(1100);
     expect(document.activeElement?.id).toBe('hx-view-bots');
     draw('nina', 2);
     expect(step(-1)).toBe('nina1');

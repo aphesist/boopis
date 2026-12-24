@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
-/* The staged boot (L-code-55): what the first frame shows mounts at once, the other side only on first need, from either side. */
 import { describe, expect, it } from 'vitest';
 import { state } from '../../core/state';
 import { emit, on, resetBus } from '../../core/bus';
-import { beforeEvent, mountRest, mountShown, mountSide, mountStaged, NEEDS, shownNow, veiled, waiting } from './stages';
+import { beforeEvent, mountRest, mountShown, mountSide, mountStaged, NEEDS, shownNow, veiled, waiting, wireIntent } from './stages';
 
 const at = (tab: 'session' | 'bots', left: 'open' | 'rail' | 'closed', right: 'open' | 'closed'): string[] => {
   Object.assign(state, { tab, left, right });
@@ -26,7 +25,6 @@ describe('mountStaged', () => {
     mountStaged((n) => { order.push(n); }, (n) => { prepared.push(n); });
     expect(order).toEqual(['dock', 'session-list', 'session']);
     expect(prepared).toEqual(['bots-list', 'bots', 'session-right']);
-    /* the session's own actions: the details pane alone, never the Bots side */
     mountSide(NEEDS.get('hx:open-panel') ?? 'details');
     mountSide(NEEDS.get('hx:session-select') ?? 'session');
     expect(order.slice(3)).toEqual(['session-right']);
@@ -49,6 +47,30 @@ describe('mountStaged', () => {
     expect(order.slice(3)).toEqual(['session-list', 'session']);
     mountRest();
     expect(order.slice(5)).toEqual(['session-right']);
+  });
+});
+
+describe('a part’s first need', () => {
+  it('is never a change a module makes while it mounts', () => {
+    at('session', 'open', 'closed');
+    const order: string[] = [];
+    mountStaged((n) => { order.push(n); if (n === 'bots') mountSide('details'); }, () => undefined);
+    mountSide('bots');
+    expect(order).toEqual(['dock', 'session-list', 'session', 'bots-list', 'bots']);
+    expect(waiting('details')).toBe(true);
+    mountRest();
+  });
+  it('is the pointer or the focus on the other tab, before the click; its own tab mounts nothing', () => {
+    at('session', 'open', 'closed');
+    const order: string[] = [], app = document.createElement('div');
+    app.innerHTML = '<button id="hx-tab-session"></button><button id="hx-tab-bots"></button>';
+    mountStaged((n) => { order.push(n); }, () => undefined);
+    wireIntent(app);
+    app.querySelector('#hx-tab-session')?.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    expect(order).toHaveLength(3);
+    app.querySelector('#hx-tab-bots')?.dispatchEvent(new Event('focusin', { bubbles: true }));
+    expect(order.slice(3)).toEqual(['bots-list', 'bots']);
+    mountRest();
   });
 });
 

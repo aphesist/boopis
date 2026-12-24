@@ -14,7 +14,7 @@ describe('the interface size', () => {
   it('asks the web view to zoom by the chosen step and keeps it', async () => {
     const m = await import('./ui-size');
     m.wireUiSize();
-    expect(zoom).not.toHaveBeenCalled();               // default: nothing to apply at boot
+    expect(zoom).not.toHaveBeenCalled();
     m.setUiSize('larger');
     expect(zoom).toHaveBeenLastCalledWith(1.12);
     m.setUiSize('largest');

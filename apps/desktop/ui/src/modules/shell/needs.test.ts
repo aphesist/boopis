@@ -1,14 +1,10 @@
 // @vitest-environment jsdom
-/* F8 from the store (registry `needsOf`): stops from both tabs, the front one first; each waiting part its own stop once drawn, nothing
-   focused before; Shift+F8 back across tabs; nothing drawn: its row or view, else passed; all failed or none: said aloud. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 type Reg = typeof import('../../core/registry');
 type Src = Omit<import('../../core/registry').NeedsSource, 'shown'> & { shown?: () => string | null };
-/* fresh modules per test: F8 remembers where it last landed */
 let provideNeeds: Reg['provideNeeds'], state: typeof import('../../core/state').state, nextAttention: typeof import('./regions').nextAttention;
 
 const opened: string[] = [];
-/* the tab's drawn stop is the one last opened, unless a test says otherwise */
 let shownOf: Record<string, string | null> = {};
 const need = (tab: 'session' | 'bots', src: Src): void => provideNeeds(tab, { ...src, open: (id) => { shownOf[tab] = id; src.open(id); }, shown: src.shown ?? ((): string | null => shownOf[tab] ?? null) });
 let drawn: Record<string, HTMLElement[]> = {};
@@ -29,7 +25,6 @@ beforeEach(async () => {
 });
 const bots = (ids: string[], parts: Record<string, number> = {}): void => need('bots', {
   ids: () => ids,
-  /* drawn only once the bot is open, as the real tab would after its first need */
   open: (id) => { opened.push(id); draw(id, parts[id] ?? 1); },
   parts: (id) => (drawn[id] ?? []).filter((b) => b.isConnected),
   row: () => null
@@ -108,7 +103,6 @@ describe('F8 after an answer, and its wait', () => {
     bots(ids);
     step(); step();
     expect(at()).toBe('iris0');
-    /* iris answered: her part leaves, and so does she */
     drawn['iris']?.[0]?.remove(); ids.splice(1, 1);
     step();
     expect(at()).toBe('zed0');
@@ -140,7 +134,6 @@ describe('F8 after an answer, and its wait', () => {
     expect(at()).toBe('nina1');
     step();
     expect(at()).toBe('nina2');
-    /* the last part answered: on to the next stop, never back to the part before */
     drawn['nina']?.[2]?.remove();
     step();
     expect(at()).toBe('iris0');

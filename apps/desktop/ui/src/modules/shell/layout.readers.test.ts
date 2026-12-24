@@ -1,5 +1,3 @@
-/* The layout targets do not inherit (L-code-56): a reader has them only if layout.ts wrote them on it. These check the ways it does:
-   el() and frag() as they make a reader, the notice host's observer, and that no other markup makes a reader unseen. */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -39,11 +37,10 @@ describe('a reader has its targets before the page has it', () => {
   });
 });
 
-/* markup is not made by el()/frag() one element at a time: a reader written in a string reaches the page unstamped unless frag() parses it */
 const MARKUP_OK = new Set([
-  'modules/shell/index.ts',                          // the failed-module stub: publishTargets() after it
-  'components/v7/window-chrome/window-chrome.ts',    // the kit's chrome, through frag() and stamped at mount
-  'components/v7/scroll-frame/scroll-frame.ts'       // the kit's scroll frame, through frag()
+  'modules/shell/index.ts',
+  'components/v7/window-chrome/window-chrome.ts',
+  'components/v7/scroll-frame/scroll-frame.ts'
 ]);
 describe('no reader is written in string markup outside the allowlist', () => {
   it('finds none', () => {

@@ -1,14 +1,10 @@
-/* The store's dialog: the first open draws Browse once (the view it mounts has drawn it; a second draw rebuilt the page during the
-   dialog's entrance, j13 G1, L-code-38), a reopen draws it afresh, and a first open on another screen draws that screen. */
 import { describe, expect, it, vi } from 'vitest';
 import { createMockProvider } from '../../data/mock-provider';
 import type { Els } from './ctx';
 
 const tick = (ms = 0): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
-/* the view is a lazy chunk: wait until a page is up, then for anything after it */
 async function settle(sel: string): Promise<void> { for (let i = 0; i < 100 && !document.querySelector(sel); i++) await tick(20); await tick(60); }
 
-/* a fresh shell module each time, so the store view is mounted by the open under test */
 async function fresh(): Promise<{ openStore: typeof import('./dialogs').openStore; draws: () => number }> {
   vi.resetModules();
   const { setProvider: set } = await import('../../data');
@@ -18,7 +14,6 @@ async function fresh(): Promise<{ openStore: typeof import('./dialogs').openStor
   ctx.sh.app = document.getElementById('hx-app') as HTMLElement;
   ctx.sh.el = { palette: document.getElementById('hx-palette'), btnSearch: null, settings: { open: false } } as unknown as Els;
   let n = 0;
-  /* a draw replaces the whole page under the store's main */
   new MutationObserver((ms) => { for (const m of ms) if ((m.target as Element).id === 'hx-store-main' && m.addedNodes.length) n++; })
     .observe(document.getElementById('hx-store') as HTMLElement, { childList: true, subtree: true });
   const { openStore } = await import('./dialogs');
@@ -34,6 +29,20 @@ describe('opening the store', () => {
     (document.getElementById('hx-store') as HTMLDialogElement).removeAttribute('open');
     openStore(); await tick(60);
     expect(draws()).toBe(2);
+  });
+
+  it('reads the sources that are due at every open, and a view that did not mount is tried again at the next', async () => {
+    let made = 0, reads = 0;
+    vi.doMock('../store/view', () => ({ mountStore: () => { if (++made === 1) throw new Error('broken'); return { show: () => undefined, readDue: async () => { reads++; } }; } }));
+    try {
+      const { openStore } = await fresh(), shut = (): void => { (document.getElementById('hx-store') as HTMLDialogElement).removeAttribute('open'); };
+      openStore(); await tick(60);
+      expect([made, reads]).toEqual([1, 0]);
+      shut(); openStore(); await tick(60);
+      expect([made, reads]).toEqual([2, 1]);
+      shut(); openStore(); await tick(60);
+      expect([made, reads]).toEqual([2, 2]);
+    } finally { vi.doUnmock('../store/view'); }
   });
 
   it('a first open on Installed draws Installed', async () => {

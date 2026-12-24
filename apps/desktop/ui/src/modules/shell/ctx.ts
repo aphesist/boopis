@@ -1,10 +1,9 @@
-/* The shell's shared handles: its elements, the selection per tab, the history, the attention counts. */
 import { $ } from '../../core/dom';
 import type { Tab } from '../../core/types';
 
 export interface Els {
   btnLeft: HTMLButtonElement; btnSearch: HTMLButtonElement | null; btnTitle: HTMLButtonElement; btnRight: HTMLButtonElement;
-  /** v7 has no back and forward buttons (the keys and the palette keep them): null */ btnBack: HTMLButtonElement | null; btnFwd: HTMLButtonElement | null;
+  btnBack: HTMLButtonElement | null; btnFwd: HTMLButtonElement | null;
   btnMin: HTMLElement; btnMax: HTMLElement; btnClose: HTMLElement;
   side: HTMLElement; btnNew: HTMLButtonElement; btnAccount: HTMLButtonElement; btnSettings: HTMLButtonElement; btnStore: HTMLButtonElement;
   rightShell: HTMLElement; rightSlot: HTMLElement; scrim: HTMLElement;

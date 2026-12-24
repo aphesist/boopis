@@ -1,6 +1,3 @@
-/* What waits on you, said by the Sessions / Bots switch: the open sidebar's and the collapsed rail's upright one say the same, also
-   after the rail is drawn again (the lab's second render differed: a rail drawn after the last change of attention kept the bare name
-   until the next one). */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -27,7 +24,6 @@ describe('the tab switch says what waits on the other side', () => {
     const rail = document.getElementById('hx-rail') as HTMLElement;
     expect(names(document.getElementById('side') as HTMLElement)).toEqual(['Sessions, needs you', 'Bots']);
     expect(names(rail)).toEqual(['Sessions, needs you', 'Bots']);
-    /* the bots module draws the rail again: a new switch, with nothing said yet */
     rail.innerHTML = '<div data-rail-tabs>' + seg() + '</div>';
     expect(names(rail)).toEqual([null, null]);
     await tick();

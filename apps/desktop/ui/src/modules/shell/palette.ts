@@ -1,5 +1,3 @@
-/* The command palette: sessions, bots and commands. `>` limits to commands, `@` to bots. "Restore bot…" opens it again on the archived
-   bots alone (the Bots tab's Archived group has the same action) and restores the one chosen. */
 import { emit } from '../../core/bus';
 import { callProvided, getDockApi, hasProvider, viewHasDetails } from '../../core/registry';
 import { setState, state, toggle } from '../../core/state';
@@ -17,17 +15,16 @@ import { pushHistory } from './history';
 import type { RegionName } from '../../core/bus';
 
 type Group = 'sessions' | 'bots' | 'commands' | 'archived';
-interface Item { group: Group; label: string; meta?: string; trail?: string; /** a glyph of the kit's set */ icon: string; /** a bot's orb in its place */ lead?: string; keys: string; kbd?: string; attn?: boolean; run: () => void; s?: number }
+interface Item { group: Group; label: string; meta?: string; trail?: string; icon: string; lead?: string; keys: string; kbd?: string; attn?: boolean; run: () => void; s?: number }
 const pal: { items: Item[]; active: number; scope: string | null; ret: Element | null } = { items: [], active: 0, scope: null, ret: null };
 const GROUPS: Record<Group, string> = { sessions: 'Sessions', bots: 'Bots', commands: 'Commands', archived: 'Archived bots' };
 const ICON = (name: string): string => name;
-/* a bot leads its row with its own orb (the kit's Avatar at 16: a still thumbnail) */
 const botIcon = (b: NonNullable<Parameters<typeof kit.html.avatar>[0]['bot']>): string => kit.html.avatar({ bot: b, size: 16 });
 
 function paletteItems(): Item[] {
   const out: Item[] = [];
   for (const s of data().sessions.list.get()) {
-    if (s.draft && !data().sessions.conversation(s.id).snapshot().turns.length) continue;   /* a new session with nothing in it is no row (QA A13), as in the sidebar */
+    if (s.draft && !data().sessions.conversation(s.id).snapshot().turns.length) continue;
     out.push({ group: 'sessions', label: s.title, meta: s.project, trail: s.when, icon: ICON('session'), keys: s.project + ' session',
       run: () => { setState({ tab: 'session' }); sh.selection.session = s.id; emit('hx:session-select', { id: s.id, from: 'palette' }); pushHistory({ tab: 'session', sel: s.id }); updateTitle(); } });
   }
@@ -35,7 +32,6 @@ function paletteItems(): Item[] {
     out.push({ group: 'bots', label: b.name, meta: b.role, icon: '', lead: botIcon(b), keys: 'bot ' + (b.attention || ''), trail: data().info.preview.has('bots') ? 'preview' : b.attention ? 'needs you' : '', attn: !!b.attention && !data().info.preview.has('bots'),
       run: () => { setState({ tab: 'bots' }); sh.selection.bots = b.id; emit('hx:bot-select', { id: b.id, from: 'palette' }); pushHistory({ tab: 'bots', sel: b.id }); updateTitle(); } });
   }
-  /* the archived bots, only while "Restore bot…" has narrowed the palette to them */
   const archivedBots = data().bots.archived.get();
   if (pal.scope === 'archived') {
     for (const a of archivedBots) {
@@ -58,8 +54,6 @@ function paletteItems(): Item[] {
   if (hasProvider('find') && state.tab === 'session') cmd('Find in this session', 'mod+F', () => callProvided('find', { tab: state.tab, from: 'palette' }), ICON('search'), 'search text');
   cmd('Next thing that needs you', 'F8', () => nextAttention(1), ICON('forward'), 'attention blank approval waiting');
   for (const [r, key] of [['list', 'L'], ['messages', 'M'], ['composer', 'I'], ['panel', 'P'], ['dock', 'D']] as Array<[RegionName, string]>) if (r !== 'dock' || api?.state.shown) cmd('Focus the ' + REGION_NAME[r].toLowerCase(), 'mod+G ' + key, () => focusRegion(r), ICON('forward'), 'focus region go to keyboard');
-  /* the parts of the session's details that have a place of their own (S40's Context row, the sections kept until Settings holds them),
-     and the diff. Output is in the open work line and the tasks in the thread; the model menu says the ladder */
   if (state.tab === 'session' && viewHasDetails('session')) for (const [p, words] of [['Context', 'tokens window compact'], ['Connectors', 'mcp tools'], ['Environment', 'sandbox runtime'], ['Changes', 'diff files']] as Array<[string, string]>) {
     cmd('Open ' + p.toLowerCase(), '', () => openPanel(p.toLowerCase()), ICON('sidebar-right'), 'panel right details ' + words);
   }
@@ -74,7 +68,6 @@ function paletteItems(): Item[] {
   cmd('Use the ' + (themeApi.scheme() === 'light' ? 'dark' : 'light') + ' theme', 'mod+shift+L', toggleLightDark, ICON('sliders'), 'theme appearance light or dark');
   return out;
 }
-/** how well an item matches a query: 0 is no match (exported for the unit tests) */
 export function score(item: { label: string; meta?: string | undefined; keys?: string | undefined }, q: string): number {
   if (!q) return 1;
   const hay = (item.label + ' ' + (item.meta || '') + ' ' + (item.keys || '')).toLowerCase();
@@ -87,7 +80,6 @@ export function score(item: { label: string; meta?: string | undefined; keys?: s
   return s;
 }
 const EMPTY = (q: string): string => q ? 'Nothing matches “' + q + '”.' : 'Nothing here yet.';
-/** the palette's rows as the kit's CommandPalette draws them: one group per kind, each row named by its place in `pal.items` */
 export function renderPalette(): void {
   const el = els();
   let raw = el.palInput.value.trim(), scope = pal.scope;
@@ -99,7 +91,6 @@ export function renderPalette(): void {
   if (q2) {
     const order: Record<Group, number> = { archived: 0, sessions: 1, bots: 2, commands: 3 };
     items.sort((a, b) => ((b.s ?? 0) - (a.s ?? 0)) || (order[a.group] - order[b.group]));
-    // keep groups together, ordered by their best hit
     const best: Partial<Record<Group, number>> = {};
     items.forEach((it, i) => { if (!(it.group in best)) best[it.group] = i; });
     items.sort((a, b) => ((best[a.group] ?? 0) - (best[b.group] ?? 0)) || ((b.s ?? 0) - (a.s ?? 0)));
@@ -113,13 +104,9 @@ export function renderPalette(): void {
     g.rows.push({ value: String(i), label: it.label, ...(it.meta ? { meta: it.meta } : {}), ...(it.trail ? { trail: it.trail } : {}), ...(it.attn ? { attn: true } : {}), ...(it.lead ? { leadHTML: it.lead } : { icon: it.icon }), ...(it.kbd ? { keys: it.kbd } : {}), attrs: { 'data-kind': it.group === 'commands' ? 'command' : 'item' } });
   });
   patchList(el.palList, kit.html.commandPaletteList({ id: 'hx-palette', groups, active: pal.active, query: q2, empty: EMPTY(el.palInput.value.trim()) }));
-  /* no options: the list stops being a listbox (it has no option to hold, and an unnamed generic takes no label) */
   if (items.length) { el.palList.setAttribute('role', 'listbox'); el.palList.setAttribute('aria-label', 'Results'); el.palInput.setAttribute('aria-activedescendant', 'hx-palette-' + String(pal.active)); }
   else { el.palList.removeAttribute('role'); el.palList.removeAttribute('aria-label'); el.palInput.removeAttribute('aria-activedescendant'); }
 }
-/* Update the list in place (R-motion-5): a row keeps its node while its text, its state or its place changes; only rows
-   that are gone leave and only new ones arrive. Typing never redraws a row that stays in the results. Nodes are matched by
-   data-key; the attributes the markup sets are the only ones touched. */
 const OWN = ['id', 'role', 'data-i', 'data-value', 'data-kind', 'aria-selected', 'aria-label'];
 function patchList(host: HTMLElement, html: string): void {
   const t = document.createElement('template'); t.innerHTML = html;
