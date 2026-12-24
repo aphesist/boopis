@@ -55,6 +55,8 @@ describe('a stop that was pressed', () => {
   it('shows at once and stays shown until the task ends', () => {
     const r = childRow(task({ stop: 'sent' }), host());
     expect([r.word, r.end]).toEqual(['stopping', undefined]);
+    expect(childRow(task({ stop: 'held', status: 'stopped' }), host()).word, 'its change is still being put back').toBe('stopping');
+    expect(childRow(task({ stop: 'held', status: 'stopped', outcome: 'stopped' }), host()).word).toBe('stopped');
     expect(childRow(task({ stop: 'sent', status: 'done', seconds: 3, outcome: 'stopped' }), host()).word).toBe('stopped');
   });
   it('that did not arrive is said, and can be pressed again', () => {

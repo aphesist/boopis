@@ -3,7 +3,7 @@
    child exists) a subagent id; `spawn_requested` has no id yet, so a child is found by its id when there is one, else by the
    delegation and task index it was requested with. Nothing is invented: a field the engine did not send stays as it was. */
 import type { AgentTurn, ChildStatus, ChildTask, ConversationEvent, Turn } from '../../data/types';
-import type { WorkerOutcome } from '../../data/worker';
+import type { StopState, WorkerOutcome } from '../../data/worker';
 import type { SubagentEventPayload } from '../../vendor/hermes-shared/gateway-contract.generated';
 
 export const SUBAGENT_EVENTS = ['subagent.spawn_requested', 'subagent.start', 'subagent.progress', 'subagent.thinking', 'subagent.tool', 'subagent.complete'] as const;
@@ -41,7 +41,7 @@ export function workerEnded(turns: readonly Turn[], p: Record<string, unknown>, 
     emit({ type: 'child-updated', turnId: t.id, child: ended.child });
   }
 }
-export function markStop(turns: readonly Turn[], id: string, stop: 'sent' | 'missed', emit: (e: ConversationEvent) => void): void {
+export function markStop(turns: readonly Turn[], id: string, stop: StopState, emit: (e: ConversationEvent) => void): void {
   for (const t of turns) {
     const was = t.role === 'assistant' ? t.children?.find((c) => c.id === id) : undefined;
     if (t.role !== 'assistant' || !was || !isLive(was)) continue;

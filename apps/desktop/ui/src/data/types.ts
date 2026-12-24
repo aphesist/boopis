@@ -346,7 +346,7 @@ export interface ChildTask {
   startedAt: number | null;
   /** how long it ran, once it ended (seconds); null while it runs or when the engine did not say */
   seconds: number | null;
-  tools: number; outcome?: import('./worker').WorkerOutcome; stop?: 'sent' | 'missed';
+  tools: number; outcome?: import('./worker').WorkerOutcome; stop?: import('./worker').StopState;
   /** what it is doing now: the last tool it called, or a line of its thinking */
   now: string;
   /** what it reported, or why it failed ('' until it ends) */

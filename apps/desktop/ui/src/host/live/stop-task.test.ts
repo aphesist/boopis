@@ -12,12 +12,12 @@ async function press(plugin: () => Promise<unknown>, engine: () => Promise<unkno
 }
 
 it('is shown before anything answers, and stays when both were told', async () => {
-  expect(await press(() => Promise.resolve({ stopped: true }), () => Promise.resolve({}))).toEqual(['sent']);
+  expect(await press(() => Promise.resolve({ stopped: true }), () => Promise.resolve({}))).toEqual(['sent', 'held']);
 });
 it('is taken back when the plugin did not hear it, whatever the engine says', async () => {
   expect(await press(no, () => Promise.resolve({}))).toEqual(['sent', 'missed']);
 });
 it('holds when the plugin stopped it and the engine did not answer', async () => {
-  expect(await press(() => Promise.resolve({ stopped: true }), no)).toEqual(['sent']);
+  expect(await press(() => Promise.resolve({ stopped: true }), no)).toEqual(['sent', 'held']);
   expect(await press(() => Promise.resolve({ stopped: false }), no)).toEqual(['sent', 'missed']);
 });

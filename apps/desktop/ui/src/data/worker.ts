@@ -4,3 +4,4 @@ export type ShownRow = readonly [sign: '+' | '-' | ' ', n: number | null, text: 
 export interface ShownFile { path: string; state: 'added' | 'changed' | 'deleted'; rows: readonly ShownRow[]; add?: number; del?: number; hidden?: { lines?: number; bytes?: number }; masked?: Masked }
 export interface FormAbout { files: readonly ShownFile[]; masked?: Masked }
 export interface AskEnded { choice?: string; when?: number; stopped?: boolean }
+export type StopState = 'sent' | 'held' | 'missed';

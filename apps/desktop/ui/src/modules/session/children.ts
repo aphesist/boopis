@@ -47,7 +47,7 @@ const endedAs = (c: Pick<ChildTask, 'status' | 'outcome'>): readonly [string, 'n
 export function childWord(c: Pick<ChildTask, 'status' | 'startedAt' | 'seconds' | 'outcome' | 'stop'>, now: number): { text: string; tone: 'neutral' | 'red' | 'ok' | 'owe' } {
   const t = childTime(c, now), ended = endedAs(c);
   if (ended) return { text: ended[0], tone: ended[1] };
-  if (isLive(c) && c.stop === 'sent') return { text: 'stopping', tone: 'neutral' };
+  if ((isLive(c) && c.stop === 'sent') || (c.stop === 'held' && !c.outcome)) return { text: 'stopping', tone: 'neutral' };
   if (c.status === 'running') return { text: 'running' + (t ? ' ' + t : ''), tone: 'neutral' };
   if (c.status === 'done') return { text: 'done' + (t ? ' ' + t : ''), tone: 'neutral' };
   if (c.status === 'failed') return { text: 'error', tone: 'red' };
@@ -58,7 +58,7 @@ const shortModel = (m: string): string => (m ? modelMark.short(m) || modelMark.c
 /** what a task's row shows, as the kit's ToolRow */
 export function childRow(c: ChildTask, h: Pick<ChildHost, 'now' | 'stop' | 'transcript'>): ToolRowOpts {
   const w = childWord(c, h.now()), live = isLive(c), ended = endedAs(c);
-  const canOpen = !!h.transcript && !!c.childSession, canStop = !!h.stop && !!c.subagentId && live && c.stop !== 'sent';
+  const canOpen = !!h.transcript && !!c.childSession, canStop = !!h.stop && !!c.subagentId && live && (!c.stop || c.stop === 'missed');
   const summary = c.summary ? c.summary + (c.cut ? CUT_NOTE : '') : '';
   const open = OPEN.has(c.id);
   return {
