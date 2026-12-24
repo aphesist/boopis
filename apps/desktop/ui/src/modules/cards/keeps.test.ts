@@ -5,6 +5,7 @@ import { setProvider } from '../../data';
 import type { FormOutcome, FormSpec, FormsSource } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import { FORM_SPECS } from '../../lab/fixtures';
+import { validateForm } from './form-model';
 import { createCard } from './index';
 import type { HxCard } from './index';
 import { useFormsHost } from './forms-host';
@@ -164,10 +165,8 @@ describe('what a form lets through', () => {
   });
   it('the brand stays lowercase at the start of a sentence', () => {
     expect([cap('boopis asks'), cap('nina asks')]).toEqual(['boopis asks', 'Nina asks']);
-    const c = mount({ id: 'own', kind: 'choice', title: 'Names', schema: { properties: { boopis: { type: 'string' } }, required: ['boopis'] } } as unknown as FormSpec);
-    c.querySelector<HTMLElement>('[data-action="submit"]')?.click();
-    expect(c.state).toBe('invalid');
-    expect(c.textContent).toContain('boopis');
-    expect(c.textContent).not.toContain('Boopis');
+    const long = (name: string): string => JSON.stringify(validateForm({ id: 'own', kind: 'choice', title: 'Names', schema: { properties: { [name]: { type: 'string', maxLength: 2 } } } } as unknown as FormSpec, { [name]: 'too long' }, {}));
+    expect(long('boopis')).not.toContain('Boopis');
+    expect(long('nina')).toContain('Nina');
   });
 });
