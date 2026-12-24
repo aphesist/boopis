@@ -199,6 +199,43 @@ fn a_stat_line_that_is_not_whole_gives_no_relations() {
     }
 }
 
+#[test]
+fn a_peer_is_served_only_when_it_is_no_more_confined_than_hx() {
+    let status = |nnp: &str, mode: &str, filters: &str| {
+        let mut text = b"Name:\t\xff\nPid:\t7\n".to_vec();
+        text.extend(
+            format!("NoNewPrivs:\t{nnp}\nSeccomp:\t{mode}\nSeccomp_filters:\t{filters}\n").bytes(),
+        );
+        text
+    };
+    let open = status("0", "0", "0");
+    let held = status("1", "2", "3");
+    for (peer, own) in [
+        (&open, &open),
+        (&held, &held),
+        (&open, &held),
+        (&status("1", "2", "2"), &held),
+    ] {
+        assert_eq!(no_more_confined(peer, own), Ok(()));
+    }
+    for (peer, own) in [
+        (&status("1", "0", "0"), &open),
+        (&status("0", "2", "1"), &open),
+        (&status("1", "2", "4"), &held),
+    ] {
+        assert!(no_more_confined(peer, own).unwrap_err().contains("higher"));
+    }
+    for peer in [&b""[..], b"Name:\tx\nPid:\t7\n", &status("x", "0", "0")] {
+        assert!(
+            no_more_confined(peer, &open)
+                .unwrap_err()
+                .contains("cannot be read")
+        );
+    }
+    let old_kernel = b"Name:\tx\nNoNewPrivs:\t0\n";
+    assert_eq!(no_more_confined(old_kernel, old_kernel), Ok(()));
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn a_peer_whose_stat_is_gone_is_refused() {
@@ -295,7 +332,18 @@ fn a_peer_that_connects_when_another_test_starts_it() {
     let Some(path) = std::env::var_os(CONNECT_TO) else {
         return;
     };
+    if let Some(parent) = std::env::var_os("HX_TEST_PARENT_GONE") {
+        let parent: u32 = parent.to_str().unwrap().parse().unwrap();
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        while std::os::unix::process::parent_id() == parent {
+            assert!(std::time::Instant::now() < deadline, "still a child");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
     let mut stream = std::os::unix::net::UnixStream::connect(path).unwrap();
+    if let Some(note) = std::env::var_os("HX_TEST_CONNECTED") {
+        std::fs::write(note, "").unwrap();
+    }
     stream
         .set_read_timeout(Some(Duration::from_secs(10)))
         .unwrap();

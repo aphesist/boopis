@@ -11,6 +11,8 @@ use crate::platform::{Child, Launch, LaunchSpec, StdinMode};
 use crate::policy::{NetworkPolicy, SandboxPolicy};
 use crate::report::{ExitOutcome, Status};
 
+mod orphans;
+
 #[test]
 fn mountinfo_fields_are_unescaped() {
     assert_eq!(

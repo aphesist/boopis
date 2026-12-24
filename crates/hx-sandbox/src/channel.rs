@@ -135,7 +135,15 @@ mod unix {
             match (peer, child) {
                 (_, 0) => return Err("it connected before the child was started".to_owned()),
                 (None, _) => return Err("its process id is not readable".to_owned()),
-                (Some(peer), child) => outside_tree(peer, child, proc_relations)?,
+                (Some(peer), child) => {
+                    outside_tree(peer, child, proc_relations)?;
+                    let status = |of: String| {
+                        std::fs::read(format!("/proc/{of}/status"))
+                            .map_err(|e| format!("the status of process {of} cannot be read: {e}"))
+                    };
+                    no_more_confined(&status(peer.to_string())?, &status("self".to_owned())?)
+                        .map_err(|why| format!("process {peer} {why}"))?;
+                }
             }
         }
         #[cfg(not(target_os = "linux"))]
@@ -171,6 +179,29 @@ mod unix {
         Err(format!(
             "process {peer} has more than {MAX_PARENTS} parents"
         ))
+    }
+
+    #[cfg(any(target_os = "linux", test))]
+    fn no_more_confined(peer: &[u8], own: &[u8]) -> std::result::Result<(), String> {
+        let field = |status: &[u8], name: &str| -> Option<u32> {
+            let line = status
+                .split(|b| *b == b'\n')
+                .find_map(|line| line.strip_prefix(name.as_bytes()))?;
+            std::str::from_utf8(line).ok()?.trim().parse().ok()
+        };
+        for name in ["NoNewPrivs:", "Seccomp:", "Seccomp_filters:"] {
+            match (field(peer, name), field(own, name)) {
+                (None, None) => {}
+                (Some(theirs), Some(ours)) if theirs <= ours => {}
+                (Some(_), Some(_)) => {
+                    return Err(format!(
+                        "is under a confinement hx is not under ({name} is higher), as a sandboxed program is"
+                    ));
+                }
+                _ => return Err(format!("has a status whose {name} line cannot be read")),
+            }
+        }
+        Ok(())
     }
 
     #[cfg(target_os = "linux")]
