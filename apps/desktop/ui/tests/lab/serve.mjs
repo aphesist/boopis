@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname, extname, join, normalize, resolve } from 'node:path';
+import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { insideOf } from '../inside.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const UI_ROOT = resolve(HERE, '..', '..');
@@ -13,9 +14,14 @@ export const typeOf = (file) => TYPES[extname(file)] || 'application/octet-strea
 
 export function labRoute(rawUrl) {
   const path = decodeURIComponent((rawUrl || '/').split('?')[0]);
+  const isFile = (f) => f !== null && existsSync(f) && statSync(f).isFile();
+  const boardOf = (own, rest) => {
+    const g = [BOARDS + own, BOARDS].map((base) => insideOf(base, rest)).find(isFile);
+    return g ? [200, typeOf(g), readFileSync(g)] : [404, 'text/plain', 'not found'];
+  };
   const file = (base, rest) => {
-    const f = normalize(join(base, rest));
-    if (!f.startsWith(base)) return [403, 'text/plain', 'forbidden'];
+    const f = insideOf(base, rest);
+    if (!f) return [403, 'text/plain', 'forbidden'];
     let g = f;
     if (existsSync(g) && statSync(g).isDirectory()) g = join(g, 'index.html');
     if (!existsSync(g)) return [404, 'text/plain', 'not found'];
@@ -23,9 +29,9 @@ export function labRoute(rawUrl) {
   };
   if (path.startsWith('/__frames/')) return file(FRAMES, path.slice('/__frames/'.length));
   if (/^\/__boards\/(k02\/|onboarding\/)?lib\/orb-avatar[^/]*\.js$/.test(path)) return [200, 'text/javascript', readFileSync(ORB)];
-  if (path.startsWith('/__boards/k02/')) { const rest = path.slice('/__boards/k02/'.length), g = [join(BOARDS + '-k02', rest), join(BOARDS, rest)].map((f) => normalize(f)).find((f) => f.startsWith(BOARDS) && existsSync(f) && statSync(f).isFile()); return g ? [200, typeOf(g), readFileSync(g)] : [404, 'text/plain', 'not found']; }
-  if (path.startsWith('/__boards/onboarding/')) { const rest = path.slice('/__boards/onboarding/'.length), g = [join(BOARDS + '-onboarding', rest), join(BOARDS, rest)].map((f) => normalize(f)).find((f) => (f.startsWith(BOARDS + '-onboarding') || f.startsWith(BOARDS + '/')) && existsSync(f) && statSync(f).isFile()); return g ? [200, typeOf(g), readFileSync(g)] : [404, 'text/plain', 'not found']; }
-  if (path.startsWith('/__boards/')) { const g = normalize(join(BOARDS, path.slice('/__boards/'.length))); return !g.startsWith(BOARDS) ? [403, 'text/plain', 'forbidden'] : existsSync(g) && statSync(g).isFile() ? [200, typeOf(g), readFileSync(g)] : [404, 'text/plain', 'not found']; }
+  if (path.startsWith('/__boards/k02/')) return boardOf('-k02', path.slice('/__boards/k02/'.length));
+  if (path.startsWith('/__boards/onboarding/')) return boardOf('-onboarding', path.slice('/__boards/onboarding/'.length));
+  if (path.startsWith('/__boards/')) { const g = insideOf(BOARDS, path.slice('/__boards/'.length)); return !g ? [403, 'text/plain', 'forbidden'] : isFile(g) ? [200, typeOf(g), readFileSync(g)] : [404, 'text/plain', 'not found']; }
   return null;
 }
 

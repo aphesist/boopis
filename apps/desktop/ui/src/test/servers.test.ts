@@ -29,4 +29,8 @@ describe('the test servers serve their folders and nothing beside them', () => {
     expect(labRoute('/__frames/%2e%2e/%2e%2e/lib.mjs')?.[0]).toBe(403);
     expect(labRoute('/index.html')).toBeNull();
   });
+  it('a board route serves its own boards and never the folder beside them', () => {
+    for (const own of ['/__boards/kit.css', '/__boards/k02/dockv7.js', '/__boards/k02/kit.css']) expect(labRoute(own)?.[0], own).toBe(200);
+    for (const beside of ['/__boards/%2e%2e/src-k02/dockv7.js', '/__boards/k02/%2e%2e/src-onboarding/onboarding.css', '/__boards/onboarding/%2e%2e/src-k02/dockv7.js']) expect(labRoute(beside)?.[0], beside).not.toBe(200);
+  });
 });
