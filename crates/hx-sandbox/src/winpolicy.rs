@@ -114,21 +114,42 @@ pub(crate) fn quote_arg(arg: &str) -> String {
 // HAZARD: cmd.exe parses the arguments of .bat and .cmd files again, so quoting does not keep one argument whole.
 const PROGRAM_EXTENSIONS: &[&str] = &["exe", "com"];
 
-pub(crate) fn program_file_names(name: &str) -> Vec<String> {
-    match Path::new(name).extension() {
-        Some(given)
-            if PROGRAM_EXTENSIONS
-                .iter()
-                .any(|ext| given.eq_ignore_ascii_case(ext)) =>
-        {
-            vec![name.to_owned()]
-        }
-        Some(_) => Vec::new(),
-        None => PROGRAM_EXTENSIONS
+pub(crate) fn program_file_names(name: &str) -> Result<Vec<String>, String> {
+    let has = |file: &str, extensions: &[&str]| {
+        Path::new(file)
+            .extension()
+            .is_some_and(|given| extensions.iter().any(|ext| given.eq_ignore_ascii_case(ext)))
+    };
+    if Path::new(name).extension().is_none() {
+        Ok(PROGRAM_EXTENSIONS
             .iter()
             .map(|ext| format!("{name}.{ext}"))
-            .collect(),
+            .collect())
+    } else if has(name, PROGRAM_EXTENSIONS) {
+        Ok(vec![name.to_owned()])
+    } else if has(name.trim_end_matches(['.', ' ']), &["bat", "cmd"]) {
+        Err(format!(
+            "{name} cannot be run: the sandbox does not run .bat or .cmd files, because cmd.exe parses their arguments again; name an .exe or .com program"
+        ))
+    } else {
+        Err(format!(
+            "{name} cannot be run: on Windows the sandbox runs only .exe and .com files"
+        ))
     }
+}
+
+pub(crate) fn check_program_colons(argv0: &str) -> Result<(), String> {
+    let path = argv0.strip_prefix(r"\\?\").unwrap_or(argv0);
+    let after_drive = match path.as_bytes() {
+        [letter, b':', ..] if letter.is_ascii_alphabetic() => &path[2..],
+        _ => path,
+    };
+    if after_drive.contains(':') {
+        return Err(format!(
+            "{argv0} cannot be run: a colon in a program's name is allowed only after the drive letter"
+        ));
+    }
+    Ok(())
 }
 
 pub(crate) fn command_line(program: &str, args: &[String]) -> Result<String, &'static str> {

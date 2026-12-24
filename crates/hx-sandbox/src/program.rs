@@ -28,24 +28,32 @@ fn is_runnable(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|m| m.is_file())
 }
 
-fn candidates(dir: &Path, name: &str) -> Vec<PathBuf> {
-    #[cfg(windows)]
-    {
-        crate::winpolicy::program_file_names(name)
-            .iter()
-            .map(|file| dir.join(file))
-            .collect()
-    }
-    #[cfg(not(windows))]
-    {
-        vec![dir.join(name)]
-    }
+#[cfg(windows)]
+use crate::winpolicy::{check_program_colons as check_name, program_file_names as file_names};
+
+#[cfg(not(windows))]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Windows twin refuses some names"
+)]
+fn check_name(_: &str) -> Result<(), String> {
+    Ok(())
+}
+
+#[cfg(not(windows))]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Windows twin refuses some names"
+)]
+fn file_names(name: &str) -> Result<Vec<String>, String> {
+    Ok(vec![name.to_owned()])
 }
 
 pub(crate) fn resolve(argv0: &str, policy: &ResolvedPolicy) -> Result<PathBuf, String> {
     if argv0.is_empty() || argv0.contains('\0') {
         return Err("argv[0] is empty or contains NUL".to_owned());
     }
+    check_name(argv0)?;
     let given = Path::new(argv0);
     if given.is_absolute() || given.components().count() > 1 {
         let abs = if given.is_absolute() {
@@ -53,13 +61,14 @@ pub(crate) fn resolve(argv0: &str, policy: &ResolvedPolicy) -> Result<PathBuf, S
         } else {
             policy.cwd.join(given)
         };
-        let found = candidates(
-            abs.parent().unwrap_or(&abs),
-            &abs.file_name()
-                .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
-        )
-        .into_iter()
-        .find(|c| is_runnable(c));
+        let dir = abs.parent().unwrap_or(&abs);
+        let name = abs
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let found = file_names(&name)?
+            .into_iter()
+            .map(|file| dir.join(file))
+            .find(|c| is_runnable(c));
         return found
             .ok_or_else(|| format!("{} does not exist or is not executable", abs.display()));
     }
@@ -68,11 +77,12 @@ pub(crate) fn resolve(argv0: &str, policy: &ResolvedPolicy) -> Result<PathBuf, S
             "{argv0} is not a path and the child environment has no PATH; add PATH to env_allowlist or use an absolute path"
         ));
     };
+    let names = file_names(argv0)?;
     for dir in std::env::split_paths(path_var) {
         if !dir.is_absolute() {
             continue;
         }
-        if let Some(found) = candidates(&dir, argv0).into_iter().find(|c| is_runnable(c)) {
+        if let Some(found) = names.iter().map(|n| dir.join(n)).find(|c| is_runnable(c)) {
             return Ok(found);
         }
     }

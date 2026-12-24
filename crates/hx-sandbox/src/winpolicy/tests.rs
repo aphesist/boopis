@@ -195,20 +195,69 @@ fn job_limits_include_the_clipboard_and_desktop() {
 
 #[test]
 fn only_exe_and_com_files_are_programs() {
-    assert_eq!(program_file_names("tool"), ["tool.exe", "tool.com"]);
+    assert_eq!(
+        program_file_names("tool").unwrap(),
+        ["tool.exe", "tool.com"]
+    );
     for program in ["tool.exe", "TOOL.EXE", "tool.com", "a.b.exe"] {
-        assert_eq!(program_file_names(program), [program]);
+        assert_eq!(program_file_names(program).unwrap(), [program]);
     }
-    for other in [
+    for other in ["tool.ps1", "tool.exe.", "tool.cmd::$DATA"] {
+        assert_eq!(
+            program_file_names(other).unwrap_err(),
+            format!("{other} cannot be run: on Windows the sandbox runs only .exe and .com files")
+        );
+    }
+}
+
+#[test]
+fn a_bat_or_cmd_file_is_refused_by_its_kind() {
+    for script in [
+        "npm.cmd",
         "tool.bat",
-        "tool.cmd",
         "TOOL.Cmd",
         "tool.exe.bat",
         "tool.bat.",
         "tool.bat ",
-        "tool.cmd::$DATA",
-        "tool.ps1",
     ] {
-        assert!(program_file_names(other).is_empty(), "{other:?}");
+        assert_eq!(
+            program_file_names(script).unwrap_err(),
+            format!(
+                "{script} cannot be run: the sandbox does not run .bat or .cmd files, because cmd.exe parses their arguments again; name an .exe or .com program"
+            )
+        );
+    }
+}
+
+#[test]
+fn a_program_s_name_has_a_colon_only_after_the_drive_letter() {
+    for plain in [
+        "tool",
+        "tool.exe",
+        r"sub\tool.exe",
+        r"C:\bin\tool.exe",
+        "c:/bin/tool.exe",
+        r"\\server\share\tool.exe",
+        r"\\?\C:\bin\tool.exe",
+        r"\\?\UNC\server\share\tool.exe",
+    ] {
+        assert_eq!(check_program_colons(plain), Ok(()), "{plain}");
+    }
+    for stream in [
+        "x.bat:y.exe",
+        "tool.exe:y.exe",
+        r"C:\bin\x.bat:y.exe",
+        r"C:\bin:s\y.exe",
+        r"\\?\C:\bin\x.bat:y.exe",
+        r"\\server\share\x.bat:y.exe",
+        "tool.cmd::$DATA",
+        "C:x.bat:y.exe",
+    ] {
+        assert_eq!(
+            check_program_colons(stream).unwrap_err(),
+            format!(
+                "{stream} cannot be run: a colon in a program's name is allowed only after the drive letter"
+            )
+        );
     }
 }
