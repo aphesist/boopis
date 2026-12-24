@@ -23,6 +23,7 @@ use crate::connectors::{Engine, Installed, McpOps, Opener, TestReport};
 use crate::error::{Error, Result};
 use crate::secrets::store::MemoryStore;
 
+mod reviewed_copy;
 mod saved_copy;
 
 const REGISTRY: &str = include_str!("fixtures/mcp-registry.servers.json");
@@ -98,8 +99,6 @@ fn world(extra: impl Fn(&str) -> Option<Result<Reply>> + Send + Sync + 'static) 
         }),
     })
 }
-
-// ---------------------------------------------------------------- the gateway and the engine
 
 type Script = dyn Fn(&str, &Value) -> Result<Value> + Send + Sync;
 

@@ -19,7 +19,6 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::cache::HostRecord;
@@ -28,6 +27,7 @@ use super::github::{self, Repo};
 use super::net::{Ask, Hosts};
 use super::normalize::{self, Entry, MarketBase, PluginSource};
 use super::plan::{self, Base};
+use super::reviewed::{Meta, PlanMeta, StagedCopy};
 use super::servers::{self, Chosen};
 use super::service::{Store, blocking, lock};
 use super::stage::{self, Select};
@@ -35,7 +35,7 @@ use super::time;
 use super::types::{
     Component, ComponentKind, ConsentItem, Cost, Effective, FileWrite, GovernedNote, InstallPlan,
     InstallReceipt, InstallRequest, InstallStep, ItemKind, Layer, Pin, PinKind, PluginPlan,
-    PreviousVersion, RestartWhen, Scan, ScanVerdict, Scope, ScopeLevel, StageResult, StoreDetail,
+    PreviousVersion, RestartWhen, ScanVerdict, Scope, ScopeLevel, StageResult, StoreDetail,
     StoreItem, Tier, UninstallResult, UpdateDiff, UpdateStatus, Warning, WarningLevel,
 };
 use crate::connectors::plan::{self as cplan, Request, ServerSpec, SourceKind};
@@ -43,33 +43,15 @@ use crate::connectors::{self, Engine};
 use crate::error::{Error, Result};
 use crate::setup::StepState;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct PlanMeta {
-    plan_hash: String,
-    plugin_hash: Option<String>,
-    scope: Scope,
-}
-
-/// What `stage` leaves next to the tree (`staging/<id>/meta.json`): the item as it was when staged, so the plan and the install
-/// are of that snapshot, not of whatever the cache says by then.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct Meta {
-    item: StoreItem,
-    raw: Value,
-    pinned: Pin,
-    bot: String,
-    route: String,
-    tree_sha256: Option<String>,
-    scan: Scan,
-    files: u32,
-    bytes: u64,
-    engine: Option<Value>,
-    created_at: String,
-    plan: Option<PlanMeta>,
-}
-
 fn err(code: &'static str, why: impl Into<String>) -> Error {
     Error::Store(code, why.into())
+}
+
+pub(super) fn changed() -> Error {
+    err(
+        "hx.store.plan_changed",
+        "what would be installed is not what the card showed",
+    )
 }
 
 fn unsupported(why: impl Into<String>) -> Error {
@@ -164,26 +146,7 @@ fn step_ok(s: StepState) -> bool {
 }
 
 impl Store {
-    fn meta_path(&self, id: &str) -> Result<PathBuf> {
-        Ok(self.staging.dir(id)?.join("meta.json"))
-    }
-
-    fn read_meta(&self, id: &str) -> Result<Meta> {
-        let bytes = std::fs::read(self.meta_path(id)?)
-            .map_err(|_| err("hx.store.stage_missing", "the downloaded copy is gone"))?;
-        serde_json::from_slice(&bytes)
-            .map_err(|_| err("hx.store.stage_missing", "the downloaded copy is damaged"))
-    }
-
-    fn write_meta(&self, id: &str, m: &Meta) -> Result<()> {
-        std::fs::write(
-            self.meta_path(id)?,
-            serde_json::to_vec(m).map_err(|e| Error::Io(e.to_string()))?,
-        )
-        .map_err(|e| Error::Io(e.to_string()))
-    }
-
-    fn tree(&self, id: &str) -> Result<PathBuf> {
+    pub(super) fn tree(&self, id: &str) -> Result<PathBuf> {
         Ok(self.staging.dir(id)?.join("tree"))
     }
 
@@ -365,10 +328,16 @@ impl Store {
             other => return Err(unsupported(format!("no way to stage {other}"))),
         }
         let byte_staged = matches!(route, "bundle" | "bundle-file" | "plugin");
+        let mut copy = None;
         let (tree_sha, scan) = if byte_staged {
             let (t, id) = (tree.to_owned(), item.id.clone());
+            let was = self.staged_copy(tree).await?.digest();
             let (h, s) = blocking(move || stage::hashed(&t, &id)).await?;
             check_manifest(item, route, tree)?;
+            if self.staged_copy(tree).await?.digest() != was {
+                return Err(changed());
+            }
+            copy = Some(was);
             (Some(h), s)
         } else {
             (None, normalize::not_scanned())
@@ -395,13 +364,12 @@ impl Store {
             route: route.to_owned(),
             tree_sha256: tree_sha.clone(),
             scan: scan.clone(),
-            files: stats.files,
             bytes: stats.bytes,
+            copy,
             engine,
-            created_at: time::now(),
             plan: None,
         };
-        self.write_meta(sid, &meta)?;
+        self.keep_review(sid, meta);
         Ok(StageResult {
             stage_id: sid.to_owned(),
             item_id: item.id.clone(),
@@ -612,7 +580,7 @@ impl Store {
     fn conn_source(
         &self,
         m: &Meta,
-        sid: &str,
+        copy: Option<&StagedCopy>,
     ) -> Result<(ConnSource, Option<PathBuf>, Vec<String>, Option<Chosen>)> {
         match m.route.as_str() {
             "catalog" => Ok((
@@ -632,9 +600,8 @@ impl Store {
                 Ok((ConnSource::Spec(spec), None, c.unfilled.clone(), Some(c)))
             }
             _ => {
-                let tree = self.tree(sid)?;
                 let manifest: Value = serde_json::from_slice(
-                    &std::fs::read(tree.join("manifest.json")).map_err(|_| {
+                    copy.and_then(|c| c.file("manifest.json")).ok_or_else(|| {
                         err(
                             "hx.store.invalid_manifest",
                             "the bundle has no manifest.json",
@@ -667,10 +634,11 @@ impl Store {
         &self,
         m: &Meta,
         sid: &str,
+        copy: Option<&StagedCopy>,
         scope: Scope,
         sessions: Option<u32>,
     ) -> Result<(InstallPlan, ConnSource, Option<PathBuf>, String)> {
-        let (src, bundle, unfilled, chosen) = self.conn_source(m, sid)?;
+        let (src, bundle, unfilled, chosen) = self.conn_source(m, copy)?;
         let cp = src.build(None)?;
         let hash12 = cp.hash[..12].to_owned();
         let mut code_runs = Vec::new();
@@ -940,6 +908,7 @@ impl Store {
         &self,
         m: &Meta,
         sid: &str,
+        copy: Option<&StagedCopy>,
         scope: Scope,
     ) -> Result<(
         InstallPlan,
@@ -949,7 +918,8 @@ impl Store {
         let sessions = self.sessions_open(&m.bot).await;
         match m.route.as_str() {
             "catalog" | "registry" | "bundle" | "bundle-file" => {
-                let (p, src, bundle, ch) = self.plan_connector(m, sid, scope, sessions).await?;
+                let (p, src, bundle, ch) =
+                    self.plan_connector(m, sid, copy, scope, sessions).await?;
                 Ok((p, None, Some((src, bundle, ch))))
             }
             "plugin" | "engine-plugin" => {
@@ -971,7 +941,7 @@ impl Store {
         scope: Option<Scope>,
         profile: Option<String>,
     ) -> Result<InstallPlan> {
-        let mut m = self.read_meta(stage_id)?;
+        let m = self.review_of(stage_id)?;
         let bot = self.host.bot(profile)?;
         if m.bot != bot {
             return Err(err(
@@ -993,13 +963,16 @@ impl Store {
                 "a scope for a project names the project".into(),
             ));
         }
-        let (p, plugin_hash, _) = self.build_plan(&m, stage_id, scope.clone()).await?;
-        m.plan = Some(PlanMeta {
+        let copy = self.unchanged_copy(stage_id, &m).await?;
+        let (p, plugin_hash, _) = self
+            .build_plan(&m, stage_id, copy.as_ref(), scope.clone())
+            .await?;
+        let planned = PlanMeta {
             plan_hash: p.plan_hash.clone(),
             plugin_hash,
             scope,
-        });
-        self.write_meta(stage_id, &m)?;
+        };
+        self.keep_plan(stage_id, planned);
         Ok(p)
     }
 
@@ -1025,7 +998,7 @@ impl Store {
         request: InstallRequest,
         profile: Option<String>,
     ) -> Result<InstallReceipt> {
-        if self.read_meta(&request.stage_id)?.item.id != id {
+        if self.review_of(&request.stage_id)?.item.id != id {
             return Err(err(
                 "hx.store.stage_missing",
                 "that downloaded copy is of another item",
@@ -1047,7 +1020,7 @@ impl Store {
         update: bool,
     ) -> Result<InstallReceipt> {
         let _one = self.busy.lock().await;
-        let m = self.read_meta(&request.stage_id)?;
+        let m = self.review_of(&request.stage_id)?;
         let bot = self.host.bot(profile.clone())?;
         if m.bot != bot {
             return Err(err(
@@ -1064,17 +1037,15 @@ impl Store {
         if let Some(r) = self.removed_since(&m.item)? {
             return Err(err("hx.store.removed", r.reason));
         }
+        let copy = self.unchanged_copy(&request.stage_id, &m).await?;
         let (rebuilt, plugin_hash, conn) = self
-            .build_plan(&m, &request.stage_id, planned.scope.clone())
+            .build_plan(&m, &request.stage_id, copy.as_ref(), planned.scope.clone())
             .await?;
         if rebuilt.plan_hash != request.plan_hash
             || rebuilt.plan_hash != planned.plan_hash
             || plugin_hash != planned.plugin_hash
         {
-            return Err(err(
-                "hx.store.plan_changed",
-                "what would be installed is not what the card showed",
-            ));
+            return Err(changed());
         }
         if rebuilt.scan.verdict == ScanVerdict::Dangerous {
             return Err(err(
@@ -1113,7 +1084,7 @@ impl Store {
                     &request,
                     &rebuilt,
                     src,
-                    bundle,
+                    bundle.zip(copy),
                     &conn_hash,
                     previous.as_ref(),
                     update,
@@ -1130,7 +1101,7 @@ impl Store {
                     .await?
             }
         };
-        self.staging.remove(&request.stage_id);
+        self.discard(&request.stage_id);
         Ok(receipt)
     }
 
@@ -1140,7 +1111,7 @@ impl Store {
         request: &InstallRequest,
         p: &InstallPlan,
         src: ConnSource,
-        bundle: Option<PathBuf>,
+        bundle: Option<(PathBuf, StagedCopy)>,
         conn_hash: &str,
         previous: Option<&PreviousVersion>,
         update: bool,
@@ -1157,15 +1128,10 @@ impl Store {
                 )
             })?;
         }
-        if let Some(dir) = &bundle {
-            let (from, to, lim) = (
-                self.tree(&request.stage_id)?,
-                dir.clone(),
-                self.limits.store.clone(),
-            );
-            let _ = std::fs::remove_dir_all(&to);
-            blocking(move || stage::copy_tree(&from, &to, &lim).map(|_| ())).await?;
-        }
+        let bundle = match bundle {
+            Some((dir, copy)) => Some(blocking(move || copy.write_to(&dir).map(|()| dir)).await?),
+            None => None,
+        };
         let restart = request.restart.map(|r| match r {
             RestartWhen::Now => connectors::RestartWhen::Now,
             RestartWhen::WhenIdle => connectors::RestartWhen::WhenIdle,

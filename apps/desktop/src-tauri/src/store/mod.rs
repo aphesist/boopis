@@ -37,6 +37,7 @@ pub mod normalize;
 pub mod plan;
 pub mod reasons;
 pub mod recommended;
+mod reviewed;
 pub mod search;
 pub mod servers;
 pub mod service;

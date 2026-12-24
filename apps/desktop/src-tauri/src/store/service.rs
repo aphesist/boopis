@@ -17,6 +17,7 @@ use super::github::{self, Repo};
 use super::memory::{Memory, OWN};
 use super::net::{Ask, Fetcher, Hosts};
 use super::normalize::{self, Entry, Found, MarketBase};
+use super::reviewed::Reviews;
 use super::stage::{self, Select, Staging};
 use super::types::{
     Bundle, InstallReceipt, ItemKind, NamespaceProof, Pin, PinKind, Removed, RemovedBy,
@@ -53,6 +54,7 @@ pub const BOOPIS_KILL_LIST: &[(&str, &str)] = &[];
 pub struct Store {
     pub(super) cache: Cache,
     pub(super) staging: Staging,
+    pub(super) reviews: Mutex<Reviews>,
     pub(super) limits: Limits,
     pub(super) fetcher: Arc<dyn Fetcher>,
     pub(super) host: Arc<dyn Host>,
@@ -124,6 +126,7 @@ impl Store {
             mem: Memory::new(cache.clone(), limits.store.catalogue_idle),
             cache,
             staging: Staging::new(root),
+            reviews: Mutex::default(),
             limits,
             fetcher,
             host,
@@ -135,8 +138,6 @@ impl Store {
         s.refresh_compiled()?;
         Ok(s)
     }
-
-    // ------------------------------------------------------------ sources
 
     fn user(&self) -> UserSources {
         self.cache.user_sources()
@@ -247,8 +248,6 @@ impl Store {
         item.removed = item.removed.or_else(|| own_takedown(&item.id));
         item
     }
-
-    // ------------------------------------------------------------ browse and search
 
     pub(super) fn installed_ids(&self, bot: &str) -> BTreeSet<String> {
         let mut ids: BTreeSet<String> = self

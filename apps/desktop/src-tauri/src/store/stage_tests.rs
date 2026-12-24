@@ -74,7 +74,7 @@ pub(super) fn gz(raw: &[u8]) -> Vec<u8> {
     e.finish().unwrap()
 }
 
-struct ZipEntry<'a> {
+pub(super) struct ZipEntry<'a> {
     name: &'a str,
     data: &'a [u8],
     unix_mode: u32,
@@ -84,7 +84,7 @@ struct ZipEntry<'a> {
     declared_size: Option<u32>,
 }
 
-fn z<'a>(name: &'a str, data: &'a [u8]) -> ZipEntry<'a> {
+pub(super) fn z<'a>(name: &'a str, data: &'a [u8]) -> ZipEntry<'a> {
     ZipEntry {
         name,
         data,
@@ -111,7 +111,7 @@ fn crc(data: &[u8]) -> u32 {
     !c
 }
 
-fn zip_bytes(entries: &[ZipEntry<'_>]) -> Vec<u8> {
+pub(super) fn zip_bytes(entries: &[ZipEntry<'_>]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut central = Vec::new();
     for e in entries {
