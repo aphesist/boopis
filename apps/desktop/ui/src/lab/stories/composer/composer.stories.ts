@@ -1,6 +1,3 @@
-/* The composer where it lives: the session view and the dock's card (app states). The component's own states (every kind, its
-   buttons at rest, hovered, focused and pressed, their tooltips, long and tall drafts, right-to-left text, narrow) are the kit's:
-   `kit/composer`. */
 import type { State, Story } from '../../types';
 
 const inApp: Story = {
@@ -18,7 +15,6 @@ const inApp: Story = {
   }
 };
 for (const s of Object.values(inApp.states)) (s as { app?: State['app'] }).app ??= {};
-/* the mock's draft is two lines long */
 for (const [name, s] of Object.entries(inApp.states)) if (name.startsWith('session') && name !== 'session, empty') (s as { allow?: State['allow'] }).allow = { 'geometry.center': { reason: 'the mock\'s draft runs to a second line: the kit composer keeps its buttons on the last line (thread.css `.k7-composer__box`: align-items flex-end), as its multi-line story draws', el: 'k7-composer__box' } };
 
 export default [inApp];

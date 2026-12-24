@@ -196,7 +196,7 @@ in a channel, the lab's board comparison's step (`tests/lab/board.mjs`, pixelmat
 - **No exact bare render** (`lab-report-orbs/inexact.json`): a replay that ran short of or past the draws or colours orb3 read, or
   met an argument it cannot carry. The target is none; any listed one is named with its reason.
 
-**The schedule.** The runtime's policy, as `components/orb-runtime.ts` states it (its header; `ambient`, `phaseOf`, `patchedUpdate`), is checked on the recorded schedule (`schedulePolicy` in `orb-replay.mjs`):
+**The schedule.** The runtime's policy, as `components/orb-runtime.ts` implements it (`ambient`, `phaseOf`, `patchedUpdate`), is checked on the recorded schedule (`schedulePolicy` in `orb-replay.mjs`):
 - an ambient orb (idling: no target, override, sequence or morph in progress, its jelly still, no blink, spin or poke in the last
   0.5 s) draws on alternate frames, the dock's orbs on one parity and the rest on the other, and when it draws it is given the time
   it missed, at most 80 ms;
@@ -321,6 +321,8 @@ export default {
   never silences the rest of the state. An excuse that holds in every state, because the rule itself leaves the element out, is
   not copied into stories: it is one entry of `STANDING_ALLOW` in `rules.mjs` (`{ check, el, reason }`), which `skip()` in
   `check.mjs` honours for any state. Its entries are the boards' own quiet tokens and StatusWord tones, each naming its board.
+- A state draws the same every time, on a slow machine too: wait until something is true, never for a fixed time; blur the focus where
+  a board draws a page at rest; hold what ends by itself (a Notice) for longer than a whole run.
 - Fixtures (`src/lab/fixtures.ts`) are real first: the approved cards' and forms' own data, the mock roster, the
   recorded frames; then the hard cases (long names, unbroken strings, many lines, right to left).
 

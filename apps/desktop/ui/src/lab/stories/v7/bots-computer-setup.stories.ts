@@ -1,5 +1,3 @@
-/* Where the bot's computer is set up, a design round for the owner (no board draws it but O-B06; nothing is built): Settings, General,
-   a bot's own choice, Docker, adding a server you rent, pairing a computer of yours, and the onboarding's three places. Kit parts only. */
 import { kit } from '@boopis/ui';
 import { frames } from '../../story';
 import type { AppCtx, State, Story } from '../../types';
@@ -14,7 +12,6 @@ import { KIND_LIST, kindTiles, laterRow, otherCard, type Kind } from '../../../m
 
 const tint = (label: string, attrs?: Record<string, string>): string => kit.html.button({ label, variant: 'tint', size: 28, ...(attrs ? { attrs } : {}) });
 
-/* ───────── 5. Settings, General: the default, Docker, the way in for other computers, the three kinds of place, the computers ───────── */
 type Docker = 'ready' | 'missing' | 'installing' | 'failed';
 const DOCKER: Record<Docker, { sub: string; control?: string; after?: string }> = {
   ready: { sub: 'Docker is ready' },
@@ -27,9 +24,7 @@ const PLACES = [
   { label: 'Mac mini', desc: 'Yours, when it\'s on', value: 'mac-mini' },
   { label: 'build-box', desc: 'Always on', value: 'server-build-box' }
 ];
-/* the three kinds, equal (owner, 11 Dec 2026): the Tiles' Settings form, as Models' "Add another" draws its labs; the list is the first run's own */
 const KINDS = kit.html.tiles({ variant: 'labs', label: 'Places bots can work', tiles: KIND_LIST.map((t) => ({ ...t })) });
-/** the Mac mini as the host lists it: just paired and awake (7e), or asleep and wakeable from here */
 const MINI = (fresh: boolean): Place => ({ id: 'server-mac-mini', kind: 'server', label: 'Mac mini', hint: 'kai@10.0.0.9', state: 'ok', reason: null, bots: [], user: 'kai', yours: true,
   awake: fresh, canWake: true, power: fresh ? 'awake' : 'asleep', ...(fresh ? { pairedAt: new Date().toISOString() } : {}) });
 function general(o: { docker?: Docker; lend?: boolean; paired?: boolean } = {}): string {
@@ -52,13 +47,12 @@ const settings = (o: Parameters<typeof general>[0] & { menu?: boolean } = {}) =>
   const page = c.$('#hx-settings .k7-dialog__page'), body = page.querySelector('.k7-page__body') ?? page;
   const added = nodes(general(o)); for (const n of added) body.append(n);
   blur(); await c.wait(200);
-  page.scrollTop = o.paired ? page.scrollHeight : (added[0] as HTMLElement).offsetTop - page.offsetTop;   /* the list once paired; else This computer's head at the top */
+  page.scrollTop = o.paired ? page.scrollHeight : (added[0] as HTMLElement).offsetTop - page.offsetTop;
   await c.wait(300);
   if (!o.menu) return;
   await menuAt(c, c.$('[data-lab-default]'), { label: 'Where bots work', variant: 'list', place: 'below', align: 'end', entries: PLACES.map((r) => ({ ...r, role: 'menuitemradio', checked: r.value === 'here' })) });
 };
 
-/* ───────── 5. a bot's own choice, in its sheet ───────── */
 type Pick = 'default' | 'menu' | 'own';
 const sheetSection = (k: Pick): string => '<div class="k7-section bt-sec" data-lab-computer role="group" aria-label="Computer">' + kit.html.sectionHead({ title: 'Computer', disclosure: true, value: k === 'own' ? 'Mac mini' : 'default' }) +
   kit.html.field({ id: 'lab-works-on', label: 'Works on', boxed: true, hint: k === 'own' ? 'Only iris. The default is this computer.' : 'This computer, its own container', control: kit.html.selectorItem({ variant: 'field', label: 'Works on', value: k === 'own' ? 'Mac mini' : 'Uses the default', attrs: { 'data-lab-where': '' } }) }) + '</div>';
@@ -66,16 +60,13 @@ const sheet = (k: Pick) => async (c: AppCtx): Promise<void> => {
   await open()(c); c.hx.emit('hx:bot-settings', { open: true, from: 'lab' }); await c.wait(700);
   const body = c.$('#hx-view-bots .k7-pane__body'), look = body.querySelector('[data-name="look"]');
   body.insertBefore(node(sheetSection(k)), look?.nextElementSibling ?? null);
-  blur(); await c.wait(k === 'menu' ? 1200 : 400);   /* the sheet settles first: a menu opened while it slides in closes again */
+  blur(); await c.wait(k === 'menu' ? 1200 : 400);
   if (k !== 'menu') return;
   await menuAt(c, c.$('[data-lab-where]'), { label: 'Works on', variant: 'list', place: 'below', align: 'start',
     entries: [{ label: 'Uses the default', desc: 'This computer', value: 'default', role: 'menuitemradio', checked: true }, '-', ...PLACES.map((r) => ({ ...r, role: 'menuitemradio', checked: false }))] });
 };
 
-/* ───────── 6. adding a server you rent (owner, 12 Dec 2026, ADR-0070; one flow, owner, 14 Dec 2026): the address, and nothing else unless needed: the
-   password once when the person's own keys did not get in. boopis finds out what runs there and does the rest; bots there run each in its own computer ───────── */
 type Add = 'address' | 'unreachable' | 'password' | 'wrong' | 'setting-up' | 'failed' | 'added' | 'install' | 'update';
-/* every state is the module's own markup (modules/settings/computer-setup.ts) */
 const LIVE_VALUES: Record<Add, Parameters<typeof serverDialog>[1]> = {
   address: { address: '203.0.113.24' }, unreachable: { address: '203.0.113.24', error: 'The server did not answer. Check the address.' },
   password: { name: '203.0.113.24' }, wrong: { name: '203.0.113.24', error: 'That password didn\'t work.' },
@@ -85,9 +76,7 @@ const LIVE_VALUES: Record<Add, Parameters<typeof serverDialog>[1]> = {
 const STEP: Record<Add, Parameters<typeof serverDialog>[0]> = { address: 'address', unreachable: 'address', password: 'password', wrong: 'password', 'setting-up': 'setting-up', failed: 'failed', added: 'added', install: 'install', update: 'update' };
 const addServer = (a: Add): string => serverDialog(STEP[a], LIVE_VALUES[a], 'lab-add');
 
-/* ───────── 7. pairing a computer of yours: boopis on it sets it up, and a code both computers show confirms the pair ───────── */
 type Pair = 'wait' | 'lend' | 'code-here' | 'code-there' | 'address' | 'tailnet';
-/* every state is the module's own markup (modules/settings/computer-pair.ts): the lend dialog shows SSH, and waking and Docker where this computer can do them */
 const PAIRING: Record<Pair, { id: string; v: PairValues }> = {
   wait: { id: 'lab-pair', v: {} }, lend: { id: 'lab-lend', v: { wake: true, docker: true } },
   'code-here': { id: 'lab-code', v: { name: 'Mac mini', code: '418207' } }, 'code-there': { id: 'lab-code', v: { peer: 'your work laptop', code: '418207' } },
@@ -96,27 +85,21 @@ const PAIRING: Record<Pair, { id: string; v: PairValues }> = {
 const pairing = (k: Pair): string => pairDialog(k, PAIRING[k].v, PAIRING[k].id);
 const dialog = (html: string) => async (c: AppCtx): Promise<void> => { await open()(c); showDialog(c, html); blur(); await c.wait(500); };
 
-/* ───────── 8. the first run's "where bots work" (owner, 11 Dec 2026): the three places as equals and Later; a pick opens its setup in place ───────── */
 const base = (firstRun as Story).states['O-B04 where bots work'] as State;
 const there = (tags: State['tags'], note: string, then: (c: AppCtx) => void | Promise<void>): State => ({ ...base, tags, note,
   ...(base.app ? { app: { ...base.app, setup: async (c: AppCtx): Promise<void> => { await base.app?.setup?.(c); await then(c); blur(); await c.wait(500); } } } : {}) });
 const FOOT = 'Change it any time in Settings, General.';
-/* This computer's setup is the live card's own (needs the host's place); the other two are the module's markup */
 const HERE = (): string => kit.html.askCard({ variant: 'form', ask: 'Bots work here, each in a container', word: { text: '' }, fields: kit.html.card({ rows: [{ label: 'Containers', sub: DOCKER.missing.sub, wrap: true }] }), answers: [{ label: 'Install Docker', primary: true }, { label: 'Later', value: 'later' }], foot: FOOT, attrs: { 'data-lab-setup': '' } });
 const setupCard = (k: Kind): string => (k === 'here' ? HERE() : otherCard(k, '203.0.113.24'));
 const placeHTML = (picked?: Kind): string => '<div data-ob="place" data-lab-place style="display: flex; flex-direction: column; gap: var(--sp-3); width: 100%;">' + kindTiles(picked) + (picked ? setupCard(picked) : laterRow) + '</div>';
 const place = (picked?: Kind) => (c: AppCtx): void => { c.$('[data-ob="place"]').replaceWith(node(placeHTML(picked))); };
-/* the pick as the kit moves it: Flip carries the tiles to their compact places, Presence brings the setup in where Later stood; reduced
-   motion makes both a short opacity dip. A frame is the motion paused `at` ms in */
 const choosing = (at: number | 'press') => async (c: AppCtx): Promise<void> => {
   place()(c); await c.wait(300);
-  /* a slow machine may still be bringing the question in: start the pick only once every presence has settled */
   for (let i = 0; i < 120 && c.$('#hx-app').querySelector('[data-presence="entering"]'); i++) await frames(1);
   const box = c.$('[data-lab-place]'), tiles = c.$('[data-lab-kinds]'), pick = tiles.querySelector<HTMLElement>('[data-value="here"]');
   if (!pick) return;
   if (at === 'press') { pick.setAttribute('data-lab-press', ''); return; }
   const setup = node(setupCard('here')); setup.hidden = true;
-  /* every animation the pick starts is held `at` ms in the moment it is made, so no machine is too slow or too fast to draw the same frame */
   const proto = (box.ownerDocument.defaultView ?? window).Element.prototype, animate = proto.animate;
   proto.animate = function (this: Element, ...args: Parameters<Element['animate']>): Animation {
     const a = animate.apply(this, args); a.pause(); a.currentTime = at; return a;
@@ -128,8 +111,6 @@ const choosing = (at: number | 'press') => async (c: AppCtx): Promise<void> => {
       box.querySelector('[data-lab-later]')?.replaceWith(setup);
     });
     void kit.presence(setup, true);
-    /* the kit starts the motion in a later read/write batch, a slow machine many frames later: keep the hold until the setup is entering
-       and the tiles are moving, whatever the frame count */
     const started = (): boolean => setup.dataset['presence'] === 'entering' && tiles.getAnimations({ subtree: true }).length > 0;
     for (let i = 0; i < 600 && !started(); i++) await frames(1);
     await frames(2);

@@ -1,5 +1,3 @@
-/* The first run as one journey (e2e builds only, `?firstrun=journey`): the app's mock over the lab's first-run host, so the Sessions
-   part starts with no folder and asks for none, and the hand-off has a boopis bot's part to start (O-H01, O-B01). */
 import type { BotsEvent, DataProvider } from '../data/provider';
 import { store } from '../data/store';
 import type { LaunchSettings } from '../data/session-s0';
@@ -8,8 +6,6 @@ import { boardFirstRunBots } from './board-fixtures';
 import { BOOPIS_ID } from '../data/types';
 import type { PlanProgress, TeamPlan, TeamPlansSource, ThreadMessage } from '../data/types';
 
-/* the build as a host runs it, for the journey: each action making, then made, a step apart, told as the host's progress events; with
-   `?build=fail` the first build fails (every bot not made, the host's report) and the hold to try again builds them */
 function hostBuild(plans: TeamPlansSource, fail: boolean): TeamPlansSource {
   const told = new Set<(e: PlanProgress) => void>(), heirs = new Set<(e: { hash: string; retryOf: string }) => void>(), step = 700;
   let failed: TeamPlan | null = null, next: TeamPlan | null = null, tries = 0;
@@ -61,14 +57,12 @@ function boopisTalks(bots: DataProvider['bots']): DataProvider['bots'] {
 export function journeyProvider(p: DataProvider): DataProvider {
   const base = boardFirstRunBots(false)(p), c = base.sessionControls;
   if (!c) return base;
-  /* the folder is kept across a relaunch, as the live controls keep it in settings (host/live/launch-folder.test.ts) */
   const KEY = 'hx.journey.folder', kept = ((): string | null => { try { return localStorage.getItem(KEY); } catch { return null; } })();
   const launch = store<LaunchSettings>({ ...c.launch.get(), folder: kept });
   const fail = new URLSearchParams(location.search).get('build') === 'fail';
   return {
     ...base, ...(base.teamPlans ? { teamPlans: hostBuild(base.teamPlans, fail) } : {}), sessions: { ...base.sessions, list: store([]), archived: store([]) }, bots: boopisTalks(base.bots),
-    /* where bots work as the desktop has it since 11 December (the three places as equals, stories 8a on): nothing is set up yet */
     places: { list: store([]), refresh: () => Promise.resolve(), lend: () => Promise.reject(new Error('not in the journey')) } as unknown as PlacesSource,
-    sessionControls: { ...c, launch, setLaunch: (patch) => { launch.set({ ...launch.get(), ...patch }); try { if (patch.folder) localStorage.setItem(KEY, patch.folder); } catch { /* blocked */ } return null; }, pickFolder: () => Promise.resolve('/home/you/projects/boopis') }
+    sessionControls: { ...c, launch, setLaunch: (patch) => { launch.set({ ...launch.get(), ...patch }); try { if (patch.folder) localStorage.setItem(KEY, patch.folder); } catch { } return null; }, pickFolder: () => Promise.resolve('/home/you/projects/boopis') }
   };
 }

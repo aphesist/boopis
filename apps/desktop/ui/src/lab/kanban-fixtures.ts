@@ -1,5 +1,3 @@
-/* Provider patches for the kanban board view: the board of the mock's group ("release crew"), in the states the view draws. A
-   fixed clock is not needed: every time is relative to now, so the words under a task ("started 1 h ago") stay the same. */
 import type { DataProvider, KanbanBoardInfo, KanbanTask, KanbanView } from '../data';
 
 const now = (): number => Math.floor(Date.now() / 1000);

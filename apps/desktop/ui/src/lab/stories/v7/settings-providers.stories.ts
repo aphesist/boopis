@@ -1,5 +1,3 @@
-/* Settings > Models > Providers (ADR-0039): the section drawn on the stage from a fake host, in every state a row, a group and the
-   forms in place can be in. The rows, heads, search, filter and buttons are the kit's own; the data are the catalogue's. */
 import { fill, frames } from '../../story';
 import type { Render, State, Story } from '../../types';
 import { LONG_NAME, URLISH } from '../../fixtures';
@@ -10,7 +8,6 @@ import type { ProviderState, ProvidersBridge } from '../../../host/providers-bri
 
 type Over = Readonly<Record<string, Partial<ProviderState>>>;
 const kindOf = (kind: string): ProviderState['kind'] => kind as ProviderState['kind'];
-/** what the host answers when nothing is set up: keys missing, sign-ins out, runtimes never checked */
 const baseline = (over: Over = {}, extra: ProviderState[] = []): ProviderState[] => [
   ...entries().flatMap((e) => e.ways.filter((w) => !w.hidden).map((w): ProviderState => ({
     provider: e.id, way: w.id, kind: kindOf(w.kind), code: null, detail: null, plan: null, models_count: null, base_url: null, signin: null, checked_at: null, install: null,
@@ -30,7 +27,6 @@ const found = (way: string, base: string, n: number, detail: string): ProviderSt
 const endpoint = (slug: string, status: ProviderState['status'], base: string, detail: string | null = null): ProviderState => ({ provider: 'custom', way: 'custom.' + slug, kind: 'custom', status, code: status === 'error' ? 'hx.provider.unreachable' : null, detail, plan: null, models_count: null, base_url: base, signin: null, checked_at: null, install: null });
 
 interface Opts { list?: ProviderState[]; probe?: ProviderState[]; fail?: string; login?: ProvidersDeps['login']; after?: (el: HTMLElement) => void | Promise<void> }
-/** the section in a settings sheet's own markup, read from a fake host */
 const draw = (o: Opts = {}): Render => async ({ root }) => {
   const el = document.createElement('section');
   el.className = 'k7-page__body';
@@ -61,7 +57,6 @@ const EVERY = baseline({
   'ollama.local': { status: 'not_found', checked_at: 1 }, 'vllm.local': { status: 'error', code: 'hx.provider.unreachable', detail: 'Something is listening on 127.0.0.1:8000 but did not answer in time.', checked_at: 1 }
 });
 
-/* the Claude subscription's row in each state the host reports besides those above (claude.rs, ADR-0029 as amended on 22 November 2026) */
 const claudeRow = (over: Partial<ProviderState>): Opts => ({ list: baseline({ 'anthropic.signin': over }), after: (el) => { pick(el, 'signin'); } });
 const CLAUDE_ROWS = {
   out: claudeRow({ status: 'signed_out', detail: 'Claude Code 2.1.330 is installed but not signed in. Choose Sign in: boopis runs Claude Code’s own `claude auth login`, which opens your browser to sign in with your Claude account.' }),

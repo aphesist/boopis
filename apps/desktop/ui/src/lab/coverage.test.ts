@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-/* The lab's coverage gate (docs/UI-LAB.md): every library component, card kind, form kind, surface and page has a
-   story, and every story has its minimum states. A new component ships with stories; an exception goes in
-   coverage.ts with its reason. */
 import { describe, expect, it } from 'vitest';
 import { kit } from '@boopis/ui';
 import { STORIES } from './registry';
@@ -15,8 +12,6 @@ const missing = (want: readonly string[]): string[] => want.filter((w) => !cover
 const applies = (list: readonly string[], covers: readonly string[]): boolean => covers.some((c) => list.includes(c) || list.includes(c.replace(/:.*/, ':*')));
 
 describe('the lab covers', () => {
-  /* the v7 kit (DESIGN-SYSTEM.md v7 21.2; LAB-v7 section 2): every template is a component, covered as kit.<name> by a story
-     in its folder (src/components/v7/<name>/<name>.stories.ts) with its typical and long states */
   it('the v7 kit: every component, in a story of its own in its folder', () => {
     const want = Object.keys(kit.html).map((k) => 'kit.' + k);
     expect(missing(want), 'v7 components with no story in their folder (src/components/v7/<name>/)').toEqual([]);
@@ -64,7 +59,7 @@ describe('every story', () => {
       const excused = STATE_EXCUSED[s.id] ?? {};
       const need = (t: (typeof MIN_COMPONENT)[number] | 'empty' | 'error'): void => { if (!tags.has(t) && !excused[t]) short.push(s.id + ' needs a "' + t + '" state'); };
       if (s.kind === 'component' || s.kind === 'card') {
-        if (!s.covers.length) continue;   /* a variant story (a second form of a kind): the kind's own story carries the minimum */
+        if (!s.covers.length) continue;
         for (const t of MIN_COMPONENT) need(t);
         if (applies(EMPTY_APPLIES, s.covers)) need('empty');
         if (applies(ERROR_APPLIES, s.covers)) need('error');

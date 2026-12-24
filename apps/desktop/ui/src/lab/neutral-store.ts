@@ -1,24 +1,17 @@
-/* The lab's store on neutral words. The mock store serves the real built-in sources (apps/shared/data/store-sources.json, which the
-   host compiles in) and the stories add boopis's real recommended list: both carry real repository addresses, and the recommended
-   list real people's names as publishers. No story, screenshot or fixture shows those (the repass's rule, 27 November): this wraps a
-   store so every address becomes an example.com one and a person's name an example publisher. The app's own mock is not changed. */
 import type { StoreProvider } from '../data/provider';
 import type { InstallPlan, InstallReceipt, StoreBrowse, StoreDetail, StoreItem, StorePin, StoreSource, UpdateDiff } from '../data/types';
 
-/** an address on a code host, or any other web address that names a real place, as an example.com one with its last part kept */
 export function neutralUrl(u: string): string {
   const m = /^(?:remote:)?(?:https?:\/\/)?(?:www\.)?(github\.com|gitlab\.com|registry\.modelcontextprotocol\.io|[\w-]+\.(?:dev|io|sh|com))(\/[^\s]*)?$/i.exec(u.trim());
   if (!m || /(^|\.)example\.(com|test)$/i.test(m[1] ?? '')) return u;
   const last = (m[2] ?? '').split('/').filter(Boolean).pop() ?? '';
   return (u.startsWith('remote:') ? 'remote:' : '') + 'https://example.com/plugins' + (last ? '/' + last : '');
 }
-/** every address inside a sentence (a source's description, the host's reason a read failed) */
 export const neutralText = (t: string): string => t
   .replace(/\b(?:https?:\/\/)?(?:www\.)?github\.com(?:\/[\w./-]*)?/gi, (x) => neutralUrl(x).replace(/^https:\/\//, ''))
   .replace(/\b[\w.-]*\.github(?:usercontent)?\.com\b/gi, 'api.example.com')
   .replace(/\bregistry\.modelcontextprotocol\.io\b/gi, 'example.com/registry')
   .replace(/\bclaude-plugins-official\b/g, 'a marketplace');
-/** a publisher written as a person's name (two or three capitalised words) is an example publisher; a company keeps its name */
 const person = (p: string): boolean => /^[A-Z][a-z]+(?: [A-Z][a-z]+){1,2}$/.test(p.trim()) && !/\b(Inc|Labs|Org|Tools|Systems)\b/.test(p);
 const pin = (p: StorePin | null | undefined): StorePin | null => (p ? { ...p, ...(p.repo ? { repo: neutralUrl(p.repo) } : {}) } : null);
 export function neutralItem<T extends StoreItem>(i: T): T {
@@ -35,7 +28,6 @@ const receipt = (r: InstallReceipt): InstallReceipt => r;
 const map = <T, U>(w: { get(): T; subscribe(fn: (v: T) => void): () => void }, f: (v: T) => U): { get(): U; subscribe(fn: (v: U) => void): () => void } =>
   ({ get: () => f(w.get()), subscribe: (fn) => w.subscribe((v) => { fn(f(v)); }) });
 
-/** the store with every address and person's name neutral, as the stories show it */
 export function neutralStore(s: StoreProvider): StoreProvider {
   return {
     ...s,

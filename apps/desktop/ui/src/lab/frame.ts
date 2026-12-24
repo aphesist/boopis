@@ -34,7 +34,6 @@ function fail(msg: string): void {
 
 const hx = (): LabHx => ({ state: state as unknown as Record<string, unknown>, setState: setState as unknown as LabHx['setState'], emit: emit as unknown as LabHx['emit'], card, squircle, popover, tooltip, theme: themeApi, data: () => (window as unknown as { __labProvider: ReturnType<LabHx['data']> }).__labProvider, dock: getDockApi });
 
-/** the physical key a character comes from on a US layout: the shell's keymap reads `code` */
 const CODES: Record<string, string> = { ',': 'Comma', '.': 'Period', '/': 'Slash', ';': 'Semicolon', '[': 'BracketLeft', ']': 'BracketRight', '-': 'Minus', '=': 'Equal', ' ': 'Space', '`': 'Backquote', "'": 'Quote', '\\': 'Backslash' };
 function codeOf(key: string): string {
   if (/^[a-z]$/i.test(key)) return 'Key' + key.toUpperCase();
@@ -62,7 +61,7 @@ async function drawApp(st: State): Promise<void> {
   boot();
   const app = document.getElementById('hx-app') as HTMLElement;
   for (let i = 0; i < 100 && app.classList.contains('is-booting'); i++) await wait(20);
-  mountRest();   /* a story shows the app with every part mounted, whichever its setup opens */
+  mountRest();
   await wait(250);
   if (st.app?.setup) await st.app.setup(appCtx(app));
 }
@@ -106,7 +105,6 @@ function scopeOf(s: Story, st: State): Element | null {
   return document.querySelector(sel);
 }
 
-/* lab:orbs' fixtures hold the orbs outside the dock as the dock would, and the schedule check reads when (orb-runtime HOLD_MS) */
 (window as unknown as Record<string, unknown>)['__labOrbHold'] = (on = true): void => {
   if (on) holdOutsideDock(); else releaseOutsideDock();
   (window as unknown as Record<string, unknown>)['__orbHoldUntil'] = on ? performance.now() + 120 : 0;
@@ -140,7 +138,6 @@ export async function startFrame(): Promise<void> {
     story: s.id, state: name, area: s.area, kind: s.kind, app: !!st.app, tags: st.tags, overlay: st.overlay ?? null,
     interact: st.interact ?? [], allow: st.allow ?? {},
     scope: () => scopeOf(s, st),
-    /** draws a stage state again into a fresh cell (the stability check); an app state is reloaded by the checker */
     async rerender(): Promise<void> { if (st.app) return; await renderCell(st, document.querySelector('.lab-stage') as HTMLElement); applyForces(st); await frames(3); },
     force: (sel: string | null, which: Forced, onOff = true) => force(scopeOf(s, st) ?? document, sel, which, onOff),
     clearForced: () => { clearForced(document); for (const f of st.force ?? []) force(document, f.sel, f.state); },

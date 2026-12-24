@@ -1,7 +1,3 @@
-/* The store view (ADR-0038, docs/STORE.md): Browse (the front page, search, filters, offline, an error, long names), the detail
-   sheet, the review card (a connector with a key, an engine plugin, a not-reviewed item, an update with its diff), Installed
-   (switches, an update, a kill-list banner, the project's switch) and Sources (the defaults, one off for unverified terms, adding
-   one). Each state mounts the view over the mock store (which serves the fixture items) in the lab's cell. */
 import { kit } from '@boopis/ui';
 import { mountStore } from '../../../modules/store/view';
 import { neutralStore } from '../../neutral-store';
@@ -17,18 +13,16 @@ import { connectorItems } from './connector-items';
 
 const BOARD = { url: '/__boards/screen.html?s=store', note: 'board 15 (v7/15-store-*.jpg): the Store\'s front page; the other screens are composed from the kit' };
 const NOW = Date.parse('2026-11-21T10:00:00Z');
-type Drive = (c: { root: HTMLElement; wait(ms: number): Promise<void>; view: ReturnType<typeof mountStore>; store: StoreProvider; /** the mock under the neutral words, for a state that changes its data */ base?: StoreProvider }) => Promise<void> | void;
+type Drive = (c: { root: HTMLElement; wait(ms: number): Promise<void>; view: ReturnType<typeof mountStore>; store: StoreProvider; base?: StoreProvider }) => Promise<void> | void;
 
 interface Opts { mock?: MockStoreOptions | (() => MockStoreOptions); patch?(s: StoreProvider): StoreProvider; project?: string | null; screen?: StoreScreen; item?: string }
 const view = (tags: State['tags'], drive: Drive | null, o: Opts = {}): State => ({
   tags, scope: '[data-kit~="Dialog"]', board: BOARD,
-  /* the wide Dialog's ghost close 10 in from its 14 corner, as board 15 draws it (kit.css .d-close): REPASS rule 7 */
   allow: { concentric: 'board 15 draws the ghost close 10 in from the 14 corner (kit.css .d-close): REPASS rule 7' },
   render: async (ctx: StageCtx) => {
     const base = createMockStore(typeof o.mock === 'function' ? o.mock() : { ...(o.mock ?? {}) });
     const store = neutralStore(o.patch ? o.patch(base) : base);
     const project = o.project === undefined ? null : o.project;
-    /* the store in the kit's wide Dialog, as the shell draws it (board 15) */
     const frame = kit.dialog({ variant: 'wide', title: 'Store', scrim: false, headEnd: '<span hidden></span>', body: '' });
     const ground = document.createElement('div'); ground.className = 'lab-fill';
     kit.applyTheme(ground, { theme: themeApi.scheme() });
@@ -51,7 +45,6 @@ const type = async (c: { root: HTMLElement; wait(ms: number): Promise<void> }, t
   i.value = text; i.dispatchEvent(new Event('input', { bubbles: true })); await c.wait(450);
 };
 
-/** the provider with its browse and search answering with these items */
 const withItems = (map: (i: StoreItem) => StoreItem) => (s: StoreProvider): StoreProvider => {
   const fix = (b: StoreBrowse): StoreBrowse => ({ ...b, items: b.items.map(map), ...(b.recommended ? { recommended: b.recommended.map(map) } : {}) });
   return { ...s, browse: async (f, c) => fix(await s.browse(f, c)), search: async (q, f, c) => fix(await s.search(q, f, c)) };
@@ -68,12 +61,10 @@ const hosted = (s: StoreProvider): StoreProvider => withItems((i) => (i.id === '
   detail: async (id) => { const d = await s.detail(id); return d.item.pinned ? { ...d, item: { ...d.item, pinned: { ...d.item.pinned, repo: 'remote:https://mcp.example.com/' } } } : d; },
   review: async (id, sc) => { const r = await s.review(id, sc); return { ...r, plan: { ...r.plan, pinned: { ...r.plan.pinned, repo: 'remote:https://mcp.example.com/' } } }; }
 });
-/* the host's own sentences for a source that could not be read (store/reasons.rs) */
 const HUB_DOWN = 'This source is read once the engine has started.';
 const REG_DOWN = 'Could not reach registry.modelcontextprotocol.io. Check the connection or proxy, then read the sources again.';
 const PROXY_PAGE = 'example.com answered with something that is not its list (a proxy or a sign-in page can do that). Check the connection or proxy, then read it again.';
 const NEVER = { ms: Number.POSITIVE_INFINITY };
-/* the clock of the store that ages: it starts eight hours before `NOW`, where its sources were read, and the state moves it to `NOW` */
 const clock = { t: NOW - 8 * 3600_000 };
 const LONG = 'A connector with an extremely long name that goes on and on without any sensible place to stop, ending in a_very_long_unbroken_identifier_that_must_not_push_the_row_wider_than_the_window';
 

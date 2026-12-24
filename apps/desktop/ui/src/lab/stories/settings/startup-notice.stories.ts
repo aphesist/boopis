@@ -1,10 +1,8 @@
-/* The startup notice (host/notice.ts): when the app cannot start, a layer over the whole window with the window's own title bar. */
 import { showStartupFailure } from '../../../host/notice';
 import type { ControlsLayout } from '../../../host/window';
 import { emit } from '../../../core/bus';
 import type { Render, State, Story } from '../../types';
 
-/* The startup notice (host/notice.ts): when the app cannot start, a layer of the same kind as first run, with the same title bar. */
 const notice = (message: string, code: string, layout?: ControlsLayout, missing = false): Render => async ({ root, wait: pause }) => {
   showStartupFailure(Object.assign(new Error(message), code ? { code } : {}), { mount: root, retry: () => undefined, diagnose: () => Promise.resolve({ missing, command: missing ? 'curl -fsSL https://example.invalid/install.sh | bash' : null }) });
   if (layout) emit('hx:window-controls', { layout });

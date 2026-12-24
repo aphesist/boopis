@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-/* The proof of the lab's button.rule (tests/lab/probe-v7.js; docs/kit/RULES.md, section 8) on the real kit: the first run's model step
-   at the owner's smallest window, 960 x 640, drawn with the kit's own stylesheets. The current layout passes; the layout the owner
-   photographed (the actions side by side as `flex: 1 1 0`, and a Button free to shrink below its label) fails. Bare fixtures of the rule's
-   other defects (a label off the centre, a disabled button that changes size, a group of unequal heights) stand beside them. */
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -14,12 +10,10 @@ const { chromium } = require('playwright') as typeof import('playwright');
 const PROBE = resolve(__dirname, '../../tests/lab/probe-v7.js');
 const KIT_CSS = resolve(__dirname, '../components/v7/kit-v7.css');
 
-/** the kit's stylesheet with its @imports followed (what the app loads), without the web fonts */
 function inline(file: string): string {
   return readFileSync(file, 'utf8').replace(/@import\s+['"]([^'"]+)['"];?/g, (_m, rel: string) => (/^https?:/.test(rel) ? '' : inline(resolve(dirname(file), rel))));
 }
 const CSS = inline(KIT_CSS);
-/** what the owner photographed: the short window's actions as flex items of no basis, and a Button that may shrink below its label */
 const OLD = '@media (max-height: 760px) and (min-width: 640px) { .k7-setup[data-flow] .k7-setup__acts { display: flex; flex-direction: row; } .k7-setup[data-flow] .k7-setup__acts > [data-kit~="Button"] { width: auto; flex: 1 1 0; } } .k7-btn { min-width: 0; }';
 
 const modelStep = kit.html.setupPage({

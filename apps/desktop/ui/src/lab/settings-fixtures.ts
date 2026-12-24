@@ -1,7 +1,3 @@
-/* Settings' lab fixtures (step 7a): a rules list as the host keeps it (the owner's eight defaults, a draft from "Always allow", an
-   exception), the dictation model and the voice choice as the host reports them, and a desktop host for Diagnostics. Scripted, in
-   memory: the pages draw every state from them without a host. The defaults' words are the shipped ones (plugins/boopis/data/
-   default-rules.json). */
 import { store } from '../data/store';
 import type { BotInfo, BotsAdmin, DataProvider, LaterFeature, Rule, RulesSource, RulesView, SpeechModel, SpeechSource, VoiceSettings } from '../data';
 import type { DiagnosticsHost } from '../modules/settings/host';
@@ -21,7 +17,6 @@ export const DRAFT: Rule = { id: 'x_draft1', type: 'exception', state: 'draft', 
 export const EXCEPTION: Rule = { id: 'x_active1', type: 'exception', state: 'active', text: 'nina may restart the staging services.', enabled: true, source: 'owner', bots: ['nina'], kinds: ['commands'], excepts: ['default.system'] };
 
 export interface FakeRules extends RulesSource { calls: string[]; outside(): void }
-/** a rules list in memory that answers as the host does (revisions, undo, outside changes) */
 export function fakeRules(o: { rules?: readonly Rule[]; changedOutside?: boolean; unreadable?: boolean; reviewerStatus?: RulesView['reviewerStatus'] } = {}): FakeRules {
   let rules = [...(o.rules ?? DEFAULT_RULES)], revision = 3, changedOutside = !!o.changedOutside, removed: string[] = [];
   const undo = new Map<string, Rule>(), calls: string[] = [], subs = new Set<() => void>();
@@ -55,7 +50,6 @@ export function fakeRules(o: { rules?: readonly Rule[]; changedOutside?: boolean
 
 export const MODEL = (over: Partial<SpeechModel> = {}): SpeechModel => ({ id: 'base-q5_1', size: 59_707_625, state: 'ready', done: 59_707_625, failed: null, language: null, ...over });
 export interface FakeSpeech extends SpeechSource { calls: string[]; keys: Set<string> }
-/** the host's dictation model and voice choice in memory; a key is only ever "kept" or not */
 export function fakeSpeech(o: { model?: SpeechModel; voice?: VoiceSettings; keys?: readonly string[] } = {}): FakeSpeech {
   let model = o.model ?? MODEL(), voice = o.voice ?? { provider: null, localUrl: null };
   const keys = new Set(o.keys ?? []), calls: string[] = [];
@@ -75,13 +69,11 @@ export function fakeSpeech(o: { model?: SpeechModel; voice?: VoiceSettings; keys
   };
 }
 
-/** a provider with the rules list (and `rules-settings`), and speech */
 export function withSettings(p: DataProvider, o: { rules?: RulesSource | null; speech?: SpeechSource | null; later?: readonly LaterFeature[] } = {}): DataProvider {
   const later = new Set<LaterFeature>([...(p.info.later ?? []), ...(o.later ?? []), ...(o.rules === null ? [] : ['approval-rules', 'rules-settings'] as LaterFeature[])]);
   return { ...p, info: { ...p.info, later }, ...(o.rules === null ? {} : { rules: o.rules ?? fakeRules() }), ...(o.speech === null ? {} : { speech: o.speech ?? fakeSpeech() }) };
 }
 
-/** a desktop host for Diagnostics: the GPU and what runs now, a report, frames */
 export const fakeDiagnostics = (o: { frames?: InteractionFrames | null; on?: boolean } = {}): DiagnosticsHost => {
   let on = o.on ?? false;
   return {
@@ -96,8 +88,6 @@ export const fakeDiagnostics = (o: { frames?: InteractionFrames | null; on?: boo
   };
 };
 
-/** the bots' own settings as a provider that can delete keeps them (Settings › Bots' Delete, the sheet's flow): the removal note as the
-    plugin counts it, archive with its way back, delete by name; scripted, nothing is removed but the roster's row */
 export function withBotAdmin(p: DataProvider): DataProvider {
   const admin = {
     removal: async (id: string) => ({ folder: '~/.local/share/boopis/bots/' + id, lines: ['Its folder, 3.2 MB in 240 files', 'All its sessions', 'Its memory', 'Its 9 skills', 'Its look and settings'] }),
@@ -106,14 +96,11 @@ export function withBotAdmin(p: DataProvider): DataProvider {
   } as unknown as BotsAdmin;
   return { ...p, bots: { ...p.bots, admin } };
 }
-/** bots with what Settings › Bots shows of them: kai a $5 cap, iris a rule of its own from the list (with `KAI_ASK` and `NINA_LET`) */
 export const KAI_ASK: Rule = { id: 'r_kai_ask', type: 'ask', text: 'Ask before publishing the docs site.', enabled: true, source: 'owner', bots: ['kai'], kinds: ['commands'] };
 export function withCaps(p: DataProvider, caps: Readonly<Record<string, string>>): DataProvider {
   const snap = p.bots.snapshot;
   return { ...p, bots: { ...p.bots, snapshot: () => { const s = snap(); return { ...s, bots: s.bots.map((b) => (caps[b.id] ? { ...b, cfg: { ...b.cfg, cap: caps[b.id] as string } } : b)) }; } } };
 }
-/** `id` as a bot that is a real profile (its sheet edits the profile: the live sheet), with a profile, a routine and its toolsets read;
-    every write is answered at once and changes nothing. For the live sheet's look in the lab, as the app draws it for a teammate */
 export function withLiveSheet(p: DataProvider, id: string): DataProvider {
   const info: BotInfo = {
     profile: id, path: '~/.local/share/boopis/profiles/' + id, model: 'anthropic/claude-sonnet-4.5', provider: 'anthropic',

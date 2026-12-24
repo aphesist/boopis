@@ -1,5 +1,3 @@
-/* The first run's lab fixtures (boards O-P01 to O-P04): a scripted setup host and a providers host with the boards' content, so the
-   real module (modules/onboarding/setup.ts) draws each step as the board draws it. Nothing here reaches a host. */
 import { entries } from '../data/providers';
 import type { ProviderState, ProvidersBridge } from '../host/providers-bridge';
 import type { SetupBridge, SetupProgress, SetupStatus } from '../host/setup-bridge';
@@ -14,14 +12,10 @@ const STEPS = (s: Record<string, SetupStatus['steps'][number]['state']>, detail:
   [['runtime', 'boopis engine'], ['plugin', 'boopis plugin'], ['config', 'Settings boopis needs'], ['models', 'Models and keys']].map(([id = '', t = '']) => step(id, t, s[id] ?? 'pending', detail[id] ?? ''));
 export const AT_MODELS = status({ steps: STEPS({ runtime: 'done', plugin: 'done', config: 'done', models: 'needs_input' }), form: LADDER as never });
 export const DONE = status({ steps: STEPS({ runtime: 'done', plugin: 'done', config: 'done', models: 'done' }), done: true, receipt: { lines: [] } });
-/** the engine refused the model chosen (QA on 0.1.10, G1): the models step stopped with the host's sentence */
 export const REFUSED = status({ steps: STEPS({ runtime: 'done', plugin: 'done', config: 'done', models: 'blocked' }, { models: 'This engine does not include the Claude subscription.' }) });
-/** no engine on this computer: its install command (QA, G2) */
 export const NO_ENGINE = status({ steps: STEPS({ runtime: 'blocked' }, { runtime: 'No engine was found on this computer.' }), install_command: 'curl -fsSL https://example.invalid/install.sh | sh' });
-/** the engine's unpack stopped for room (host 8709dd22, setup/step.rs): the catalog's sentence, its code, and the room as data */
 export const BLOCKED = status({ steps: STEPS({ runtime: 'blocked' }, { runtime: 'Free some disk space, then try again.' }).map((x) => (x.id === 'runtime' ? { ...x, code: 'hx.setup.disk_full', space: { needed_mb: 402, free_mb: 120, folder: '/home/o/.local/share/dev.aphesist.boopis/runtime' } } : x)) });
 
-/** a setup host that answers from a script, one status per call; `hang` holds the first call with the unpack 62% through */
 export class ScriptedSetup implements SetupBridge {
   private i = 0;
   answers: unknown[] = [];
@@ -41,14 +35,12 @@ export class ScriptedSetup implements SetupBridge {
   }
 }
 
-/** every catalogue way at rest (keys wanted, sign-ins signed out, runtimes not found), with the board's changes */
 export function providerStates(over: Readonly<Record<string, Partial<ProviderState>>> = {}): ProviderState[] {
   return entries().flatMap((e) => e.ways.filter((w) => !w.hidden && w.kind !== 'custom').map((w): ProviderState => ({
     provider: e.id, way: w.id, kind: w.kind as ProviderState['kind'], code: null, detail: null, plan: null, models_count: null, base_url: null, signin: null, checked_at: null, install: null,
     status: w.kind === 'key' ? 'needs_key' : w.kind === 'signin' ? 'signed_out' : 'not_found', ...over[w.id]
   })));
 }
-/** board O-P03: Claude Code and ChatGPT signed in, Ollama answering with two models */
 export const FOUND = { 'anthropic.signin': { status: 'connected' as const }, 'openai.signin': { status: 'connected' as const, plan: 'ChatGPT Plus' } };
 export const OLLAMA: Partial<ProviderState> = { status: 'found_local', models_count: 2, base_url: 'http://127.0.0.1:11434/v1' };
 export function providersHost(list: ProviderState[], probe: ProviderState[] = []): ProvidersBridge {
@@ -58,7 +50,6 @@ export function providersHost(list: ProviderState[], probe: ProviderState[] = []
     onSigninEnd: () => Promise.resolve(() => undefined), testEndpoint: no, addEndpoint: no, useLocal: no
   };
 }
-/** sign-ins that wait (the page stays open) or end as `login` says */
 export function signinsFor(login: () => Promise<ConnectorLogin> = () => new Promise<never>(() => undefined)): SetupSignins {
   const far = Date.now() + 15 * 60000;
   return {

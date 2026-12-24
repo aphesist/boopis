@@ -1,5 +1,3 @@
-/* The engines the kit draws with, in specimens (2b: the v6 gallery went with the v6 library): a model's mark and name, a bot's orb, the
-   avatar stack. Each is the kit's own: InlineChip, Avatar, the dock and the rail draw them. */
 import { modelEl, modelMark, orb, routeEl, stackOf, STATES } from '@boopis/ui';
 import { line, stage } from '../../story';
 import type { Story } from '../../types';
@@ -9,7 +7,6 @@ import type { Bot } from '../../../data/types';
 const MANY = manyBots(120, TEAM_SIX.map((b) => ({ ...b }) as unknown as Bot));
 const stackTypical = stage(['typical', 'size'], ({ root }) => { for (const size of [16, 20, 32]) line(root, stackOf({ members: TEAM_SIX.slice(0, 3), size, still: true })); }, { note: 'one step (a third of an orb), the first member underneath and each next one on top' });
 const stackFocus = stage(['focus'], ({ root }) => { line(root, stackOf({ members: TEAM_SIX, size: 20, max: 4, focusable: true, still: true })); }, { force: [{ sel: '.ui-stack[tabindex]', state: 'focus' }], note: 'with names folded into "+N" the stack takes a tab stop, so every name is reachable in its tooltip' });
-/* a bot at work as MOTION-SPEC section 4 measured it, each drawn still at the start of its loop (the motion is the frame series') */
 const AT_WORK = { idle: 'the idle eyes, nothing moves', thinking: 'the face it pulses into its dots from', working: 'grid eyes on a body at 52%; round dots at 16 px', done: 'the happy eyes, held 4.2 s when work ends' } as const;
 const cmp = (id: string, title: string, covers: string[], states: Story['states']): Story => ({ id: 'components/' + id, title, area: 'components', kind: 'component', covers, states });
 

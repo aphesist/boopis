@@ -1,12 +1,8 @@
-/* The kit's patterns (DESIGN-SYSTEM.md v7 21.2, "Patterns"; LAB-v7 section 2): compositions of kit components only, one story each.
-   The Settings page is the Page story's settings state; the danger zone is the Card story's. */
 import { kit } from '@boopis/ui';
 import { fill, stage } from '../../story';
 import type { Story } from '../../types';
 import { NINA } from './_bots';
 
-/* S41 A, the new session's canvas: the logomark, the greeting (plain text, no mark at rest), the launch row of SelectorItems, the
-   inbox row in its one-line variant, the usage Notice above the composer and the composer with its line naming the keys */
 const canvas = (noModel: boolean): HTMLElement => {
   const c = document.createElement('div'); c.className = 'k7-lab-canvas';
   const launch = document.createElement('div'); launch.className = 'k7-lab-launch';

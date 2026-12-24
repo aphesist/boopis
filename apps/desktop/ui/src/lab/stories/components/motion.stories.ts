@@ -1,5 +1,3 @@
-/* The light pass's shared primitives (PLAN §8 P2), each shown working: the layout scheduler's passes, flip, presence, live
-   patching (a dialog's presence is the kit/dialog story's). */
 import { kit } from '@boopis/ui';
 import { read, write } from '../../../core/frame';
 import { patch } from '../../../core/morph';
@@ -10,7 +8,6 @@ const cmp = (id: string, title: string, covers: string[], states: Story['states'
 const el = (tag: string, cls: string, text = ''): HTMLElement => { const n = document.createElement(tag); n.className = cls; n.textContent = text; return n; };
 const bar = (w: number): HTMLElement => { const b = el('div', 'lab-bar'); b.style.cssText = 'height:8px;margin:4px 0;border-radius:4px;background:var(--accent);width:' + String(w) + 'px'; return b; };
 
-/* bars measured in a read pass and grown in the write pass, then measured again after the engine laid them out: the log is the order */
 async function passes(root: HTMLElement, n: number): Promise<void> {
   const bars = Array.from({ length: n }, (_, i) => bar(40 + 12 * (i % 9)));
   const log = el('ol', 'lab-log'), rows: string[] = [];
@@ -34,7 +31,6 @@ async function passes(root: HTMLElement, n: number): Promise<void> {
   await frames(2);
 }
 
-/* rows that trade places: each springs from its old box to its new one; a second change mid-way goes on from where the rows are */
 const NAMES = ['atlas', 'iris', 'moss', 'kai', 'nina', 'orla'];
 function rows(root: HTMLElement, names: readonly string[], wrap = false): { box: HTMLElement; items: HTMLElement[] } {
   const box = el('div', 'lab-flip');
@@ -73,7 +69,6 @@ function thread(root: HTMLElement, more = 0): { change: () => Promise<void> } {
 const toTop = (box: HTMLElement) => (): void => { box.prepend(box.lastElementChild as Node); };
 const MOVE = [{ name: 'move the last row up', steps: [{ do: 'click', sel: '[data-lab-move]' }], sample: 900 }] as const;
 
-/* a Notice put away and shown again: it enters from scale .97 and opacity 0 and is hidden only once its exit ends */
 function shown(root: HTMLElement, n = 1): { toggle: HTMLElement; items: HTMLElement[] } {
   const items = Array.from({ length: n }, (_, i) => kit.notice({ text: n > 1 ? 'Saved the draft, ' + String(i + 1) + ' of ' + String(n) : 'Saved the draft', tone: 'neutral', place: 'composer' }));
   for (const it of items) it.hidden = true;
@@ -84,7 +79,6 @@ function shown(root: HTMLElement, n = 1): { toggle: HTMLElement; items: HTMLElem
 }
 const TOGGLE = [{ name: 'put it away and show it again', steps: [{ do: 'click', sel: '[data-lab-toggle]' }, { do: 'wait', ms: 1000 }, { do: 'click', sel: '[data-lab-toggle]' }], sample: 900 }] as const;
 
-/* a mounted list patched to new values: names, states and members change in place; the caption counts the rows that kept their element */
 const team = (rows: ReadonlyArray<readonly [string, string]>): string => '<ul class="lab-patch" style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--sp-1)">' +
   rows.map(([n, st]) => '<li data-key="' + n + '" data-state="' + st + '" style="display:flex;justify-content:space-between;gap:var(--sp-3);padding:var(--sp-1) var(--sp-3);border-radius:var(--r-card);background:var(--bg-3);color:var(--text)"><span>' + n + '</span><span style="color:var(--text-dim)">' + st + '</span></li>').join('') + '</ul>';
 async function patched(root: HTMLElement, steps: ReadonlyArray<ReadonlyArray<readonly [string, string]>>): Promise<void> {

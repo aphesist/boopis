@@ -1,11 +1,8 @@
-/* The bot's computer, a design round for the owner (no board draws it; nothing is built): the ask in a bot's chat, the Computer section
-   of its details and the full view. Where it is set up is bots-computer-setup.stories.ts. Kit parts only. */
 import { icon, kit } from '@boopis/ui';
 import type { ScreenOpts } from '@boopis/ui';
 import type { AppCtx, Story } from '../../types';
 import { node, nodes, open, screen, st, note } from '../../computer-fixtures';
 
-/* ───────── 1. the ask in the chat: the AskCard's form, the live screen as what it asks about ───────── */
 const tile = '<span class="k7-ask__tile">' + icon('computer', { size: 'm', class: 'k7-ic' }) + '</span>';
 type Ask = 'needs' | 'done' | 'skipped' | 'control';
 function askCard(state: Ask): string {
@@ -21,18 +18,17 @@ function askCard(state: Ask): string {
 }
 const turn = (html: string): HTMLElement => node('<div class="bt-turn" data-kind="bot"><div class="bt-turn__body k7-thread">' + html + '</div></div>');
 const say = (text: string): string => kit.html.bubble({ kind: 'agent', text });
-const slot = (html: string): string => '<div class="bt-cardslot">' + html + '</div>';   /* the room's own spacing round a card (room.ts) */
+const slot = (html: string): string => '<div class="bt-cardslot">' + html + '</div>';
 const chat = (state: Ask) => async (c: AppCtx): Promise<void> => {
   await open()(c);
   const log = c.$('#hx-view-bots .bt-room:not(.bt-group) .bt-log'), held = log.querySelector('.bt-held');
-  log.querySelector('.bt-empty')?.remove();   /* iris has no thread in the mock: its first-chat ideas give way to the exchange */
+  log.querySelector('.bt-empty')?.remove();
   const after = state === 'done' ? say('Thanks, I\'m in. Checking the plan table at all three widths now.') : state === 'skipped' ? say('Okay, I\'ll check the public pages only and leave the plan table for later.') : '';
   const parts = [node(kit.html.timeSeparator({ text: '14:12' })), turn(say('The plan table only shows when signed in. I opened the staging sign-in page on my computer.') + slot(askCard(state)) + (after ? slot(after) : ''))];
   for (const p of parts) log.insertBefore(p, held);
   log.scrollTop = log.scrollHeight; await c.wait(500);
 };
 
-/* ───────── 2. the Computer section of the bot's details: awake, asleep; Docker missing and boopis installing it; waking a computer of yours ───────── */
 type Place = 'server' | 'awake' | 'asleep' | 'docker' | 'installing' | 'installed' | 'install-failed' | 'off' | 'waking' | 'woken' | 'wake-failed';
 const thumb = (o: Partial<ScreenOpts>): string => screen({ fit: 'thumb', ...o });
 const tint = (label: string): string => kit.html.button({ label, variant: 'tint', size: 28 });
@@ -60,7 +56,6 @@ const details = (place: Place) => async (c: AppCtx): Promise<void> => {
   await c.wait(400);
 };
 
-/* ───────── 3 and 4. the full view: the frame takes the window, its pill at the foot ───────── */
 type View = 'connecting' | 'watching' | 'off' | 'control';
 const leave = kit.html.iconButton({ icon: 'restore', label: 'Leave full screen', keys: 'Escape', variant: 'tinted' });
 function pill(v: View): string {

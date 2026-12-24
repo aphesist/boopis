@@ -1,7 +1,4 @@
 // @vitest-environment node
-/* The proof of the lab's geometry.overlap check (tests/lab/probe.js): it flags text painted over other text, the 0.1.8 bug where a
-   group's held-messages strip was drawn over the conversation's last entry, and it passes what is meant to overlap or does not
-   really. Each page is a bare fixture (no app, no styles of the system) run through the real probe in Chromium. */
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -10,7 +7,6 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright') as typeof import('playwright');
 const PROBE = fileURLToPath(new URL('../../tests/lab/probe.js', import.meta.url));
 
-/* a conversation log of three entries, 200px tall and scrolled to its end, in a room 320px wide and 200px tall */
 const LOG = `<div id="log" style="position:absolute;left:0;top:0;width:320px;height:200px;overflow:auto"><p style="margin:0;height:120px">first entry of the conversation</p><p style="margin:0;height:120px">second entry of the conversation</p><p id="last" style="margin:0;height:30px">the last entry, still being read</p></div>`;
 const STRIP = (style: string) => `<div id="strip" style="position:absolute;left:12px;right:12px;bottom:0;${style}"><span>2 messages waiting for nina</span></div>`;
 const room = (inner: string, extra = '') => `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#101010;color:#eee;font:13px/1.4 sans-serif}${extra}</style><div id="room" style="position:relative;width:320px;height:200px">${inner}</div>`;

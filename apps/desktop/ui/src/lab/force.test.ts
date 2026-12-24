@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-/* The lab's forced states: a rule that styles :hover, :focus-visible or :active is copied with an attribute in place of the
-   pseudo-class, also when it sits behind a pointer media query (the kit's hover rules are in @media (hover: hover) and
-   (pointer: fine)). */
 import { afterEach, describe, expect, it } from 'vitest';
 import { force, installForcing, pointerFree } from './force';
 

@@ -1,8 +1,3 @@
-/* boopis's real connector collection (`apps/shared/data/connectors.json`) as the mock store's items, the way the host's
-   `boopis_connectors` serves them (store/normalize.rs): the id `boopis:<id>`, the name, publisher, description, licence, the
-   source repository as the home page, the categories as tags, the keys of every variant, recommended and checked on the
-   collection's date. A hosted-only connector is pinned to its address (`remote:<url>`), as `curated_pin` does. Built from
-   the file the host compiles in, so a story shows the owner's real list, not an invented one. */
 import fixtureFile from '../../../../../../shared/data/store.fixtures.json';
 import collectionFile from '../../../../../../shared/data/connectors.json';
 import type { StoreItem, StoreSecret } from '../../../data/types';
@@ -33,14 +28,11 @@ function build(e: Entry): StoreItem {
 const egressWords = (g: string[] | string | undefined): string =>
   Array.isArray(g) ? g.join(', ') : g === 'none' ? 'Nothing: it does not use the network' : g === 'loopback' ? 'Only this computer (127.0.0.1)' : g === 'any' ? 'Any host: it is not limited' : g ?? '';
 
-/** the collection as store items, in the collection's own order (most GitHub stars first; the file says how) */
 export const connectorItems = (): StoreItem[] => COLLECTION.filter((e) => e.id !== 'firecrawl').map(build);
 
-/** the collection as Settings > Connectors' catalogue (the host's `connector_catalog`: one entry per connector, its variants) */
 export function collectionCatalog(): ConnectorCatalogEntry[] {
   return COLLECTION.map((e) => ({
     id: e.id, name: e.name, publisher: e.publisher, description: e.description, license: e.license, verified: e.verified.date,
-    /* as catalog.rs: the default first, the egress in the install form's words, the pin of a local package */
     variants: [...e.variants].sort((a, b) => Number(!!b.default) - Number(!!a.default)).map((v, i) => ({
       id: v.id, label: v.label, summary: v.summary, default: e.variants.some((x) => x.default) ? !!v.default : i === 0,
       reaches: egressWords(v.network?.egress),

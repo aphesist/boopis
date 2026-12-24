@@ -1,7 +1,3 @@
-/* The SuperGrok sign-in card (ADR-0039, host/xai-signin.ts), in every state it has: its button, the wait for a code, the code and
-   xAI's page, signed in, cancelled, a code that lapsed, a declined page, a refused account (xAI's tier gate), a rate limit, a long
-   message, and a view drawn again while a code waits. It is drawn by the card's own code against a scripted bridge (the host is
-   not in the lab); it is built from the kit's buttons only, as the ChatGPT card is. */
 import { mountXaiSignin } from '../../../host/xai-signin';
 import type { SigninBridge, SigninEnd, SigninPage } from '../../../host/xai-signin';
 import { fill, frames } from '../../story';
@@ -13,7 +9,6 @@ const LONG_CODE: SigninPage = { url: 'https://accounts.x.ai/oauth2/device/with/a
 
 interface Script { code?: SigninPage | Error | 'never'; waiting?: SigninPage; end?: SigninEnd; cancel?: boolean }
 
-/** a scripted host: `send` is the event the host pushes when the sign-in ends */
 function bridge(s: Script): SigninBridge & { send(e: SigninEnd): void } {
   let listener: ((e: SigninEnd) => void) | null = null;
   return {
@@ -29,7 +24,6 @@ function bridge(s: Script): SigninBridge & { send(e: SigninEnd): void } {
 const ev = (outcome: string, message = ''): SigninEnd => ({ outcome, message });
 const click = (host: HTMLElement, act: string): void => { host.querySelector<HTMLButtonElement>(`[data-act="${act}"]`)?.click(); };
 
-/** draw the card, press its button, and then end the sign-in the way the script says */
 const draw = (s: Script, o: { press?: boolean } = {}): Render => async ({ root }) => {
   const b = bridge(s);
   const host = document.createElement('div');

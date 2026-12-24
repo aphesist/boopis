@@ -3,10 +3,8 @@ import type { CardData } from '../modules/cards';
 import { endpointForm } from '../host/forms';
 import { S1_TURNS, STEPS } from '../data/mock-data';
 import { LONG_NAME, LONG_TITLE, UNBROKEN } from './kit-fixtures';
-/* the hard text cases and the six teammates live in kit-fixtures.ts (no imports: the kit's stories and the kit's article read them) */
 export { LONG_NAME, LONG_TITLE, RTL, TEAM_SIX, UNBROKEN } from './kit-fixtures';
 
-/* ───────── text ───────── */
 export const URLISH = 'https://billing-api.internal.example.com/v2/invoices/inv_01HZX9Q2Y7K3M8N4P6R5S0T1V2W3/reconcile?dry_run=true&compare=200';
 export const MULTILINE = 'First line of the request.\nSecond line, after a break.\n\nA paragraph after a blank line, then a long one that wraps across the composer more than once because it keeps going.';
 export const PARAGRAPH = 'Everything under src/billing now works as integer cents. prorateCents rounds once, at the end, half away from zero, so a 31-day invoice split over three proration events no longer drifts.';
@@ -14,11 +12,9 @@ export const PARAGRAPH = 'Everything under src/billing now works as integer cent
 export const STEPS_SEED = STEPS;
 export const TURNS_SEED = S1_TURNS;
 
-/* ───────── bots ───────── */
 const SHAPES = ['circle', 'triangle', 'flower', 'hexagon', 'drop', 'cloud', 'squircle', 'star'];
 const COLORS = ['#efece6', '#f23b5a', '#4fc9a8', '#3b82f6', '#a6a6ab', '#f5a337', '#1c1c24', '#c4834a', '#9b5cf6', '#6d5cf0', '#2fd26a'];
 const STATES = ['idle', 'working', 'thinking', 'sleeping', 'happy', 'needs', 'speaking', 'compute'];
-/** `n` bots: the mock's roster first, then generated ones (bot data, not interface colour) */
 export function manyBots(n: number, seed: readonly Bot[]): Bot[] {
   const out: Bot[] = seed.slice(0, n).map((b) => ({ ...b }));
   const tpl = seed[0];
@@ -31,7 +27,6 @@ export function manyBots(n: number, seed: readonly Bot[]): Bot[] {
 export const BOT_LIKE = { id: 'nina', name: 'nina', shape: 'triangle', color: '#f23b5a', eyes: 'pill', state: 'needs', attention: 'approval' } as const;
 export const BOT_LONG = { id: LONG_NAME, name: LONG_NAME, shape: 'star', color: '#e8b04a', eyes: 'pill', state: 'working', attention: null } as const;
 
-/* ───────── forms (cards.test.html `F`, as their senders send them; FORMS.md section 2) ───────── */
 export const FORM_SPECS: Readonly<Record<string, CardData>> = {
   credential: { id: 'f-openai', kind: 'credential', origin: { kind: 'agent', model: 'sonnet 5.5' }, title: 'Add your OpenAI key', why: 'The embeddings step calls text-embedding-3-small, and your OpenAI provider has no key yet. I’ll keep working on the parts that don’t need it.', effect: 'Saves to your keychain and connects the OpenAI provider. sonnet 5.5 never sees the key.', provider: 'OpenAI', expires: 'expires in 30 min',
     schema: { properties: { key: { type: 'string', title: 'OpenAI API key', 'x-secret': true, placeholder: 'sk-…', pattern: '^sk-[A-Za-z0-9_-]{20,}$', 'x-error': 'That doesn’t look like an OpenAI key: it starts with sk- and is at least 23 characters', description: 'From platform.openai.com, API keys. Paste it once; boopis keeps it.' } }, required: ['key'] } },
@@ -60,9 +55,7 @@ export const FORM_SPECS: Readonly<Record<string, CardData>> = {
   multi: { id: 'f-rerun', kind: 'question', origin: { kind: 'teammate', ids: ['moss'] }, title: 'Which suites should I rerun?', why: 'Three suites flaked overnight.', effect: 'moss reruns them on the next free runner.',
     schema: { properties: { suites: { type: 'string', title: 'Suites', 'x-multi': true, enum: ['invoice.test.ts', 'prorate.test.ts', 'webhook.test.ts'] }, log: { 'x-upload': true, title: 'Failing log' } }, required: ['suites'] } }
 };
-/** the form card's states (modules/cards/form.ts) */
 export const FORM_STATES = ['open', 'invalid', 'submitting', 'done', 'deferred', 'expired', 'cancelled'] as const;
-/** forms whose every string is long: one teammate with a long name, five askers, a relay, a long model */
 export const FORM_LONG: Readonly<Record<string, CardData>> = {
   one: { id: 'long-one', kind: 'approval', origin: { kind: 'teammate', ids: [LONG_NAME] }, title: LONG_TITLE, why: URLISH, effect: 'Deploys to staging only. ' + UNBROKEN, expires: 'expires in 9 min', schema: { properties: { note: { type: 'string', title: 'Note for ' + LONG_NAME, 'x-multiline': true } } } },
   five: { id: 'long-five', kind: 'permission', origin: { kind: 'teammate', ids: ['nina', 'atlas', 'kai', 'moss', 'iris'] }, title: 'Allow npm publish?', schema: { properties: { scope: { type: 'string', title: 'Allow', enum: ['once', 'session', 'always', 'deny'], default: 'once' } }, required: ['scope'] } },

@@ -1,12 +1,7 @@
-/* Mods in the app (2b, the lead's decisions for conflict 32), over the recording of real mod events (tests/fixtures/frames/mods.frames.json,
-   the frames the smoke test plays): the band in the held or queued strip's slot over the composer, a mod's status on the composer's own
-   line, a pane as a tab of the tools after their fixed tabs, notices (the kit's), the theme card, a log line and a placed row. What a mod
-   draws is the kit's ModView (kit/mod-view). */
 import { kit } from '@boopis/ui';
 import { modNotice } from '../../../modules/mods/notices';
 import type { AppCtx, State, Story } from '../../types';
 
-/* the app over the recorded mod events: a message is sent, the mods speak */
 async function send(c: AppCtx): Promise<void> {
   const input = c.$('.ss-composer [role="textbox"], .ss-composer [contenteditable="true"]');
   input.focus();

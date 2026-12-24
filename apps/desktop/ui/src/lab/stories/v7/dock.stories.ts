@@ -1,8 +1,3 @@
-/* The app's dock on the v7 kit (w33/dock; DESIGN-SYSTEM.md v7 21.4, the kit's Dock): the Sessions tab's alone, hidden until you have a
-   bot of your own. The row at rest (D01 B: the bots that matter now, then "N more"), a hover naming the bot and its state in the end
-   slot, the ask pill (D03 C) and the stack it opens, a bot's card with the row under it as the switcher. Each state boots the whole
-   app and scopes the checks to the dock, so the v7 rules block on it (stories/v7/ counts as the kit's). Moving the dock must not take
-   an orb out of the page or draw one anew (`orbs: 'stay'`): its orbs are made once, in place, and a hover only writes their size. */
 import type { AppCtx, Interaction, ProviderSpec, State, Story } from '../../types';
 
 const SCOPE = '#hx-dock';
@@ -10,7 +5,6 @@ const st = (tags: State['tags'], provider: ProviderSpec, setup?: (c: AppCtx) => 
   ({ tags, app: { provider, setup: async (c) => { await c.wait(400); await setup?.(c); } }, ...extra });
 const card = (id: string) => async (c: AppCtx): Promise<void> => { c.hx.dock()?.openSession(id); await c.wait(700); };
 const asks = async (c: AppCtx): Promise<void> => { c.hx.dock()?.openAsks(); await c.wait(700); };
-/** the pointer on the n-th orb of the row (a hover is the row's own: it reads where the pointer is) */
 const hover = (n: number) => async (c: AppCtx): Promise<void> => {
   const o = document.querySelectorAll<HTMLElement>('#hx-dock .k7-dock__orb:not([data-out])')[n];
   const r = o?.getBoundingClientRect();
@@ -21,7 +15,6 @@ const NO_DOCK = { 'geometry.contain': 'no dock is drawn: nothing to check' } as 
 
 const HOVER_ROW: Interaction = { name: 'hover along the row', watch: SCOPE, orbs: 'stay', steps: [{ do: 'hover', sel: '#hx-dock .k7-dock__orb >> nth=0', ms: 300 }, { do: 'hover', sel: '#hx-dock .k7-dock__orb >> nth=2', ms: 300 }, { do: 'move-away', ms: 400 }], sample: 900 };
 const OPEN_CLOSE: Interaction = { name: 'open a bot\'s card, close it', watch: SCOPE, orbs: 'stay', steps: [{ do: 'click', sel: '#hx-dock .k7-dock__orb >> nth=1', ms: 700 }, { do: 'press', key: 'Escape', ms: 400 }], sample: 900 };
-/* E2: with a card open, another orb switches the card to its bot, quickly, three times; no orb is ever made anew (finding 15) */
 const SWITCH: Interaction = { name: 'switch the card between three bots, quickly', watch: SCOPE, orbs: 'stay', steps: [{ do: 'click', sel: '#hx-dock .k7-dock__orb >> nth=0', ms: 120 }, { do: 'click', sel: '#hx-dock .k7-dock__orb >> nth=1', ms: 120 }, { do: 'click', sel: '#hx-dock .k7-dock__orb >> nth=2', ms: 120 }, { do: 'click', sel: '#hx-dock .k7-dock__orb >> nth=1', ms: 600 }, { do: 'press', key: 'Escape', ms: 400 }], sample: 900 };
 const ASKS: Interaction = { name: 'open the asks, close them', watch: SCOPE, orbs: 'stay', steps: [{ do: 'call', js: '__lab.hx.dock().openAsks()', ms: 700 }, { do: 'call', js: '__lab.hx.dock().closeSession()' }], sample: 900 };
 
@@ -30,8 +23,6 @@ const dock: Story = {
   states: {
     'at rest (the mock\'s bots)': st(['typical', 'owner'], {}, undefined, { note: 'the row: orbs 40 at rest in the pose, gap 14, needs you first, then working; nina\'s ask as the amber pill at the row\'s end', interact: [HOVER_ROW, OPEN_CLOSE, SWITCH, ASKS] }),
     'one bot': st(['single', 'owner'], { bots: 'one' }, undefined, { interact: [HOVER_ROW] }),
-    /* the one shape at every count (owner, 29 November: "it doesn't center the bots inside of it"): the bots on the notch's centre axis
-       with equal padding, every orb inside the drawn notch (the probe's same-component check), at rest and with the last bot hovered */
     ...Object.fromEntries([2, 3, 4, 5, 6].flatMap((n) => [
       [n + ' bots', st(['variant'], { bots: n })],
       [n + ' bots, the last hovered', st(['hover'], { bots: n }, hover(n - 1), { note: 'it grows in place; its name and state in the right end slot', allow: { 'orb.rest': 'the hovered bot is woken by the dock\'s own hover (the lab moves no pointer, so it is not :hover): awake, not at rest' } })]

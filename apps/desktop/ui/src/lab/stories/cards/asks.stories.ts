@@ -1,6 +1,3 @@
-/* What a thread says of a turn's own course, and what a teammate or a routine asks, on the kit (REPASS.md 6e; the lead's design, no
-   board draws them): they replace the v6 card kinds escalation, error, teammate and schedule (modules/cards/asks.ts). Each state on the
-   thread it stands in: a session's for an escalation and a failed turn, a bot's for a teammate's ask and a routine's. */
 import { fill, stage } from '../../story';
 import type { Story } from '../../types';
 import { LONG_TITLE, UNBROKEN } from '../../fixtures';

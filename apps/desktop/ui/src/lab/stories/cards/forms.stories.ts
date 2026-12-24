@@ -1,6 +1,3 @@
-/* The form card on the kit (REPASS.md 6d, derived): a form is the AskCard's block of boards 11 and K04. Every kind in every state, the
-   dock's compact width and the one row, a long one, its primary hovered and focused; the questions with options (S23's chips, K02-11's
-   lettered rows, "Something else"); who asks. Their ids stay `cards/form-*`: the lab keeps `kit/` for the kit's own components. The data are the lab's form fixtures (the v6 mock-up's own forms). */
 import { card as hostCard } from '@boopis/ui';
 import { fill, frames } from '../../story';
 import type { Render, State, Story } from '../../types';
@@ -13,7 +10,6 @@ const draw = (spec: Record<string, unknown>, o: { state?: string; size?: 'inline
   if (o.then) { await o.then(root); await frames(2); }
 };
 const PRIMARY = 'hx-card .k7-ask__answers .k7-chip[data-chosen]';
-/** invalid as the person sees it: the primary pressed with the form left empty (the errors are painted by the form itself) */
 const pressPrimary = (root: HTMLElement): void => { root.querySelector<HTMLElement>('.k7-ask__answers .k7-chip:not([data-hold])[data-action="submit"]')?.click() ?? undefined; if (!root.querySelector('.k7-field__error')) root.querySelector<HTMLElement>('hx-card')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); };
 
 function story(name: string): Story {

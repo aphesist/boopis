@@ -1,5 +1,3 @@
-/* The shell: the title bar, the sidebar (open, rail, closed) and its session list, the command palette, the menus
-   (account, attach, model picker, the blank's popover), the app's toast, the details panel and the keyboard sheet. */
 import { store } from '../../../data/store';
 import type { DataProvider } from '../../../data/provider';
 import { boardS20, boardS23 } from '../../board-fixtures';
@@ -60,16 +58,11 @@ const menus: Story = {
     'account menu': st(['typical', 'open'], async (c) => { await c.click('#hx-btn-account'); await c.wait(300); }, {}, { overlay: { anchor: '#hx-btn-account', layer: '.k7-menu[data-floating]' } }),
     'attach menu': st(['open', 'owner'], async (c) => { await c.click('#hx-view-session [data-plus]'); await c.wait(300); }, {}, { overlay: { anchor: '#hx-view-session .k7-composer__box', layer: '.k7-menu[data-floating]' } }),
     'model picker': st(['open'], async (c) => { c.$('#hx-view-session [role="textbox"]').focus(); await c.key('m', { altKey: true }); await c.wait(400); }, {}, { overlay: { anchor: '#hx-view-session .k7-composer__box', layer: '.k7-menu[data-floating]' } }),
-    /* the field opens clear of the composer (L-chat-7): no scroll of the story's own, so a field under the composer fails here */
     'the blank\'s own words': st(['open'], async (c) => { await c.click('#hx-view-session [data-blank] [data-value="else"]'); await c.wait(300); }),
     'account menu, rail': st(['open', 'variant'], async (c) => { c.hx.setState({ left: 'rail' }); await c.wait(500); await c.click('#hx-btn-account'); await c.wait(300); }, {}, { overlay: { anchor: '#hx-btn-account', layer: '.k7-menu[data-floating]' } }),
     'a menu item hover': st(['hover'], async (c) => { await c.click('#hx-btn-account'); await c.wait(300); }, {}, { force: [{ sel: '.k7-menu[data-floating] [data-kit~="MenuRow"]:nth-of-type(2)', state: 'hover' }], overlay: { anchor: '#hx-btn-account', layer: '.k7-menu[data-floating]' } })
   }
 };
-/* the floating Notice in the app (conflict 31, step 2a: the v7 spec's "floating (bottom centre)"): just above the open view's composer,
-   one at a time, "+N" for those waiting, its action and its dismiss (kit.notify, the one API) */
-/* a day, not a minute: on a loaded machine one state's presets and widths took over 60 s, the Notice timed out and the later presets'
-   screenshots showed the thread without it (lab visual backlog, L-shell-11) */
 const HOLD_MS = 24 * 60 * 60 * 1000;
 const over = (lines: readonly [string, NotifyOpts?][]) => async (c: AppCtx): Promise<void> => { kit.notifyReset(); await c.wait(200); for (const [t, o] of lines) kit.notify(t, { ms: HOLD_MS, ...(o ?? {}) }); await c.wait(500); };
 const notices: Story = {
@@ -79,20 +72,14 @@ const notices: Story = {
     'with an action': st(['variant'], over([['Archived audit log export', { action: { label: 'Undo' } }]])),
     'two more waiting (+2)': st(['many'], over([['Archived audit log export', { action: { label: 'Undo' } }], ['Saved kai'], ['Copied']])),
     'over the Bots tab, above its composer': st(['variant'], async (c) => { await c.key('2', { altKey: true }); await c.wait(600); await over([['Archived nina', { action: { label: 'Undo' } }]])(c); }),
-    /* the owner's review of 2a: the Notice sits above the topmost element of the composer stack, never over the held strip's words */
     'over a held message, above the strip': st(['variant', 'owner'], async (c) => { await c.key('2', { altKey: true }); await c.wait(600); await c.click('.bt-group-rows > [data-kit~="ListRow"]'); await c.wait(600); await over([['Archived nina', { action: { label: 'Undo' } }]])(c); }, { fixtures: ['groups'], patch: (p) => withQueue(p, ['and could you add the changelog to the notes?']) }),
     'a mod\'s notice': st(['variant'], over([[' 1 test failing in invoice.test.ts', { title: 'test-runner mod', icon: 'mod' }]])),
     'the dismiss hovered': st(['hover'], over([['Archived audit log export', { action: { label: 'Undo' } }]]), {}, { force: [{ sel: '#hx-notify [data-dismiss]', state: 'hover' }] }),
     long: st(['long'], over([['Archived Reconcile the invoices_v2 backfill against the ledger before the quarterly close and the auditors arrive', { action: { label: 'Undo' } }]]))
   }
 };
-/* The session's right panel on the kit's Pane (modules/session/details.ts): its details as board S40 draws them and what the lead kept in
-   them until Settings holds it (the context's parts with Compact, the cap, Environment, Connectors: derived, no board), and the diff a
-   FilesCard opens (board S24's Diff, alone). The board's own state is `boards/sessions` "S40 the session's details"; a mod's pane as a tab
-   of this panel is `cards/mod-surfaces` "pane in the details panel". Under 1200 wide the shell lays the pane over the work. */
 const openS17 = async (c: AppCtx): Promise<void> => { c.hx.setState({ tab: 'session', left: 'open', right: 'closed' }); await c.wait(300); await c.click('[data-kit~="ListRow"][data-id="s17-dock"]'); await c.wait(600); };
 const paneOpen = async (c: AppCtx): Promise<void> => { c.hx.setState({ right: 'open' }); await c.wait(700); (document.activeElement as HTMLElement | null)?.blur(); };
-/** a running session that has changed nothing yet */
 const unchanged = (p: DataProvider): DataProvider => { const b = boardS20(p); return { ...b, sessions: { ...b.sessions, diff: () => [] } }; };
 const details: Story = {
   id: 'shell/details-panel', title: 'The session\'s details and its diff', area: 'composer', kind: 'surface', covers: ['surface:details-panel'], scope: '#hx-right-shell', board: { url: '/__boards/screen.html?s=s20', note: 'board S40 (session/S40-session-details-*.jpg); the diff is board S24\'s Diff tab (session/S24-panel-diff-*.jpg)' },
@@ -110,8 +97,6 @@ const details: Story = {
     closed: st(['variant'], async (c) => { c.hx.setState({ right: 'closed' }); await c.wait(400); }, {}, { scope: '#hx-app' })
   }
 };
-/* the shortcut sheet on the kit's wide Dialog (board 15's frame): its close a ghost 28 circle 10 in from the 14 corner, as boards 14 and 15
-   draw it (kit.css .d-close: REPASS rule 7) */
 const WIDE_CLOSE = { concentric: 'boards 14 and 15 draw the ghost close 10 in from the 14 corner (kit.css .d-close): REPASS rule 7' };
 const keysSheet: Story = {
   id: 'shell/keys-sheet', title: 'Keyboard sheet', area: 'shell', kind: 'surface', covers: ['surface:keys-sheet'], scope: '#hx-keys-sheet',
@@ -122,9 +107,6 @@ const keysSheet: Story = {
   }
 };
 
-/* The interface size (Settings > Appearance > Size): the whole window at 112% and 125%, which the desktop app asks its web view for.
-   The checker lays each state out at 1/zoom of the window's width with the pixel ratio times the zoom, as a page zoom does, so the
-   shell, the bots tab and the dock are checked at the widths and sharpness the owner's 2880 x 1800 screen at 1.6 gives them. */
 const bots = async (c: AppCtx): Promise<void> => { c.hx.setState({ tab: 'bots' }); await c.wait(500); };
 const sizes: Story = {
   id: 'shell/interface-size', title: 'Interface size', area: 'shell', kind: 'surface', covers: ['surface:sidebar'], scope: '#hx-app',

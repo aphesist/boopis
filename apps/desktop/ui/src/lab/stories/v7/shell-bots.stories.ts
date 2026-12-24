@@ -1,16 +1,10 @@
-/* The app's surfaces already on the v7 kit (w33/shell-bots; DESIGN-SYSTEM.md v7 7, 12, 19 and 21; screens 11 to 13): the floating
-   chrome, the open sidebar's head and foot, the Bots roster and its rooms, the rail, a bot's chat and a room. Each state boots the
-   whole app and scopes the checks to the part that is v7 already, so the v7 rules block on it (LAB_V7_BLOCKING "kit" counts
-   stories/v7/ as the kit's). Since the repass's board 12 a bot's chat and a room are the kit's throughout (the composer, the
-   Archived group, who is replying); the approved boards themselves are stories/boards/. They run in v7's two themes, dark and light. */
 import type { AppCtx, ProviderSpec, State, Story } from '../../types';
 import { railRoster, railSettled } from '../../rail-fixtures';
 import { board12 } from '../../board-fixtures';
 import type { DataProvider } from '../../../data/provider';
 
-const st = (tags: State['tags'], provider: ProviderSpec, setup: (c: AppCtx) => Promise<void>, extra: Partial<State> = {}): State => ({ tags, app: { provider: { sessions: 'none', ...provider }, setup }, ...extra });   /* no session: its turns are v6 (w33/session-s0) */
+const st = (tags: State['tags'], provider: ProviderSpec, setup: (c: AppCtx) => Promise<void>, extra: Partial<State> = {}): State => ({ tags, app: { provider: { sessions: 'none', ...provider }, setup }, ...extra });
 const bots = async (c: AppCtx): Promise<void> => { c.hx.setState({ tab: 'bots' }); await c.wait(500); };
-/* the main bot's head (K02 A) on board 12's roster, which has boopis; `alone` keeps boopis only (O-B01) */
 const headIn = (open?: string) => async (c: AppCtx): Promise<void> => {
   c.hx.setState({ tab: 'bots', left: 'open', right: 'closed' }); await c.wait(400);
   if (open) { c.hx.emit('hx:bot-select', { id: open, from: 'lab' }); await c.wait(700); }

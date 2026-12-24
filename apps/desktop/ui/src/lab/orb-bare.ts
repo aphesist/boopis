@@ -1,5 +1,3 @@
-/* The bare orb (`lab.html?orbbare=1`, docs/UI-LAB.md "The bare render"): orb3 and the app's reactions (from their modules, so the
-   @boopis/ui entry stays as it is; kit.guard.test.ts), nothing else. lab:orbs replays on it what the page asked of each orb */
 import { definePose } from '../components/orb-pose';
 import { defineStates } from '../components/orb-states';
 

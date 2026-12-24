@@ -1,7 +1,3 @@
-/* The tasks a turn handed to other models, on the kit (REPASS.md 6e, the lead's design; no board draws it): a ToolRow each in the turn
-   that started them (the model's mark and name, the task, its StatusWord: queued, running with its clock, done, error with why in its
-   Tooltip, stopped), what it reported quoted under it, a Disclosure over its transcript in a Well, and a ghost Stop while it runs.
-   Drawn by the session's own module (modules/session/children.ts) on the session's thread. */
 import { fill, stage } from '../../story';
 import type { Story } from '../../types';
 import { LONG_TITLE, UNBROKEN } from '../../fixtures';

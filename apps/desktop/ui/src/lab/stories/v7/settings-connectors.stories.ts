@@ -1,8 +1,3 @@
-/* Settings > Connectors with the "Connectors for" choice (the main profile or one bot): the main profile's list, one bot's own list,
-   a bot with none, a bot's list that could not be read, and a bot's add flow. Then the redesign (23 November 2026): boopis's real
-   collection (apps/shared/data/connectors.json, as the host's catalogue serves it), every state an installed connector can be in,
-   the search narrowing both lists, nothing matching, a connector with several ways to run (its menu open), many installed. Each
-   state mounts the view over a fake host in the lab's cell. */
 import { mountConnectors } from '../../../host/connectors';
 import type { ConnectorInfo, ConnectorsBridge } from '../../../host/connectors-bridge';
 import type { StageCtx, State, Story } from '../../types';
@@ -29,7 +24,6 @@ const bridge = (servers: ConnectorInfo[], fail = false, catalog: ConnectorCatalo
 const BOTS = [{ id: 'kai', name: 'Kai' }, { id: 'nina', name: 'Nina' }, { id: 'a-bot-with-a-very-long-name-that-keeps-going', name: 'A bot with a very long name that keeps going' }];
 const MAIN = [info({ name: 'github', url: 'https://mcp.example.com/code/', command: null, args: [], tools: 12 }), info({ name: 'firecrawl', enabled: false })];
 
-/* every state a connector the host lists can be in, with what each runs as the host reports it */
 const EVERY = [
   info({ name: 'github', transport: 'stdio', command: 'docker', args: ['run', '-i', '--rm', '-e', 'CODE_HOST_TOKEN', 'registry.example.com/code-mcp-server@sha256:040c4e99810076035eb1d9beb4b4a96fcf589c43cefed6ff51a46a553eb4e174'], tools: 41, secrets: ['secret://connector.github/github_token'] }),
   info({ name: 'notion', transport: 'http', url: 'https://mcp.example.com/notes', command: null, args: [], auth: 'oauth', oauth_tokens_present: false, status: 'configured', tools: null }),
@@ -73,7 +67,6 @@ const story: Story = {
 };
 
 const LONG = 'a-connector-with-an-extremely-long-name-that-goes-on-and-on_without_any_sensible_place_to_stop';
-/* boopis's real collection on neutral words: no story shows a code host's address (neutral-store.ts) */
 const COLL = collectionCatalog().map((c) => ({ ...c, description: neutralText(c.description), variants: c.variants.map((v) => ({ ...v, summary: neutralText(v.summary), reaches: neutralText(v.reaches) })) }));
 const collection: Story = {
   id: 'v7/settings-connectors', title: 'Settings: Connectors (7b, the full page)', area: 'settings', kind: 'surface', covers: ['surface:settings-connectors'], scope: '#lab-connectors', board: BOARD,
@@ -83,7 +76,6 @@ const collection: Story = {
     'nothing installed yet': view(['empty'], {}, null, undefined, bridge([], false, COLL)),
     'the search narrows both lists': view(['variant'], {}, null, typeIn('base'), bridge(EVERY, false, COLL)),
     'nothing matches the search': view(['empty', 'variant'], {}, null, typeIn('zzzzqq'), bridge(EVERY, false, COLL)),
-    /* context7 is installed in MAIN, and an added row shows its state, not Add: the menu opens with nothing installed */
     'a connector with several ways (its menu)': { ...view(['open'], {}, null, async (root) => { root.querySelector<HTMLElement>('[data-add-entry="context7"]')?.click(); await new Promise((r) => { setTimeout(r, 250); }); }, bridge([], false, COLL)), overlay: { anchor: '[data-add-entry="context7"]', layer: '[data-kit~="Menu"]' } },
     'long names': view(['long'], {}, null, undefined, bridge([info({ name: LONG, url: 'https://mcp.example.com/' + 'a-very-long-path/'.repeat(6), command: null, args: [] }), ...EVERY.slice(0, 2)], false, COLL.map((c, i) => (i === 0 ? { ...c, name: 'A connector with an extremely long name that goes on and on without a sensible place to stop', publisher: 'A publisher whose name is also far too long to fit on one line' } : c)))),
     'the list could not be read': view(['error'], {}, null, undefined, bridge([], true, COLL)),

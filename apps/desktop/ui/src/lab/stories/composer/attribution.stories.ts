@@ -1,6 +1,3 @@
-/* Who answered, and "@": the conversation with replies from three models and the dividers between them, a reply of unknown model after
-   a resume, a governed session's turn marked ungoverned, and the composer's "@" menu and mention chip (ADR-0036). App states: the
-   real session view on the mock provider with the conversation and the model choices set here. */
 import type { AgentTurn, ModelChoice, Turn } from '../../../data';
 import type { DataProvider } from '../../../data/provider';
 import { store } from '../../../data/store';
@@ -42,7 +39,6 @@ const GOVERNED: Turn[] = [
   answer('a2', LUNA, ['It runs the project\'s test command on a copy, with the sandbox on.'], { ungoverned: true })
 ];
 
-/* a council turn read back after a resume: the combiner is the model, the members' answers are the book's */
 const COUNCIL_RESUMED: Turn[] = [
   ask('u1', 'which index should the report use?', '10:02'),
   answer('a1', P + '/sonnet', ['A partial index on account_id where closed_at is null: small, and exact for the report\'s lookups.'], {
@@ -56,8 +52,6 @@ const COUNCIL_RESUMED: Turn[] = [
   ask('u2', 'and the migration?', '10:04'),
   answer('a2', HAIKU, ['Add it with CREATE INDEX CONCURRENTLY, in its own migration.'])
 ];
-/* the drafts the composer's reader has had answered: the composer reads a draft 600 ms after its last word (feedforward.ts,
-   TIMING.afterWord), the mock's catalogue answers at once, and the words it reads are drawn as marks in the next frame */
 const answered = new Set<string>();
 function withModels(turns: Turn[], governed: boolean, council?: number): (p: DataProvider) => DataProvider {
   return (p) => ({
@@ -69,17 +63,14 @@ function withModels(turns: Turn[], governed: boolean, council?: number): (p: Dat
 }
 const spec = (turns: Turn[], governed = false, council?: number): ProviderSpec => ({ simulate: false, patch: withModels(turns, governed, council) });
 const app = (tags: State['tags'], provider: ProviderSpec, setup?: (c: AppCtx) => Promise<void>, extra: Partial<State> = {}): State => ({ tags, app: { provider, ...(setup ? { setup } : {}) }, ...extra });
-/** the session composer's text (the kit's Composer) */
 const TEXT = '#hx-view-session .ss-composer .k7-composer__text';
-/** types "@" into the session composer the way a person does (the composer opens its menu on the typed character) */
 async function typeAt(c: AppCtx): Promise<void> {
   const t = c.$(TEXT);
-  t.textContent = '';   /* the mock starts with a draft */
+  t.textContent = '';
   t.focus();
   document.execCommand('insertText', false, '@');
   await c.wait(400);
 }
-/** puts a draft in the session composer and waits for its reading: the read is answered, then its marks are drawn */
 const draft = (text: string) => async (c: AppCtx): Promise<void> => {
   const t = c.$(TEXT);
   t.textContent = text + ' ';
@@ -104,6 +95,5 @@ const story: Story = {
     'governed: a mention chip': app(['variant', 'owner'], spec(GOVERNED, true), draft('@GPT-6 Luna what does the gate check?'))
   }
 };
-/* the mock's draft, and a typed mention, can run to a second line */
 for (const st of Object.values(story.states)) (st as { allow?: State['allow'] }).allow = { 'geometry.center': { reason: 'a message of two lines: the kit composer keeps its buttons on the last line (thread.css `.k7-composer__box`: align-items flex-end), as its multi-line story draws', el: 'k7-composer__box' } };
 export default [story];

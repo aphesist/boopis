@@ -1,8 +1,3 @@
-/* The council in the session (ADR-0035) on the kit (REPASS.md 6e, the lead's design; no board draws it): the form (S19's Menu: the
-   members as checked OptionRows, the combiner a SelectorItem, "Ask the council"), the turn while the members answer and while one
-   combines them (a Block of ToolRows), done (the reply with "council of N" and the stacked marks in its foot, the answers in a
-   Disclosure), a member that failed (its reason in its Tooltip), and none reported (red, "Ask again"). The states draw the real pieces
-   from the shapes the engine's `moa.*` events fill in; the live provider's own tests play the frames. */
 import { kit } from '@boopis/ui';
 import { fill, stage } from '../../story';
 import type { Story } from '../../types';
@@ -32,7 +27,6 @@ const resumed: CouncilTurn = { ...done3, done: 2, members: [{ ...(done3.members[
 const none: CouncilTurn = { members: [], combiner: slot(C, 'claude-sonnet-5-5'), phase: 'done', done: 0, total: 2 };
 
 const Q = 'Which index should the overdue report use?';
-/** a council turn as the session draws it: while it works the Block; done, the reply, the answers under it and the foot */
 function turn(c: CouncilTurn, o: { open?: boolean } = {}): HTMLElement {
   if (c.phase !== 'done') return sessionThread(asked(Q), councilBlock(c));
   const f = c.members.length ? councilFoot(c) : null;

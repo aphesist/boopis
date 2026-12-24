@@ -1,10 +1,4 @@
 // @vitest-environment node
-/* The proof of the v7 lab checks (tests/lab/probe-v7.js, static-v7.mjs; docs/UI-LAB.md, "The v7 checks"): each one fires on the
-   defect it guards and passes its correct counterpart. The pages are the render QA's self-test (LAB-v7 section 4: a wrapped Segmented
-   item, a clipped chip, an unequal card padding, a button crossing its cell, a wrapped menu name, a button overflowing a line pill, a
-   button of the wrong radius, a button on unequal insets, a heading with a resting mark, two docks of different geometry), drawn as
-   bare fixtures with the v7 kit's story interface (`data-kit`, `data-kit-part`) and run through the real probe in Chromium. They are
-   not lab stories: a story is drawn with the kit only, and a deliberately broken one would sit in the blocking matrix. */
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -168,8 +162,6 @@ describe('sweep', () => {
 });
 
 describe('same-component', () => {
-  /* a dock as the kit draws it (components/v7/dock): a box of the shape's size, its slab's path the body plus its flares, its items
-     placed from the axis; `xs` the orbs' left edges in the box, `pathW` the drawn body (the shape's width unless a misdraw cuts it) */
   const dock = (geom: string, w: number, xs: number[], pathW = w) => {
     const f = Number(geom.split(',')[3]);
     return `<div data-kit="Dock" data-dk="row" data-geom="${geom}" data-pad="30" style="position:relative;width:${w}px;height:72px;--dk-f:${f}px;margin:20px 60px">` +
@@ -207,7 +199,7 @@ describe('kit.single and tokens.loose', () => {
     const re = retiredPattern('QueueStrip');
     for (const s of ['QueueStrip', 'queueStrip', 'queue-strip', 'queue_strip', 'QUEUE_STRIP']) { re.lastIndex = 0; expect(re.test(s), s).toBe(true); }
     for (const s of ['queues', 'myqueuestrip']) { re.lastIndex = 0; expect(re.test(s), s).toBe(false); }
-    expect(Object.entries(RETIRED).filter(([, into]) => into === 'Notice').map(([n]) => n).length).toBe(3);   /* LimitNotice, the floating one and Banner */
+    expect(Object.entries(RETIRED).filter(([, into]) => into === 'Notice').map(([n]) => n).length).toBe(3);
   });
   it('scans the source: every finding names a file and a check of its own', () => {
     const f = scanV7();

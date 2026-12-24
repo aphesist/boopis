@@ -1,6 +1,3 @@
-/* The provider an app state boots on. The lab is test tooling, not a module, so it may build on the mock provider
-   (src/data/README.md): the mock as it is, with fixtures, with the roster replaced (no bots, one, a hundred and more),
-   with no sessions (the empty app), or the live provider over recorded gateway frames (real data). */
 import type { DataProvider } from '../data/provider';
 import { createMockProvider } from '../data/mock-provider';
 import { store } from '../data/store';
@@ -10,9 +7,6 @@ import { manyBots } from './fixtures';
 import type { RecordedFrame } from '../host/replay';
 import { neutralStore } from './neutral-store';
 
-/* The frames were recorded against the test model, which is driven by a script typed as the user's message ("@@call todo_list {...}@@
-   @@reply ...@@"). That is what the recorder typed, not what a person writes: the lab shows each such message as the plain request it
-   makes, "Run todo_list", from the calls the script names, so the conversation never shows a tool payload as a user's words (R-copy-9). */
 const SCRIPT = /@@call\s+([\w.-]+)/g;
 export const restate = (text: string): string => (text.includes('@@call') ? 'Run ' + [...text.matchAll(SCRIPT)].map((m) => m[1]).join(', ') : text);
 function restateScripts(frames: readonly RecordedFrame[]): readonly RecordedFrame[] {
@@ -55,5 +49,4 @@ export async function labProvider(spec: ProviderSpec = {}): Promise<DataProvider
   }
   return neutral(spec.patch ? spec.patch(p) : p);
 }
-/** no story shows a real repository's address or a person's name from the store's data (neutral-store.ts) */
 const neutral = (p: DataProvider): DataProvider => ({ ...p, store: neutralStore(p.store) });

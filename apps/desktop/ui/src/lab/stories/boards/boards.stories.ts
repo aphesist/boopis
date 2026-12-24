@@ -1,7 +1,3 @@
-/* The approved boards as lab stories (docs/design/v7/boards; tests/lab/boards.json maps each board to its story): each state boots the
-   whole app, the real modules, on the board's own content (board-fixtures.ts), in the state the board draws. `pnpm lab:board <board>`
-   draws the board from its source beside this state and measures the difference; a screen is done when they are the same, dark
-   and light. Later boards add a fixture, a state here and a row in boards.json. */
 import type { AppCtx, State, Story } from '../../types';
 import { store } from '../../../data/store';
 import type { Todo } from '../../../data/types';
@@ -27,7 +23,6 @@ const bots: Story = {
           await c.wait(900);
         }
       },
-      /* the board draws the last reply with its hover actions showing */
       force: [{ sel: '#hx-view-bots .bt-log > [data-hx-turn][data-kind="bot"]', state: 'hover' }]
     } satisfies State,
     '12 a group room, the sidebar open': {
@@ -43,7 +38,6 @@ const bots: Story = {
         }
       }
     } satisfies State,
-    /* derived from board S36 (no board draws these): the engine stopped while a bot's chat or a room is open */
     'the engine stopped, in a bot\'s chat (derived from S36)': {
       tags: ['error', 'owner'],
       note: 'derived from board S36: under a bot\'s thread, the same line, "boopis\'s engine stopped", with "Start it again"',
@@ -145,7 +139,7 @@ const sessions: Story = {
           await c.wait(300);
           await c.click('[data-kit~="ListRow"][data-id="s17-dock"]');
           await c.wait(900);
-          (document.activeElement as HTMLElement | null)?.blur();   /* the board draws the composer at rest */
+          (document.activeElement as HTMLElement | null)?.blur();
         }
       }
     } satisfies State,
@@ -159,7 +153,7 @@ const sessions: Story = {
           await c.wait(300);
           await c.click('[data-kit~="ListRow"][data-id="s17-dock"]');
           await c.wait(900);
-          (document.activeElement as HTMLElement | null)?.blur();   /* the board draws the composer at rest */
+          (document.activeElement as HTMLElement | null)?.blur();
         }
       }
     } satisfies State,
@@ -173,7 +167,7 @@ const sessions: Story = {
           await c.wait(300);
           await c.click('[data-kit~="ListRow"][data-id="s17-dock"]');
           await c.wait(900);
-          (document.activeElement as HTMLElement | null)?.blur();   /* the board draws the composer at rest */
+          (document.activeElement as HTMLElement | null)?.blur();
         }
       }
     } satisfies State,
@@ -187,7 +181,7 @@ const sessions: Story = {
           await c.wait(300);
           await c.click('[data-kit~="ListRow"][data-id="s17-dock"]');
           await c.wait(900);
-          (document.activeElement as HTMLElement | null)?.blur();   /* the board draws the composer at rest */
+          (document.activeElement as HTMLElement | null)?.blur();
         }
       }
     } satisfies State,
@@ -203,11 +197,10 @@ const sessions: Story = {
           await c.wait(600);
           c.hx.setState({ right: 'open' });
           await c.wait(900);
-          (document.activeElement as HTMLElement | null)?.blur();   /* the board draws the composer at rest */
+          (document.activeElement as HTMLElement | null)?.blur();
         }
       }
     } satisfies State,
-    /* derived (no board draws a session's tasks): the agent's own list on its running turn, as the kit's card of steps of board 17 */
     'a running turn with its tasks (derived from board 17)': {
       tags: ['variant'],
       note: 'derived from board 17\'s card ("Release 0.2.0, step 3 of 5"): the agent\'s list of tasks on the turn that works, the one being done with its dot',
@@ -232,20 +225,19 @@ const sessions: Story = {
           await c.wait(300);
           await c.click('[data-kit~="ListRow"][data-id="s17-dock"]');
           await c.wait(900);
-          (document.activeElement as HTMLElement | null)?.blur();   /* the board draws the composer at rest */
+          (document.activeElement as HTMLElement | null)?.blur();
         }
       }
     } satisfies State
   }
 };
 
-/* the dock's key screens (dockv7.js `screen`, boards dock/K01 to K08): the session at work, and the dock in the state each draws */
 const openSession = async (c: AppCtx): Promise<void> => {
   c.hx.setState({ tab: 'session', left: 'open', right: 'closed', dockCentred: false, dockCompact: false });
   await c.wait(300);
   await c.click('[data-kit~="ListRow"][data-id="s17-dock"]');
   await c.wait(900);
-  (document.activeElement as HTMLElement | null)?.blur();   /* the boards draw the composer at rest */
+  (document.activeElement as HTMLElement | null)?.blur();
 };
 const k = (kind: DockBoard, note: string, then?: (c: AppCtx) => Promise<void>, more: Partial<State> = {}): State => ({
   tags: ['variant', 'owner'], note,
@@ -266,22 +258,17 @@ const dock: Story = {
   }
 };
 
-/* Settings (boards 14 and S39): the dialog over the board's own screen. Board 14 is General over kai's chat (the rail, no dock); S39 is
-   Sessions over a session at work, its scope on "This project". What the boards draw and the app does not have (S39's rows but How
-   careful; 14's Under the composer words) is compared by the page's frame: the nav, the title and the scope, the sections' places */
 const settingsOver = (section: string, then?: (c: AppCtx) => Promise<void>) => async (c: AppCtx): Promise<void> => {
   c.hx.emit('hx:open-settings', { section, from: 'lab' });
   await c.wait(700);
   if (then) { await then(c); await c.wait(500); }
-  (document.activeElement as HTMLElement | null)?.blur();   /* the boards draw the dialog at rest */
+  (document.activeElement as HTMLElement | null)?.blur();
 };
 const settings: Story = {
   id: 'boards/settings', title: 'Boards: Settings', area: 'settings', kind: 'page', covers: ['page:board-14', 'page:board-S39'], board: { url: '/__boards/screen.html?s=settings', note: BOARD.note },
   states: {
     '14 settings, General': {
       tags: ['typical', 'owner'],
-      /* board 14 draws both (rule 7): the nav 12 down and 8 in (kit.css `.setnav`, its rows at --r-nav), and the close a ghost 28 circle 10 in
-         (`.d-close` with no fill) in the dialog's 14 corner */
       allow: { concentric: 'board 14 draws the nav 12 down and 8 in, and the ghost close 10 in from the 14 corner (kit.css .setnav, .d-close): REPASS rule 7' },
       note: 'board 14: the dialog over kai\'s chat: the nav with its icons (S39\'s order, Diagnostics last), General: Layout (Show the dock, When the sidebar collapses, Rail size, Show search, Search shows as), Under the composer (the line\'s items, checked), Appearance (Theme, Corners; the board\'s Accent row is gone, Iris being the only accent)',
       app: {
@@ -299,8 +286,6 @@ const settings: Story = {
     } satisfies State,
     'S39 settings, Sessions': {
       tags: ['variant', 'owner'],
-      /* board S39 draws both, as 14 (rule 7): the nav 12 down and 8 in (kit.css `.setnav`, its rows at --r-nav), and the close a ghost 28 circle 10 in
-         (`.d-close` with no fill) in the dialog's 14 corner */
       allow: { concentric: 'board 14 draws the nav 12 down and 8 in, and the ghost close 10 in from the 14 corner (kit.css .setnav, .d-close): REPASS rule 7' },
       note: 'board S39 (its scope picked on S04: a Segmented in the page head): Sessions over a session at work, "This project" chosen',
       app: {
@@ -317,14 +302,12 @@ const settings: Story = {
   }
 };
 
-/* the Store (board 15): the kit's wide Dialog over a session, its front page as the board draws it (board15 in board-fixtures.ts) */
 const storeBoard: Story = {
   id: 'boards/store', title: 'Boards: the Store', area: 'store', kind: 'page', covers: ['page:board-15'], board: { url: '/__boards/screen.html?s=store', note: BOARD.note },
   states: {
     '15 the store': {
       tags: ['typical', 'owner'],
       note: 'board 15: the Store over a session: its head ("3 installed"), the search, the kinds and "Reading sources 0 of 1", Recommended in two columns (Context7 hovered, GitHub installed so Open), Mods',
-      /* board 15 draws the ghost close 10 in from the dialog's 14 corner (kit.css .d-close), as board 14 (rule 7) */
       allow: { concentric: 'board 15 draws the ghost close 10 in from the 14 corner (kit.css .d-close): REPASS rule 7' },
       force: [{ sel: '#hx-store [data-store-item-row="boopis:context7"]', state: 'hover' }],
       app: {
@@ -336,7 +319,7 @@ const storeBoard: Story = {
           await c.wait(500);
           c.hx.emit('hx:open-store', { screen: 'browse' });
           await c.wait(1500);
-          (document.activeElement as HTMLElement | null)?.blur();   /* the board draws the dialog at rest */
+          (document.activeElement as HTMLElement | null)?.blur();
         }
       }
     } satisfies State

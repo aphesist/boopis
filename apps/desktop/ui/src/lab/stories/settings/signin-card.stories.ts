@@ -1,8 +1,3 @@
-/* The sign-in card every host-run sign-in shares (host/signin-card.ts, ADR-0030 and ADR-0039): ChatGPT's (the browser opens
-   OpenAI's page and comes back, nothing to type) and GitHub Copilot's (a page and a one-time code), in every state a person
-   sees: at its button, while the host starts, waiting, cancelled, expired, refused with a reason, signed in, and with a long
-   reason. Drawn by the card itself against a scripted host (the host is not in the lab); the card is built from the kit's
-   button and the design system's spacing and type tokens only. Settings > Models and first-run setup place it. */
 import { CHATGPT_COPY } from '../../../host/chatgpt-signin';
 import { COPILOT_COPY } from '../../../host/copilot-signin';
 import { mountSigninCard } from '../../../host/signin-card';
@@ -15,7 +10,6 @@ const GITHUB_PAGE = 'https://github.com/login/device';
 const LONG_PAGE = 'https://auth.openai.com/api/accounts/authorize/with/a/path/long/enough/to/wrap/on/a/phone/width/screen?client_id=x';
 const FAR = (): number => Date.now() + 15 * 60000;
 
-/** a host that does what the story says: start gives `page` (or never answers), and `end` is the event that follows */
 function host(page: SigninPage | 'never'): SigninBridge & { end: (e: SigninEnd) => void } {
   let listener: ((e: SigninEnd) => void) | null = null;
   return {
@@ -31,13 +25,9 @@ function host(page: SigninPage | 'never'): SigninBridge & { end: (e: SigninEnd) 
 
 interface Plan {
   copy: SigninCopy;
-  /** what the host gives when the person starts; `none` leaves the card at its button */
   page: SigninPage | 'never' | 'none';
-  /** the event that ends the wait, if any */
   end?: SigninEnd;
-  /** presses Copy after the page is up */
   copied?: boolean;
-  /** the button to press after the page is up (cancel goes to the host, which answers with `end`) */
   rejects?: string;
 }
 
@@ -73,8 +63,6 @@ const story: Story = {
     'chatgpt, declined plan use': S(['error'], chatgpt({ end: { outcome: 'failed', message: 'You did not allow boopis to use your ChatGPT plan, so nothing was signed in.' } })),
     'chatgpt, timed out': S(['expired'], chatgpt({ end: { outcome: 'timed_out', message: 'Your browser did not come back to boopis in time, so nothing was signed in. Start again, and finish signing in on OpenAI’s page.' } })),
     'chatgpt, could not start': S(['error'], chatgpt({ page: 'none', rejects: 'boopis could not open the page your browser comes back to after signing in. Restart boopis and try again.' })),
-    /* the host's plain words for a failure (wave 24): a network that does not reach OpenAI, and a failure inside boopis (the panic
-       the owner saw on Windows, now one sentence; its text is in Settings, General, Diagnostics) */
     'chatgpt, could not reach OpenAI': S(['error'], chatgpt({ end: { outcome: 'failed', message: 'boopis could not reach OpenAI to sign you in. Check your internet connection or proxy, then try again. Nothing was saved.' } })),
     'chatgpt, a failure inside boopis': S(['error'], chatgpt({ end: { outcome: 'failed', message: 'Something went wrong inside boopis, and nothing was changed. Try again; if it happens again, the details are in Settings, General, Diagnostics.' } })),
     'chatgpt, the computer’s clock is wrong': S(['error', 'long'], chatgpt({ end: { outcome: 'failed', message: 'Your computer’s clock looks wrong, so boopis could not check OpenAI’s answer. Set the date and time to update automatically, then try again. Nothing was saved.' } })),

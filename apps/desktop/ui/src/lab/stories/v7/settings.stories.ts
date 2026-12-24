@@ -1,6 +1,3 @@
-/* Settings on the kit (step 7a; boards 14 and S39, and the derived pages): the app booted on the mock with the provider's rules and
-   speech scripted (settings-fixtures.ts), the dialog opened at each page in each state. The boards' own states are `boards/settings`.
-   Desktop-only parts (Diagnostics, the Local API) are drawn over a scripted host (`setSettingsHost`). */
 import type { AppCtx, State, Story } from '../../types';
 import { DEFAULT_RULES, DRAFT, EXCEPTION, KAI_ASK, MODEL, fakeDiagnostics, fakeRules, fakeSpeech, withBotAdmin, withCaps, withSettings } from '../../settings-fixtures';
 import type { FakeRules } from '../../settings-fixtures';
@@ -30,10 +27,8 @@ const st = (tags: State['tags'], section: string, o: { rules?: RulesSource | nul
 });
 const click = (sel: string) => async (c: AppCtx): Promise<void> => { await c.click(sel); };
 const rules = (o: Parameters<typeof fakeRules>[0] = {}): FakeRules => fakeRules(o);
-/** the Session tab's launch controls, as the live provider has them (the mock has none): Sessions' How careful shows */
 const launch = (p: DataProvider): DataProvider => { const b = boardS20(p); return { ...p, ...(b.sessionControls ? { sessionControls: b.sessionControls } : {}) }; };
 
-/** every bot follows the rules alone (no kind asks or is blocked of its own) */
 const followAll = (p: DataProvider): DataProvider => { const snap = p.bots.snapshot; return { ...p, bots: { ...p.bots, snapshot: () => { const s = snap(); return { ...s, bots: s.bots.map((b) => ({ ...b, cfg: { ...b.cfg, approvals: { ...b.cfg.approvals, deploys: 'allow', people: 'allow' } } })) }; } } }; };
 
 const story: Story = {

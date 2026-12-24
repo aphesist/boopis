@@ -1,6 +1,3 @@
-/* The Bots tab: the roster (rail and open), a bot's room and thread, its settings sheet, a new bot (eyes are never
-   user-settable, they belong to states), the Archived group and the "made outside
-   boopis" mark, with no bots, one, many and long names. */
 import { kit } from '@boopis/ui';
 import type { AppCtx, ProviderSpec, State, Story } from '../../types';
 import { MANY, TASKS, withKanban } from '../../kanban-fixtures';
@@ -17,9 +14,6 @@ const grp: ProviderSpec = { fixtures: ['groups'] };
 const paper: ProviderSpec = { fixtures: ['groups', 'paper-past'] };
 const openPaper = async (c: AppCtx): Promise<void> => { await bots(c); await c.click('.bt-group-rows > [data-kit~="ListRow"]:nth-of-type(2)'); await c.wait(500); };
 const openGroup = async (c: AppCtx): Promise<void> => { await bots(c); await c.click('.bt-group-rows > [data-kit~="ListRow"]'); await c.wait(500); };
-/** types into a composer the way a person does: the caret at the end, then each character as its own edit (a typed "@" opens the
-    list, which the setup waits for). On a loaded machine the room may still be settling when the typing starts and the keys land
-    nowhere, so the setup checks what the text says and types again from an empty draft (at most three times) */
 const typeIn = (scope: string, text: string) => async (c: AppCtx): Promise<void> => {
   const t = document.querySelector<HTMLElement>(scope + ' .k7-composer__text');
   if (!t) throw new Error('no composer in ' + scope);
@@ -34,37 +28,26 @@ const typeIn = (scope: string, text: string) => async (c: AppCtx): Promise<void>
   }
   throw new Error('the composer in ' + scope + ' did not take the typing: it says "' + t.textContent + '"');
 };
-/** the bot's header says it is listening while the owner types (its transient state), on its own clock: two draws a moment apart differ */
 const LISTENING = { 'stability.render': 'typing in a bot’s chat makes its header say it is listening, a transient state that settles on its own clock, so two draws a moment apart differ in that word' } as const;
 const ROOM_COMPOSER = '#hx-view-bots .bt-group';
 const BOT_COMPOSER = '#hx-view-bots .bt-room:not(.bt-group)';
 const ROOM_MENU = { anchor: ROOM_COMPOSER + ' .k7-composer__box', layer: '.k7-menu[data-floating]' };
-/** the room's own controls are in its details pane (the title pill opens it) */
 const withDetails = (open: (c: AppCtx) => Promise<void>) => async (c: AppCtx): Promise<void> => { await open(c); c.hx.setState({ right: 'open' }); await c.wait(500); };
-/** the owner's mixed draft: two members (chips), the whole room, a bot outside the room (the muted chip and the hint) and "@kai." (a
-    full stop right after a name is part of the handle, so it names nobody and stays text) */
 const MIXED = '@kai check the dates with @nina, then @all read it; ask @sol too. Thanks @kai.';
-/** the paper past thread, then nina and kai among themselves; kai's last message asks the user, by the engine's word for the person */
 const TO_YOU: ProviderSpec = { ...paper, patch: (p) => withGroupThread(p, (t) => [...t,
   { kind: 'text', id: 'ty1', who: 'nina', t: '09:12', round: 1, to: ['kai'], text: '@kai two points on the script: the numbering of the beats is off by one, and beat 9 leans on Juvenal for something he does not say.' },
   { kind: 'text', id: 'ty2', who: 'kai', t: '09:13', round: 2, text: 'nina, both points are fair. The numbering mix-up is mine.\n\n- **Beat numbers:** go by the line text, not the number.\n- **Juvenal:** the cracked-walls line goes, and its two sources with it.\n\n@user, the two blocking fixes and the source cuts are ready for nina to apply. Should she go ahead?' }
 ] as GroupMessage[]) };
-/** the owner's sequence: the six drawn before their records, then the records read; every orb must wear the saved look */
 const team: ProviderSpec = { simulate: false, patch: teamBeforeRecords };
 const recordsRead = async (c: AppCtx): Promise<void> => {
   await bots(c); recordsArrive(); await c.wait(400);
   const bad = lookMismatches();
   if (bad.length) throw new Error('a bot is drawn in a look that is not its own: ' + bad.join('; '));
 };
-/** the Bots tab, then a check that every group row keeps its text out from under its stack */
 const groupsLaidOut = async (c: AppCtx): Promise<void> => { await bots(c); const bad = groupRowOverlaps(); if (bad.length) throw new Error('a group row is drawn over: ' + bad.join('; ')); };
-/** a bot's settings sheet, opened as the app opens it (its event: the details' "Settings" row sends it). mod+I on Bots is the
-    bot's details pane (board 11), no longer the sheet */
 const openSheet = (id: string) => async (c: AppCtx): Promise<void> => { await pick(id)(c); c.hx.emit('hx:bot-settings', { open: true, from: 'lab' }); await c.wait(500); };
 const lookTab = (name: string) => async (): Promise<void> => { const t = [...document.querySelectorAll<HTMLElement>('#hx-view-bots [data-name="look"] [role="tab"]')].find((x) => x.textContent === name); t?.click(); await new Promise((r) => setTimeout(r, 300)); };
 
-/** live updates of several bots (and a group's members) while the app is watched: no orb may be detached, put back or drawn
-    anew, because a worker's canvas is empty until it is painted again (the sidebar's blink, 22 November 2026) */
 const LIVE_UPDATES = {
   name: 'bots change state live', watch: '#hx-side', orbs: 'stay', sample: 1200,
   steps: [{ do: 'call', js: `(async () => { const d = window.__labDrive, w = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -123,8 +106,7 @@ const room: Story = {
   }
 };
 
-/** the sheet opened at its Approvals, as a receipt's Open and Settings › Bots open it, over a rules list (the lab's) */
-const atApprovals = (id: string, then?: (c: AppCtx) => Promise<void>) => async (c: AppCtx): Promise<void> => { await pick(id)(c); c.hx.emit('hx:bot-settings', { open: true, id, section: 'approvals', from: 'lab' }); await c.wait(1600);   /* the section's flash (1.3 s) is over */ if (then) { await then(c); await c.wait(300); } };
+const atApprovals = (id: string, then?: (c: AppCtx) => Promise<void>) => async (c: AppCtx): Promise<void> => { await pick(id)(c); c.hx.emit('hx:bot-settings', { open: true, id, section: 'approvals', from: 'lab' }); await c.wait(1600); if (then) { await then(c); await c.wait(300); } };
 const withRules = (list: readonly Rule[]): ProviderSpec => ({ patch: (p) => withSettings(p, { rules: fakeRules({ rules: list }), speech: null }) });
 const KAI_LET: Rule = { ...EXCEPTION, id: 'x_kai_let', bots: ['kai'], text: 'kai may restart the docs preview.', excepts: ['default.system'] };
 
@@ -159,15 +141,9 @@ const sheet: Story = {
   }
 };
 
-/* the kit Dialog's close: a 28 capsule 10 in from its 20 corner, as the kit draws it (dialog.css, R-corner-9; S23's form dialog), drawn in place */
-/* the name field takes the focus 60 ms after New group opens, and whether its ring was drawn at the shot differed by run (100 px):
-   the resting states blur it, "the name field focused" shows it, and groups.test.ts checks the autofocus itself (L-bots-1) */
 const resting = (setup: (c: AppCtx) => Promise<void>) => async (c: AppCtx): Promise<void> => { await setup(c); (document.activeElement as HTMLElement | null)?.blur(); await c.wait(100); };
 const NAME_FOCUS = [{ sel: '#hx-view-bots .bt-new:not([hidden]) [data-group-name]', state: 'focus' as const }];
 const DIALOG_CLOSE = { concentric: 'the kit Dialog\'s close, a 28 capsule 10 in from its 20 corner (dialog.css, R-corner-9)' };
-/* New bot (the owner, 29 November 2026; 4 December: a popup to name it and choose its look): every way into New bot opens a small centred
-   Dialog first (its orb, the Name, the Look); Create makes the bot and opens its chat on the bot's head, its greeting and the first card; an
-   answer collapses its card to the question and the answer; on the mock (no side calls) the fixed cards and the template follow */
 const RANDOM = { 'stability.render': 'the new bot\'s name and look are rolled at random' };
 const answerCard = async (c: AppCtx, label: string): Promise<void> => {
   const cards = [...document.querySelectorAll<HTMLElement>('#hx-view-bots .bt-iv [data-iv]:not([data-state="answered"])')];
@@ -175,10 +151,8 @@ const answerCard = async (c: AppCtx, label: string): Promise<void> => {
   if (!ch) throw new Error('no choice ' + label);
   ch.click(); await c.wait(500);
 };
-/** the popup, opened as every entry point opens it (its event) */
 const popup = async (c: AppCtx): Promise<void> => { await bots(c); c.hx.emit('hx:new-bot'); await c.wait(500); if (!document.querySelector('#hx-new-bot .k7-dialog')) throw new Error('the popup is not drawn'); };
 const typeName = (text: string) => async (c: AppCtx): Promise<void> => { await popup(c); const i = document.querySelector<HTMLInputElement>('#hx-new-bot [data-new-name]'); if (!i) throw new Error('no name field'); i.value = text; i.dispatchEvent(new Event('input', { bubbles: true })); await c.wait(200); };
-/** a provider whose create waits for ever (busy), or refuses (the red line and Try again) */
 const makes = (how: 'wait' | 'refuse') => async (c: AppCtx): Promise<void> => {
   await popup(c);
   (c.hx.data().bots as { admin?: unknown }).admin = { models: () => ['sonnet 5.5'], planCreate: () => ({ model: 'sonnet 5.5' }), create: () => (how === 'wait' ? new Promise(() => undefined) : Promise.reject(new Error('The engine is not running.'))) };
@@ -237,7 +211,6 @@ const groupRoom: Story = {
     'two messages waiting': st(['variant'], { ...grp, patch: (p) => withQueue(p, ['and could you add the changelog to the notes?', '@nina what did staging say about the migration on the copy of production, and how long did it take to run end to end?'], 2) }, openGroup),
     'a member also running a kanban task': st(['variant'], { ...grp, patch: (p) => withKanbanWorker(liveShaped(p), 'review the render') }, openGroup),
     'a member names a bot that is not in the room: the note and Send to': st(['variant', 'owner'], { fixtures: ['groups'], simulate: false, patch: (p) => ({ ...p, groups: { ...p.groups, snapshot: () => { const s = p.groups.snapshot(); return { ...s, threads: Object.fromEntries(Object.entries(s.threads).map(([k, v]) => [k, [...v, { kind: 'text' as const, id: 'out1', who: 'kai', t: '06:14', text: '@sol please confirm the tag before we cut it.', round: 1 }]])) }; } } }) }, openGroup),
-    /* 6f: the engine's room.assignment, the lead giving the user's message to members, is the hand-off line (K02-12; conflict 4) */
     'the lead hands the message on': st(['variant', 'owner'], { fixtures: ['groups'], simulate: false, patch: (p) => ({ ...p, groups: { ...p.groups, snapshot: () => { const s = p.groups.snapshot(); return { ...s, threads: Object.fromEntries(Object.entries(s.threads).map(([k, v]) => { const g = s.groups.find((x) => x.id === k), [a, b, c] = g?.members ?? []; if (!a || !b) return [k, v]; const first = v.findIndex((m) => m.kind === 'text' && m.who === 'you'); const out = [...v]; out.splice(first + 1, 0, { kind: 'note' as const, id: 'hand1', t: '', text: a.name + ' gave this to ' + b.name + (c ? ' and ' + c.name : '') + '.', handoff: { from: a.id, to: c ? [b.id, c.id] : [b.id] } }); return [k, out]; })) }; } } }) }, openGroup),
     'no messages yet': st(['empty'], { fixtures: ['groups'], simulate: false, patch: (p) => ({ ...p, groups: { ...p.groups, snapshot: () => ({ groups: p.groups.snapshot().groups, threads: {} }) } }) }, openGroup),
     'group chat is off': st(['error'], { ...grp, patch: (p) => ({ ...p, groups: { ...p.groups, note: () => 'Restart boopis to start group chat.' } }) }, openGroup),
@@ -248,7 +221,6 @@ const groupRoom: Story = {
 
 const boardOf = (k: Kanban): ProviderSpec => ({ fixtures: ['groups'], simulate: false, patch: (p) => withKanban(p, k) });
 const openBoard = async (c: AppCtx): Promise<void> => { await withDetails(openGroup)(c); await c.click('#hx-right-bots [data-room="board"]'); await c.wait(500); };
-/* a task's tile is the kit's ListRow item tile at --r-tile, as board 15 draws it, set in the lead's read-only Card column (2a) */
 const TILE = { concentric: 'the ListRow item tile at --r-tile as board 15 draws it, in a Card column (the lead\'s decision, 2a)' };
 const groupBoard: Story = {
   id: 'bots/group-board', title: 'Group kanban board', area: 'bots', kind: 'surface', covers: ['surface:bots-kanban'], scope: '#hx-view-bots',
@@ -268,7 +240,6 @@ const groupBoard: Story = {
   }
 };
 
-/* a room's details pane (group-details.ts): what the v6 room kept in its header, on the kit's Pane; no board draws it (an owner question) */
 const LIMIT_MENU = { anchor: '#hx-right-bots [data-room="limit"]', layer: '.k7-menu[data-floating]' };
 const groupDetails: Story = {
   id: 'bots/group-details', title: 'Group details', area: 'bots', kind: 'surface', covers: ['surface:bots-group-details'], scope: '#hx-right-shell',

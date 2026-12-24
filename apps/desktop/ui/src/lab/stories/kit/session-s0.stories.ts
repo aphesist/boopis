@@ -1,7 +1,3 @@
-/* The Session tab's wave S0 on the kit (ADR-0057, ADR-0058; SESSION-TAB.md 1, 2, 6, 12; boards S41 A, S01 B, S02 B, S08, S10):
-   the new session's canvas with its launch row, the "How careful" menu of four rows (with steps that cannot be honoured), the
-   lines the thread says about itself, the rewind on a finished turn and its dry-run sheet. Compositions of kit components
-   (modules/session/s0.ts), drawn from fixtures: every value here is a story's, never the app's. */
 import { READS_ONLY } from '../../../host/live/capabilities';
 import { kit } from '@boopis/ui';
 import { fill, forced, frames, stage } from '../../story';
@@ -17,8 +13,6 @@ const GATELESS: Record<CarefulStep, Avail> = { supervised: { ok: true, limit: RE
 const noop = (): void => undefined;
 const ACT = { folder: noop, model: noop, effort: noop, careful: noop };
 const VIEW: LaunchView = { folder: 'boopis', model: 'claude-sonnet-4.5', effort: 'Default', effortTicks: 3, careful: 'auto_edits', fellBack: false, waiting: [] };
-/** the canvas in a box that stands for the session view (it is placed against the view: `.ss-new__canvas` fills it between the chrome
-    and the composer's zone), so the story's cell holds it */
 const canvas = (v: Partial<LaunchView>): HTMLElement => { const view = document.createElement('div'); view.className = 'k7-lab-view'; view.append(launchCanvas({ ...VIEW, ...v }, ACT)); return view; };
 const menu = (avail: Record<CarefulStep, Avail>, current: CarefulStep): HTMLElement => kit.menu({ label: 'How careful', variant: 'options', entries: carefulEntries({ current, avail }) });
 
@@ -27,7 +21,6 @@ const PLAN: RewindResult = { status: 'planned', isolation: 'shared_unchanged', f
 const REFUSED: RewindResult = { status: 'refused', isolation: 'refused', why: 'Rewinding files needs this session\'s own worktree, or no other changes in this folder. Changed since this session\'s last change: notes.md.', files: [] };
 const sheet = (r: RewindResult, title: string): HTMLElement => {
   const s = rewindSheet(r, title, { onConfirm: noop });
-  /* drawn in its cell, not over the page: the sheet without its scrim */
   return (s.el.querySelector('[data-kit="Dialog"]') ?? s.el) as HTMLElement;
 };
 const LINES: ThreadLine[] = [
@@ -39,7 +32,6 @@ const LINES: ThreadLine[] = [
   { kind: 'checkpoint', id: 'l3', afterTurn: 't2', at: '14:02', action: 'rewound', to: { shipId: 's1', label: 'after turn 3' }, files: 4, rewindShipId: 'r1', undoShipId: 's3' },
   { kind: 'checkpoint', id: 'l4', afterTurn: 't2', at: '14:03', action: 'undone', to: { shipId: 's3', label: 'after turn 4' }, files: 4, rewindShipId: 'r2', undoShipId: null }
 ];
-/* the rewind on a finished turn is the turn's foot (kit/turn-foot: "Checkpoint N", Undo; board S23) */
 
 export default [
   {
@@ -68,7 +60,6 @@ export default [
     states: {
       typical: stage(['typical', 'variant'], ({ root }) => { fill(root, sheet(PLAN, 'Rewind files to after turn 3')); }, { width: 640 }),
       refused: stage(['error'], ({ root }) => { fill(root, sheet(REFUSED, 'Rewind files to after turn 3')); }, { width: 640 }),
-      /* 6e: where it cannot run, Rewind stays, disabled, and its Tooltip says why */
       'refused, why on Rewind': stage(['error', 'focus'], ({ root }) => { fill(root, sheet({ ...REFUSED, files: PLAN.files }, 'Rewind files to after turn 3')); }, { width: 640, force: [{ sel: '.k7-dialog__foot .k7-btn[aria-disabled="true"]', state: 'focus' }] }),
       'nothing to do': stage(['empty'], ({ root }) => { fill(root, sheet({ status: 'nothing_to_do', isolation: 'shared_unchanged', files: [] }, 'Rewind to before this session')); }, { width: 640 }),
       long: stage(['long'], ({ root }) => {

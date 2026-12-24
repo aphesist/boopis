@@ -1,4 +1,3 @@
-/* The bots the v7 kit's stories draw: the approved renders' six (ds-v7 kit.js LOOKS, the mock roster) and boopis. */
 import { TEAM_SIX } from '../../kit-fixtures';
 
 export const [KAI, NINA, MOSS, IRIS, HEX, NIMBUS] = TEAM_SIX;

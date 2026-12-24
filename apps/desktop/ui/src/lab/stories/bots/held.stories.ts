@@ -1,8 +1,3 @@
-/* What the host holds for the owner in a bot's thread, and a bot's approval card's 6e answers (REPASS.md 6e; the lead's design, no board
-   draws these but O-B06's team-plan block): a team change a bot proposed (the kit's TeamPlan in an AskCard: Hold to apply, Change it,
-   Later; the receipts with Undo), a step a rule paused while the owner was away (Hold to allow once, Always allow with approval rules, Deny),
-   and the approval card's Edit (shown with `approval-edit`, which no provider has: the engine cannot take an edited request) and its
-   receipts ("You allowed it always · exception drafted" with Open, once Settings › Approvals exists: `rules-settings`). */
 import { kit } from '@boopis/ui';
 import { fill, stage } from '../../story';
 import type { Story } from '../../types';
@@ -16,7 +11,6 @@ import { asV7 } from '../../../modules/session/s0';
 
 const W = 720;
 const thread = (...parts: HTMLElement[]): HTMLElement => { const t = document.createElement('div'); t.className = 'k7-thread'; for (const p of parts) t.append(p); return asV7(t); };
-/** draw with these features switched on, as a lab fixture does for a board; the provider is put back as it was */
 function withLater<T>(f: readonly LaterFeature[], fn: () => T): T {
   const info = data().info as { later?: ReadonlySet<LaterFeature> | undefined }, was = info.later;
   info.later = new Set(f);
@@ -32,7 +26,6 @@ const PLAN: TeamPlan = {
 const DISBAND: TeamPlan = { ...PLAN, hash: 'b'.repeat(64), title: 'fold the old crew into release crew', actions: [{ mark: '-', target: 'room old crew', what: 'disbanded; its members join release crew' }, { mark: '~', target: 'room release crew', what: 'adds hex and nimbus' }], permanent: true, notes: [] };
 const PROBLEMS: TeamPlan = { ...PLAN, problems: ['moss needs a model, and none is signed in.', 'A room named “crew” already exists.'] };
 const plan = (p: TeamPlan, v: Parameters<typeof planCard>[3] = {}, o: Parameters<typeof planCard>[4] = {}): HTMLElement => thread(kit.bubble({ kind: 'agent', text: 'Here’s a small team for code and reviews.' }), planCard(p, botOf('boopis'), bots(), v, o));
-/* the build as the host tells it (ADR-0069): two bots made new in their own looks, a room, and kai kept */
 const BUILD: TeamPlan = { ...PLAN, hash: 'c'.repeat(64), title: 'a design crew', kept: [{ name: 'kai' }], actions: [
   { id: 'a0', mark: '+', target: 'bot pixel', name: 'pixel', kind: 'create_bot', what: 'draws the icons and the screens', look: { shape: 'star', color: '#f5a337' } },
   { id: 'a1', mark: '+', target: 'bot sage', name: 'sage', kind: 'create_bot', what: 'reads the research and sums it up', look: { shape: 'drop', color: '#6d5cf0' } },

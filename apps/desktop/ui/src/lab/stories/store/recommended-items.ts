@@ -1,7 +1,3 @@
-/* boopis's real recommended skills and plugins (`apps/shared/data/recommended.json`) as the mock store's items, for the stories that
-   show the front page the way the host serves it: each kind most used first, the kinds taking turns, and the page of each item
-   saying which count placed it and when it was read. Built from the same file the host compiles in, so a story shows what the
-   owner would see, not an invented list. */
 import fixtureFile from '../../../../../../shared/data/store.fixtures.json';
 import listFile from '../../../../../../shared/data/recommended.json';
 import type { StoreItem } from '../../../data/types';
@@ -31,7 +27,6 @@ function build(kind: 'skill' | 'plugin', e: Entry, read: string): StoreItem {
   };
 }
 
-/** the plugins and the skills, each most used first, taking turns (plugin, skill, plugin, skill, ...) as the host weaves them */
 export function recommendedItems(): StoreItem[] {
   const plugins = LIST.plugins.map((e) => build('plugin', e, LIST.popularity.plugins.read));
   const skills = LIST.skills.map((e) => build('skill', e, LIST.popularity.skills.read));

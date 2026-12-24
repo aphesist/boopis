@@ -1,7 +1,3 @@
-/* The markdown renderer (`markdown`): what bots and agents write, drawn with the library's own parts. The same renderer draws
-   the group room, a bot's own chat, Sessions and mods, so the states here are the ones every surface shares: blocks, inline
-   styles, mentions (the kit's InlineChip mention), links, a path the host found, fenced code (Copy, Wrap, folded past 14
-   lines) and a table that scrolls sideways. The mentions, code, paths and links are the kit's InlineChips. */
 import { markdown } from '@boopis/ui';
 import type { MarkdownCtx, MdBot } from '@boopis/ui';
 import { line, put, stage } from '../../story';

@@ -1,8 +1,3 @@
-/* Settings > General > Local API (ADR-0045, docs/LOCAL-API.md): the one switch that lets other apps on this computer (a shell's
-   island, a script) read the bots, answer approvals and send messages. Drawn by `renderLocalApi` from a `LocalApiStatus`
-   against a scripted bridge (the host is not in the lab): off (the default), on with its address and token file, with apps
-   following, a long token path, the endpoint refused to start (the reason in words), and the switch, copy and rotate
-   buttons hovered, focused and pressed. The token itself is in no state: no result holds it, only the path of its file. */
 import { renderLocalApi } from '../../../modules/settings/local-api';
 import type { LocalApiBridge, LocalApiStatus } from '../../../host/local-api';
 import { fill, frames } from '../../story';

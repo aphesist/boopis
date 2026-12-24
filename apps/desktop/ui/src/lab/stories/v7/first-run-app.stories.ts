@@ -1,6 +1,3 @@
-/* The first run in the app (onboarding round 3): the Sessions part on the new session's canvas (O-S01, O-S03, O-S04), the hand-off (O-H01)
-   and the boopis bot's part in its own chat (O-B01 to O-B09), each state the whole app on the board's content (board-fixtures.ts). The
-   bot's part and the hand-off show only with a host that keeps their answers (`DataProvider.onboarding`): the fixture has one. */
 import type { AppCtx, State, Story } from '../../types';
 import { boardFirstRunBots, boardFirstRunCanvas, FIRST_RUN_PLAN } from '../../board-fixtures';
 import { saveAnswers, saveStep, writeLedger } from '../../../modules/onboarding/ledger';
@@ -20,8 +17,8 @@ const canvas = (tags: State['tags'], note: string, ledger: Partial<Ledger>, patc
     provider: { sessions: 'none', patch },
     setup: async (c: AppCtx) => {
       handoffClock.hold = true; handoffClock.due = due; canvasResume.asked = !resume;
-      (window as unknown as Record<string, unknown>)['__handoff'] = handoffClock;   /* a frame strip lets the clock run (O-M8) */
-      saveAnswers(answers);   /* O-X01's receipt: what setup and the parts had answered, there before the canvas draws */
+      (window as unknown as Record<string, unknown>)['__handoff'] = handoffClock;
+      saveAnswers(answers);
       writeLedger({ sessions: 'done', bots: 'done', ...ledger });
       c.hx.setState({ tab: 'session', left: 'open', right: 'closed' });
       await c.wait(900);
@@ -36,7 +33,7 @@ const chat = (tags: State['tags'], note: string, step: BotsStep, o: Parameters<t
     setup: async (c: AppCtx) => {
       botsClock.now = () => time; botsClock.hold = true; handoffClock.hold = true;
       botsAt(step, o);
-      if (stopped) saveStep(stopped, { you: 'Code and reviews', goals: ['Code and reviews'], ...answers });   /* O-X01: the part stopped there in an earlier launch */
+      if (stopped) saveStep(stopped, { you: 'Code and reviews', goals: ['Code and reviews'], ...answers });
       writeLedger({ sessions: 'done', bots });
       c.hx.setState({ tab: 'bots', left: 'open', right: 'closed' });
       await c.wait(300);
@@ -46,14 +43,12 @@ const chat = (tags: State['tags'], note: string, step: BotsStep, o: Parameters<t
     }
   }
 });
-/* clip O-M6b: setup's last page over the app (Try it, "Keep reading your drafts?"); a frame strip presses Keep it on through window.__open,
-   which boots the shell again so the page waits for its first frame as it does at launch */
 const opening: State = {
   tags: ['variant', 'owner'], note: 'clip O-M6b: the last setup page over the app, before it opens round the speaker',
   app: {
     provider: { sessions: 'none', patch: boardFirstRunCanvas },
     setup: async (c: AppCtx) => {
-      handoffClock.hold = true; canvasResume.asked = true;   /* this launch starts the parts, so the canvas has nothing to pick up */
+      handoffClock.hold = true; canvasResume.asked = true;
       writeLedger({ sessions: 'careful', bots: 'done' });
       c.hx.setState({ tab: 'session', left: 'open', right: 'closed' });
       await c.wait(600);
@@ -72,16 +67,13 @@ const opening: State = {
   }
 };
 
-/* ADR-0069: the boopis bot telling its steps while it puts the team together, and a build that failed with the host's report */
 const proposing = (p: DataProvider): DataProvider => (p.onboarding ? { ...p, onboarding: { ...p.onboarding, propose: () => new Promise<string>(() => undefined),
   proposing: (fn) => { window.setTimeout(() => { fn({ state: 'tool', tool: 'Putting the team together', detail: 'kai and moss', attempt: 1 }); }, 0); return () => undefined; } } } : p);
 const FAILED: TeamPlan = { ...FIRST_RUN_PLAN, state: 'failed', result: { summary: 'Made kai. moss could not be made.', made: 1, failed: 1, skipped: 1, warnings: [], done: [{ id: 'a0', kind: 'create_bot', state: 'made', target: 'kai', tookMs: 44000 }] },
   actions: FIRST_RUN_PLAN.actions.map((a, i) => ({ ...a, id: 'a' + String(i), state: i === 0 ? 'made' : i === 1 ? 'failed' : 'skipped', ...(i === 1 ? { reason: 'No model is signed in for it.' } : i === 2 ? { reason: 'It needed moss.' } : {}) })) };
-/* O-M4's line: the build under way, kai made, moss being made, the boopis bot saying so */
 const BUILDING: TeamPlan = { ...FIRST_RUN_PLAN, state: 'applying', actions: FIRST_RUN_PLAN.actions.map((a, i) => ({ ...a, id: 'a' + String(i), state: i === 0 ? 'made' : i === 1 ? 'making' : 'pending' })) };
 const building = (p: DataProvider): DataProvider => {
   if (!p.teamPlans) return p;
-  /* a frame strip tells the build's next steps through the host's own events: a step (window.__buildStep), a bot made (window.__botBorn, O-M4) */
   const team = boardFirstRunBots(true)(p).bots.snapshot().bots, subs = new Set<Parameters<DataProvider['bots']['subscribe']>[0]>();
   (window as unknown as Record<string, unknown>)['__botBorn'] = (id: string): void => { const bot = team.find((b) => b.id === id); if (bot) for (const fn of subs) fn({ type: 'bot-created', bot }); };
   return { ...p, bots: { ...p.bots, subscribe: (fn) => { subs.add(fn); const off = p.bots.subscribe(fn); return () => { subs.delete(fn); off(); }; } },
