@@ -30,12 +30,21 @@ impl RunTable {
         }
     }
 
-    fn read(&self) -> Map<String, Value> {
-        std::fs::read(&self.path)
-            .ok()
+    fn read(&self) -> Result<Map<String, Value>, Refusal> {
+        let bytes = match std::fs::read(&self.path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Map::new()),
+            read => read.ok(),
+        };
+        bytes
             .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
             .and_then(|v| v.get("entries").and_then(Value::as_object).cloned())
-            .unwrap_or_default()
+            .filter(|entries| entries.values().all(|e| e.get("at").is_some_and(Value::is_u64)))
+            .ok_or_else(|| {
+                Refusal::new(
+                    "hx.host.store_failed",
+                    "boopis cannot read its record of earlier calls, so it cannot tell whether this one already ran. Nothing was done.",
+                )
+            })
     }
 
     fn write(&self, mut entries: Map<String, Value>, now: u64) -> Result<(), Refusal> {
@@ -58,7 +67,7 @@ impl RunTable {
             .lock
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let Some(e) = self.read().get(key).cloned() else {
+        let Some(e) = self.read()?.get(key).cloned() else {
             return Ok(Seen::New);
         };
         if now.saturating_sub(e.get("at").and_then(Value::as_u64).unwrap_or(0)) >= KEEP_MS {
@@ -83,7 +92,7 @@ impl RunTable {
             .lock
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut entries = self.read();
+        let mut entries = self.read()?;
         if let Some(e) = entries.get(key)
             && now.saturating_sub(e.get("at").and_then(Value::as_u64).unwrap_or(0)) < KEEP_MS
         {
@@ -101,7 +110,7 @@ impl RunTable {
             .lock
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut entries = self.read();
+        let mut entries = self.read()?;
         entries.insert(
             key.to_owned(),
             json!({"op": op, "at": now, "state": "done", "result": result}),
@@ -114,8 +123,13 @@ impl RunTable {
             .lock
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut entries = self.read();
-        if entries.remove(key).is_some() && self.write(entries, now).is_err() {
+        let released = self.read().and_then(|mut entries| {
+            if entries.remove(key).is_some() {
+                self.write(entries, now)?;
+            }
+            Ok(())
+        });
+        if released.is_err() {
             tracing::warn!("the host-ops run table could not take back a failed call's key");
         }
     }
