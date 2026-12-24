@@ -99,7 +99,7 @@ def exec_handler(args: Mapping[str, Any], **kw: Any) -> str:
             return json.dumps({"error": "exec needs a session", "code": "hx.config.invalid"})
         from .. import policy
 
-        decision = policy.check(policy.ToolCall("exec", {}, str(kw.get("session_id") or "")), rt.policy_for(caller))
+        decision = policy.check(policy.ToolCall("exec", args, str(kw.get("session_id") or "")), rt.policy_for(caller))
         if decision.kind == "block":
             return json.dumps({"error": decision.message, "code": "hx.policy.denied"})
         if decision.kind == "approve" and caller.worker:
