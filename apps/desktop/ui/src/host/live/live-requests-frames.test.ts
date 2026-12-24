@@ -1,6 +1,3 @@
-/* Hermes's string prompts over the frames a real gateway sent (tests/e2e/record_ui_frames.py, the `requests` scenario): a skill
-   whose token is missing (`secret`), a `sudo` command that is answered, and one that is withdrawn by an interrupt
-   (`request.cancel`). What the person typed in the recording is not in it; the answers here are typed by the tests. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ConversationEvent, FormWait } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -13,7 +10,6 @@ import { fixtures, resultOf } from '../testing';
 
 const FRAMES = fixtures.requests;
 const SID = (resultOf<{ sessions: { id: string; message_count: number }[] }>(FRAMES, 'session.list').sessions.find((s) => s.message_count > 0) as { id: string }).id;
-/** the requests of the gateway in the recording, in order: [secret, sudo (withdrawn), sudo (answered)] */
 const ASKED = FRAMES.filter((r) => r.dir === 'in' && typeof r.frame['id'] === 'string' && String(r.frame['id']).startsWith('srq-')).map((r) => r.frame as { id: string; method: string; params: Record<string, unknown> });
 const TYPED = 'typed-in-the-test-0123456789';
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
@@ -59,7 +55,7 @@ describe('a skill whose token is missing (secret)', () => {
     expect(f[0]?.data.why).toContain('Enter the test token');
     expect(f[0]?.data.why).toContain('needs-token');
     expect(conv.some((e) => e.type === 'form-opened' && e.form.id === ASKED[0]?.id)).toBe(true);
-    expect(host.responses).toEqual([]);   /* the agent waits */
+    expect(host.responses).toEqual([]);
   });
   it('is answered by the response frame of its own id, then Hermes\'s own `request.cancel: resolved` finds it closed, and the turn goes on', async () => {
     await turn('use the skill');
@@ -67,7 +63,7 @@ describe('a skill whose token is missing (secret)', () => {
     await tick(); await tick();
     expect(host.responses).toEqual([{ id: ASKED[0]?.id, result: { value: TYPED } }]);
     expect(forms()).toHaveLength(0);
-    expect(resolved()).toEqual([{ formId: ASKED[0]?.id, status: 'submitted' }]);   /* once: the gateway's own "resolved" does not close it again */
+    expect(resolved()).toEqual([{ formId: ASKED[0]?.id, status: 'submitted' }]);
     expect(host.requests.map((r) => r.method).filter((m) => m.startsWith('plugin.boopis.form'))).not.toContain('plugin.boopis.form.submit');
     expect(secrets.stored.size).toBe(0);
   });

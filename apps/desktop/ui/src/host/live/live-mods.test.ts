@@ -1,6 +1,3 @@
-/* Mods on the live provider, over the frames the real plugin and the real hx worker produced (plugins/boopis/tests/test_mods_frames.py):
-   what a session's mods draw reaches the provider as one state per session; what the user does goes back by handler id with the
-   plugin's own method names; a mod's `$.ui.ask` arrives as a form with the mod's origin and is answered like any form. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { FormWait, ModsEvent, ModSession } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -26,7 +23,7 @@ async function open(): Promise<void> {
   states = []; events = [];
   provider.mods.session(SID).subscribe((s) => states.push(s));
   provider.mods.events.subscribe((e) => events.push(e));
-  provider.sessions.conversation(SID);   // the session is resumed: the plugin is asked who is loaded
+  provider.sessions.conversation(SID);
   await tick(); await tick();
   provider.sessions.send(SID, 'run the tests', { governed: false, smart: false, model: '', assume: [] });
   await tick(); await tick(); await tick();
@@ -102,7 +99,6 @@ describe('a mod asks a question', () => {
     const w = asks().find((x) => x.data.origin?.kind === 'mod');
     expect(w?.data).toMatchObject({ kind: 'choice', title: 'Which tests should I re-run?', origin: { kind: 'mod', plugin: 'test-runner' } });
     expect(w?.data.schema.properties?.['answer']).toMatchObject({ enum: ['The failing test', 'The billing suite', 'Everything'] });
-    /* owned by its session like every form (live-provider `opened`): its row says Needs you (data/needs.ts) */
     expect(provider.sessions.list.get().find((s) => s.id === SID)?.needs).toBe('question');
   });
   it('is answered through the plugin, like every form, and leaves the dock', async () => {
@@ -122,5 +118,18 @@ describe('the mock has no mods', () => {
     const m = createMockProvider({ simulate: false }).mods;
     expect(m.session('s1').get().active).toBe(false);
     expect(() => { m.press('s1', 'h'); m.props('s1', 'Pane', 'a', {}); }).not.toThrow();
+  });
+});
+
+describe('when the plugin says something about the mods themselves', () => {
+  beforeEach(async () => { await open(); });
+  it('who is loaded is read again; what a mod says of itself asks nothing', async () => {
+    const asked = (): number => sent('mod.list').length, was = asked();
+    host.emitEvent('plugin.boopis.mod.log', SID, { plugin: 'test-runner', text: 'hello' });
+    await tick();
+    expect(asked()).toBe(was);
+    host.emitEvent('plugin.boopis.mod.log', SID, { plugin: '', text: 'a mod was switched off' });
+    await tick();
+    expect(asked()).toBe(was + 1);
   });
 });

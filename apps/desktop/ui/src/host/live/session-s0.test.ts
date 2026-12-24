@@ -1,7 +1,3 @@
-/* The Session tab's S0 through the live provider, over a fake gateway (docs/specs/session-launch.md 11, checkpoint-rewind.md
-   12.15): a running turn's snapshot is whole, so a session switched back to draws what it has; the step changes in place with
-   careful.set and across the Full access line on a new engine session that carries the thread; a rewind's dry run and the
-   real one, its line with Undo, and Undo spent by a later change; kept ships and rewinds read back on a resume. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createMockProvider } from '../../data/mock-provider';
 import type { AgentTurn, ConversationEvent } from '../../data';
@@ -104,7 +100,6 @@ describe('the effort mid-session', () => {
     expect(calls('session.create')).toEqual([]);
     expect(provider.sessionControls?.launch.get().effort).toBe('high');
     expect(lines(seen)).toEqual(['Effort changed to High|null']);
-    /* the same level again asks nothing and says nothing */
     expect(await provider.sessionControls?.setEffort('high')).toBeNull();
     expect(calls('session.mutate').filter((p) => p['operation'] === 'reasoning')).toHaveLength(1);
   });
@@ -131,6 +126,12 @@ describe('the effort mid-session', () => {
 });
 
 describe('the permission step mid-session', () => {
+  it('the step it already has asks the engine nothing and adds no line', async () => {
+    const seen = await open();
+    expect(await provider.sessionControls?.setCareful('supervised')).toBeNull();
+    expect(calls('plugin.boopis.careful.set')).toEqual([]);
+    expect(seen.filter((e) => e.type === 'line')).toEqual([]);
+  });
   it('among the governed steps it changes in place, keeps the engine session and says so in the thread', async () => {
     const seen = await open();
     expect(provider.sessionControls?.launch.get().careful).toBe('supervised');
@@ -150,10 +151,8 @@ describe('the permission step mid-session', () => {
     expect(calls('session.detach')).toContainEqual({ session_id: OLD, subscription_id: 'sub-old' });
     const line = [...seen].reverse().find((e): e is Extract<ConversationEvent, { type: 'line' }> => e.type === 'line');
     expect(line?.line).toMatchObject({ kind: 'settings', text: 'Settings changed: continued with Full access' });
-    /* what the miss costs: the tokens at the line's end (dollars need a price, which nothing holds yet), the sentence in its tip */
     expect(line?.line.kind === 'settings' && line.line.cost).toBe('+18,000 tokens uncached');
     expect(line?.line.kind === 'settings' && line.line.costWhy).toMatch(/18,000 tokens without the cache \(cost unknown\)/);
-    /* the visible thread is now on the new engine session */
     provider.sessions.send(OLD, 'next', META);
     await tick();
     expect(calls('prompt.submit').at(-1)).toMatchObject({ session_id: NEW, text: 'next' });
@@ -191,11 +190,9 @@ describe('rewind', () => {
     const lines = provider.sessions.conversation(OLD).snapshot().lines ?? [];
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({ kind: 'checkpoint', action: 'rewound', to: { shipId: 's1', label: 'after turn 1' }, files: 1, rewindShipId: 'r1', undoShipId: 's2' });
-    /* the plugin's own event for the same rewind adds nothing */
     host.event('plugin.boopis.checkpoint.rewound', OLD, { rewind_ship_id: 'r1', files: [{ path: 'a.ts' }] });
     await tick();
     expect(provider.sessions.conversation(OLD).snapshot().lines).toHaveLength(1);
-    /* a new kept ship: the rewind's undo is no longer the last change */
     provider.sessions.send(OLD, 'more', META);
     await tick();
     host.event('message.start', OLD);

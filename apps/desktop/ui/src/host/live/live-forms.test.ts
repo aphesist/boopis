@@ -1,6 +1,3 @@
-/* Forms on the live provider, over the frames a real gateway and the plugin recorded (tests/e2e/record_ui_frames.py, the
-   `forms` scenario): the plugin's `form.opened` and `form.resolved`, the answers, the secret that reaches the keychain and
-   nothing else, and Hermes's clarify adapted onto the same model. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ConversationEvent, FormWait, WaitsEvent } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -57,7 +54,6 @@ describe('what the plugin raises', () => {
   it('makes its session\'s row say Needs you, a question (data/needs.ts)', () => {
     expect(provider.sessions.list.get().find((s) => s.id === SID)?.needs).toBe('question');
   });
-  /* what blocks the turn makes the row an approval (data/needs.ts): Needs you even while the session runs */
   for (const [what, form] of [
     ['a hold-to-approve (an approval form with no fields)', { form_id: 'hold', kind: 'approval', title: 'Deploy?', schema: { type: 'object', properties: {} }, submit: {}, origin: 'agent' }],
     ['a permission\'s tool row (one choice field)', { form_id: 'perm', kind: 'permission', title: 'Allow this change?', schema: { type: 'object', properties: { choice: { type: 'string', enum: ['once', 'session', 'deny'] } } }, submit: {}, origin: 'agent' }]

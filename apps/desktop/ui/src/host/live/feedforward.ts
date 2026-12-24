@@ -1,5 +1,3 @@
-/* Feedforward, live (ADR-0064): the reader is the plugin's `feedforward.read`, which fails quiet (no marks, never a line in the
-   thread); the readings that travel are armed with `feedforward.commit` before the submit, and a failed commit never stops it. */
 import { logger } from '../../core/log';
 import type { FeedforwardSource } from '../../data/provider';
 import type { LaterFeature } from '../../data/types';
@@ -14,7 +12,6 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : null);
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
-/** the plugin's answer as the composer reads it; anything malformed is left out (and a malformed whole is no marks) */
 export function readResultFrom(raw: unknown, rev: number): ReadResult {
   const r = obj(raw);
   if (!r) return { rev, stale: false, marks: [], assumptions: [], level: null, skipped: 'failed' };
@@ -32,11 +29,9 @@ export function readResultFrom(raw: unknown, rev: number): ReadResult {
   return { rev: typeof r['rev'] === 'number' ? r['rev'] : rev, stale: r['stale'] === true, marks, assumptions, level, ...(str(r['skipped']) ? { skipped: str(r['skipped']) } : {}), ...via };
 }
 
-/** the reader: `plugin.boopis.feedforward.read`, with the engine's session id when it has one. The plugin picks among the models it
-    was told of (`dispatch.roster`, else sent only when a session is made), so the first read and one after they changed send them */
 export function liveFeedforward(raw: Raw, gwOf: (uiId: string) => string | null, models: () => readonly Pick<ModelChoice, 'provider' | 'model'>[] = () => []): FeedforwardSource {
   let told = '';
-  const said = new Set<string>();   /* each reason a draft goes unread is logged once per model (feedforward fails quiet in the UI) */
+  const said = new Set<string>();
   const tell = async (): Promise<void> => {
     const now = models(), key = JSON.stringify(rosterOf(now));
     if (key === told || key === '[]') return;
@@ -62,8 +57,6 @@ export function liveFeedforward(raw: Raw, gwOf: (uiId: string) => string | null,
   };
 }
 
-/** arm the readings for the session's next turn (`feedforward.commit`): true when the plugin armed them. `text` is the message as it is
-    submitted (with its references), so the plugin finds it in the turn's user message */
 export async function commitReadings(raw: Raw, gw: string, text: string, c: FeedforwardCommit): Promise<boolean> {
   try {
     const res = obj(await raw('plugin.boopis.feedforward.commit', {
@@ -78,8 +71,6 @@ export async function commitReadings(raw: Raw, gw: string, text: string, c: Feed
   }
 }
 
-/** `drafts` (the first run's Try it, O-P04, and the upgrade page, O-X03) once the plugin the app talks to lists its reader in `describe`
-    (`feedforward.read`). A describe that fails or does not answer in `waitMs` grants nothing: Try it is then not shown */
 export async function enableDrafts(plugin: (method: string, params: Record<string, unknown>) => Promise<unknown>, later: Set<LaterFeature>, waitMs = 5000): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {

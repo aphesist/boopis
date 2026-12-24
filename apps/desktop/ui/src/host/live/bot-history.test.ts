@@ -1,14 +1,11 @@
-/* A bot's chat is one conversation across launches (bot-history.ts): a fake engine keeps every bot's sessions across two runs of the
-   live source; the second run reads the latest back, continues it, says what was left unanswered, and says when it cannot read it. */
 import { describe, expect, it } from 'vitest';
 import type { BotsEvent } from '../../data';
 import type { GatewayClient, GatewayEvent } from '../gateway';
 import { createLiveBots } from './bots';
 import type { LiveBots } from './bots';
 
-/** the page the source reads (bot-history.ts) */
 const PAGE_ROWS = 60;
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>;
 const NOW = new Date('2026-12-15T10:00:00Z'), SEC = NOW.getTime() / 1000;
 class Link {
   calls: { method: string; params: Json }[] = [];
@@ -22,20 +19,16 @@ class Link {
   emit(ev: GatewayEvent): void { for (const f of this.subs) f(ev); }
 }
 interface Row { role: string; text: string }
-/** the engine's picker preview (hermes_state_common `_shape_preview`): the first user message on one line, 60 characters then "..." */
 const preview = (s: { rows: Row[] }): string => { const t = (s.rows.find((r) => r.role === 'user')?.text ?? '').trim().replace(/[\n\r]/g, ' '); return t.length > 60 ? t.slice(0, 60) + '...' : t; };
-interface Stored { id: string; rows: Row[]; active: number; /** a routine's run */ cron?: boolean }
-/** the engine: profiles, and each profile's sessions kept on disk across runs of the app */
+interface Stored { id: string; rows: Row[]; active: number; cron?: boolean }
 class Engine {
   sessions = new Map<string, Stored[]>();
   running = new Set<string>();
   failResume = false;
-  /** the bot answers only once this is set false (a reply that takes long) */
   slow = false;
-  /** the next turn is cut short with the engine's own words, as it says them live */
   cut: { warning: string; text: string } | null = null;
   links = new Map<string, Link>();
-  private live = new Map<string, string>();   /* a live id → its stored session */
+  private live = new Map<string, string>();
   private n = 0;
   main = new Link((m) => {
     if (m === 'profiles.list') return { profiles: [{ name: 'default', path: '/h', is_default: true }, { name: 'kai', path: '/h/profiles/kai', description: 'reviews' }] };
@@ -74,7 +67,6 @@ class Engine {
   }
 }
 const tick = async (): Promise<void> => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
-/** a run of the app on the engine as it is now */
 async function launch(e: Engine): Promise<{ bots: LiveBots; events: BotsEvent[] }> {
   const bots = createLiveBots({ client: e.main as unknown as GatewayClient, linkTo: e.linkTo, now: () => NOW, pollMs: null });
   const events: BotsEvent[] = [];
@@ -91,8 +83,7 @@ describe('a bot’s chat is one conversation across launches', () => {
     first.bots.source.send('kai', 'a question for kai', 'bots'); await tick();
     expect(said(first.bots)).toEqual(['> a question for kai', 'Answer to a question for kai']);
     const was = first.bots.source.sessions!.current('kai');
-    e.of('kai').push({ id: 'st-routine', rows: [{ role: 'user', text: 'Review what changed' }], active: 99, cron: true });   /* a routine ran since: not the conversation */
-    /* quit; launched again on the same engine */
+    e.of('kai').push({ id: 'st-routine', rows: [{ role: 'user', text: 'Review what changed' }], active: 99, cron: true });
     const { bots } = await launch(e);
     expect(said(bots), 'nothing is read before the chat is shown').toEqual([]);
     await bots.source.sessions!.latest!('kai');
@@ -158,7 +149,6 @@ describe('a bot’s chat is one conversation across launches', () => {
   });
 });
 
-/* the engine's own words for a turn it cut short (its gateway's session_settlement_recovery.py and agent/turn_failure_copy.py), verbatim */
 const SHUTDOWN = 'Gateway shutting down: this turn was interrupted and will not be run again. Send your message again once Hermes is back.';
 const RESTART = 'Gateway restarting: this turn was interrupted and will not be run again. Send your message again once Hermes reconnects.';
 const PARTIAL = 'This turn did not complete. Some actions may already have run; verify their effects before resending.';
@@ -171,7 +161,7 @@ describe('a turn the engine cut short is the bot not getting to answer, never th
       await bots.source.sessions!.latest!('kai');
       expect(said(bots), words).toEqual(['> q1', 'a1', '> a long one', '[kai did not get to answer this. | again: a long one]']);
       expect(JSON.stringify(bots.source.snapshot().threads['kai'])).not.toMatch(/Gateway|Hermes/);
-      bots.source.send('kai', 'a long one', 'bots'); await tick();   /* Ask again (modules/bots/history.ts) sends the message again */
+      bots.source.send('kai', 'a long one', 'bots'); await tick();
       const calls = e.links.get('kai')!.calls;
       expect(calls.map((c) => c.method)).not.toContain('session.create');
       expect(e.of('kai').map((x) => x.rows.slice(-2).map((r) => r.text)), 'the same session goes on').toEqual([['a long one', 'Answer to a long one']]);
@@ -204,7 +194,6 @@ describe('a turn the engine cut short is the bot not getting to answer, never th
   });
 });
 
-/* the sessions the host starts for its own work, as it writes them: onboarding `ask_text` and boopis-hostops `labelled` */
 const PROPOSE = 'Propose a starter team for: Code and reviews, Research and writing, Videos and posts. Use house_propose_team. Job: onboarding.';
 const SAID = 'From boopis, for root. This is not an approval.\n\nReview the pull request kai opened.';
 describe('the app’s own work is never read back as the person’s conversation', () => {

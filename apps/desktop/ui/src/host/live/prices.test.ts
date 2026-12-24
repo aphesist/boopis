@@ -1,4 +1,3 @@
-/* The price catalogue's keeper: it asks late, asks the plugin only (never a socket of its own), is quiet, and backs off. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PRICES_MAX_AGE_S, keepPrices } from './prices';
 
@@ -39,10 +38,10 @@ describe('keepPrices', () => {
     await vi.advanceTimersByTimeAsync(10 * MIN);
     expect(plugin).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(19 * MIN);
-    expect(plugin).toHaveBeenCalledTimes(2);   /* the second wait is 20 minutes */
+    expect(plugin).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(2 * MIN);
     expect(plugin).toHaveBeenCalledTimes(3);
-    await vi.advanceTimersByTimeAsync(25 * MIN + 1);   /* capped at the slow pace */
+    await vi.advanceTimersByTimeAsync(25 * MIN + 1);
     expect(plugin).toHaveBeenCalledTimes(4);
     stop();
   });
@@ -79,7 +78,7 @@ describe('the live provider keeps the catalogue', () => {
     const provider = createLiveProvider({ defaultFolder: '/work/proj', client, now: () => new Date(2026, 11, 15), mock: createMockProvider({ simulate: false }) });
     await provider.ready;
     const asked = (): unknown[] => host.sent.filter((s) => s.frame['method'] === 'plugin.boopis.prices.refresh').map((s) => s.frame['params']);
-    expect(asked()).toEqual([]);   /* nothing at start */
+    expect(asked()).toEqual([]);
     await vi.advanceTimersByTimeAsync(21_000);
     expect(asked()).toEqual([{ max_age_s: 86_400 }]);
   });

@@ -1,14 +1,10 @@
-/* Who answers next, against a fake engine and plugin: the ladder and the providers become choices, a pick or Smart's rule is applied
-   through the engine's model pick (`session.mutate` operation `model`, as the canonical owner gateway takes it: revision-fenced, with
-   its confirmation exchange and its deferral on a running session) or, governed, the plugin's start tier, and a switch that fails stops
-   the message (nobody is answered by a model nobody chose). The fake refuses `config.set {key: "model"}` as the engine does. */
 import { describe, expect, it } from 'vitest';
 import type { GatewayClient } from '../gateway';
 import { createDetails } from './details';
 import { choicesFrom, tiersFromHost } from './models';
 import { GatewayError } from '../gateway';
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>;
 const P = 'claude-subscription-directsdk-experimental';
 const LADDER = [{ name: 'haiku', model: { provider: P, id: 'haiku' } }, { name: 'sonnet', model: { provider: P, id: 'sonnet' } }, { name: 'opus', model: { provider: P, id: 'opus' } }];
 const OPTIONS = {
@@ -20,7 +16,6 @@ const OPTIONS = {
   ]
 };
 
-/* the canonical gateway's model pick, as gateway/session_mutations.py and session_mutation_model.py answer it */
 interface Engine { revision: number; generation: number; running: boolean; guarded: Set<string>; refuse: boolean; receipts: Map<string, string> }
 function mutate(e: Engine, params: Json): unknown {
   const fields = Object.keys(params).filter((k) => k !== 'expected_generation').sort().join(',');
@@ -39,7 +34,7 @@ function mutate(e: Engine, params: Json): unknown {
   return { session_id: 'g1', operation: 'model', revision: e.revision, execution_generation: e.generation };
 }
 
-function setup(o: { governed?: boolean; ladder?: boolean; tiers?: Json[]; failSwitch?: boolean; model?: string; defaultMode?: string; frontier?: Json; hostGoverned?: Json; guarded?: string[]; revision?: number; generation?: number; running?: boolean } = {}) {
+function setup(o: { governed?: boolean; ladder?: boolean; tiers?: Json[]; failSwitch?: boolean; model?: string; defaultMode?: string | null; unstarted?: boolean; probeError?: Error; hostLadder?: { name: string; provider: string; id: string }[]; frontier?: Json; hostGoverned?: Json; guarded?: string[]; revision?: number; generation?: number; running?: boolean } = {}) {
   const calls: { method: string; params: Json }[] = [];
   const engine: Engine = { revision: o.revision ?? 0, generation: o.generation ?? 0, running: o.running ?? false, guarded: new Set(o.guarded ?? []), refuse: o.failSwitch ?? false, receipts: new Map() };
   const client = {
@@ -50,16 +45,17 @@ function setup(o: { governed?: boolean; ladder?: boolean; tiers?: Json[]; failSw
         case 'session.info': return { model: o.model ?? 'haiku', provider: P, cwd: '/w' };
         case 'config.set': if (params['key'] === 'model') throw new GatewayError(4001, 'use_session_mutation_model', { reason: 'use_session_mutation_model' }); return {};
         case 'session.mutate': return mutate(engine, params);
-        case 'plugin.boopis.describe': return { session: { session_id: 'g1', mode: o.governed ? 'governed' : 'ungoverned', locked: false, cwd: '/w' }, config: { mode: o.defaultMode ?? 'ungoverned', cost_cap_usd: 2 }, ...(o.frontier ? { frontier: o.frontier } : {}) };
+        case 'plugin.boopis.describe': return { session: o.unstarted ? null : { session_id: 'g1', mode: o.governed ? 'governed' : 'ungoverned', locked: false, cwd: '/w' }, config: { mode: o.defaultMode === undefined ? 'ungoverned' : o.defaultMode, cost_cap_usd: 2 }, ...(o.frontier ? { frontier: o.frontier } : {}) };
         case 'plugin.boopis.cascade.state': return o.ladder === false ? { ladder: [], status: 'idle' } : { ladder: o.tiers ?? LADDER, status: 'idle' };
         case 'plugin.boopis.ledger.tail': return { events: [] };
+        case 'session.branch': case 'session.compress': if (o.probeError) throw o.probeError; return {};
         default: return {};
       }
     },
     request(method: string, params: Json): Promise<unknown> { return this.requestRaw(method, params); }
   };
   const changed: Array<{ said: string; deferred: boolean; context: number | null }> = [];
-  const d = createDetails({ client: client as unknown as GatewayClient, gwId: () => 'g1', now: () => 0, onModelChanged: (_id, x) => { changed.push(x); }, ...(o.hostGoverned ? { hostGoverned: async () => o.hostGoverned as never } : {}) });
+  const d = createDetails({ client: client as unknown as GatewayClient, gwId: () => 'g1', now: () => 0, onModelChanged: (_id, x) => { changed.push(x); }, ...(o.hostLadder ? { hostLadder: async () => o.hostLadder as never } : {}), ...(o.hostGoverned ? { hostGoverned: async () => o.hostGoverned as never } : {}) });
   return { d, calls, engine, changed };
 }
 async function ready(o: Parameters<typeof setup>[0] = {}) {
@@ -69,7 +65,6 @@ async function ready(o: Parameters<typeof setup>[0] = {}) {
   await s.d.settled();
   return s;
 }
-/* the picks that reached the engine, as `model --provider p` (one per `session.mutate`; a retry or a confirmed resend is another) */
 const sets = (calls: { method: string; params: Json }[]): string[] => calls.filter((c) => c.method === 'session.mutate').map((c) => { const p = c.params['payload'] as Json; return p['model'] + (p['provider'] ? ' --provider ' + p['provider'] : ''); });
 
 describe('choicesFrom', () => {
@@ -199,7 +194,6 @@ describe('the sticky pick is the engine\'s session.mutate (never config.set)', (
     const m = calls.filter((c) => c.method === 'session.mutate').map((c) => c.params);
     expect(m.map((x) => [x['expected_revision'], x['expected_generation']])).toEqual([[0, 0], [7, 3]]);
     expect(m[0]?.['request_id']).toBe(m[1]?.['request_id']);
-    /* the receipt's revision is kept: the next pick is fenced right the first time, with a new request id */
     d.source.setGovernance({ model: P + '/opus' });
     await d.prepareSend('s1', 'again');
     const next = calls.filter((c) => c.method === 'session.mutate').map((c) => c.params).at(-1);
@@ -219,14 +213,13 @@ describe('the sticky pick is the engine\'s session.mutate (never config.set)', (
     d.source.setGovernance({ model: P + '/opus' });
     await expect(d.prepareSend('s1', 'hello')).rejects.toThrow(/Switching to Claude Opus needs your confirmation: opus costs more per token\. To switch anyway, choose Claude Opus in the model menu again and send the message again\. The message was not sent\./);
     expect(engine.receipts.size).toBe(0);
-    /* sending again without choosing it again asks again: a send is not a yes */
     await expect(d.prepareSend('s1', 'hello')).rejects.toThrow(/needs your confirmation/);
     expect(calls.filter((c) => c.method === 'session.mutate').every((c) => !('confirm' in (c.params['payload'] as Json)))).toBe(true);
     d.source.setGovernance({ model: P + '/opus' });
     expect(await d.prepareSend('s1', 'hello')).toEqual({ model: P + '/opus', why: null });
     const m = calls.filter((c) => c.method === 'session.mutate').map((c) => c.params);
     expect(m.at(-1)?.['payload']).toEqual({ model: 'opus', provider: P, confirm: 'tok-opus-0' });
-    expect(new Set(m.map((x) => x['request_id'])).size).toBe(1);   /* one pick: one request id through the exchange */
+    expect(new Set(m.map((x) => x['request_id'])).size).toBe(1);
     expect([...engine.receipts.values()]).toEqual(['opus']);
   });
   it('choosing another model drops the confirmation: its token is never sent for a different pick', async () => {
@@ -330,6 +323,15 @@ describe('governed mode needs a frontier model (ADR-0037)', () => {
     expect(g.frontier?.why).toContain('nous/welcome');
     expect(g.frontier?.sentence).toBe(SENTENCE);
   });
+  it('a session not started yet shows the default mode, and never governed where that cannot run', async () => {
+    const shown = async (frontier: Json): Promise<boolean> => (await ready({ defaultMode: 'governed', unstarted: true, frontier })).d.source.governance.get().governed;
+    expect(await shown(OK)).toBe(true);
+    expect(await shown(NO)).toBe(false);
+  });
+  it('a default that was not read counts as governed when a session is made: a failed read never loosens one', async () => {
+    const { d } = await ready({ defaultMode: null, frontier: OK });
+    expect(d.governedAtCreation('new-1')).toBe(true);
+  });
   it('the host\'s word counts too: a saved ladder with a cheap tier, or no key for the built-in ladder', async () => {
     const { d } = await ready({ defaultMode: 'governed', frontier: OK, hostGoverned: { available: false, why: 'tier \'haiku\' runs a/b, which is not a frontier model', sentence: SENTENCE, allowed: ['Claude Opus 5.5'] } });
     expect(d.governedAtCreation('new-1')).toBe(false);
@@ -353,5 +355,24 @@ describe('governed mode needs a frontier model (ADR-0037)', () => {
     const { d } = await ready({ defaultMode: 'governed' });
     expect(d.governedAtCreation('new-1')).toBe(true);
     expect(d.source.governance.get().frontier).toBeUndefined();
+  });
+});
+
+describe('which ladder a session climbs', () => {
+  const saved = [{ name: 'saved', provider: P, id: 'opus' }];
+  const tiers = async (ladder: boolean): Promise<(string | undefined)[]> => (await ready({ ladder, hostLadder: saved })).d.source.choices.get().filter((c) => c.tier !== undefined).map((c) => c.tierName);
+  it('is the one the plugin runs it on; the saved one stands in only while the plugin names none', async () => {
+    expect(await tiers(true)).toEqual(['haiku', 'sonnet', 'opus']);
+    expect(await tiers(false)).toEqual(['saved']);
+  });
+});
+
+describe('what this engine cannot do', () => {
+  it('is only what it says it has no method for: a call that failed otherwise is not a missing one', async () => {
+    const busy = await ready({ probeError: new GatewayError(-32000, 'busy') });
+    expect(busy.d.unavailable).toEqual({});
+    const old = await ready({ probeError: new GatewayError(-32601, 'unknown method', { reason: 'unknown_method' }) });
+    expect(Object.keys(old.d.unavailable).sort()).toEqual(['sessions.compact', 'sessions.fork']);
+    expect(JSON.stringify(old.d.source.notes.get()), 'its names are for Diagnostics').not.toMatch(/sessions\./);
   });
 });

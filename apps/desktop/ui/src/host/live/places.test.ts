@@ -1,4 +1,3 @@
-/* Where bots work, read from the desktop host (ADR-0067): each place in the seam's shape, and each change passed as given. */
 import { describe, expect, it, vi } from 'vitest';
 import { botPlaceFrom, placeFrom, placesSource } from './places';
 import type { PlacesDeps } from './places';
@@ -31,6 +30,7 @@ describe('the places source', () => {
     expect(placeFrom(HERE)).toMatchObject({ hidden: true, bots: ['kai'] });
     expect(placeFrom(BOX)).toMatchObject({ recommended: true, isDefault: true, state: 'needs_runtime', installs: 'Docker' });
     expect(placeFrom({ ...BOX, state: 'ready', runtime: 'Podman' })?.runtime).toBe('Podman');
+    expect(placeFrom({ ...BOX, kind: 'moon' }), 'a kind of place this app does not know').toBeNull();
   });
   it('passes the test and a refusal as a sentence', async () => {
     const d = deps(), src = placesSource(d);
@@ -46,6 +46,9 @@ describe('the places source', () => {
     expect(await src.remove('server-vps', false)).toBe(false);
     expect(src.list.get().map((p) => p.id)).toEqual(['here']);
     expect(await placesSource(deps()).remove('server-vps', false)).toBe(true);
+    const asked = deps(), both = placesSource(asked);
+    await both.remove('server-vps', false); await both.remove('server-vps', true);
+    expect(vi.mocked(asked.remove).mock.calls, 'bots are moved only on the person\'s yes').toEqual([['server-vps', false], ['server-vps', true]]);
   });
   it('reads the list again when the host says a place changed', async () => {
     let cb: (() => void) | null = null;

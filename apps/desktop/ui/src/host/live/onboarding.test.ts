@@ -1,4 +1,3 @@
-/* The first run's bot part read from the desktop host (ADR-0066): offered only with `onboarding-v1`, each answer passed as given. */
 import { describe, expect, it, vi } from 'vitest';
 import { onboardingSource, proposeFrom } from './onboarding';
 import type { OnboardingDeps } from './onboarding';

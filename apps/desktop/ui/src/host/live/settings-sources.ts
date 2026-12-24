@@ -1,6 +1,3 @@
-/* The live provider's sources for Settings (data/settings-host.ts): the rules list over the host's rules commands and the plugin's
-   `rules.*` RPCs (ADR-0060), and speech over the host's dictation-model and voice commands and its keychain (ADR-0059). In the desktop
-   app only. A voice provider's key goes from its field to `secret_set` and is never read back: `hasKey` asks `secret_exists`. */
 import type { Rule, RulesSource, RulesView, ReviewerChoice, SpeechModel, SpeechSource, VoiceProvider, VoiceSettings } from '../../data/settings-host';
 import { store } from '../../data/store';
 import type { Unsubscribe } from '../../data/provider';
@@ -8,7 +5,6 @@ import { logger } from '../../core/log';
 
 const log = logger('settings-host');
 
-/** the host's commands Settings uses (a subset of `bindings.ts` `commands`, so tests pass a fake) */
 export interface SettingsCommands {
   rulesGet(): Promise<unknown>;
   rulesPut(rule: unknown, expectedRevision: number): Promise<unknown>;
@@ -36,7 +32,6 @@ const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is st
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
 const SOURCES = new Set(['default', 'owner', 'card', 'chat']);
-/** one rule as the host's file holds it; a rule that is not one (no id or text) is left out */
 export function ruleOf(v: unknown): Rule | null {
   const r = obj(v);
   const id = str(r['id']), text = str(r['text']);
@@ -51,7 +46,6 @@ export function ruleOf(v: unknown): Rule | null {
     ...(r['edited'] === true ? { edited: true } : {})
   };
 }
-/** what `rules_get` (and accept or discard) answers, as Settings reads it */
 export function rulesViewOf(v: unknown): RulesView {
   const top = obj(v), doc = obj(top['rules']), rev = obj(doc['reviewer']);
   const status = top['reviewer_status'];
@@ -87,7 +81,6 @@ export function liveRules(o: { commands: SettingsCommands; plugin: (method: stri
       return [...list, ...unpriced].filter((x) => x.provider && x.model);
     },
     async setReviewer(mode, choice) {
-      /* auto takes the cheapest the plugin ranked: the window passes its pick (the host's contract) */
       const pick = choice ?? (mode === 'auto' ? (await this.reviewers())[0] ?? null : null);
       const r = obj(await c.rulesReviewerSet(mode, pick?.provider ?? null, pick?.model ?? null));
       return strs(r['problems']);
@@ -96,7 +89,6 @@ export function liveRules(o: { commands: SettingsCommands; plugin: (method: stri
   };
 }
 
-/** the keychain's name for a voice provider's key (the host's `voice.rs` `key_service`) */
 export const voiceKeyService = (p: Exclude<VoiceProvider, 'local'>): string => 'boopis.voice.' + p;
 const ACCOUNT = 'api_key';
 export function speechModelOf(v: unknown): SpeechModel {
@@ -111,7 +103,6 @@ export function voiceOf(v: unknown): VoiceSettings {
 export function liveSpeech(c: SettingsCommands): SpeechSource {
   const ready = store(false);
   const hasKey = async (p: Exclude<VoiceProvider, 'local'>): Promise<boolean> => c.secretExists(voiceKeyService(p), ACCOUNT);
-  /** a voice is set up: a provider whose key is there, or a local server with its address */
   const recheck = async (v?: VoiceSettings): Promise<void> => {
     try {
       const now = v ?? voiceOf(await c.voiceSettingsGet());

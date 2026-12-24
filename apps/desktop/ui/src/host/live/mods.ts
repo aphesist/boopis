@@ -1,9 +1,3 @@
-/* Mods on the live provider (docs/MODS.md, docs/PROTOCOL.md section 3): the plugin's `mod.*` events folded into one
-   `ModSession` per session (`data/mods-model.ts`), and the user's answers sent back with the plugin RPC. The UI never runs
-   mod code: a press, an input or a select goes back as the id of the handler of the element used (`mod.press`, `mod.input`,
-   `mod.select`), and a site is told where it is with `mod.props`. A handler id that is gone (the tree was replaced) answers
-   `handled: false`: nothing happens, and that is said in the debug log. A mod `$` namespace boopis refuses (docs/MODS.md
-   section 9) never reaches this file as an event, so nothing here pretends to serve it. */
 import { logger } from '../../core/log';
 import { createModsModel } from '../../data/mods-model';
 import type { ModsSource } from '../../data/provider';
@@ -14,19 +8,14 @@ const PREFIX = 'plugin.boopis.';
 
 export interface ModsHostOptions {
   client: GatewayClient;
-  /** the UI's id of a session, from the gateway's */
   uiOf(gwSession: string): string | undefined;
-  /** the gateway's id of a session, once it is live there */
   gwOf(uiSession: string): string | null;
   now?: () => number;
 }
 export interface ModsHost {
   source: ModsSource;
-  /** an event of a session; true when it was a mod's */
   handle(uiSession: string, ev: GatewayEvent): boolean;
-  /** reads who is loaded in a session (`mod.list`): the mods load at the first prompt, so this is asked again after a turn */
   attach(uiSession: string): Promise<void>;
-  /** the session has mods loaded as far as the UI knows */
   known(uiSession: string): boolean;
 }
 
@@ -64,7 +53,6 @@ export function createModsHost(opts: ModsHostOptions): ModsHost {
       const type = ev.type.slice(PREFIX.length);
       const r = model.handle(uiSession, type, ev.payload ?? {});
       if (r.ignored) log.debug('mods: ' + r.ignored);
-      /* boopis speaking about the mods (one stopped, one was refused): read who is still loaded */
       if (type === 'mod.log' && (ev.payload ?? {})['plugin'] === '') void attach(uiSession);
       return true;
     }

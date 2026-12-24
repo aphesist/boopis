@@ -1,5 +1,3 @@
-/* The toolsets a Session tab session is created with: the blanks toolset only for a governed step, and only when the plugin the app
-   talks to has blanks (an older plugin does not know the toolset, and the engine refuses a name it does not know). */
 import { describe, expect, it } from 'vitest';
 import { capabilitiesFrom } from './capabilities';
 import type { CapsInput } from './capabilities';

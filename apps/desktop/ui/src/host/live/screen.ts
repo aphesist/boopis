@@ -1,5 +1,3 @@
-/* A bot's live screen on the host (spec bots-computer 2b): the host's watch feeds a noVNC through a WebSocket-shaped channel,
-   view only until the person takes control. One session per bot, shared, ended by the last release. */
 import type { ScreenSession, ScreenShows, ScreenSource } from '../../data/places';
 import type { ScreenEvent } from '../bindings';
 import { store } from '../../data/store';
@@ -8,12 +6,9 @@ import { holds } from './holds';
 
 const log = logger('screen');
 
-/** what the host's watch says: what the screen shows, a new connection to its display, or bytes (base64) */
 export type Wire = ScreenEvent;
-/** the viewer, which the channel's data goes to */
-export interface Viewer { close(): void; /** keys, pointer and clipboard are the person's (on) or nobody's (off) */ hands?(on: boolean): void }
+export interface Viewer { close(): void; hands?(on: boolean): void }
 
-/** the part of a WebSocket noVNC asks of the channel it is given (core/websock.js `rawChannelProps`) */
 export class Channel {
   binaryType = 'arraybuffer';
   protocol = '';
@@ -27,23 +22,17 @@ export class Channel {
     this.out(ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data));
   }
   close(): void { this.readyState = 3; this.onclose?.(); }
-  /** bytes from the screen */
   deliver(bytes: Uint8Array): void { this.onmessage?.({ data: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer }); }
 }
 
 export interface ScreenDeps {
-  /** start the host's watch of `bot`, handing its events to `on`; the answer is the watch's token */
   watch(bot: string, on: (e: Wire) => void): Promise<string>;
   send(token: string, bytes: number[]): Promise<unknown>;
-  /** the engine's `display.start` for the bot, through the gateway: asked when a watch finds the container with no display */
   start(bot: string): Promise<unknown>;
-  /** the one line shown when the screen finally did not start */
   notify?(text: string): void;
   stop(token: string): Promise<unknown>;
-  /** the host's take over of the watch: the bot is held, the engine's control taken, then input passes */
   takeOver(token: string): Promise<unknown>;
   handBack(token: string): Promise<unknown>;
-  /** the viewer of one connection, shown in `holder` */
   viewer(holder: HTMLElement, channel: Channel): Viewer;
 }
 
@@ -52,13 +41,10 @@ const bytesOf = (b64: string): Uint8Array => Uint8Array.from(atob(b64), (c) => c
 interface Shared {
   refs: number; shows: ReturnType<typeof store<ScreenShows>>; control: ReturnType<typeof store<boolean>>; holder: HTMLElement;
   takeOver(): Promise<void>; handBack(): Promise<void>; end(): void;
-  /** the person opened the pane again: a screen that gave up tries afresh */
   reopen(): void;
 }
-/** the screen starts by itself, at most this many times, waiting this long (ms) after the first and the second failure */
 const START_TRIES = 3;
 const START_BACKOFF = [2000, 8000, 30000] as const;
-/** "connecting" that has not become a picture by then is a failed try */
 const START_TIMEOUT = 60000;
 const START_FAILED = 'The screen didn\'t start.';
 const words = (e: unknown): Error => new Error(typeof e === 'object' && e && 'message' in e && typeof e.message === 'string' && e.message ? e.message : 'The screen could not be taken');
@@ -71,18 +57,15 @@ export function screenSource(d: ScreenDeps): ScreenSource {
     holder.className = 'bt-screen-holder';
     let settle: { ok(t: string): void; no(e: unknown): void } = { ok: () => undefined, no: () => undefined };
     let token: string | null = null, ended = false, channel: Channel | null = null, viewer: Viewer | null = null;
-    const waiting: number[][] = [];   /* what the viewer said before the host answered with the watch's token, in order */
+    const waiting: number[][] = [];
     const post = (t: string, bytes: number[]): void => { d.send(t, bytes).catch((err: unknown) => { log.debug('screen send failed', err); }); };
     const drop = (): void => { viewer?.close(); viewer = null; channel = null; holder.replaceChildren(); };
-    /* the person has the screen or not: the viewer's hands follow; the bot's waiting calls are let go when it ends */
     const hands = (on: boolean): void => {
       if (on && !control.get()) holds.say('taken', bot);
       control.set(on);
       viewer?.hands?.(on);
       if (on) holds.begin(bot); else holds.end(bot);
     };
-    /* the container runs and no display does: the screen is started here, never by a button; it reads as starting meanwhile (owner, 14 December 2026).
-       One start at a time, 3 tries with a wait between (2 s, 8 s), "connecting" gives up after 60 s, and the last failure says so once. */
     let tries = 0, starting = false, wanted = false, failed = false;
     let retry: ReturnType<typeof setTimeout> | undefined, giveUp: ReturnType<typeof setTimeout> | undefined;
     const quiet = (): void => { clearTimeout(retry); clearTimeout(giveUp); retry = undefined; giveUp = undefined; };
@@ -128,7 +111,6 @@ export function screenSource(d: ScreenDeps): ScreenSource {
     d.watch(bot, on).then((t) => { settle.ok(t); token = t; if (ended) void d.stop(t).catch(() => undefined); else for (const b of waiting.splice(0)) post(t, b); }, (err: unknown) => { log.debug('no screen to watch', err); settle.no(err); shows.set('off'); });
     return {
       refs: 0, shows, control, holder,
-      /* the bot's calls wait from the moment the person asks, not the host's word; a refusal lets them go again */
       async takeOver() {
         const t = await ready.catch(() => { throw words(null); });
         holds.begin(bot);

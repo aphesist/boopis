@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* A bot's live screen on the host: sessions shared and ended by the last release, the host's events fed to the viewer, what the viewer
-   sends handed back, and the real noVNC reading a recorded start of a screen. */
 import { describe, expect, it, vi } from 'vitest';
 import { Channel, screenSource } from './screen';
 import type { ScreenDeps, Viewer, Wire } from './screen';
@@ -95,7 +93,7 @@ describe('a bot\'s screen on the host', () => {
     const { src, log, say } = rig();
     const s = src.open('iris');
     await tick();
-    expect(log.started).toEqual([]);   /* nothing is asked while the host has not found the container without a display */
+    expect(log.started).toEqual([]);
     say({ kind: 'state', shows: 'idle' });
     expect(log.started).toEqual(['iris']);
     expect(s.shows.get()).toBe('connecting');
@@ -114,7 +112,7 @@ describe('a bot\'s screen on the host', () => {
       const s = src.open('iris');
       await vi.advanceTimersByTimeAsync(0);
       say({ kind: 'state', shows: 'idle' });
-      say({ kind: 'state', shows: 'idle' });   /* one start at a time */
+      say({ kind: 'state', shows: 'idle' });
       await vi.advanceTimersByTimeAsync(0);
       expect([calls, s.shows.get()]).toEqual([1, 'connecting']);
       await vi.advanceTimersByTimeAsync(1999);
@@ -125,7 +123,7 @@ describe('a bot\'s screen on the host', () => {
       expect([calls, s.shows.get(), notes]).toEqual([3, 'off', ['The screen didn\'t start.']]);
       await vi.advanceTimersByTimeAsync(60000);
       expect(calls).toBe(3);
-      const again = src.open('iris');   /* the pane opened again */
+      const again = src.open('iris');
       await vi.advanceTimersByTimeAsync(0);
       expect(calls).toBe(4);
       again.release(); s.release();
@@ -183,12 +181,12 @@ describe('taking control of a bot\'s screen', () => {
     expect(log.viewers[0]?.hands).toEqual([false]);
     await s.takeOver();
     expect(log.taken).toEqual(['tok-iris']);
-    expect(s.control.get()).toBe(false);   /* asking is not having it */
+    expect(s.control.get()).toBe(false);
     say({ kind: 'control', in_control: true, why: 'taken' });
     expect(s.control.get()).toBe(true);
     expect(log.viewers[0]?.hands).toEqual([false, true]);
     say({ kind: 'open' });
-    expect(log.viewers[1]?.hands).toEqual([true]);   /* a new connection of the screen starts as it was */
+    expect(log.viewers[1]?.hands).toEqual([true]);
     await s.handBack();
     expect(log.back).toEqual(['tok-iris']);
     expect(s.control.get()).toBe(false);
@@ -204,7 +202,7 @@ describe('taking control of a bot\'s screen', () => {
     say({ kind: 'control', in_control: true, why: 'taken' });
     say({ kind: 'control', in_control: true, why: 'taken' });
     say({ kind: 'control', in_control: false, why: 'lost' });
-    expect(heard).toEqual(['taken iris']);   /* losing it is not the person saying they are done */
+    expect(heard).toEqual(['taken iris']);
     say({ kind: 'control', in_control: true, why: 'taken' });
     await s.handBack();
     expect(heard).toEqual(['taken iris', 'taken iris', 'done iris']);
@@ -219,7 +217,7 @@ describe('taking control of a bot\'s screen', () => {
     await s.takeOver();
     holds.wait('iris', () => { answered.push('a'); });
     holds.wait('kai', () => { answered.push('kai'); });
-    expect(answered).toEqual(['kai']);   /* a call of a bot nobody holds is never kept waiting */
+    expect(answered).toEqual(['kai']);
     say({ kind: 'control', in_control: true, why: 'taken' });
     expect(answered).toEqual(['kai']);
     say({ kind: 'control', in_control: false, why: 'lost' });
@@ -238,7 +236,7 @@ describe('taking control of a bot\'s screen', () => {
     expect(answered).toEqual([]);
     host();
     await asked;
-    s.release();   /* the watch ends: so does the take over, and the call goes ahead */
+    s.release();
     expect(answered).toEqual(['early']);
   });
   it('lets the calls go again when the host refuses, and says why in the host\'s words', async () => {
@@ -267,7 +265,7 @@ describe('taking control of a bot\'s screen', () => {
 
 describe('noVNC over the host\'s channel', () => {
   it('answers a screen\'s version with its own', async () => {
-    vi.stubGlobal('ResizeObserver', class { observe(): void { /* jsdom has no layout */ } disconnect(): void { /* nothing watched */ } });
+    vi.stubGlobal('ResizeObserver', class { observe(): void { } disconnect(): void { } });
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(new Proxy({}, { get: () => () => ({ data: new Uint8ClampedArray(4) }) }) as unknown as CanvasRenderingContext2D);
     const sent: number[][] = [];
     const channel = new Channel((b) => { sent.push([...b]); });

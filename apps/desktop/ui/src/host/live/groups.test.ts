@@ -123,7 +123,7 @@ describe('talking to a group', () => {
     await g.source.open('r1');
     const notes = g.source.snapshot().threads['r1']!;
     expect(notes).toMatchObject([{ kind: 'note', text: 'Nina could not reply.' }, { kind: 'note', more: 'd1' }]);
-    expect(JSON.stringify(notes)).not.toMatch(/Traceback/);   // the engine's words stay out of the thread
+    expect(JSON.stringify(notes)).not.toMatch(/Traceback/);
     await g.source.continueTalk('r1', 'd1');
     expect(e.calls.find((c) => c.method === 'groups.continue')!.params).toEqual({ room_id: 'r1', discussion_event_id: 'd1' });
   });
@@ -158,7 +158,7 @@ describe('talking to a group', () => {
     expect(g.source.snapshot().threads['r1']).toMatchObject([{ kind: 'text', who: 'you', text: 'status?' }]);
     expect(JSON.stringify(g.source.snapshot().threads['r1'])).not.toMatch(/island|api|endpoint|client/i);
     expect(events.find((x) => x.type === 'message')).toMatchObject({ groupId: 'r1', message: { who: 'you', text: 'status?' } });
-    expect(g.source.snapshot().groups[0]!.working).toEqual(['atlas']);   // the room shows its members replying, as for a message typed here
+    expect(g.source.snapshot().groups[0]!.working).toEqual(['atlas']);
     e.push('r1', 'message.member', { member_id: 'atlas', text: 'All green.' }, { kind: 'member', id: 'atlas', profile: 'atlas' });
     e.working = false; e.activity = [];
     e.emit({ type: 'groups.changed', payload: { room_ids: ['r1'] } });
@@ -339,7 +339,7 @@ describe('a message written while the members are working', () => {
   it('after a continue, the discussion is open again', async () => {
     const { e, g } = await open((x) => { crew(x); const u = running(x, true); x.push('r1', 'room.continued', { discussion_event_id: u['event_id'], thread_id: 'main', grant: 1 }); });
     await g.source.open('r1');
-    expect(g.source.snapshot().groups[0]!.busy).toBe(false);   // open, but showed no life yet in this session: taken as not running
+    expect(g.source.snapshot().groups[0]!.busy).toBe(false);
     void e;
   });
 });

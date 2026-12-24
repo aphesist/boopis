@@ -1,7 +1,3 @@
-/* The tasks a session hands to other models, from the engine's `subagent.*` frames on the parent's session. Pure: a frame in,
-   the child's new state out, so it is tested against recorded shapes. The frames carry a delegation, a task index and (once the
-   child exists) a subagent id; `spawn_requested` has no id yet, so a child is found by its id when there is one, else by the
-   delegation and task index it was requested with. Nothing is invented: a field the engine did not send stays as it was. */
 import type { AgentTurn, ChildStatus, ChildTask, ConversationEvent, Turn } from '../../data/types';
 import type { StopState, WorkerOutcome } from '../../data/worker';
 import type { SubagentEventPayload } from '../../vendor/hermes-shared/gateway-contract.generated';
@@ -12,7 +8,6 @@ export const isSubagentEvent = (type: string): boolean => (SUBAGENT_EVENTS as re
 const TERMINAL: ReadonlySet<ChildStatus> = new Set(['done', 'failed', 'stopped']);
 export const isLive = (c: Pick<ChildTask, 'status'>): boolean => !TERMINAL.has(c.status);
 
-/** the engine's status word as the card's */
 export function statusOf(s: string | null | undefined): ChildStatus {
   switch (s) {
     case 'completed': return 'done';
@@ -62,14 +57,12 @@ function find(list: readonly ChildTask[], p: Delegation): number {
     const byId = list.findIndex((c) => c.subagentId === id);
     if (byId >= 0) return byId;
   }
-  /* no id yet (or one this list has not seen): the task this delegation asked for, which has no id of its own yet */
   const d = str(p.delegation_id);
   return list.findIndex((c) => c.subagentId === '' && c.index === (p.task_index ?? 0) && (c.id.startsWith(d + ':') || (!d && c.id.startsWith(':'))));
 }
 
 const holdsChild = (list: readonly ChildTask[] | undefined, p: Record<string, unknown>): boolean => !!list?.length && find(list, p as unknown as Delegation) >= 0;
 
-/** one `subagent.*` frame folded into the turn's children: the new list and the child it touched */
 export function foldChild(list: readonly ChildTask[], type: string, p: Delegation, now: number): { list: ChildTask[]; child: ChildTask } | null {
   if (!isSubagentEvent(type)) return null;
   const at = find(list, p);
@@ -82,7 +75,7 @@ export function foldChild(list: readonly ChildTask[], type: string, p: Delegatio
   if (str(p.model)) next.model = str(p.model);
   if (str(p.child_session_id)) next.childSession = str(p.child_session_id);
   if (typeof p.tool_count === 'number') next.tools = p.tool_count;
-  if (!isLive(prev ?? next) && type !== 'subagent.complete') return { list: [...list], child: base };   /* a late frame never revives a child that ended */
+  if (!isLive(prev ?? next) && type !== 'subagent.complete') return { list: [...list], child: base };
   switch (type) {
     case 'subagent.spawn_requested': next.status = 'queued'; break;
     case 'subagent.start': next.status = 'running'; next.startedAt ??= now; break;
@@ -111,7 +104,6 @@ export function foldChild(list: readonly ChildTask[], type: string, p: Delegatio
   return { list: out, child: next };
 }
 
-/** "12s", "1m 04s": how long a child has run (live) or ran (ended) */
 export function childTime(c: Pick<ChildTask, 'startedAt' | 'seconds' | 'status'>, now: number): string | undefined {
   const s = c.seconds ?? (c.startedAt != null && isLive(c) ? Math.max(0, Math.round((now - c.startedAt) / 1000)) : null);
   if (s == null) return undefined;

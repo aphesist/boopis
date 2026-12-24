@@ -1,5 +1,3 @@
-/* The live provider's Settings sources over fake host commands: the rules file read as the page reads it, every change sent with the
-   revision, Keep mine through the host; speech: the model's words, the voice choice, and a key that goes to `secret_set` alone. */
 import { describe, expect, it } from 'vitest';
 import { liveRules, liveSpeech, rulesViewOf, voiceKeyService } from './settings-sources';
 import type { SettingsCommands } from './settings-sources';
@@ -38,6 +36,9 @@ describe('the live rules source', () => {
     const r = liveRules({ commands: c, plugin: plugin(c.calls), onOutside: () => () => undefined });
     expect(await r.put({ type: 'ask', text: 'Ask before x.' }, 4)).toEqual({ revision: 5, id: 'r_1' });
     expect(await r.remove('default.secrets', 5)).toEqual({ revision: 5, undo: 'tok' });
+    await r.setEnabled('default.secrets', false, 7);
+    expect(c.calls).toContainEqual(['enabled', 'default.secrets', false, 7]);
+    expect(c.calls).toContainEqual(['remove', 'default.secrets', 5]);
     await r.discardOutside();
     expect(await r.kinds('Ask before emailing.')).toEqual({ kinds: ['messages'] });
     expect((await r.reviewers()).map((x) => x.model)).toEqual(['flash', 'qwen']);
@@ -48,7 +49,21 @@ describe('the live rules source', () => {
   });
 });
 
+describe('the reviewer\'s state', () => {
+  it('is none unless the host said a word this app knows', () => {
+    expect([undefined, 'great', 'ok', 'failing'].map((reviewer_status) => rulesViewOf({ reviewer_status }).reviewerStatus)).toEqual(['none', 'none', 'ok', 'failing']);
+  });
+});
+
 describe('the live speech source', () => {
+  it('no voice is ready when the settings could not be read, or while its key is not in the keychain', async () => {
+    const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+    const failing = liveSpeech({ ...commands(), voiceSettingsGet: () => Promise.reject(new Error('locked')) });
+    const keyless = liveSpeech({ ...commands(), secretExists: () => Promise.resolve(false) });
+    const ready = liveSpeech(commands());
+    await settle();
+    expect([failing.ready.get(), keyless.ready.get(), ready.ready.get()]).toEqual([false, false, true]);
+  });
   it('reads the model, and a key goes to the keychain under the voice provider\'s name and nowhere else', async () => {
     const c = commands();
     const s = liveSpeech(c);

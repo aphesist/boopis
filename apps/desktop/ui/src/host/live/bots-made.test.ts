@@ -1,5 +1,3 @@
-/* A bot a team's build is making reads as half-made until the host says its action is made (15 December, the real app: a bot built
-   without a failure stayed out of the sidebar, held back until a second, slow prepare had answered). */
 import { describe, expect, it } from 'vitest';
 import type { BotsEvent } from '../../data';
 import type { GatewayClient } from '../gateway';
@@ -16,7 +14,7 @@ describe('a bot a build is making', () => {
     await bots.ready; await bots.settled();
     const events: BotsEvent[] = []; bots.source.subscribe((e) => { events.push(e); });
     const kai = () => bots.source.snapshot().bots.find((b) => b.id === 'kai');
-    profiles.push({ name: 'kai', path: '/h/profiles/kai', is_default: false });   // the build's engine profile: the roster sees it mid-build
+    profiles.push({ name: 'kai', path: '/h/profiles/kai', is_default: false });
     await bots.refresh(); await bots.settled();
     expect(asked).toEqual(['kai']);
     expect(kai()?.unfinished, 'the host says the build has not finished it').toBe(true);
@@ -26,7 +24,7 @@ describe('a bot a build is making', () => {
     expect(events.map((e) => e.type)).toEqual(['bot']);
     await bots.refresh(); await bots.settled();
     expect(asked, 'and no second prepare is asked for or waited on').toEqual(['kai']);
-    bots.made('nobody');   // a bot the roster has not seen: nothing to do
+    bots.made('nobody');
     expect(events.map((e) => e.type)).toEqual(['bot']);
   });
 });

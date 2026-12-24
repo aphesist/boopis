@@ -1,5 +1,3 @@
-/* The tasks a session hands to other models: the engine's `subagent.*` frames folded into cards (live/children.ts), and the same
-   frames through the live provider, over a fake gateway that plays what `tool_progress._progress_subagent` emits. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createMockProvider } from '../../data/mock-provider';
 import type { ChildTask, ConversationEvent } from '../../data';
@@ -27,7 +25,7 @@ describe('one frame folded into the turn\'s children', () => {
     };
     expect(step('subagent.spawn_requested', { delegation_id: 'd1' })).toMatchObject({ status: 'queued', goal: 'fix the typo', model: '' });
     expect(step('subagent.start', { delegation_id: 'd1', subagent_id: 'sa-1', model: 'claude-opus-5-5', child_session_id: CHILD_SESSION })).toMatchObject({ status: 'running', subagentId: 'sa-1', id: 'sa-1', model: 'claude-opus-5-5', childSession: CHILD_SESSION, startedAt: T0 });
-    expect(list).toHaveLength(1);   /* the id-less request and the start with an id are one child */
+    expect(list).toHaveLength(1);
     expect(step('subagent.tool', { subagent_id: 'sa-1', tool_name: 'read_file', tool_preview: 'src/a.ts', tool_count: 1 }, T0 + 1000)).toMatchObject({ now: 'read_file src/a.ts', tools: 1, startedAt: T0 });
     expect(step('subagent.thinking', { subagent_id: 'sa-1', text: 'the  typo is\nin the header' })).toMatchObject({ now: 'the typo is in the header' });
     expect(step('subagent.progress', { subagent_id: 'sa-1', text: 'editing', tool_count: 2 })).toMatchObject({ now: 'editing', tools: 2 });
@@ -49,7 +47,7 @@ describe('one frame folded into the turn\'s children', () => {
     const late = foldChild(ended, 'subagent.tool', frame({ subagent_id: 'x', tool_name: 'terminal' }) as never, T0) as { child: ChildTask };
     expect(late.child.status).toBe('stopped');
     const failed = foldChild([], 'subagent.complete', frame({ subagent_id: 'y', status: 'error' }) as never, T0) as { child: ChildTask };
-    expect(failed.child.summary).toBe('It ended without saying why.');   /* nothing is invented: it says it does not know */
+    expect(failed.child.summary).toBe('It ended without saying why.');
   });
 
   it('ignores a frame of another kind, and writes a clock the way the turns do', () => {
@@ -103,7 +101,7 @@ describe('the live provider: children over fake subagent frames', () => {
   it('tells the plugin the models before it makes the session, then sends the message', () => {
     const order = host.sent.map((s) => s.frame['method']).filter((m) => ['plugin.boopis.dispatch.roster', 'session.create', 'prompt.submit'].includes(String(m)));
     expect(order).toEqual(['plugin.boopis.dispatch.roster', 'session.create', 'prompt.submit']);
-    expect(calls('plugin.boopis.dispatch.roster')).toEqual([{ models: [{ provider: 'xai', model: 'grok-4' }] }]);   /* only the models signed in */
+    expect(calls('plugin.boopis.dispatch.roster')).toEqual([{ models: [{ provider: 'xai', model: 'grok-4' }] }]);
   });
 
   it('draws a child per task in the turn that raised them, with the engine\'s words', async () => {
@@ -164,7 +162,7 @@ describe('the live provider: children over fake subagent frames', () => {
     await tick();
     const turns = await provider.sessions.childTranscript?.((globalThis as { __sid?: string }).__sid as string, 'sa-0');
     expect(calls('session.transcript')).toEqual([{ session_id: CHILD_SESSION, limit: 200, order: 'oldest' }]);
-    expect(calls('session.resume')).toEqual([]);   /* read only: the child's session is never attached for writing */
+    expect(calls('session.resume')).toEqual([]);
     expect(turns?.map((t) => t.role)).toEqual(['user', 'assistant']);
     expect(turns?.[1]).toMatchObject({ role: 'assistant', stepCount: 1, paragraphs: ['Fixed in README.md'] });
   });
@@ -202,6 +200,6 @@ describe('telling the plugin which models can be named', () => {
     expect(await sendRoster(no, [{ provider: 'p', model: 'm' }])).toEqual([]);
     expect(asked).toEqual([['plugin.boopis.dispatch.roster', { models: [{ provider: 'p', model: 'm' }] }]]);
     expect(await sendRoster(no, [])).toEqual([]);
-    expect(asked).toHaveLength(1);   /* nothing to name: no call */
+    expect(asked).toHaveLength(1);
   });
 });

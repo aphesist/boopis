@@ -1,7 +1,5 @@
-/* The rules engine's seam (ADR-0060): what an approval card reads from a rules card, the engine's answer for each of the
-   four buttons, the capability switched on only by the plugin's own word, and "Always allow" kept as a draft. */
 import { describe, expect, it } from 'vitest';
-import { enableRules, keepDraft, ruleCard, ruleChoice } from './rules';
+import { cardWords, enableRules, keepDraft, ruleCard, ruleChoice } from './rules';
 import type { RulesDeps } from './rules';
 import { approvalToWait, choiceFor } from '../map';
 import type { LaterFeature } from '../../data/types';
@@ -32,6 +30,14 @@ describe('a rules card', () => {
   });
 });
 
+describe('what a card says it is about', () => {
+  it('is the real command, never the engine\'s placeholder for a tool', () => {
+    expect(cardWords('<terminal> (plugin approval rule)', CARD)).toMatchObject({ title: 'git push --force origin main', command: 'git push --force origin main' });
+    expect(cardWords('<browser> (plugin approval rule)', 'kai asks: Use the browser')).toEqual({ title: 'Use the browser', command: '', meta: 'Use the browser' });
+    expect(cardWords('make deploy', 'ships it')).toMatchObject({ command: 'make deploy', meta: 'ships it' });
+  });
+});
+
 describe('the answers', () => {
   it('turn is session, always is once, approved is once, anything else denies', () => {
     expect(ruleChoice('turn')).toBe('session');
@@ -56,6 +62,7 @@ describe('the capability and the draft', () => {
     const later = new Set<LaterFeature>();
     expect(await enableRules(deps(['describe']), later)).toBe(false);
     expect(await enableRules(deps(['rules-v1'], false), later)).toBe(false);
+    expect(await enableRules({ ...deps(['rules-v1']), plugin: () => Promise.reject(new Error('busy')) }, later), 'a plugin that did not answer').toBe(false);
     expect(later.has('approval-rules')).toBe(false);
     expect(await enableRules(deps(['rules-v1']), later)).toBe(true);
     expect(later.has('approval-rules')).toBe(true);

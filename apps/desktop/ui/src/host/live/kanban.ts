@@ -1,5 +1,3 @@
-/* The kanban boards of the engine, read only, for a group's board view: the host asks the engine's own command
-   (`src-tauri/src/kanban.rs`) and this maps what it says. Nothing here changes a board: there is no call that moves a task. */
 import { commands } from '../bindings';
 import type { KanbanBoard, KanbanView as HostView } from '../bindings';
 import { asHostError } from '../bridge';

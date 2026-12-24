@@ -1,4 +1,4 @@
-/* The host's held items read into the data seam (6e): a team plan and a parked step, never a parked step's arguments. */
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { actionFrom, parkedFrom, parkedSource, planFrom, progressFrom, resultFrom, successorFrom, teamPlansSource } from './held';
 import type { HeldDeps } from './held';
@@ -154,5 +154,29 @@ describe('a failed plan tried again, and an apply followed as it goes', () => {
     src.successors!((e) => { got.push(e); });
     send!({ plan_hash: 'b'.repeat(64), retry_of: PLAN.plan_hash });
     expect(got).toEqual([{ hash: 'b'.repeat(64), retryOf: PLAN.plan_hash }]);
+  });
+});
+
+describe('what the host said that this app does not know', () => {
+  it('a result in a new state is shown as failed, never as made', () => {
+    expect(resultFrom({ done: [{ id: 'a0', state: 'half_done' }] })?.done[0]?.state).toBe('failed');
+  });
+});
+
+describe('the steps that wait, while they are on screen', () => {
+  it('are read again when the window comes to the front and as time passes, and no more once they are gone', () => {
+    vi.useFakeTimers();
+    try {
+      let front: () => void = () => undefined, off = 0, told = 0;
+      const stop = parkedSource(deps({ onFront: (cb) => { front = cb; return () => { off++; }; } })).subscribe(() => { told++; });
+      front();
+      expect(told).toBe(1);
+      vi.advanceTimersByTime(10 * 60_000);
+      expect(told).toBeGreaterThan(1);
+      stop();
+      const was = told;
+      vi.advanceTimersByTime(10 * 60_000);
+      expect([told, off]).toEqual([was, 1]);
+    } finally { vi.useRealTimers(); }
   });
 });

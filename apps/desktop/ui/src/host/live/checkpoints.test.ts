@@ -1,6 +1,3 @@
-/* A session's kept ships as the thread reads them (docs/specs/checkpoint-rewind.md section 8, acceptance test 15): which turn
-   kept which ship, the rewinds as lines in order (an undo said as one), only the last change offering its undo; and the
-   rewind's answer as the sheet reads it. */
 import { describe, expect, it } from 'vitest';
 import type { AgentTurn, Turn } from '../../data/types';
 import { beforeOf, checkpointsFrom, headOf, keptByTurn, rewindLabel, rewindLines, unsavedByTurn, unsavedFrom } from './checkpoints';

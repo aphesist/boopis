@@ -1,5 +1,3 @@
-/* The live sources end to end over recorded frames: the real gateway's and plugin's answers, played back to the
-   provider through the replay host. No mock content may reach a panel. */
 import { keptLines } from '../../core/kept';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ConversationEvent, WaitsEvent } from '../../data';
@@ -62,8 +60,8 @@ describe('the details panels follow a session and show only what Hermes and the 
     provider.details.follow(SID);
     await tick(); await provider.settled();
     expect(provider.details.setGovernance({ governed: true })).toMatch(/fixed after the first message/);
-    expect(provider.details.setGovernance({ model: 'custom:main/fake-b' })).toBeNull();   /* a pick is applied when the message goes out */
-    expect(provider.details.setGovernance({ smart: true })).toBeNull();                    /* the ladder is known: Smart has tiers to choose from */
+    expect(provider.details.setGovernance({ model: 'custom:main/fake-b' })).toBeNull();
+    expect(provider.details.setGovernance({ smart: true })).toBeNull();
     expect(provider.details.governance.get().smart).toBe(true);
     expect(provider.details.setGovernance({ cap: '$1.00' })).toMatch(/can’t be changed here yet/);
     expect(provider.details.governance.get().governed).toBe(false);
@@ -128,7 +126,6 @@ describe('blanks', () => {
     expect(seen.some((e) => e.type === 'blank-answered' && e.answer === 'yes, for one release')).toBe(true);
     expect(waits.some((w) => w.type === 'resolved' && w.id === blankId)).toBe(true);
     expect(provider.waits.snapshot().some((w) => w.id === blankId)).toBe(false);
-    /* the plugin returned no correction to send, so the answer is not sent again as a message (ADR-0065: one reply) */
     expect(count('prompt.submit')).toBe(1);
   });
 
@@ -137,7 +134,7 @@ describe('blanks', () => {
     const seen: ConversationEvent[] = [];
     conv.subscribe((e) => seen.push(e));
     await tick(); await provider.settled();
-    expect(provider.waits.snapshot().map((w) => w.kind)).toEqual(['blank']); // the ledger says one blank was opened and not yet answered
+    expect(provider.waits.snapshot().map((w) => w.kind)).toEqual(['blank']);
     expect(seen.some((e) => e.type === 'blank-opened')).toBe(true);
   });
 });
@@ -179,7 +176,6 @@ describe('files, fork and what stays a preview', () => {
     await tick(); await provider.settled();
     expect(await provider.files.complete('@file:src/', SID)).toEqual({ items: [{ text: '@file:src/a.py', display: 'a.py', meta: '' }] });
     expect(host.requests.find((r) => r.method === 'complete.path')?.params).toMatchObject({ session_id: SID, cwd: '/work/proj', word: '@file:src/' });
-    /* no session yet and no folder: one line, not an error; with the folder a new session will use, it completes there (QA B4) */
     expect((await provider.files.complete('@file:', 'new-s1')).unavailable).toBe('Choose a folder first.');
     await provider.files.complete('@file:', null, '/work/new');
     expect(host.requests.filter((r) => r.method === 'complete.path').pop()?.params).toEqual({ cwd: '/work/new', word: '@file:' });
@@ -187,15 +183,15 @@ describe('files, fork and what stays a preview', () => {
 
   it('does not fork on a Hermes without session.branch', () => {
     expect(provider.sessions.fork(SID)).toBeNull();
-    expect(count('session.branch')).toBe(1); // the probe only
+    expect(count('session.branch')).toBe(1);
   });
 
   it('reads a draft with the plugin, never the mock\'s catalogue, and hears nothing', async () => {
     const res = await provider.feedforward.read({ sessionId: null, draftId: 'd', rev: 1, draft: 'refactor src/billing and ship it', cursor: 0, prior: [], answering: { provider: 'p', model: 'm' }, governed: false });
-    expect(res.marks).toEqual([]);   /* the recorded plugin has no reader: no marks, quietly */
+    expect(res.marks).toEqual([]);
     expect(host.requests.some((r) => r.method === 'plugin.boopis.feedforward.read')).toBe(true);
     expect(provider.dictation?.start({ botId: null }, () => { throw new Error('nothing was heard'); })).toBeTypeOf('function');
-    expect(provider.user.get()).not.toBe(USER);   /* the live provider's own user, never the mock's */
+    expect(provider.user.get()).not.toBe(USER);
   });
 });
 

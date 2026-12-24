@@ -97,11 +97,8 @@ describe('the events of a council', () => {
   it('an event that is not a council\'s changes nothing', () => { expect(applyMoa(null, { type: 'message.delta', payload: {} })).toBeNull(); });
 });
 
-/* ───────── the provider over fake frames ───────── */
 const OPTIONS = { model: 'sonnet', provider: C, providers: [{ slug: C, name: 'Claude', models: ['sonnet', 'opus'], authenticated: true }, { slug: 'openai-codex', name: 'OpenAI', models: ['gpt-6-luna'], authenticated: true }] };
 let host: FakeHost; let provider: LiveProvider; let calls: { method: string; params: Record<string, unknown> }[];
-/* a small model of the engine's configuration: the user's own file (no `moa.presets` until something writes one), and the merge with the seeded
-   `default` preset that `hermes config get` shows, in which a user map replaces the seeded one outright (`apply_user_moa_presets`) */
 const SEED = { default: { reference_models: [{ provider: 'openai-codex', model: 'gpt-5.5' }], aggregator: { provider: 'openrouter', model: 'anthropic/claude-opus-4.8' }, enabled: true } };
 let userMap: Record<string, Record<string, unknown>> | null;
 const merged = (): Record<string, unknown> => userMap ?? SEED;
@@ -123,7 +120,6 @@ function gateway(f: Record<string, unknown>): void {
     case 'session.create': host.result(id, { session_id: 'g1', info: { model: 'sonnet' } }); break;
     case 'config.get': host.result(id, { config: { moa: userMap ? { presets: userMap } : {} } }); break;
     case 'cli.exec': host.result(id, exec(params['argv'] as string[])); break;
-    /* the canonical owner gateway refuses a model write through config.set (gateway/session_busy_controls.py) */
     case 'config.set': if (params['key'] === 'model') host.error(id, 4001, 'use_session_mutation_model', { reason: 'use_session_mutation_model' }); else host.result(id, {}); break;
     case 'prompt.submit': host.result(id, { status: 'streaming' }); break;
     case 'profiles.list': host.result(id, { profiles: [] }); break;
@@ -170,7 +166,7 @@ describe('asking a council, end to end over fake frames', () => {
     await provider.council.arm(s.id, CHOICE);
     const m = merged() as Record<string, unknown>;
     expect(m['review']).toEqual(mine.review);
-    expect(m['council']).toEqual(mine.council);   /* a preset the user called council is not ours to touch */
+    expect(m['council']).toEqual(mine.council);
     expect(Object.keys(m).sort()).toEqual(['boopis-council', 'council', 'review']);
     expect(calls.filter((c) => c.method === 'cli.exec').every((c) => (c.params['argv'] as string[])[2]?.startsWith('moa.presets.boopis-council.'))).toBe(true);
   });
@@ -188,12 +184,42 @@ describe('asking a council, end to end over fake frames', () => {
     await provider.council.arm(s.id, CHOICE);
     expect(calls.some((c) => c.method === 'cli.exec' && (c.params['argv'] as string[])[1] === 'set')).toBe(false);
   });
+  it('a remembered council whose model is no longer offered is not taken as it was: only what is offered is kept', async () => {
+    const gone = { provider: 'openai-codex', model: 'gpt-retired' };
+    userMap = { 'boopis-council': { reference_models: [...CHOICE.members, gone], aggregator: CHOICE.combiner, fanout: 'user_turn' }, default: SEED.default };
+    const s = provider.sessions.create('p'); provider.details.follow(s.id);
+    expect((await provider.council.prepare(s.id)).choice.members).toEqual(CHOICE.members);
+  });
+  it('writes one setting at a time: the engine rewrites its whole file for each', async () => {
+    userMap = { mine: { reference_models: [], aggregator: {} } };
+    const ends: (() => void)[] = []; let running = 0, most = 0;
+    host.autoReply = (f) => {
+      if (f['method'] !== 'cli.exec' || (f['params'] as { argv: string[] }).argv[1] !== 'set') { gateway(f); return; }
+      most = Math.max(most, ++running);
+      ends.push(() => { running--; gateway(f); });
+    };
+    const s = provider.sessions.create('p');
+    const armed = provider.council.arm(s.id, CHOICE);
+    for (let i = 0; i < 8; i++) { await tick(); ends.shift()?.(); }
+    await armed;
+    expect(calls.filter((c) => c.method === 'cli.exec' && (c.params['argv'] as string[])[1] === 'set').length).toBeGreaterThan(1);
+    expect(most).toBe(1);
+  });
   it('refuses fewer than two members, and a refusal of the engine leaves nothing armed and says so in plain words', async () => {
     const s = provider.sessions.create('p');
     await expect(provider.council.arm(s.id, { ...CHOICE, members: [CHOICE.members[0] as CouncilChoice['members'][number]] })).rejects.toThrow(/at least 2/);
     host.autoReply = (f) => { if (f['method'] === 'cli.exec' && (f['params'] as { argv: string[] }).argv[1] === 'set') host.result(f['id'], { blocked: false, code: 1, output: 'Traceback boom' }); else gateway(f); };
     await expect(provider.council.arm(s.id, CHOICE)).rejects.toThrow(/and nothing changed/);
     expect(provider.council.armed(s.id)).toBeNull();
+  });
+  it('is not offered while a reply is being written, with the reason', async () => {
+    const s = provider.sessions.create('p');
+    provider.details.follow(s.id);
+    expect(provider.council.can(s.id).ok).toBe(true);
+    provider.sessions.send(s.id, 'hello', { governed: false, smart: false, model: '', assume: [] });
+    await tick(20);
+    host.event('message.start', 'g1');
+    expect(provider.council.can(s.id)).toMatchObject({ ok: false });
   });
   it('is not offered in a governed session, with the reason', async () => {
     const s = provider.sessions.create('p');
@@ -211,7 +237,7 @@ describe('asking a council, end to end over fake frames', () => {
     provider.sessions.send(s.id, 'which index?', { governed: false, smart: false, model: '', assume: [] });
     await tick(20);
     const order = calls.map((c) => c.method).filter((m) => ['cli.exec', 'config.set', 'prompt.submit'].includes(m));
-    expect(order).toEqual(['cli.exec', 'cli.exec', 'prompt.submit']);   /* no model write: the council rides on the message's own submit */
+    expect(order).toEqual(['cli.exec', 'cli.exec', 'prompt.submit']);
     expect(calls.find((c) => c.method === 'prompt.submit')?.params).toMatchObject({ session_id: 'g1', text: 'which index?', model_override: { model: 'boopis-council', provider: 'moa' } });
     expect(provider.council.armed(s.id)).toBeNull();
     host.event('message.start', 'g1');
@@ -225,7 +251,7 @@ describe('asking a council, end to end over fake frames', () => {
     const turn = provider.sessions.conversation(s.id).snapshot().turns.find((t): t is AgentTurn => t.role === 'assistant');
     expect(turn?.council?.members.map((m) => m.text)).toEqual(['use a btree', 'use a hash index']);
     expect(turn?.council?.phase).toBe('done');
-    expect(turn?.model).toBe(C + '/sonnet');   /* the combiner answered, not the preset's name */
+    expect(turn?.model).toBe(C + '/sonnet');
     expect(turn?.why).toBe('Council of 2');
     expect(events.filter((e) => e.type === 'council').length).toBeGreaterThan(2);
   });
@@ -251,7 +277,7 @@ describe('asking a council, end to end over fake frames', () => {
     await tick(30);
     expect(provider.council.armed(s.id)).toBeNull();
     const snap = provider.sessions.conversation(s.id).snapshot();
-    expect(snap.turns.some((t) => t.role === 'assistant')).toBe(false);   /* a line, not a reply (owner test 1, 20b) */
+    expect(snap.turns.some((t) => t.role === 'assistant')).toBe(false);
     expect((snap.lines ?? []).some((l) => l.kind === 'failed' && /not sent/i.test(l.text))).toBe(true);
   });
 });

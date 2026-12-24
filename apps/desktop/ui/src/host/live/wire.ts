@@ -1,6 +1,3 @@
-/* The shapes the live sources read: the canonical gateway's results that Hermes's vendored contract does not type
-   (it lags the backend), and the boopis-v1 plugin RPC (docs/PROTOCOL.md section 3). Every field a source reads is
-   optional here, because a field the sender leaves out is unknown, never zero. */
 import type { GatewayError } from '../gateway';
 
 export interface UsageWire {
@@ -23,13 +20,11 @@ export interface StatsWire {
 export interface DescribeWire {
   session?: {
     session_id: string; mode: 'governed' | 'ungoverned'; locked: boolean; cwd: string | null;
-    /** the Session tab's permission step and surface, whether a turn runs, whether files can be rewound (ADR-0057, ADR-0058) */
     careful?: string | null; careful_next?: string | null; surface?: string; running?: boolean; continued_from?: string | null; rewind?: { ok?: boolean; why?: string } | null;
   } | null;
   version?: string; capabilities?: string[]; hx?: { ok?: boolean; why?: string; version?: string } | null; kernel?: { ok?: boolean } | null;
   approvals?: { mode?: string | null } | null;
   config?: { mode?: 'governed' | 'ungoverned'; cost_cap_usd?: number | null };
-  /** the frontier list, whether the ladder is all frontier, and, for a session that has begun, whether its own model is (ADR-0037) */
   frontier?: {
     allowed: string[]; sentence: string; available: boolean; why: string | null;
     tiers?: { tier: string; provider: string; model: string; frontier: boolean }[];
@@ -46,14 +41,12 @@ export interface BlankWire { blank_id: string; question?: string; options?: stri
 export interface ShipWire { ship_id: string | null; status: string; reason?: string; failures?: { path: string; kind: string }[]; files?: { path: string }[]; gate?: { verdict?: string; gates?: string[] } }
 export interface CompletionWire { items?: { text: string; display?: string; meta?: string }[] }
 
-/** the gateway answered that it has no such method (an older or newer Hermes than the UI) */
 export function isUnknownMethod(e: unknown): boolean {
   const err = e as Partial<GatewayError> | null;
   const data = err?.data as { reason?: unknown } | undefined;
   return err?.rpcCode === -32601 || data?.reason === 'unknown_method';
 }
 
-/** `model.options`: the providers the engine can run, each with its models (ids, no labels), and the engine's current model */
 export interface ModelOptionsWire {
   providers?: { slug: string; name?: string; models?: string[]; featured_models?: string[] | null; authenticated?: boolean | null }[];
   model?: string; provider?: string;

@@ -1,9 +1,3 @@
-/* Who answered, per message, and the one-message "@" switch. The engine's transcript has no model column, so the plugin keeps a book
-   of turns (`turns.bind` writes it when a turn completes, with the rows the engine stored for it; `turns.models` reads it back on a
-   resume): a turn the book does not list is shown as unknown, never as the model the session has now (invariant 5).
-   The one-message switch is `prompt.submit`'s `model_override` (model-switch.ts): that admission alone runs the mentioned model and
-   the session's own model is never written, so the session's default and the sticky pick stay as they were and nothing is put back.
-   In a governed session the plugin is told first (`mode.once`) to run the turn outside governed mode (ADR-0036). */
 import { logger } from '../../core/log';
 import type { ChildStatus, ChildTask, CouncilMember, CouncilTurn, FormSpec } from '../../data/types';
 import type { GatewayClient } from '../gateway';
@@ -18,45 +12,33 @@ import { isUnknownMethod } from './wire';
 const log = logger('live.attribution');
 const PLUGIN = 'plugin.boopis.';
 
-/** one recorded turn: the model that answered ('provider/model'), the tiers a governed turn ran on, and the engine's rows */
 export interface TurnRecord {
   model: string; route: readonly string[]; ungoverned: boolean; rowIds: readonly number[];
-  /** the engine's id of the turn (`turns.models`), which the plugin records on the ships the turn kept */
   turnId?: string;
-  /** what the turn showed besides its answer, as the plugin kept it (ADR-0034, ADR-0035); absent when the turn showed none */
   council?: CouncilTurn;
   children?: readonly RestoredChild[];
 }
-/** a task card read back: everything a card shows except its id, which the transcript gives it (`transcriptToTurns`) */
 export type RestoredChild = Omit<ChildTask, 'id'> & { asked?: readonly FormSpec[] };
-/** the recorded turns of a session by each stored row they own */
 export type TurnBook = ReadonlyMap<number, TurnRecord>;
 export const EMPTY_BOOK: TurnBook = new Map();
 
-/** what a record says answered: the tiers in order for a governed turn, else the one model */
 export const answeredBy = (r: TurnRecord): string => (r.route.length ? r.route.join(' → ') : r.model);
-
-/* ───────── what the turn showed: the council and the task cards, as the turn book keeps them ───────── */
 
 const isStr = (v: unknown): v is string => typeof v === 'string';
 type Wire = Record<string, unknown>;
 const wire = (v: unknown): v is Wire => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** a council as `turns.bind` takes it: a model is 'provider/model', a state is a word. The members' text goes whole; the plugin
-    caps it and says so (`cut`) */
 export function councilToWire(c: CouncilTurn): Wire {
   return {
     members: c.members.map((m) => ({ model: valueOfSlot(m.slot), state: m.state, text: m.state === 'answered' ? m.text : '' })),
     combiner: c.combiner ? valueOfSlot(c.combiner) : null
   };
 }
-/** the task cards as `turns.bind` takes them (a card that is not yet done is sent as it stands; a resume draws it as stopped) */
 export const childrenToWire = (list: readonly ChildTask[]): Wire[] => list.map((c) => ({
   model: c.model, goal: c.goal, status: c.status, summary: c.summary, child_session_id: c.childSession, tool_count: c.tools,
   ...(c.seconds != null ? { duration_ms: Math.round(c.seconds * 1000) } : {})
 }));
 
-/** a council read back: it is over. A member the book has as still waiting never reported, which a resume says as "did not answer" */
 export function councilFromWire(v: unknown): CouncilTurn | undefined {
   if (!wire(v) || !Array.isArray(v['members'])) return undefined;
   const members: CouncilMember[] = [];
@@ -70,7 +52,6 @@ export function councilFromWire(v: unknown): CouncilTurn | undefined {
 }
 
 const STATUSES: ReadonlySet<string> = new Set<ChildStatus>(['queued', 'running', 'done', 'failed', 'stopped']);
-/** the task cards read back: none is live, so one the book has as queued or running is drawn as stopped (never as working) */
 export function childrenFromWire(v: unknown): RestoredChild[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const out: RestoredChild[] = [];
@@ -113,13 +94,10 @@ export async function loadPast(client: GatewayClient, gw: string): Promise<{ boo
   }
 }
 
-/** the session's recorded turns; an empty book (every turn unknown) when the plugin cannot say */
 export const loadTurnBook = async (client: GatewayClient, gw: string): Promise<TurnBook> => (await loadPast(client, gw)).book;
 
-/** what the turn showed, to be kept with it: the council's members and the task cards (the engine keeps neither) */
 export interface Shown { council?: CouncilTurn | undefined; children?: readonly ChildTask[] | undefined }
 
-/** `message.complete.persisted_turn`: bind the turn that just ended to its stored rows, with what it showed (best effort: a turn not bound is unknown) */
 export function bindTurn(client: GatewayClient, gw: string, persisted: unknown, shown: Shown = {}): void {
   const p = persisted as { row_ids?: unknown; user_row_id?: unknown } | null | undefined;
   if (!p || !Array.isArray(p.row_ids) || !p.row_ids.length) return;
@@ -133,27 +111,20 @@ export function bindTurn(client: GatewayClient, gw: string, persisted: unknown, 
 export interface OnceDeps {
   client: GatewayClient;
   gw: string;
-  /** the session is governed (the plugin's mode, fixed at its first prompt) */
   governed: boolean;
   pluginOk: boolean;
-  /** no turn is running: the plugin's one-message exception is armed for the session's next turn, which must be this message's */
   idle: boolean;
   target: { provider: string; model: string };
-  /** the target's readable name, for the words of a refusal */
   say: string;
 }
 export interface OnceRun {
-  /** the message could not be submitted after all: take the arming back (the session's model was never changed) */
   abort(): Promise<void>;
-  /** the turn runs outside governed mode */
   ungoverned: boolean;
-  /** what `prompt.submit` carries as `model_override` for this message */
   override: ModelOverride;
 }
 
 const why = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-/** set up the next turn to run on `target` only. Rejects (nothing armed) when it cannot, so the message is not sent to a model nobody chose */
 export async function prepareOnce(d: OnceDeps): Promise<OnceRun> {
   if (!d.idle) throw new Error('A message to ' + d.say + ' waits until the session is idle.');
   let armed = false;

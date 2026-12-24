@@ -1,5 +1,3 @@
-/* The provider's blanks: drawn inline in the running turn where its text stands, lapsed in place, and a late answer's one correction
-   sent once (held while the turn that guessed still runs). */
 import { describe, expect, it } from 'vitest';
 import type { AgentTurn, ConversationEvent, Turn } from '../../data/types';
 import { createBlankFlow } from './blank-flow';
@@ -27,12 +25,12 @@ describe('the blank flow', () => {
     s.set([waiting()]);
     s.flow.sync('s1');
     expect(s.turn.blank).toMatchObject({ id: 'b1', at: 'Looking at the config.'.length, deadline: '2099-01-01T00:00:00.000Z' });
-    expect(s.c.running?.text).toBe('Looking at the config.\n\n');   /* what it says next is a paragraph of its own, after the blank */
+    expect(s.c.running?.text).toBe('Looking at the config.\n\n');
     expect(s.waits).toEqual(['b1']);
     expect(s.flow.sendAnswers('s1')).toBe('b1');
     s.set([waiting(), waiting({ id: 'b2' })]);
     s.flow.sync('s1');
-    expect(s.flow.sendAnswers('s1')).toBeNull();   /* several wait: Send does not choose */
+    expect(s.flow.sendAnswers('s1')).toBeNull();
   });
   it('a lapse puts the guess in place; an answer fills it and settles the wait', () => {
     const s = setup();
@@ -56,8 +54,8 @@ describe('the blank flow', () => {
     s.flow.sync('s1');
     expect(s.turn.blank).toMatchObject({ id: 'b2', question: 'Which region?', deadline: '2099-01-01T00:00:00.000Z', before: [{ id: 'b1', guess: 'staging' }] });
     expect(s.flow.sendAnswers('s1')).toBe('b2');
-    s.flow.answer('s1', 'production', 'b1');   /* the earlier card's click: its own blank, never the one that waits */
-    s.flow.answer('s1', 'eu');                  /* Send: the one that waits */
+    s.flow.answer('s1', 'production', 'b1');
+    s.flow.answer('s1', 'eu');
     await flush();
     expect(s.asked.map(([, p]) => [p['blank_id'], p['answer']])).toEqual([['b1', 'production'], ['b2', 'eu']]);
     s.set([waiting({ lapsed: true, answer: 'production' }), waiting({ id: 'b2', question: 'Which region?' })]);
@@ -106,5 +104,11 @@ describe('the blank flow', () => {
     same.flow.answer('s1', 'staging', 'b1');
     await flush();
     expect(same.sent).toEqual([]);
+  });
+  it('an answered blank is not answered again', () => {
+    const s = setup();
+    s.set([waiting({ answer: 'staging' })]);
+    s.flow.answer('s1', 'production', 'b1');
+    expect(s.asked).toEqual([]);
   });
 });

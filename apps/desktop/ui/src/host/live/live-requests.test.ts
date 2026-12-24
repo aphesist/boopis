@@ -1,6 +1,3 @@
-/* Hermes's string prompts (`secret`, `sudo`, `vault.*`) on the live provider: a server request of the gateway becomes a
-   credential form in the conversation and in the dock, is answered by the response frame with the request's own id, closes
-   when the gateway withdraws it, and leaves no copy of what was typed anywhere the app can read. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ConversationEvent, FormWait } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -23,9 +20,7 @@ let resumeOpen: unknown[] | null;
 
 const request = (id: string, method: string, params: Record<string, unknown>): void => { host.emit({ jsonrpc: '2.0', id, method, params: { session_id: SID, ...params } }); };
 const forms = (): FormWait[] => provider.waits.snapshot().filter((w): w is FormWait => w.kind === 'form');
-/** every frame the UI sent that answers a server request (a response, not a call) */
 const responses = (): Record<string, unknown>[] => host.sent.map((s) => s.frame).filter((f) => f['method'] === undefined && typeof f['id'] === 'string');
-/** everything the UI sent besides the answer: no frame of any other kind may hold a secret */
 const calls = (): Record<string, unknown>[] => host.sent.map((s) => s.frame).filter((f) => f['method'] !== undefined);
 
 async function open(): Promise<void> {
@@ -157,7 +152,7 @@ describe('the gateway withdraws it (request.cancel)', () => {
     cancel('srq-a1', 'sudo', 'timeout', 2);
     expect(forms()).toHaveLength(0);
     expect(conv.some((e) => e.type === 'form-resolved' && e.formId === 'srq-a1' && e.status === 'expired')).toBe(true);
-    expect(responses()).toEqual([]);   /* it is not answered: Hermes no longer waits */
+    expect(responses()).toEqual([]);
   });
   it('an interrupt, a closed session and a shutdown cancel it', () => {
     request('srq-a1', 'secret', { env_var: 'A', prompt: 'p' });
@@ -178,7 +173,7 @@ describe('the gateway withdraws it (request.cancel)', () => {
     request('srq-a2', 'secret', { env_var: 'B', prompt: 'p' });
     host.event('clarify.request', SID, { kind: 'clarify', prompt_id: 'c1', execution_generation: 1, question: 'Q?', choices: [] }, 2);
     cancel('srq-a1', 'sudo', 'timeout', 3);
-    cancel('c1', 'clarify', 'timeout', 4);   /* a clarify is not this module's to close */
+    cancel('c1', 'clarify', 'timeout', 4);
     expect(forms().map((w) => w.id)).toEqual(['srq-a2', 'c1']);
   });
   it('answers nothing for a request that was withdrawn before the person did', async () => {
@@ -191,7 +186,6 @@ describe('the gateway withdraws it (request.cancel)', () => {
 
 describe('a resumed session', () => {
   it('draws again the string prompts it still has open (`open_requests`), and answers them by their own ids', async () => {
-    /* a fresh page on the same gateway: nothing is remembered here, and the gateway still waits */
     resumeOpen = [
       { id: 'srq-r1', method: 'sudo', params: { session_id: SID, command: 'sudo ls' } },
       { id: 'srq-r2', method: 'clarify', params: { session_id: SID, questions: [] } },
@@ -212,7 +206,6 @@ describe('a resumed session', () => {
 });
 
 describe('the link returns', () => {
-  /* the host's replay tells the UI what Hermes still has open, after the events it replays */
   const replayed = (open: unknown[]): void => { host.event('connection.open_requests', SID, { open_requests: open }, 0); };
   it('draws a prompt raised while the link was down, once, and leaves the form already on screen alone', async () => {
     request('srq-a1', 'sudo', { command: 'sudo ls' });
@@ -246,7 +239,6 @@ describe('nothing keeps what was typed', () => {
     for (const text of [state, logged.join('\n'), JSON.stringify(calls()), JSON.stringify([...secrets.stored])]) {
       expect(text).not.toContain(SECRET);
     }
-    /* the answer itself is the only place it went */
     expect(JSON.stringify(responses())).toContain(SECRET);
   });
   it('is in no log when the answer fails or the form is cancelled', async () => {

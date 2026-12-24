@@ -1,8 +1,3 @@
-/* The details panels and the dock's run, from the gateway and the boopis plugin. One `SessionModel` per session
-   (events fill it, reads complete it); the panels follow the session the user is looking at. Nothing is computed here
-   that the plugin or Hermes can say: dollars are `ledger.stats` (from tokens), the ladder is `cascade.state`.
-   Every read is allowed to fail on its own: a panel then says what it does not know, in `notes`, and the rest stands.
-   Reconnects and lost events refetch what the events would have carried (`onLinkReady`, `onReplayGap`). */
 import { logger } from '../../core/log';
 import type { DetailsSource, RunSource, Watch } from '../../data/provider';
 import { store } from '../../data/store';
@@ -34,23 +29,13 @@ const EMPTY_GOV: GovernanceState = { governed: false, smart: false, model: '', c
 
 export interface DetailsDeps {
   client: GatewayClient;
-  /** the gateway's id of a UI session, null while it is only a placeholder here */
   gwId(uiId: string): string | null;
-  /** the session's last execution generation (what the engine's Stop names); 0 when unknown */
   generation?(uiId: string): number;
   now?: () => number;
-  /** a read of a session finished (its blanks may have changed): the provider syncs its conversation and waits */
   onRefreshed?(uiId: string): void;
-  /** the ladder the host has saved (Settings > Models), for a session that is not on the gateway yet and so has no `cascade.state`; empty when none is saved */
   hostLadder?(): Promise<LadderTier[]>;
-  /** whether governed mode can run on what the host has saved (Settings > Models' own read); rejects when the host cannot say */
   hostGoverned?(): Promise<HostGoverned>;
-  /** what the Connectors section's switch and Sign in button do: the host switches a server through Hermes and runs Hermes's own OAuth
-      flow for it. Without it (no desktop host) both controls are disabled and say nothing is wired */
   connectors?: { setEnabled(name: string, enabled: boolean): Promise<void>; signin(name: string): Promise<unknown> };
-  /** the person's own model pick reached the engine session in place (`session.mutate` operation `model`): the thread says so. `said` is
-      the model's readable name, `deferred` a pick the engine applies when the running turn ends, `context` the session's measured
-      context in tokens (the next reply reads it without the cache), null when it is not known */
   onModelChanged?(uiId: string, o: { said: string; deferred: boolean; context: number | null }): void;
 }
 export interface LiveDetails {
@@ -59,48 +44,26 @@ export interface LiveDetails {
   files: { complete(word: string, uiId: string | null, cwd?: string | null): Promise<FileCompletions>; slash(text: string, uiId: string | null): Promise<SlashCompletions> };
   unavailable: ProviderInfo['unavailable'];
   model(uiId: string): SessionModel;
-  /** the files of the session's kept ships, for the diff view (read from what the last `checkpoint.diff` said) */
   diffFiles(uiId: string): DiffFile[];
-  /** the events of a session the UI knows: updates its record and publishes what changed */
   onEvent(uiId: string, ev: GatewayEvent): Part[];
-  /** a session became live on the gateway (created or resumed) */
   onBound(uiId: string): void;
-  /** the session's handle as the engine gave it (`session.create`/`session.resume`'s snapshot): its fences for `session.mutate` */
   onHandle(uiId: string, res: unknown): void;
   onSent(uiId: string, text: string): void;
-  /** the link came back after a loss, or events were lost for a session: read again what they would have said */
   onLinkReady(): void;
   onReplayGap(uiId: string): void;
-  /** before a message goes out: choose the model that answers it (Smart's rule, or the user's pick), apply it through the engine's
-   *  per-session model switch (ungoverned) or the plugin's start tier (governed), and say who will answer and why. Rejects when the
-   *  switch fails: the message must not be answered by a model nobody chose. */
   prepareSend(uiId: string, text: string, meta?: { attachments: number }): Promise<{ model: string; why: string | null }>;
-  /** a message whose only mention is one model ("@Claude Haiku ...") goes to that model for this turn only: the engine's one-turn
-   *  switch (and, in a governed session, the plugin's one-turn exception). Null when the message mentions no model, or two or more
-   *  (the task-splitting tool reads those). Rejects when it cannot be set up: the message must not go to a model nobody chose. */
   prepareMention(uiId: string, text: string, o: { idle: boolean }): Promise<{ model: string; why: string; ungoverned: boolean; override: ModelOverride; abort(): Promise<void> } | null>;
-  /** what a council needs of a session: the models on offer, the tiers, the session's model and mode, whether a turn runs */
   councilContext(uiId: string): { options: ModelOptionsWire | null; ladder: LadderTier[]; current: string; governed: boolean; running: boolean };
-  /** the model the session answers with now (the engine's, or the user's pick), 'provider/model', for a turn that has not heard from the engine */
   currentModel(uiId: string): string;
-  /** a council answers this session's turn (of `members`), or none does any more (null): the chip says "Council of N" meanwhile */
   councilTurn(uiId: string, members: number | null): void;
-  /** the mode and model the user chose before the first message, to apply at creation */
   chosen(uiId: string): { governed: boolean | null; model: string | null };
-  /** whether a session about to be created is governed: the user's choice, else the plugin's default mode. An unknown
-   *  default counts as governed (the plugin's own default), so a failure to read it never creates a session without the
-   *  governed toolset. False when the plugin is not loaded (there is nothing to govern with). */
   governedAtCreation(uiId: string): boolean;
-  /** the read of the global things (default mode, MCP servers, what this Hermes can do); part of `ready` */
   start(): Promise<void>; readModels(): Promise<void>; pluginAnswered(): Promise<void>;
-  /** tests: every read in flight and every scheduled refresh done */
   settled(): Promise<void>;
   followedId(): string;
-  /** whether governed mode can run for this session (ADR-0037): null when nothing is known to stop it */
   frontierView(uiId: string): { available: boolean; why: string } | null;
   refreshSession(uiId: string): void;
   noModel(uiId: string): boolean;
-  /** something the capability map reads changed (a read landed, the followed session changed) */
   onChanged?: (() => void) | undefined;
 }
 
@@ -136,19 +99,15 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
   const run = store<RunSnapshot>(runFrom({ title: '', model: '', steps: 0, elapsedSeconds: 0, stopped: false, governed: false, stats: null, cascade: null, cap: null }));
 
   const locked = (m: SessionModel): boolean => m.started || m.describe?.session?.locked === true;
-  /** whether governed mode can run for this session: the plugin's and the host's words together (null: nothing known to stop it) */
   const frontierOf = (m: SessionModel): FrontierView | null => frontierFrom(m.describe?.frontier ?? pluginFrontier, hostGoverned);
-  /** a session nobody has chosen a mode for starts in the plugin's default mode, unless governed mode cannot run (it never starts governed then) */
   const defaultGoverned = (m: SessionModel): boolean => defaultMode === 'governed' && frontierOf(m)?.available !== false;
   const governedOf = (m: SessionModel): boolean => (locked(m) ? m.describe?.session?.mode === 'governed' : (m.wantGoverned ?? m.describe?.session?.mode === 'governed') || (m.describe?.session == null && m.wantGoverned == null && defaultGoverned(m)));
   const endOnce = (m: SessionModel): void => { if (!m.once) return; const s = splitValue(m.once.default); m.info = { ...(m.info ?? {}), model: s.model, ...(s.provider ? { provider: s.provider } : {}) }; m.once = null; };
   const engineModel = (m: SessionModel): string => m.once ? m.once.default : (m.info?.model ? valueOf(m.info.provider ?? '', m.info.model) : m.usage?.model ?? (options?.model ? valueOf(options.provider ?? '', options.model) : ''));
   const modelOf = (m: SessionModel): string => m.wantModel ?? engineModel(m);
-  /** the ladder this session runs: the plugin's, once the session is on the gateway; else the one the host has saved */
   const ladderOf = (m: SessionModel): LadderTier[] => (m.cascade?.ladder?.length ? m.cascade.ladder.map((t) => ({ name: t.name, provider: t.model.provider, id: t.model.id })) : hostTiers);
   const publishChoices = (m: SessionModel): void => { choices.set(choicesFrom(options, ladderOf(m))); };
 
-  /* ───────── publish: the followed session's record into the panels ───────── */
   function publishFollowed(parts: readonly Part[]): void {
     const m = model(followed);
     const has = (...p: Part[]): boolean => p.some((x) => parts.includes(x));
@@ -171,7 +130,6 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
       ...((costNote(m.stats) || planNote(m.stats)) ? { governance: costNote(m.stats) || planNote(m.stats) } : {}),
       ...(!pluginOk ? { governance: NO_PLUGIN } : {}),
     });
-    /* the engine's own names and gaps are Diagnostics' alone (QA B8); what they change is drawn (Fork hidden, Compact off) */
     keepForDiagnostics('engine capabilities missing', Object.keys(unavailable).join(', '));
     keepForDiagnostics('unpriced models', unpricedFact(m.stats));
     keepForDiagnostics('engine', m.info ? environmentFrom(m.info, m.describe).runtime : '');
@@ -198,7 +156,6 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
     else if (!any && timer) { clearInterval(timer); timer = null; }
   }
 
-  /* ───────── reads ───────── */
   async function read<T>(method: string, params: unknown): Promise<T | null> {
     try { return (await client.requestRaw(method, params)) as T; } catch (e) {
       if (method.startsWith(PLUGIN) && isUnknownMethod(e)) pluginOk = false;
@@ -236,7 +193,7 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
       if (want('info') && pluginOk && m.info?.cwd) m.inventory = await read<InventoryWire>(PLUGIN + 'compat.inventory', { cwd: m.info.cwd });
       if (uiId === followed) publishFollowed([...parts, 'info']);
       deps.onRefreshed?.(uiId);
-    } finally { api.onChanged?.(); }   /* the capability map reads what landed, also when another read failed */
+    } finally { api.onChanged?.(); }
   }
   const pending = new Map<string, Set<Part>>();
   let flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -260,7 +217,6 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
     jobs.push(read<McpStatusWire>('mcp.servers.status', {}).then((r) => { mcp = r; }));
     if (deps.hostGoverned) jobs.push(deps.hostGoverned().then((g) => { hostGoverned = g; }).catch((e: unknown) => { log.warn('whether governed mode can run was not read from the host', e); }));
     if (deps.hostLadder) jobs.push(deps.hostLadder().then((t) => { hostTiers = t; }).catch((e: unknown) => { log.warn('the saved ladder could not be read', e); }));
-    /* what this Hermes cannot do is learned by asking with a session id that matches nothing: only "no such method" counts */
     const probe = async (method: string, key: string, why: string): Promise<void> => {
       try { await client.requestRaw(method, { session_id: '' }); } catch (e) { if (isUnknownMethod(e)) unavailable[key] = why; }
     };
@@ -268,7 +224,7 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
     jobs.push(probe('session.compress', 'sessions.compact', 'This version of boopis\'s engine cannot compact on request; it compacts on its own when the window fills.'));
     await Promise.all(jobs);
     can.set({ compact: !unavailable['sessions.compact'], connectors: !!deps.connectors, signIn: !!deps.connectors });
-    publishFollowed(['cascade']);   /* who answers next is known before any session (the engine's model): the first run's Try it reads with it */
+    publishFollowed(['cascade']);
     publishChoices(model(followed));
   }
   const readDefaults = (): Promise<void> => read<DescribeWire>(PLUGIN + 'describe', {}).then((r) => { defaultMode = r?.config?.mode ?? null; pluginFrontier = r?.frontier ?? null; });
@@ -279,7 +235,6 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
     publishFollowed([]);
   }
 
-  /* ───────── the source ───────── */
   const watch = <T>(s: Watch<T>): Watch<T> => s;
   const source: DetailsSource = {
     context: watch(context), todos: watch(todos), changes: watch(changes), output: watch(output), connectors: watch(connectors), environment: watch(environment),
@@ -314,9 +269,7 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
       }
       if (patch.smart !== undefined) m.smart = patch.smart;
       if (patch.model !== undefined) {
-        /* a person's pick answers the next messages of this session; it is applied when the message goes out (`prepareSend`) */
         if (governedOf(m) && !ladderOf(m).some((t) => modelMark.same(valueOf(t.provider, t.id), patch.model))) return 'In governed mode, choose one of the ladder’s tiers.';
-        /* the engine asked to confirm this very model and the person chose it again: that is their yes, sent with the next message */
         if (m.pick?.asked && modelMark.same(m.pick.value, patch.model)) m.pick.confirmed = m.pick.asked;
         m.wantModel = patch.model;
         m.smart = false;
@@ -338,7 +291,7 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
   };
   const runSource: RunSource = {
     current: watch(run),
-    stop() { const id = runFocus(), gw = deps.gwId(id); if (gw) client.requestRaw('session.interrupt', { session_id: gw, execution_generation: deps.generation?.(id) ?? 0 }).catch((e: unknown) => { log.warn('could not stop', e); }); },   /* the engine stops only the generation it is told (QA B2) */
+    stop() { const id = runFocus(), gw = deps.gwId(id); if (gw) client.requestRaw('session.interrupt', { session_id: gw, execution_generation: deps.generation?.(id) ?? 0 }).catch((e: unknown) => { log.warn('could not stop', e); }); },
     setSetting(key, on) { if (key === 'governed') void source.setGovernance({ governed: on }); else log.warn('the sandbox network switch is not wired yet'); }
   };
 
@@ -347,7 +300,6 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
     files: {
       async complete(word, uiId, cwd) {
         const gw = uiId ? deps.gwId(uiId) : null;
-        /* before the session exists (the new session's composer), the folder it will work in (QA B4: "@" opened nothing) */
         const at = gw ? model(uiId ?? '').info?.cwd ?? null : cwd ?? null;
         if (!gw && !at) return { items: [], unavailable: 'Choose a folder first.' };
         try {
@@ -390,7 +342,7 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
       const route = routeMentions(text, choices.get(), (x) => modelMark.called(x));
       if (route.kind !== 'one' || !gw) return null;
       const c = route.choice, say = modelMark.called(c.model) || c.model, was = engineModel(m);
-      m.once = { default: was };   /* the turn's reports name the mentioned model: they must not become the chip */
+      m.once = { default: was };
       let run;
       try { run = await prepareOnce({ client, gw, governed: governedOf(m), pluginOk, idle: o.idle, target: { provider: c.provider, model: c.model }, say }); }
       catch (e) { m.once = null; throw e; }
@@ -405,7 +357,6 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
       let target: { provider: string; model: string; tier?: string } | null = null;
       let why: string | null = null;
       if (m.smart) {
-        /* a heavy tier is the user's own, as the one a failed gate climbs to: Smart never starts a task on it */
         const among = automaticTiers(tiers, (x) => ({ provider: x.provider, model: x.id }));
         const pick = smartPick({ text, attachments: meta?.attachments ?? 0, failures: recentFailures(m.history) }, among.length);
         if (!pick) throw new Error(tiers.length ? 'Smart never picks a heavy model, and every tier is one.' : 'Smart needs a model ladder to choose from.');
@@ -427,7 +378,6 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
           catch (e) { throw new Error('The ladder could not start on ' + say + ': ' + (e instanceof Error ? e.message : String(e))); }
         }
       } else if (gw && m.appliedModel !== value && !modelMark.same(engineModel(m), value)) {
-        /* the engine's own model pick (`session.mutate` operation `model`, see model-switch.ts): one request id per pick, kept across its retries */
         const pick = pickFor(m.pick, value);
         m.pick = pick;
         let outcome;
@@ -440,10 +390,8 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
         }
         m.pick = null;
         m.appliedModel = value;
-        /* the person's own pick (not Smart's, which chooses for each message) is a setting of the session that changed: one line in its thread */
         if (!m.smart && outcome !== 'noop') deps.onModelChanged?.(uiId, { said: say, deferred: outcome === 'deferred', context: contextFrom(m.breakdown, m.usage)?.used ?? null });
         if (outcome === 'deferred') {
-          /* a turn is running: the engine keeps its model and applies the pick before the next turn starts, so the chip waits for its report */
           why ??= say + ' answers from the next turn: the turn that is running keeps its model';
         } else m.info = { ...(m.info ?? {}), model: target.model, provider: target.provider };
       } else m.appliedModel = value;

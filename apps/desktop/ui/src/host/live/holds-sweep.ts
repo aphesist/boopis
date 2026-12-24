@@ -1,5 +1,3 @@
-/* A take over that ended with its window leaves held cards at the engine's gate to be denied. The next window answers
-   them `once`, for the bots the host names only, so one denial at most. */
 import { logger } from '../../core/log';
 import type { GatewayClient } from '../gateway';
 import { heldCall, holds } from './holds';
@@ -7,7 +5,6 @@ import { heldCall, holds } from './holds';
 const log = logger('holds-sweep');
 const rows = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object') : []);
 
-/** the approvals a replay of a session's events leaves open: asked and not settled */
 function open(events: unknown): Array<Record<string, unknown>> {
   const asked = new Map<string, Record<string, unknown>>();
   for (const e of rows(events)) {
@@ -20,7 +17,6 @@ function open(events: unknown): Array<Record<string, unknown>> {
   return [...asked.values()];
 }
 
-/** answer, once, the held cards of one bot that are waiting now; the number answered. Only reads (`session.list`, `session.events.since`). */
 async function sweepBot(bot: string, link: GatewayClient): Promise<number> {
   const live = await link.requestRaw('session.list', { scope: 'live' }) as { sessions?: unknown };
   let answered = 0;
@@ -36,11 +32,10 @@ async function sweepBot(bot: string, link: GatewayClient): Promise<number> {
   return answered;
 }
 
-/** the bots whose take over the host ended without a window; each is looked at, and told to the host as looked at when it was */
 export async function sweepHeld(left: () => Promise<string[]>, swept: (bots: string[]) => Promise<unknown>, linkTo: (bot: string) => Promise<GatewayClient>): Promise<void> {
   const done: string[] = [];
   for (const name of await left()) {
-    if (holds.has(name)) continue;   /* a person has it again: nothing of the last take over waits */
+    if (holds.has(name)) continue;
     try {
       const n = await sweepBot(name, await linkTo(name));
       if (n) log.info('let go ' + String(n) + ' held call(s) of ' + name + ' that no take over was waiting on');

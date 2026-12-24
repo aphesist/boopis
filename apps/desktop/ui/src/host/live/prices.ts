@@ -1,5 +1,3 @@
-/* The price catalogue, kept fresh (ADR-0012): the plugin's `prices.refresh` fetches it, this page only asks, late and quiet.
-   Without the file every model is unpriced, so costs stay unknown, never zero. */
 import { logger } from '../../core/log';
 
 const log = logger('prices');
@@ -9,15 +7,11 @@ export const PRICES_MAX_AGE_S = 24 * 60 * 60;
 const MINUTE = 60_000;
 
 export interface PricesTiming {
-  /** the first ask, after start */
   delayMs?: number;
-  /** between asks once one went well (or the setting is off) */
   everyMs?: number;
-  /** the wait after the first failure; it doubles up to `everyMs` */
   retryMs?: number;
 }
 
-/** ask the plugin to keep the catalogue within a day old; returns what stops it (a setting that is off is refused in the plugin) */
 export function keepPrices(plugin: Plugin, timing: PricesTiming = {}): () => void {
   const delayMs = timing.delayMs ?? 20_000, everyMs = timing.everyMs ?? 6 * 60 * MINUTE, retryMs = timing.retryMs ?? 10 * MINUTE;
   let timer: ReturnType<typeof setTimeout> | undefined, stopped = false, failures = 0;

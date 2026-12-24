@@ -5,7 +5,6 @@ import { createBotChat } from './bot-chat';
 import { ASK_CHOICES, ANSWER_DONE, TOLD_TAKEN } from './bot-ask';
 import { holds } from './holds';
 
-/* the words the plugin teaches and the app answers with: plugins/boopis/control/guide.py, pinned by tests/test_control_guide.py */
 describe('the words of an ask', () => {
   it('are the plugin\'s', () => {
     expect(ASK_CHOICES).toEqual(['Take over', 'Skip']);
@@ -70,7 +69,7 @@ describe('a bot asking for its screen', () => {
     await new Promise((x) => { setTimeout(x, 0); });
     expect(r.calls.at(-1)).toMatchObject({ method: 'clarify.respond', params: { prompt_id: 'c1', answer: ANSWER_DONE } });
     expect(r.asks()[0]).toMatchObject({ state: 'done' });
-    holds.say('done', 'iris');   /* nothing waits any more: the bot is told instead */
+    holds.say('done', 'iris');
     await new Promise((x) => { setTimeout(x, 0); });
     expect(r.calls.filter((c) => c.method === 'clarify.respond')).toHaveLength(1);
     expect(r.calls.at(-1)).toEqual({ method: 'session.steer', params: { session_id: 'gw1', execution_generation: 2, text: ANSWER_DONE } });
@@ -85,7 +84,7 @@ describe('a bot asking for its screen', () => {
     expect(r.asks().map((a) => a['state'])).toEqual(['done', 'done']);
     const quiet = rig(); await quiet.open();
     quiet.chat.onEvent('iris', quiet.ev('clarify.request', ask));
-    quiet.chat.onEvent('iris', quiet.ev('clarify.settled', { prompt_id: 'c1', execution_generation: 2 }));   /* it timed out while the person had the screen */
+    quiet.chat.onEvent('iris', quiet.ev('clarify.settled', { prompt_id: 'c1', execution_generation: 2 }));
     holds.say('done', 'iris');
     await new Promise((x) => { setTimeout(x, 0); });
     expect(quiet.calls.filter((c) => c.method === 'clarify.respond')).toEqual([]);

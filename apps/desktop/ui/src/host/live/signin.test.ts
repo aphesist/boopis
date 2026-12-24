@@ -1,5 +1,3 @@
-/* Sign-in fields on the live provider's forms: an agent's `signin` form is run by the host (a connector's OAuth through Hermes,
-   or the provider's own login command as a vector), and where there is no host the card says so. */
 import { describe, expect, it, vi } from 'vitest';
 import type { FormsSource } from '../../data';
 import type { GatewayClient, GatewayEvent } from '../gateway';

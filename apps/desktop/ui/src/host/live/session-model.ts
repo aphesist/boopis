@@ -1,6 +1,3 @@
-/* What the panels know about one session: a plain record the events and the reads fill in, and a reducer for the
-   events. The reducer is pure apart from the record it is given. It reports which parts changed so the details source
-   knows what to publish and what to fetch again. */
 import type { Todo } from '../../data/types';
 import type { GatewayEvent } from '../gateway';
 import { isCouncilReport } from './council';
@@ -12,43 +9,27 @@ export interface SessionModel {
   todos: Todo[]; todoRevision: number;
   usage: UsageWire | null; breakdown: BreakdownWire | null; info: InfoWire | null;
   output: string[]; steps: number; running: boolean; stopped: boolean; turnStartedAt: number | null; turnEndedAt: number | null; title: string;
-  /** a message was sent, so the mode is locked on the plugin's side from here */
   started: boolean;
   stats: StatsWire | null; cascade: CascadeWire | null; describe: DescribeWire | null; diff: DiffWire | null; inventory: InventoryWire | null;
   blanks: BlankState[];
-  /** the mode the user chose before the first message (applied when the session is created on the gateway) */
   wantGoverned: boolean | null; wantModel: string | null;
-  /** Smart is on: each message's model is chosen by the rule (`data/smart.ts`) */
   smart: boolean;
-  /** the last turns, oldest first: did each fail (a tool error, a stopped turn, a ship rolled back) */
   history: boolean[]; turnFailed: boolean;
-  /** the model the engine was last told to use for this session ('provider/model'), so a pick is switched once */
   appliedModel: string | null;
-  /** the tier the plugin was last told to start on */
   appliedTier: string | null;
-  /** the model that answered the last turn, as the engine reported it (`usage.model` of `message.complete`) */
   answered: string | null;
-  /** a message went to one model only (an "@" mention): the model the session answers with by default, which the engine puts back
-   *  after that turn; the engine's reports in between name the mentioned model and are not the session's. Cleared by the next send. */
   once: { default: string } | null;
-  /** a council answers this turn, of this many members: the chip says so, and the engine's reports in between name its preset, not a model */
   council: number | null;
-  /** the session's fences for `session.mutate` (`revision`, `execution_generation`), as the engine last gave them (create, resume, a
-   *  mutation's receipt or refusal, an event); null when not known yet, in which case the engine's refusal hands over the current ones */
   revision: number | null; generation: number | null;
-  /** a sticky pick being applied (`model-switch.ts`): its request id, kept across the retries of that one pick, and the engine's
-   *  confirmation exchange (the token it asked about, and the token the person confirmed by choosing the model again) */
   pick: PendingPick | null;
 }
 export interface PendingPick { value: string; requestId: string; asked: string | null; confirmed: string | null }
 
-/** an engine report of the session's info without a model that is the council's preset (see `isCouncilReport`): the session's stays */
 export function infoReport(info: InfoWire): InfoWire {
   if (!isCouncilReport(info.provider, info.model)) return info;
   const { model: _model, provider: _provider, ...rest } = info;
   return rest;
 }
-/** a usage report without a model that is the council's preset */
 export function usageReport(usage: UsageWire): UsageWire {
   if (!isCouncilReport(null, usage.model)) return usage;
   const { model: _model, ...rest } = usage;
@@ -66,14 +47,13 @@ export function newModel(): SessionModel {
 export type Part = 'todos' | 'usage' | 'info' | 'output' | 'run' | 'blanks' | 'stats' | 'cascade' | 'diff';
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
 
-/** apply one gateway or plugin event; the parts it changed */
 export function applyEvent(m: SessionModel, ev: GatewayEvent, nowMs: number): Part[] {
   const p = obj(ev.payload);
   if (typeof ev['execution_generation'] === 'number') m.generation = ev['execution_generation'];
   switch (ev.type) {
     case 'todo.updated': {
       const rev = typeof p['revision'] === 'number' ? p['revision'] : m.todoRevision + 1;
-      if (rev < m.todoRevision) return []; // an older snapshot arriving late
+      if (rev < m.todoRevision) return [];
       m.todoRevision = rev; m.todos = todosFrom(p['todos'] as TodoWire[] | undefined);
       return ['todos'];
     }
@@ -99,8 +79,6 @@ export function applyEvent(m: SessionModel, ev: GatewayEvent, nowMs: number): Pa
     case 'plugin.boopis.cascade.updated': return ['cascade', 'stats'];
     case 'plugin.boopis.ledger.appended': return ['stats'];
     case 'session.updated':
-      /* a pick the engine deferred to the next turn was refused, or now needs a confirmation: it was not applied, so the next message
-         makes it again (and asks the person then); the session's own model is what the engine reports next */
       if (p['operation'] === 'model' && (p['status'] === 'refused' || p['status'] === 'confirmation_required')) { m.appliedModel = null; return ['info']; }
       return [];
     case 'plugin.boopis.blank.opened': {

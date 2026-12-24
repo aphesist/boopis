@@ -1,4 +1,3 @@
-/* The bots of a server you rent sit in the roster beside the local ones, keyed by server and profile. */
 import { describe, expect, it } from 'vitest';
 import type { GatewayClient } from '../gateway';
 import { createLiveBots } from './bots';
@@ -25,5 +24,9 @@ describe('a server’s bots in the roster', () => {
   it('are none when the server is down or refused its key, and the local ones stay', async () => {
     expect((await ids(() => remoteRoster(src(true)) as Promise<never>)).ids).toEqual([['atlas', 'atlas']]);
     expect(await remoteRoster(null)).toEqual([]);
+  });
+  it('and one server that is down takes none of another\'s away', async () => {
+    const two = { list: { get: () => ['down', 'up'].map((id) => ({ id, engine: true, state: 'ok' })) }, serverRoster: (id: string) => (id === 'down' ? Promise.reject(new Error('down')) : Promise.resolve({ profiles: [{ name: 'iris' }], bots: [] })) } as unknown as PlacesSource;
+    expect((await remoteRoster(two)).map((b) => b.row.name)).toEqual(['up/iris']);
   });
 });

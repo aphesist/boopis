@@ -1,5 +1,3 @@
-/* Hermes's clarify, adapted onto the same form model the plugin's forms use, and answered through Hermes's own
-   `clarify.respond` (never through the plugin). */
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ConversationEvent, FormWait } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';

@@ -1,5 +1,3 @@
-/* The one capability map (docs/specs/session-launch.md section 4; acceptance tests 6, 11, 18): built from runtime.describe, the
-   probes and the plugin's describe; unknown is never yes; each step's availability says why in the person's words. */
 import { describe, expect, it } from 'vitest';
 import { capabilitiesFrom, launchStep } from './capabilities';
 import type { CapsInput } from './capabilities';
@@ -14,6 +12,20 @@ const base = (over: Partial<CapsInput> = {}): CapsInput => ({
   ...over
 });
 const why = (a: { ok: boolean; why?: string }): string => (a.ok ? '' : a.why ?? '');
+
+describe('what was not read is never taken as a yes', () => {
+  it('the folder\'s gate: changes do not apply on their own there', () => {
+    const c = capabilitiesFrom(base({ folder: null })).launch.careful;
+    expect([c.auto_edits.ok, c.auto.ok, c.supervised.ok]).toEqual([false, false, true]);
+  });
+  it('whether changes can be shipped: Full access is not offered', () => {
+    expect(capabilitiesFrom(base({ plugin: { capabilities: [], approvals: { mode: 'manual' } } })).launch.careful.full.ok).toBe(false);
+  });
+  it('whether the files can be rewound: a rewind is not offered, and offered only when the plugin said yes', () => {
+    const rewind = (session: unknown): boolean => capabilitiesFrom(base({ started: true, session } as Partial<CapsInput>)).session.rewind.ok;
+    expect([null, {}, { rewind: {} }, { rewind: { ok: false } }, { rewind: { ok: true } }].map(rewind)).toEqual([false, false, false, false, true]);
+  });
+});
 
 describe('the launch', () => {
   it('offers every step when everything is known and allows it', () => {
@@ -66,7 +78,7 @@ describe('the launch', () => {
     const gateless = capabilitiesFrom(base({ folder: { folder: { cwd: '/p', gate: { command: false } } } }));
     expect(launchStep('auto_edits', gateless)).toEqual({ step: 'supervised', fellBack: true });
     expect(launchStep('full', gateless)).toEqual({ step: 'full', fellBack: false });
-    expect(launchStep('auto_edits', gateless, true)).toEqual({ step: 'auto_edits', fellBack: false });   /* the gate not read yet: the pick stands (QA B7) */
+    expect(launchStep('auto_edits', gateless, true)).toEqual({ step: 'auto_edits', fellBack: false });
     expect(launchStep('auto', capabilitiesFrom(base()))).toEqual({ step: 'auto', fellBack: false });
   });
 });

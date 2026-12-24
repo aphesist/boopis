@@ -3,7 +3,6 @@ import type { GatewayClient } from '../gateway';
 import { heldCall, holds, keepWaiting } from './holds';
 import { sweepHeld } from './holds-sweep';
 
-/* the sentence plugins/boopis/control/__init__.py `message` writes for a bot: tests/test_control.py pins the same text */
 const words = (bot: string): string => bot + ' is paused: a person is in control of its screen. This step waits and goes ahead when they hand control back. Do not try another tool and do not end the task; wait.';
 
 describe('the calls the plugin holds', () => {
@@ -51,7 +50,7 @@ describe('a window that starts after a take over ended with the last one', () =>
     ]);
     await r.run();
     expect(r.sent.filter(([m]) => m === 'approval.respond')).toEqual([['approval.respond', { session_id: 's1', execution_generation: 4, prompt_id: 'p1', choice: 'once' }]]);
-    expect(r.sent.map(([m]) => m).filter((m) => m !== 'approval.respond').every((m) => m === 'session.list' || m === 'session.events.since')).toBe(true);   /* no session.resume: nothing is joined */
+    expect(r.sent.map(([m]) => m).filter((m) => m !== 'approval.respond').every((m) => m === 'session.list' || m === 'session.events.since')).toBe(true);
     expect(r.swept).toEqual([['iris']]);
   });
   it('looks at no bot the host did not name, and at none a person has again', async () => {

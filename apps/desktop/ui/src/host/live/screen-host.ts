@@ -1,5 +1,3 @@
-/* A bot's live screen on the desktop host: the host's commands, a Tauri channel for what the watch says, and noVNC loaded when the
-   first screen is watched. The logic is in screen.ts, which a test drives without any of these. */
 import { Channel } from '@tauri-apps/api/core';
 import type { ScreenSource } from '../../data/places';
 import { kit } from '@boopis/ui';
@@ -11,13 +9,10 @@ import { sweepHeld } from './holds-sweep';
 import type { Viewer, Wire } from './screen';
 import { screenSource } from './screen';
 
-/** `request` is the gateway client's: the engine's `display.start` is asked of the root's gateway for the bot's own profile */
 export function liveScreen(request: (method: string, params: Record<string, unknown>) => Promise<unknown>, linkTo?: (bot: string) => Promise<GatewayClient>): ScreenSource {
-  /* while a bot's screen is watched, its own link listens for the calls the plugin holds for the person, to let them go at "I'm done" */
   const listening = new Map<string, () => void>();
   const live = new Set<string>();
   const log = logger('screen-host');
-  /* a take over that ended with its window: held calls of the bot are let go, asked again once if the engine was not there yet */
   const sweep = (again: boolean): void => { if (linkTo) void sweepHeld(() => commands.screenLeft(), (b) => commands.screenSwept(b), linkTo).catch((e: unknown) => { log.debug('held calls were not looked for', e); if (again) setTimeout(() => { sweep(false); }, 8000); }); };
   sweep(true);
   let viewer: ((holder: HTMLElement, channel: import('./screen').Channel) => Viewer) | null = null;

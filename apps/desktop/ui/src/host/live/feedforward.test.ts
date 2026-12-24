@@ -1,12 +1,10 @@
-/* Feedforward over the live provider: the draft is read by the plugin, and its readings are armed before the message goes
-   (host/live/feedforward.ts, docs/specs/feedforward.md sections 3 and 7). */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createMockProvider } from '../../data/mock-provider';
 import { GatewayClient } from '../gateway';
 import { createLiveProvider } from '../live-provider';
 import type { LiveProvider } from '../live-provider';
 import { FakeHost } from '../testing';
-import { enableDrafts, readResultFrom } from './feedforward';
+import { enableDrafts, liveFeedforward, readResultFrom } from './feedforward';
 import type { LaterFeature } from '../../data/types';
 
 const SESSION = 'local-feedforward';
@@ -15,7 +13,6 @@ let host: FakeHost;
 let provider: LiveProvider;
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
-/** a gateway that answers the calls a send makes, and refuses the rest */
 function gateway(f: Record<string, unknown>): void {
   const id = f['id'];
   if (f['method'] === 'session.list') host.result(id, { sessions: [{ id: SESSION, title: '', preview: 'a thing', started_at: 0 }] });
@@ -112,5 +109,19 @@ describe('drafts: granted by the plugin the app talks to', () => {
     expect(await enableDrafts(() => Promise.reject(new Error('no plugin')), none)).toBe(false);
     expect(await enableDrafts(() => new Promise(() => undefined), none, 10)).toBe(false);
     expect(none.size).toBe(0);
+  });
+});
+
+describe('the reader of a draft', () => {
+  it('is told which models there are before it reads, and again only when they changed', async () => {
+    const asked: string[] = [], models = [{ provider: 'anthropic', model: 'claude-opus-5-5' }];
+    const src = liveFeedforward((m: string) => { asked.push(m.replace(/^plugin\.boopis\./, '')); return Promise.resolve({ rev: 1, marks: [], assumptions: [] }); }, () => 'gw', () => models);
+    const read = (): Promise<unknown> => src.read({ draftId: 'd', rev: 1, draft: 'ship it', cursor: 0, prior: [], sessionId: 's', answering: null, governed: false } as never);
+    await read(); await read();
+    expect(asked[0]).toBe('dispatch.roster');
+    expect(asked.filter((m) => m === 'dispatch.roster')).toHaveLength(1);
+    models.push({ provider: 'openai-codex', model: 'gpt-6-luna' });
+    await read();
+    expect(asked.filter((m) => m === 'dispatch.roster')).toHaveLength(2);
   });
 });

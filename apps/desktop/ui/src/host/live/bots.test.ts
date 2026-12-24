@@ -1,172 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { BotsEvent } from '../../data';
-import type { GatewayClient, GatewayEvent } from '../gateway';
+import type { GatewayClient } from '../gateway';
 import { NeedsConfirmation } from '../../data/confirm';
 import { lookFor } from '@boopis/ui';
 import { createLiveBots } from './bots';
 import { madeOutside, ownConfig } from './map-bots';
-import type { LiveBots } from './bots';
-import type { BotsBridge } from '../bots-bridge';
-import { HostError } from '../bridge';
-
-const NOW = new Date('2026-11-19T10:00:00Z');
-const SEC = NOW.getTime() / 1000;
-const HOME = '/home/u/.hermes';
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-
-class FakeLink {
-  calls: { method: string; params: Json }[] = [];
-  closed = false;
-  private subs = new Set<(e: GatewayEvent) => void>();
-  constructor(private readonly handle: (method: string, params: Json) => unknown) {}
-  request(method: string, params: Json): Promise<unknown> { return this.requestRaw(method, params); }
-  async requestRaw(method: string, params: Json): Promise<unknown> { this.calls.push({ method, params }); return this.handle(method, params); }
-  onEvent(fn: (e: GatewayEvent) => void): () => void { this.subs.add(fn); return () => { this.subs.delete(fn); }; }
-  private states = new Set<(s: { phase: string; reconnected?: boolean }) => void>();
-  onState(fn: (s: { phase: string; reconnected?: boolean }) => void): () => void { this.states.add(fn); return () => { this.states.delete(fn); }; }
-  close(): Promise<void> { this.closed = true; return Promise.resolve(); }
-  emit(ev: GatewayEvent): void { for (const f of this.subs) f(ev); }
-  reconnect(): void { for (const f of this.states) f({ phase: 'ready', reconnected: true }); }
-}
-
-class FakeHermes {
-  profiles: Json[] = [
-    { name: 'default', path: HOME, is_default: true, description: '' },
-    { name: 'atlas', path: HOME + '/profiles/atlas', description: 'reviews pull requests', provider: '', model: '', last_session: { id: 's1', title: 'review billing', last_active: SEC - 30, message_count: 4 } },
-    { name: 'nina', path: HOME + '/profiles/nina', description: 'deploys', display_name: 'Nina', last_session: { id: 's2', title: 'old', last_active: SEC - 7200 } }
-  ];
-  describes: Record<string, Json> = {
-    atlas: { name: 'atlas', description: 'reviews pull requests', soul: 'You review.\n', model: { provider: 'main', default: 'fake-a' }, skills: [{ name: 'git', enabled: true }, { name: 'web', enabled: false }], toolsets: [{ name: 'terminal', label: 'Terminal', enabled: true }], mcp_servers: [{ name: 'fs', enabled: true }] },
-    nina: { name: 'nina', description: 'deploys', soul: '', model: { provider: '', default: '' }, skills: [], toolsets: [] }
-  };
-  jobs: Record<string, Json[]> = { atlas: [{ job_id: 'j1', name: 'morning', schedule: '0 9 * * 1-5', prompt_preview: 'Review what changed', enabled: true, next_run_at: '2026-11-19T12:00:00Z', deliver: ' room:g-paper-past-@atlas ' }], nina: [] };
-  own: Record<string, Json> = { atlas: { look: { shape: 'triangle', color: '#f23b5a', eyes: 'pill' }, settings: { gov: 'ungoverned' } } };
-  archived: Record<string, Json> = {};
-  failProfilesList = false;
-  createGate: Promise<void> | null = null;
-  deleteGate: Promise<void> | null = null;
-  failOwn = false;
-  guided: string[] = [];
-  problems: Record<string, string> = {};
-  failLink = false;
-  main = new FakeLink((m, p) => this.mainCall(m, p));
-  links = new Map<string, FakeLink>();
-  linkOpens: string[] = [];
-
-  extraProviders: Json[] = [];
-  linkTo = (profile: string): Promise<GatewayClient> => {
-    this.linkOpens.push(profile);
-    if (this.failLink) return Promise.reject(new Error('the gateway does not serve ' + profile));
-    const l = new FakeLink((m, p) => this.linkCall(profile, m, p));
-    this.links.set(profile, l);
-    return Promise.resolve(l as unknown as GatewayClient);
-  };
-  private mainCall(method: string, p: Json): unknown {
-    switch (method) {
-      case 'profiles.list': if (this.failProfilesList) throw new Error('gateway down'); return { profiles: this.profiles };
-      case 'profiles.describe': return this.describes[p['name']] ?? (() => { throw new Error('not found'); })();
-      case 'model.options': return { providers: [{ slug: 'main', name: 'Main', models: ['fake-a', 'fake-b'], authenticated: true }, { slug: 'nous', name: 'Nous', models: ['hermes-4'], featured_models: ['hermes-4'], authenticated: true }, { slug: 'old', name: 'Old', models: ['x'], authenticated: false }, ...this.extraProviders], provider: 'main', model: 'fake-a' };
-      case 'profiles.create': {
-        this.profiles.push({ name: p['name'], path: HOME + '/profiles/' + p['name'], description: p['description'] });
-        this.describes[p['name']] = { name: p['name'], description: p['description'], soul: p['soul'] ?? '', model: { provider: p['provider'] ?? '', default: p['model'] ?? '' }, skills: [], toolsets: [] };
-        this.jobs[p['name']] = [];
-        const made = { ok: true, name: p['name'], path: HOME + '/profiles/' + p['name'], model_set: !!p['model'], mirrored: {}, warnings: [] };
-        return this.createGate ? this.createGate.then(() => made) : made;
-      }
-      case 'profiles.configure': {
-        const d = this.describes[p['name']] as Json;
-        const applied: Json = {};
-        if ('soul' in p) { d['soul'] = p['soul']; applied['soul'] = true; }
-        if ('description' in p) { d['description'] = p['description']; (this.profiles.find((x) => x['name'] === p['name']) as Json)['description'] = p['description']; applied['description'] = true; }
-        if ('model' in p) { d['model'] = { provider: p['provider'], default: p['model'] }; applied['model'] = true; }
-        return { ok: true, applied };
-      }
-      case 'plugin.boopis.bots.read': if (this.failOwn) throw new Error('the plugin is not there'); return { root: HOME, bots: this.profiles.filter((x) => !x['is_default']).map((x) => ({ name: x['name'], path: x['path'], record: this.own[x['name']] ?? null, problem: this.problems[x['name']] ?? null, archived: this.archived[x['name']] ?? null })) };
-      case 'plugin.boopis.bots.write': { this.own[p['name']] = { ...(this.own[p['name']] ?? {}), ...(p['look'] ? { look: p['look'] } : {}), ...(p['settings'] ? { settings: { ...(this.own[p['name']]?.['settings'] ?? {}), ...p['settings'] } } : {}), ...(p['approvals'] ? { approvals: p['approvals'] } : {}), ...(p['display'] ? { display: p['display'] } : {}) }; return { record: this.own[p['name']] }; }
-      case 'plugin.boopis.bots.guide': this.guided.push(p['name']); return { skill: 'boopis-handoffs', version: 2, written: true };
-      case 'plugin.boopis.bots.toolsets': return { on: p['on'], off: p['off'], platforms: ['cli', 'api_server'] };
-      case 'plugin.boopis.bots.project': if (p['project'] === '/nowhere') throw new Error('/nowhere is not a folder on this computer'); return { project: p['project'] };
-      case 'plugin.boopis.bots.inspect': return { path: HOME + '/profiles/' + p['name'], bytes: 3 * 1024 * 1024, files: 240, truncated: false, has_sessions: true, memory_files: 2, skills: 9, boopis_bytes: 300 };
-      case 'plugin.boopis.bots.archive': {
-        const to = 'archived--' + p['name'];
-        const row = this.profiles.find((x) => x['name'] === p['name']) as Json;
-        row['name'] = to; row['path'] = HOME + '/profiles/' + to;
-        this.archived[to] = { name: p['name'], at: '2026-11-19T10:00:00+00:00', paused_jobs: p['paused_jobs'] };
-        this.jobs[to] = this.jobs[p['name']] ?? []; this.own[to] = this.own[p['name']] ?? {};
-        return { name: to, path: row['path'], was: p['name'] };
-      }
-      case 'plugin.boopis.bots.restore': {
-        const row = this.profiles.find((x) => x['name'] === p['name']) as Json;
-        const rec = this.archived[p['name']] as Json;
-        const was = rec['name'] as string;
-        row['name'] = was; row['path'] = HOME + '/profiles/' + was;
-        const paused = rec['paused_jobs'];
-        delete this.archived[p['name']]; this.jobs[was] = this.jobs[p['name']] ?? []; this.own[was] = this.own[p['name']] ?? {};
-        return { name: was, path: row['path'], paused_jobs: paused };
-      }
-      case 'plugin.boopis.bots.delete': {
-        if (p['confirm'] !== p['name']) throw new Error('hx.bots.refused');
-        const done = (): Json => { this.profiles = this.profiles.filter((x) => x['name'] !== p['name']); return { deleted: p['name'] }; };
-        return this.deleteGate ? this.deleteGate.then(done) : done();
-      }
-      default: throw new Error('unknown method ' + method);
-    }
-  }
-  private linkCall(profile: string, method: string, p: Json): unknown {
-    const jobs = (this.jobs[profile] ??= []);
-    if (method === 'session.list') return { sessions: [{ id: 's1', title: 'review billing', started_at: SEC - 600, message_count: 4 }, { id: 's0', title: '', preview: 'first words', started_at: SEC - 86400 * 2, source: 'cron' }] };
-    const link = this.links.get(profile) as FakeLink;
-    if (method === 'session.create') return { session_id: 'gw-' + profile, stored_session_id: 'st-' + profile, message_count: 0, messages: [], info: {} };
-    if (method === 'prompt.submit') {
-      queueMicrotask(() => {
-        const ev = (type: string, payload: Json): void => link.emit({ type, session_id: p['session_id'], payload });
-        ev('message.start', {});
-        if (p['text'] === 'deploy') ev('approval.request', { prompt_id: 'a1', command: 'make deploy', description: 'ships it', execution_generation: 3 });
-        else if (p['text'] === 'fail') { const raw = "⚠️ Unknown provider 'claude-subscription-directsdk-experimental'. Check 'hermes model' for available providers."; ev('message.delta', { text: raw }); ev('message.complete', { text: raw, status: 'error', error: raw }); }
-        else { ev('tool.start', { name: p['text'] === 'fetch' ? 'mcp__fetch__fetch' : 'git' }); ev('message.delta', { text: 'On ' }); ev('message.delta', { text: 'it.' }); ev('message.complete', { text: 'On it.' }); }
-      });
-      return { ok: true };
-    }
-    if (method === 'session.resume') return { session_id: 'gw2-' + profile, stored_session_id: p['session_id'], message_count: 3, messages: [{ role: 'user', text: 'review billing', timestamp: SEC - 600 }, { role: 'tool', name: 'git' }, { role: 'assistant', text: 'Looks fine.' }], info: {} };
-    if (method === 'approval.respond' || method === 'session.interrupt') return { ok: true };
-    if (method !== 'cron.manage') throw new Error('unexpected ' + method);
-    switch (p['action']) {
-      case 'list': return { success: true, jobs: jobs.map((j) => ({ ...j })) };
-      case 'add': { const j = { job_id: 'j' + (jobs.length + 5), name: p['name'], schedule: p['schedule'], prompt_preview: p['prompt'], enabled: true }; jobs.push(j); return { success: true, job_id: j.job_id }; }
-      case 'remove': this.jobs[profile] = jobs.filter((j) => j['job_id'] !== p['name']); return { success: true };
-      case 'pause': case 'resume': { const j = jobs.find((x) => x['job_id'] === p['name']); if (!j) return { error: 'no such job' }; j['enabled'] = p['action'] === 'resume'; return { success: true }; }
-      default: throw new Error('action');
-    }
-  }
-}
-
-async function open(h = new FakeHermes(), bridge: BotsBridge | null = null): Promise<{ h: FakeHermes; bots: LiveBots; events: BotsEvent[] }> {
-  const bots = createLiveBots({ client: h.main as unknown as GatewayClient, linkTo: h.linkTo, now: () => NOW, pollMs: null, bridge });
-  const events: BotsEvent[] = [];
-  bots.source.subscribe((e) => events.push(e));
-  await bots.ready; await bots.readModels(); await bots.settled();
-  return { h, bots, events };
-}
-const botOf = (b: LiveBots, id: string) => b.source.snapshot().bots.find((x) => x.id === id);
-
-function modelHost(h: FakeHermes, answer: (name: string, provider: string, model: string, confirm: boolean) => { code: string; message: string } | null = () => null) {
-  const calls: string[] = [];
-  const bridge: BotsBridge = {
-    prepare: (name, fresh) => { calls.push('prepare ' + name + (fresh ? ' fresh' : '')); return Promise.resolve({ changed: true, problems: [] }); },
-    setModel: (name, provider, model, confirm) => {
-      calls.push('setModel ' + name + ' ' + provider + '/' + model + (confirm ? ' confirmed' : ''));
-      const no = answer(name, provider, model, confirm);
-      if (no) return Promise.reject(new HostError(no.code, no.message));
-      (h.describes[name] as Json)['model'] = { provider, default: model };
-      return Promise.resolve({ provider, model, problems: [] });
-    },
-    release: () => Promise.resolve(),
-    notice: () => Promise.resolve(null),
-    runLimit: () => Promise.resolve({ turns: null, fallback: 10 }),
-    setRunLimit: () => Promise.resolve({ turns: null, fallback: 10 })
-  };
-  return { bridge, calls };
-}
+import { NOW, HOME, FakeLink, FakeHermes, open, botOf, modelHost } from '../../test/fake-bots';
+import type { Json } from '../../test/fake-bots';
 
 describe('a reply that was stopped', () => {
   const NOTE = 'The reply was stopped.', WORDS = 'Operation interrupted: waiting for model response (6.6s elapsed).';
@@ -191,7 +31,7 @@ describe('the roster is the user’s Hermes profiles, minus the default one', ()
   it('draws a stored look as stored and any other as the one its name gives, the same every time', async () => {
     const { bots } = await open();
     expect(botOf(bots, 'atlas')).toMatchObject({ shape: 'triangle', color: '#f23b5a' });
-    expect(botOf(bots, 'atlas')).not.toHaveProperty('eyes');   // the record keeps its eyes; the UI ignores them
+    expect(botOf(bots, 'atlas')).not.toHaveProperty('eyes');
     const nina = botOf(bots, 'nina')!;
     expect({ shape: nina.shape, color: nina.color }).toEqual(lookFor('Nina'));
   });
@@ -203,10 +43,10 @@ describe('the roster is the user’s Hermes profiles, minus the default one', ()
     expect(info.toolsets?.[0]).toMatchObject({ name: 'terminal', enabled: true });
     expect(info.jobs).toEqual([{ id: 'j1', name: 'morning', schedule: '0 9 * * 1-5', prompt: 'Review what changed', enabled: true, next: 'in 2 h', last: null, deliver: 'room:g-paper-past-@atlas' }]);
     expect(info.sessions?.map((s) => s.title)).toEqual(['review billing', 'first words']);
-    expect(info.running).toBe(true);                       // it wrote 30 s ago
+    expect(info.running).toBe(true);
     expect(botOf(bots, 'nina')!.info!.running).toBe(false);
     expect(botOf(bots, 'atlas')!.state).toBe('working');
-    expect(botOf(bots, 'nina')!.info!.model).toBeNull();   // Hermes names none: unknown, not a guess
+    expect(botOf(bots, 'nina')!.info!.model).toBeNull();
     expect(botOf(bots, 'atlas')!.cfg).toMatchObject({ instructions: 'You review.\n', model: 'main/fake-a', cron: '0 9 * * 1-5', gov: 'ungoverned' });
   });
   it('an archived profile is not a teammate, and its name is free', async () => {
@@ -230,7 +70,7 @@ describe('the roster is the user’s Hermes profiles, minus the default one', ()
     const info = botOf(bots, 'atlas')!.info!;
     expect(info.jobs).toBeNull();
     expect(info.notes['jobs']).toMatch(/does not serve atlas/);
-    expect(info.sessions?.[0]?.title).toBe('review billing');   // what the roster itself says of its newest session
+    expect(info.sessions?.[0]?.title).toBe('review billing');
     expect(bots.schedules.list.get()).toEqual([]);
   });
   it('reads the roster again on a sessions or cron change and announces what changed', async () => {
@@ -280,12 +120,12 @@ describe('making a bot is Hermes’s profiles.create, then the look in boopis’
   it('plans the folder, the model and a name that Hermes will accept', async () => {
     const { bots } = await open();
     const a = bots.source.admin!;
-    expect(a.models()).toEqual(['main/fake-a', 'main/fake-b', 'nous/hermes-4']);   // the configured providers only, the current one first
+    expect(a.models()).toEqual(['main/fake-a', 'main/fake-b', 'nous/hermes-4']);
     expect(a.planCreate('Kai')).toEqual({ profile: 'kai', folder: HOME + '/profiles/kai', model: 'main/fake-a', notes: [] });
     expect(a.planCreate('atlas').profile).toBe('atlas-2');
     expect(a.planCreate('default').profile).toBe('default-2');
     expect(a.planCreate('archived--x').profile).toBe('x');
-    expect(a.planCreate('nova!').notes).toEqual([]);   /* the slug is never said: the name as typed is kept and shown (QA, live roster) */
+    expect(a.planCreate('nova!').notes).toEqual([]);
   });
   it('keeps the name as typed in boopis\'s record and shows it, never the slug (QA, the live roster showed night-shift)', async () => {
     const { h, bots } = await open();
@@ -303,7 +143,7 @@ describe('making a bot is Hermes’s profiles.create, then the look in boopis’
     const call = h.main.calls.find((c) => c.method === 'profiles.create')!;
     expect(call.params).toEqual({ name: 'kai', description: 'docs and changelog', no_alias: true, soul: 'You write docs.\n' });
     expect(host.calls).toEqual(['prepare kai fresh', 'setModel kai nous/hermes-4']);
-    expect(h.own['kai']).toMatchObject({ look: { shape: 'drop', color: '#4fc9a8' }, settings: { gov: 'ungoverned' } });   // governance is opt-in (ADR-0042)
+    expect(h.own['kai']).toMatchObject({ look: { shape: 'drop', color: '#4fc9a8' }, settings: { gov: 'ungoverned' } });
     expect(made).toMatchObject({ id: 'kai', shape: 'drop' });
     expect(made.info?.model).toBe('nous/hermes-4');
     expect(events.map((e) => e.type)).toContain('bot-created');
@@ -321,7 +161,6 @@ describe('making a bot is Hermes’s profiles.create, then the look in boopis’
     const { h, bots } = await open();
     await expect(bots.source.admin!.create({ name: 'kai', role: '', shape: 'circle', color: '#fff000', instructions: '' }, { model: 'ghost/none' })).rejects.toThrow(/not a model of a configured provider/);
     expect(h.main.calls.some((c) => c.method === 'profiles.create')).toBe(false);
-    // without the host nothing can check a model: nothing is made
     await expect(bots.source.admin!.create({ name: 'kai', role: '', shape: 'circle', color: '#fff000', instructions: '' }, { model: 'nous/hermes-4' })).rejects.toThrow(/desktop app/);
     expect(h.main.calls.some((c) => c.method === 'profiles.create')).toBe(false);
   });
@@ -354,7 +193,7 @@ describe('the settings sheet edits the real profile, and shows the diff first', 
     const { bots } = await open(h, host.bridge);
     await bots.source.admin!.save('atlas', { role: 'security reviewer', instructions: 'New soul\n', model: 'main/fake-b', addRoutines: [{ name: 'weekly', prompt: 'look', schedule: '0 9 * * 1' }], removeRoutines: ['j1'] });
     expect(h.main.calls.find((c) => c.method === 'profiles.configure')!.params).toEqual({ name: 'atlas', description: 'security reviewer', soul: 'New soul\n' });
-    expect(host.calls).toEqual(['setModel atlas main/fake-b']);   // the host prepares it after, as its ladder follows its model
+    expect(host.calls).toEqual(['setModel atlas main/fake-b']);
     expect(h.links.get('atlas')!.calls.filter((c) => c.method === 'cron.manage').map((c) => c.params['action'])).toEqual(expect.arrayContaining(['remove', 'add']));
     const b = botOf(bots, 'atlas')!;
     expect([b.role, b.cfg.instructions, b.cfg.model, b.info!.jobs?.map((j) => j.name)]).toEqual(['security reviewer', 'New soul\n', 'main/fake-b', ['weekly']]);
@@ -366,7 +205,7 @@ describe('the settings sheet edits the real profile, and shows the diff first', 
     const asked = bots.source.admin!.save('atlas', { model: 'nous/hermes-4' });
     await expect(asked).rejects.toBeInstanceOf(NeedsConfirmation);
     await expect(asked).rejects.toThrow('This model is expensive.');
-    expect(botOf(bots, 'atlas')!.info!.model).toBe('main/fake-a');          // nothing of the model was written
+    expect(botOf(bots, 'atlas')!.info!.model).toBe('main/fake-a');
     await bots.source.admin!.save('atlas', { model: 'nous/hermes-4' }, { confirmModel: true });
     expect(botOf(bots, 'atlas')!.info!.model).toBe('nous/hermes-4');
     expect(host.calls).toEqual(['setModel atlas nous/hermes-4', 'setModel atlas nous/hermes-4 confirmed']);
@@ -377,7 +216,7 @@ describe('the settings sheet edits the real profile, and shows the diff first', 
     const { bots } = await open(h, host.bridge);
     await expect(bots.source.admin!.save('atlas', { model: 'nous/hermes-4' })).rejects.toThrow('the model (nous is not a provider atlas can reach. atlas can reach main) could not be saved, and the rest was.');
     expect(botOf(bots, 'atlas')!.info!.model).toBe('main/fake-a');
-    expect(h.main.calls.some((c) => c.method === 'profiles.configure')).toBe(false);   // nothing else was asked to change
+    expect(h.main.calls.some((c) => c.method === 'profiles.configure')).toBe(false);
   });
   it('says so when the host read the model back and it was not the pick', async () => {
     const h = new FakeHermes();
@@ -422,20 +261,19 @@ describe('the settings sheet edits the real profile, and shows the diff first', 
   it('turns Governed on only on a frontier model, and says why it will not otherwise', async () => {
     const { h, bots } = await open();
     await expect(bots.source.admin!.saveOwn('atlas', { cfg: { gov: 'governed' } })).rejects.toThrow('Governed mode needs a frontier model, and atlas runs on fake-a.');
-    expect(h.main.calls.some((c) => c.method === 'plugin.boopis.bots.write')).toBe(false);   // nothing was saved
+    expect(h.main.calls.some((c) => c.method === 'plugin.boopis.bots.write')).toBe(false);
     h.describes['atlas']!['model'] = { provider: 'claude-subscription-directsdk-experimental', default: 'opus' };
     await bots.source.admin!.open('atlas');
     const fresh = await open(h);
     await fresh.bots.source.admin!.open('atlas');
     await fresh.bots.source.admin!.saveOwn('atlas', { cfg: { gov: 'governed' } });
     expect(h.own['atlas']).toMatchObject({ settings: { gov: 'governed' } });
-    // a governed bot is not moved to a model governed mode will not run
     await expect(fresh.bots.source.admin!.save('atlas', { model: 'main/fake-b' })).rejects.toThrow(/Governed mode needs a frontier model/);
     expect(h.main.calls.some((c) => c.method === 'profiles.configure')).toBe(false);
   });
   it('a look changed in the editor is written with bots.write, shape and colour only, and a profile made outside gets its store', async () => {
     const { h, bots, events } = await open();
-    expect(botOf(bots, 'nina')).toMatchObject({ ...lookFor('Nina'), madeOutside: true });   /* no record: the name's look */
+    expect(botOf(bots, 'nina')).toMatchObject({ ...lookFor('Nina'), madeOutside: true });
     events.length = 0;
     bots.source.update('nina', { look: { shape: 'cloud', color: '#9b5cf6' } });
     await bots.settled(); await new Promise((r) => setTimeout(r, 0));
@@ -458,10 +296,10 @@ describe('archive keeps everything, delete asks first and says what goes', () =>
     expect(h.main.calls.find((c) => c.method === 'plugin.boopis.bots.archive')!.params).toEqual({ name: 'atlas', paused_jobs: ['j1'] });
     expect(events).toContainEqual({ type: 'bot-archived', id: 'atlas' });
     expect(bots.source.snapshot().bots.map((b) => b.id)).toEqual(['nina']);
-    expect(bots.source.admin!.planCreate('atlas').profile).toBe('atlas');       // the name returned
+    expect(bots.source.admin!.planCreate('atlas').profile).toBe('atlas');
     await done.undo();
     expect(bots.source.snapshot().bots.map((b) => b.id)).toContain('atlas');
-    expect(h.jobs['atlas']![0]!['enabled']).toBe(true);                         // its routine runs again
+    expect(h.jobs['atlas']![0]!['enabled']).toBe(true);
   });
   it('a failed archive resumes the routines it paused', async () => {
     const { h, bots } = await open();
@@ -500,8 +338,8 @@ describe('which profiles boopis did not make (the "made outside boopis" mark)', 
   });
   it('a profile with no store of boopis’s own is marked, and one with a store is not', async () => {
     const { bots } = await open();
-    expect(botOf(bots, 'nina')!.madeOutside).toBe(true);        // no boopis/bot.json: the plugin reads `record: null`
-    expect(botOf(bots, 'atlas')!.madeOutside).toBeUndefined();   // atlas has its record
+    expect(botOf(bots, 'nina')!.madeOutside).toBe(true);
+    expect(botOf(bots, 'atlas')!.madeOutside).toBeUndefined();
   });
   it('is marked only on what the plugin said: a plugin that did not answer, or a store it could not read, marks nothing', async () => {
     const none = new FakeHermes(); none.failOwn = true;
@@ -534,8 +372,8 @@ describe('what a bot may do is what the plugin enforces (ADR-0050)', () => {
   it('shows the plugin’s own tiers, and only what the record names when the plugin did not say', () => {
     const tiers = { deploys: 'ask', network: 'allow', spend: 'block', delete: 'nonsense' };
     expect(ownConfig({ approvals: { network: true } }, tiers).approvals).toEqual({ deploys: 'ask', network: 'allow', spend: 'block', delete: 'ask' });
-    expect(ownConfig({ approvals: { network: true, people: false } }).approvals).toEqual({ network: 'ask', people: 'allow' });   // old switches
-    expect(ownConfig(null).approvals).toEqual({});   // unknown is not drawn as a default
+    expect(ownConfig({ approvals: { network: true, people: false } }).approvals).toEqual({ network: 'ask', people: 'allow' });
+    expect(ownConfig(null).approvals).toEqual({});
   });
   it('a bot with no cap in its record has none: the plugin enforces no other', () => {
     expect(ownConfig({ settings: {} }).cap).toBe('');
@@ -543,7 +381,7 @@ describe('what a bot may do is what the plugin enforces (ADR-0050)', () => {
   });
   it('a new bot is made with no cap and no tiers written: no limit unless the owner sets one, and the plugin’s default tiers', async () => {
     const h = new FakeHermes();
-    const { bots } = await open(h, modelHost(h).bridge);   // a bot's model is set through the host
+    const { bots } = await open(h, modelHost(h).bridge);
     await bots.source.admin!.create({ name: 'kai', role: 'docs', shape: 'drop', color: '#4fc9a8', instructions: 'You write docs.' }, { model: 'nous/hermes-4' });
     const writes = h.main.calls.filter((c) => c.method === 'plugin.boopis.bots.write');
     expect(writes.length).toBeGreaterThan(0);
@@ -612,7 +450,6 @@ describe('archived bots, restored from the Archived group and the palette', () =
     expect(events.filter((e) => e.type === 'bot-archived')).toEqual([{ type: 'bot-archived', id: 'nina' }]);
     expect(bots.source.snapshot().bots.map((b) => b.id), 'gone before the delete ended').toEqual(['atlas']);
     expect(h.profiles.some((p) => p['name'] === 'nina'), 'its profile is still there').toBe(true);
-    /* a read of the roster meanwhile still sees the profile and does not bring the bot back */
     h.main.reconnect();
     for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
     expect(h.main.calls.filter((c) => c.method === 'profiles.list').length, 'the roster was read meanwhile').toBeGreaterThan(1);
@@ -634,7 +471,7 @@ describe('archived bots, restored from the Archived group and the palette', () =
     const made = admin.create({ name: 'Orion', role: '', shape: 'circle', color: '#3b82f6', instructions: '' }, { model: null });
     made.catch(() => undefined);
     for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
-    h.main.reconnect();   /* the roster is read while it is being made */
+    h.main.reconnect();
     for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
     expect(bots.source.snapshot().bots.map((b) => b.id), 'the roster showed it before it was made').toContain(planned);
     const done = bots.source.discard!(planned);
@@ -689,11 +526,10 @@ describe('a conversation with a teammate is a session of its own profile', () =>
     bots.source.send('atlas', 'hello', 'dock');
     await tickAll();
     const msgs = events.filter((e): e is Extract<BotsEvent, { type: 'message' }> => e.type === 'message');
-    /* the reply's tool call is its own row before the words that follow it (QA D3, D6) */
     expect(msgs.map((m) => [m.message.kind, m.message.who, m.streaming])).toEqual([['text', 'you', false], ['tool', 'atlas', false], ['text', 'atlas', true]]);
     const end = events.find((e) => e.type === 'message-end') as Extract<BotsEvent, { type: 'message-end' }>;
     expect(end.text).toBe('On it.');
-    expect(kinds(events).filter((k) => k === 'run')).toHaveLength(3);   // running on send, on the reply's start, and done
+    expect(kinds(events).filter((k) => k === 'run')).toHaveLength(3);
     expect(events.filter((e) => e.type === 'run').pop()).toMatchObject({ running: false });
     expect(bots.source.snapshot().threads['atlas']!.map((m) => m.kind === 'text' ? m.text : m.kind)).toEqual(['hello', 'tool', 'On it.']);
   });
@@ -719,7 +555,6 @@ describe('a conversation with a teammate is a session of its own profile', () =>
       'text:Writing the notes.', 'file:NOTES.md:3 lines', 'tool:Terminal:failed:exit 2', 'tool:Terminal:refused:That path is protected.', 'approval', 'text:Pushed.'
     ]);
     expect(events.filter((e) => e.type === 'message-replaced')).toHaveLength(2);
-    /* no empty bubble while it thinks (QA D7): every text message has words */
     expect(events.filter((e): e is Extract<BotsEvent, { type: 'message' }> => e.type === 'message' && e.message.kind === 'text').every((e) => e.message.kind !== 'text' || e.message.text !== '' || e.streaming)).toBe(true);
   });
   it('a message said through the local API shows in the open chat as the owner’s own, and its reply streams there as any reply does', async () => {
@@ -729,7 +564,6 @@ describe('a conversation with a teammate is a session of its own profile', () =>
     events.length = 0;
     const link = h.links.get('atlas')!;
     link.emit({ type: 'connection.said', session_id: 'gw-atlas', payload: { text: 'how is the build?', stored_session_id: 'st-atlas' } });
-    // the reply, as the engine streams it on the same link
     link.emit({ type: 'message.start', session_id: 'gw-atlas', payload: {} });
     link.emit({ type: 'message.delta', session_id: 'gw-atlas', payload: { text: 'Green' } });
     link.emit({ type: 'message.delta', session_id: 'gw-atlas', payload: { text: ', all of it.' } });
@@ -738,8 +572,8 @@ describe('a conversation with a teammate is a session of its own profile', () =>
     expect(msgs.map((m) => [m.message.who, m.streaming])).toEqual([['you', false], ['atlas', true]]);
     const mine = msgs[0]!.message;
     expect(mine.kind === 'text' && mine.text).toBe('how is the build?');
-    expect(JSON.stringify(mine)).not.toMatch(/island|api|endpoint|client/i);   // no word of where it came from
-    expect(events.filter((e) => e.type === 'message-text').length).toBe(2);   // the reply streamed
+    expect(JSON.stringify(mine)).not.toMatch(/island|api|endpoint|client/i);
+    expect(events.filter((e) => e.type === 'message-text').length).toBe(2);
     expect(events.find((e) => e.type === 'message-end')).toMatchObject({ text: 'Green, all of it.' });
     expect(bots.source.snapshot().threads['atlas']!.filter((m) => m.kind === 'text').map((m) => m.kind === 'text' ? [m.who, m.text] : [])).toEqual([['you', 'hello'], ['atlas', 'On it.'], ['you', 'how is the build?'], ['atlas', 'Green, all of it.']]);
     expect(events.find((e) => e.type === 'run')).toMatchObject({ running: true });
@@ -753,7 +587,7 @@ describe('a conversation with a teammate is a session of its own profile', () =>
     const link = h.links.get('atlas')!;
     link.emit({ type: 'plugin.boopis.budget.updated', session_id: 'gw-atlas', payload: { spent_usd: 0.2411, limit_usd: 0.6, cap_usd: 0.6, basis: 'api_equivalent' } });
     link.emit({ type: 'plugin.boopis.budget.updated', session_id: 'gw-atlas', payload: { spent_usd: null, unpriced: ['x/y'], limit_usd: 0.6 } });
-    link.emit({ type: 'plugin.boopis.budget.updated', session_id: 'gw-other', payload: { spent_usd: 9, limit_usd: 1 } });   // not this chat
+    link.emit({ type: 'plugin.boopis.budget.updated', session_id: 'gw-other', payload: { spent_usd: 9, limit_usd: 1 } });
     expect(events.filter((e) => e.type === 'spend')).toEqual([
       { type: 'spend', botId: 'atlas', spent: '$0.24', cap: '$0.60' },
       { type: 'spend', botId: 'atlas', spent: null, cap: '$0.60' }
@@ -795,7 +629,7 @@ describe('a conversation with a teammate is a session of its own profile', () =>
     bots.source.send('atlas', 'fail', 'bots');
     await tickAll();
     const thread = bots.source.snapshot().threads['atlas']!;
-    expect(thread.map((m) => m.kind)).toEqual(['text', 'note']);   // the engine's sentence is gone, the note says it
+    expect(thread.map((m) => m.kind)).toEqual(['text', 'note']);
     const note = thread[1]!;
     expect(note.kind === 'note' && note.text).toBe('atlas can’t reach its model.');
     expect(JSON.stringify(thread)).not.toMatch(/hermes|Unknown provider/i);
@@ -858,7 +692,6 @@ describe('a conversation with a teammate is a session of its own profile', () =>
     await tickAll();
     expect(bots.source.snapshot().threads['atlas']!.filter((m) => m.kind === 'approval')).toHaveLength(1);
     expect(link.calls.filter((c) => c.method === 'approval.respond').map((c) => [c.params['prompt_id'], c.params['choice']])).toEqual([['r1', 'once'], ['e1', 'once']]);
-    /* used once: another card for it asks again */
     ev('approval.request', { prompt_id: 'e2', execution_generation: 7, command: 'git push origin notes-0.2', description: 'Command flagged as dangerous' });
     expect(bots.source.snapshot().threads['atlas']!.filter((m) => m.kind === 'approval')).toHaveLength(2);
   });
@@ -966,7 +799,7 @@ describe('what a bot’s home needs is the host’s (ADR-0042)', () => {
     await bots.source.admin!.create({ name: 'kai', role: '', shape: 'drop', color: '#4fc9a8', instructions: '' }, { model: 'nous/hermes-4' });
     expect(calls).toContain('prepare kai fresh');
     await bots.source.admin!.save('kai', { model: 'main/fake-b' });
-    expect(calls.at(-1)).toBe('setModel kai');   // the host sets it, then prepares it: its ladder follows its model
+    expect(calls.at(-1)).toBe('setModel kai');
     const { undo } = await bots.source.admin!.archive('atlas');
     expect(calls.at(-1)).toBe('release atlas');
     await undo();
@@ -975,10 +808,8 @@ describe('what a bot’s home needs is the host’s (ADR-0042)', () => {
     expect(calls.at(-1)).toBe('release kai');
     await bots.source.admin!.saveOwn('nina', { cfg: { gov: 'ungoverned' } });
     expect(calls.at(-1)).toBe('prepare nina');
-    // what the host could not do is a note on the bot, never a failed save
     expect(botOf(bots, 'nina')!.info!.notes.setup).toMatch(/boopis could not finish setting it up/);
     expect(h.own['nina']).toMatchObject({ settings: { gov: 'ungoverned' } });
-    // each flow prepares its bot once (a model change on the host's side): the roster reads in between leave it to the flow
     expect(calls.filter((c) => c.startsWith('prepare kai'))).toEqual(['prepare kai fresh']);
     expect(calls.filter((c) => c === 'setModel kai')).toHaveLength(2);
     expect(calls.filter((c) => c === 'prepare atlas' || c === 'prepare atlas fresh')).toEqual(['prepare atlas']);
@@ -1000,14 +831,12 @@ describe('what a bot’s home needs is the host’s (ADR-0042)', () => {
   it('prepares a bot that appears while the app runs, made anywhere else, once, and not the ones it had at start', async () => {
     const { h, bots, calls } = bridged();
     await bots.ready; await bots.settled();
-    expect(calls.filter((c) => c.startsWith('prepare'))).toEqual([]);   // the bots at start are the host's repair's
-    // the engine's own CLI (or another client) makes two bots while the app runs
+    expect(calls.filter((c) => c.startsWith('prepare'))).toEqual([]);
     h.profiles.push({ name: 'iris', path: HOME + '/profiles/iris', description: '' }, { name: 'moss', path: HOME + '/profiles/moss', description: '' });
     (h.main as FakeLink).emit({ type: 'profiles.changed' });
     await new Promise((r) => setTimeout(r, 450));
     await bots.settled();
     expect(calls.filter((c) => c.startsWith('prepare'))).toEqual(['prepare iris fresh', 'prepare moss fresh']);
-    // the next read finds them known: nothing more
     (h.main as FakeLink).emit({ type: 'profiles.changed' });
     await new Promise((r) => setTimeout(r, 450));
     await bots.settled();
@@ -1015,8 +844,6 @@ describe('what a bot’s home needs is the host’s (ADR-0042)', () => {
   });
 });
 
-/* The engine runs a bot's kanban card as a second session of the same profile and does not tie it to the bot's room turn
-   (`tools/kanban_tools.py`, `hermes_cli/kanban_db_dispatch.py` `_default_spawn`, `HERMES_SESSION_SOURCE=kanban`), so boopis says so. */
 describe('a bot that is also running a kanban card', () => {
   const NOW = 1_800_000_000;
   const row = (worker: Record<string, unknown> | null, extra: Record<string, unknown> = {}) => ({ name: 'mira', path: '/h/profiles/mira', worker_session: worker, last_session: null, ...extra }) as never;
@@ -1048,8 +875,6 @@ describe('the hand-off skill is the host\'s', () => {
     await new Promise((r) => setTimeout(r, 600)); await bots.settled();
     expect(h.main.calls.filter((c) => c.method === 'profiles.list').length).toBeGreaterThan(1);
     expect(h.guided).toEqual([]);
-    /* nor when the link comes back after the host's update restarted the engine: the host repairs the bots again then
-       (`bots::engine::Service::repair_again`), so the UI keeps no retry of its own */
     h.main.reconnect();
     await new Promise((r) => setTimeout(r, 50)); await bots.settled();
     expect(h.guided).toEqual([]);

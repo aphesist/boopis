@@ -1,9 +1,3 @@
-/* What the desktop host holds for the owner (6e): the team changes a bot proposed (`team_plans_list`, `team_plan_get`, `team_plan_apply`
-   (the hold), `team_plan_reject`, `team_plan_undo`; the event `plans-changed-event`) and the steps a rule paused while the owner was away
-   (`parked_list`, `parked_answer`). The host's JSON is read here and turned into the data seam's shapes; nothing is invented: a field the
-   host did not send is left empty. The host sends the UI no event when a step is parked (its `rule.refused` notification goes to the
-   desktop and the Local API), so the parked list is read again when the window comes back to the front and once a minute while a
-   thread shows it. */
 import type { ActionState, ParkedChoice, ParkedSource, ParkedStep, PlanAction, PlanLook, PlanProgress, PlanResult, PlanState, PlanSuccessor, TeamPlan, TeamPlansSource } from '../../data/types';
 import { BOOPIS_ID } from '../../data/types';
 
@@ -13,13 +7,11 @@ const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => (typeof 
 const STATES: readonly PlanState[] = ['proposed', 'applying', 'applied', 'rejected', 'expired', 'failed'];
 const ACTION_STATES: readonly ActionState[] = ['pending', 'making', 'made', 'failed', 'skipped'];
 const RESULT_STATES = ['made', 'failed', 'skipped'] as const;
-/** a look as the host sends it (`{shape, color}`), or none when either half is missing */
 const lookFrom = (v: unknown): PlanLook | null => {
   const o = (v && typeof v === 'object' ? v : {}) as Obj;
   const shape = str(o['shape']), color = str(o['color']);
   return shape && color ? { shape, color } : null;
 };
-/** an action of a plan: what it is, the bot it is about with its look, and where an apply has got to with it */
 export function actionFrom(a: unknown): PlanAction {
   const o = (a && typeof a === 'object' ? a : {}) as Obj;
   const state = str(o['state']) as ActionState, look = lookFrom(o['look']);
@@ -30,7 +22,6 @@ export function actionFrom(a: unknown): PlanAction {
     ...(ACTION_STATES.includes(state) ? { state } : {}), ...(reason ? { reason } : {}), ...(code ? { code } : {})
   };
 }
-/** what an apply did, as the host's report says it; null while there is none (or for an old plan whose report was only words) */
 export function resultFrom(v: unknown): PlanResult | null {
   const o = (v && typeof v === 'object' ? v : null) as Obj | null;
   if (!o || !Array.isArray(o['done'])) return null;
@@ -43,7 +34,6 @@ export function resultFrom(v: unknown): PlanResult | null {
     })
   };
 }
-/** the one line a card says about a report: the host's own `summary`, else a message, else (an old plan) the report's words, else the reason of the first action that did not go through */
 function reportLine(report: unknown): string | null {
   if (typeof report === 'string') return report || null;
   if (!report || typeof report !== 'object') return null;
@@ -53,7 +43,6 @@ function reportLine(report: unknown): string | null {
   return bad ? str(bad['error']) : null;
 }
 
-/** a plan as the host shows it (`team_plan_get`), in the data seam's shape */
 export function planFrom(v: unknown): TeamPlan | null {
   const o = (v && typeof v === 'object' ? v : {}) as Obj;
   const hash = str(o['plan_hash']);
@@ -74,7 +63,6 @@ export function planFrom(v: unknown): TeamPlan | null {
     ...(result ? { result } : {}), ...(retryOf ? { retryOf } : {}), ...(successor ? { successor } : {}), ...(kept.length ? { kept } : {}), ...(o['nothing_left'] === true ? { nothingLeft: true } : {})
   };
 }
-/** a parked step as the host shows it (`parked_list`): its rule by its words, its tool by its safe words; never its arguments */
 export function parkedFrom(v: unknown): ParkedStep | null {
   const o = (v && typeof v === 'object' ? v : {}) as Obj;
   const id = str(o['id']);
@@ -86,28 +74,24 @@ export interface HeldDeps {
   plansList(all: boolean): Promise<unknown>; planGet(hash: string): Promise<unknown>; planApply(hash: string): Promise<unknown>;
   planReject(hash: string, words: string | null): Promise<unknown>; planUndo(hash: string): Promise<unknown>;
   onPlansChanged(cb: () => void): Promise<() => void>;
-  /** the host's `plan-progress-event` and `plan-successor-event` (optional: an older host has neither; the plan is then read when it ends) */
   planRetry?(hash: string): Promise<unknown>;
   onPlanProgress?(cb: (e: Obj) => void): Promise<() => void>;
   onPlanSuccessor?(cb: (e: Obj) => void): Promise<() => void>;
   parkedList(): Promise<unknown>; parkedAnswer(id: string, choice: string): Promise<unknown>;
-  /** the window came back to the front */ onFront(cb: () => void): () => void;
+  onFront(cb: () => void): () => void;
 }
 const why = (e: unknown): Error => new Error(e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : String(e));
 
-/** a `plan-progress-event` in the data seam's shape; null when it names no plan or no action */
 export function progressFrom(e: unknown): PlanProgress | null {
   const o = (e && typeof e === 'object' ? e : {}) as Obj, hash = str(o['plan_hash']), id = str(o['id']), state = str(o['state']) as ActionState;
   if (!hash || !id || !ACTION_STATES.includes(state)) return null;
   const name = str(o['name']), reason = str(o['reason']), code = str(o['code']);
   return { hash, id, index: typeof o['action'] === 'number' ? o['action'] : 0, target: str(o['target']), state, ...(name ? { name } : {}), ...(reason ? { reason } : {}), ...(code ? { code } : {}) };
 }
-/** a `plan-successor-event` in the data seam's shape */
 export function successorFrom(e: unknown): PlanSuccessor | null {
   const o = (e && typeof e === 'object' ? e : {}) as Obj, hash = str(o['plan_hash']), retryOf = str(o['retry_of']);
   return hash && retryOf ? { hash, retryOf } : null;
 }
-/** listen to one of the host's events for as long as anyone listens here; the first listener starts it and the last stops it */
 function shared<T>(on: ((cb: (e: Obj) => void) => Promise<() => void>) | undefined, read: (e: unknown) => T | null): (fn: (e: T) => void) => () => void {
   const subs = new Set<(e: T) => void>();
   let off: Promise<() => void> | null = null;
@@ -127,7 +111,6 @@ export function teamPlansSource(d: HeldDeps): TeamPlansSource {
   return {
     async list() {
       const got = await d.plansList(true) as { plans?: unknown[] };
-      /* the listing carries no actions: each plan is read whole, as its card shows it */
       const full = await Promise.all((got?.plans ?? []).map((p) => d.planGet(str((p as Obj)['plan_hash'])).then(planFrom, () => null)));
       return full.filter((p): p is TeamPlan => !!p);
     },

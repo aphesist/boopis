@@ -1,17 +1,3 @@
-/* The live bots: each one a Hermes profile (ADR-0006), through Hermes's own methods and nothing else.
-     the roster, a profile's model, role, skills and toolsets   `profiles.list`, `profiles.describe`, `profiles.configure`, `profiles.create`
-     its schedule and its recent sessions                        `cron.manage` and `session.list` on the teammate's own link (the host's
-                                                                  `connect(profile)`: Hermes binds a ticket to one profile)
-     the models to pick from                                     `model.options` of the profile boopis is attached to, whose keys a new profile copies
-     its look and boopis's own settings                          the plugin's store in the profile's `boopis/` folder (`plugin.boopis.bots.*`)
-     archive, restore, delete                                    the plugin, through Hermes's `profile rename` and `profile delete`
-     what its home needs beyond the profile                      the host (`../bots-bridge.ts`, ADR-0042): the plugins boopis manages, its
-                                                                  boopis settings and Governed switch, the root's key wiring, its seat in groups
-     setting its model                                           the host too (`bots_set_model`, `src-tauri/src/bots/model.rs`, the command
-                                                                  line's own code): checked against what the bot can reach, written, read back
-   a conversation with it                                     a session of its own profile on its own link (`./bot-chat.ts`)
-   Nothing is written to a Hermes file here, and nothing is invented: what Hermes did not answer is null and says why in
-   `info.notes`. */
 import { unlessEngine } from '../errors';
 import { CONFIRM_MODEL } from '../bots-bridge';
 import type { BotsBridge } from '../bots-bridge';
@@ -39,36 +25,25 @@ import type { Known, PluginBot } from './map-bots';
 const log = logger('live-bots');
 
 export interface BotsDeps {
-  /** the user's own link: the roster, the models, the plugin */
   client: GatewayClient;
-  /** a teammate's own link (Hermes binds a ticket to one profile); the desktop app's is the host's `connect(profile)` */
   linkTo?: (profile: string) => Promise<GatewayClient>;
-  remote?: () => Promise<readonly { row: ProfileRow; plugin: PluginBot | undefined }[]>; now?: () => Date; // remote: a server's bots
-  /** how often the roster is read again while the window is visible; null: never (tests) */
+  remote?: () => Promise<readonly { row: ProfileRow; plugin: PluginBot | undefined }[]>; now?: () => Date;
   pollMs?: number | null;
-  /** the host's bot commands (the desktop app's); without them a bot is the bare profile the engine made */
   bridge?: BotsBridge | null;
-  /** shows the one notice the host's repair left (a toast in the app) */
   notify?: (text: string) => void;
-  /** the rules engine's seam (host/live/rules.ts): a thread card's "Always allow" keeps its draft through it */
   rules?: RulesDeps;
 }
 export interface LiveBots {
   source: BotsSource;
   schedules: SchedulesSource;
-  /** the first roster is read (a failure is a note on the list, never a failed start) */
   ready: Promise<void>; readModels(): Promise<void>;
-  /** read the roster now: a bot the host made while the owner watches (its apply tells `made`) is in the list when it says so, not at the next poll */
-  refresh(): Promise<void>; /** the host says a build finished this bot (its action is `made`): a working bot from that moment */ made(id: string): void;
-  /** tests: every read and refresh in flight has finished */
+  refresh(): Promise<void>; made(id: string): void;
   settled(): Promise<void>;
-  /** merged into `provider.info.unavailable` */
   unavailable: Readonly<Record<string, string>>;
 }
 
 export const NO_TEAMMATE_LINK = 'This build cannot talk to a teammate: its own link to the engine is not available here.';
 export const NO_RUN_NOW = 'A routine cannot be run on demand from here yet.';
-/** a bot's model is set by the host, which checks it against what the bot can reach and reads it back */
 export const NO_MODEL_HOST = 'A bot’s model can be set in the desktop app.';
 const FEATURED_LIMIT = 40;
 const LOAD_AT_ONCE = 3;
@@ -82,14 +57,11 @@ interface Rec {
   sessions: BotSession[] | null;
   notes: Record<string, string>;
   loaded: boolean;
-  /** what it is doing in a conversation now: overrides the state Hermes's roster gives */
-  live?: { state: string; activity: string; attention: string | null }; /** a build began it and did not finish (`BotPrepared.unfinished`) */ unfinished?: boolean;
+  live?: { state: string; activity: string; attention: string | null }; unfinished?: boolean;
 }
 const why = (e: unknown): string => (e instanceof Error ? e.message : String(e)), asJson = <T>(v: unknown): T => v as T;
-/** how many roster reads after the start look for the host's notice (its repair runs in the background after the first link) */
 const NOTICE_TRIES = 8;
 
-/** why a bot cannot be governed on `provider`/`model` (governed mode runs only on frontier models, ADR-0037), null when it can */
 export function governedRefusal(name: string, provider: string | null | undefined, model: string | null | undefined): string | null {
   const m = (model ?? '').trim();
   if (m && isFrontier(provider ?? '', m)) return null;
@@ -109,16 +81,12 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
   let profileNames = new Set<string>();
   let ownRecords: Map<string, PluginBot> = new Map();
   let rosterNote: string | null = null;
-  /** the roster has been read once: the bots it had then were given what they need by the host's repair at start */
   let rosterSeen = false;
-  /** bots this module makes or restores itself, which it prepares in that flow */
   const preparing = new Set<string>();
-  /** the bots being made now, by profile: a discard of one waits for it to exist, then deletes it (QA W2-07) */
   const making = new Map<string, Promise<unknown>>();
   const pending = new Set<Promise<unknown>>();
   const track = <T>(p: Promise<T>): Promise<T> => { pending.add(p); const done = (): void => { pending.delete(p); }; p.then(done, done); return p; };
 
-  /* ───────── a conversation with a teammate ───────── */
   const chat = createBotChat({
     link: (id) => link(id), emit: (ev) => { events.emit(ev); }, now, name: (id) => { const r = recs.get(id); return r ? toBot(r).name : id; },
     live(id, st) { const r = recs.get(id); if (!r) return; if (st) r.live = st; else delete r.live; events.emit({ type: 'bot', bot: toBot(r) }); },
@@ -126,7 +94,6 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     ...(deps.rules ? { keepDraft: (sid: string, description: string) => keepDraft(deps.rules as RulesDeps, sid, description) } : {})
   });
 
-  /* ───────── a teammate's own link ───────── */
   const links = new Map<string, Promise<GatewayClient>>();
   function link(id: string): Promise<GatewayClient> {
     let l = links.get(id);
@@ -151,7 +118,6 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     if (ev.type === 'cron.changed' || ev.type === 'sessions.changed') { const r = recs.get(id); if (r?.loaded) void track(loadLinked(id, r)); }
   }
 
-  /* ───────── what is known of a bot, as a Bot ───────── */
   const known = (r: Rec): Known => ({ row: r.row, plugin: r.plugin, detail: r.detail, jobs: r.jobs, sessions: r.sessions, notes: r.notes as BotInfo['notes'] });
   const toBot = (r: Rec): Bot => {
     const b = botFrom(known(r), now().getTime() / 1000);
@@ -166,7 +132,6 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     schedules.set(out);
   }
 
-  /* ───────── the roster ───────── */
   const archivedNow = store<readonly ArchivedBot[]>([]);
   async function readOwn(): Promise<Map<string, PluginBot>> {
     try {
@@ -181,11 +146,9 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     if (!before) events.emit({ type: 'bot-created', bot: after });
     else if (JSON.stringify(before) !== JSON.stringify(after)) events.emit({ type: 'bot', bot: after });
   };
-  /** the bots being discarded: gone from the list at once, their profile still being deleted */
   const discarding = new Set<string>();
   let refreshing: Promise<void> | null = null;
   let again = false;
-  /** reads the roster; callers that arrive meanwhile share the next read, so a burst of events costs two reads at most */
   function refreshRoster(): Promise<void> {
     if (refreshing) { again = true; return refreshing; }
     refreshing = (async () => {
@@ -209,7 +172,6 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     profileNames = new Set(rows.map((r) => r.name));
     defaultHome = rows.find((r) => r.is_default)?.path ?? defaultHome;
     const mine = rows.filter((r) => !r.is_default && r.name !== 'default');
-    /* a bot being discarded is already gone from the list (`discard`): a read that still sees its profile does not bring it back */
     const live = [...mine.filter((r) => !isArchived(r.name, ownRecords.get(r.name)) && !discarding.has(r.name)), ...remote.map((x) => x.row)];
     const gone = new Set([...recs.keys()].filter((id) => !live.some((r) => r.name === id)));
     const hadBefore = new Set(recs.keys());
@@ -226,24 +188,20 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
       recs.set(row.name, r);
       if (r.loaded) emitFor(before, toBot(r)); else if (!had) { events.emit({ type: 'bot-created', bot: toBot(r) }); void track(loadDetail(row.name)); }
     }
-    /* a bot that appears while the app runs, made anywhere else (the engine's own CLI, another client): given what its
-       home needs once, like one made here (ADR-0042); one after another, so the host restarts the gateway once at most */
     const appeared = rosterSeen ? live.filter((row) => !row.name.includes('/') && !hadBefore.has(row.name) && !preparing.has(row.name)).map((row) => row.name) : [];
     rosterSeen = true;
-    const half = [...recs].filter(([id, r]) => r.unfinished && !appeared.includes(id) && !preparing.has(id)).map(([id]) => id);   /* asked again: a retry finishes it */
+    const half = [...recs].filter(([id, r]) => r.unfinished && !appeared.includes(id) && !preparing.has(id)).map(([id]) => id);
     if (appeared.length || half.length) void track((async () => { for (const id of appeared) await prepare(id, true); for (const id of half) await prepare(id, false); })());
     for (const id of gone) { recs.delete(id); chat.forget(id); events.emit({ type: 'bot-archived', id }); void closeLink(id); }
     const t = now();
-    archivedNow.set(mine.filter((r) => isArchived(r.name, ownRecords.get(r.name))).map((r) => archivedFrom(r, ownRecords.get(r.name), t)).sort((a, b) => (b.at > a.at ? 1 : b.at < a.at ? -1 : 0)));   /* the newest first; an archive with no date goes last */
+    archivedNow.set(mine.filter((r) => isArchived(r.name, ownRecords.get(r.name))).map((r) => archivedFrom(r, ownRecords.get(r.name), t)).sort((a, b) => (b.at > a.at ? 1 : b.at < a.at ? -1 : 0)));
     rebuildSchedules();
   }
-  /** a session row of the roster, for a teammate whose own link is not open (or not yet): the newest one Hermes names */
   function fromRow(row: ProfileRow): BotSession[] {
     const s = row.last_session;
     return s ? [{ id: s.id, title: (s.title ?? '').trim() || (s.preview ?? '').trim(), when: '', messages: typeof s.message_count === 'number' ? s.message_count : null, source: '' }] : [];
   }
 
-  /* ───────── what one teammate reports (read when it is opened, and when it changes) ───────── */
   const queue: (() => void)[] = [];
   let running = 0;
   const slot = (): Promise<() => void> => new Promise((resolve) => {
@@ -274,7 +232,6 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     loading.set(id, p);
     return track(p);
   }
-  /** its routines and sessions, on its own link */
   async function loadLinked(id: string, r: Rec): Promise<void> {
     try {
       const c = await link(id);
@@ -284,7 +241,7 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
       ]);
       const t = now();
       if (cron.error) { r.jobs = null; r.notes['jobs'] = 'The schedule could not be read: ' + unlessEngine('hx.engine.refused', cron.error); } else { r.jobs = sortJobs((cron.jobs ?? []).map((j) => jobFrom(j, t))); delete r.notes['jobs']; }
-      r.sessions = (sess.sessions ?? []).filter((s) => !houseSession(s)).map((s) => sessionFrom(s, t));   /* never the app's own work (bot-history.ts) */ delete r.notes['sessions'];
+      r.sessions = (sess.sessions ?? []).filter((s) => !houseSession(s)).map((s) => sessionFrom(s, t)); delete r.notes['sessions'];
     } catch (e) {
       const t = 'Its schedule and sessions could not be read: ' + why(e);
       r.jobs = r.jobs ?? null; r.notes['jobs'] = t; r.notes['sessions'] = t;
@@ -297,13 +254,11 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
   const need = (id: string): Rec => { const r = recs.get(id); if (!r) throw new Error('there is no teammate called ' + id); return r; };
   const governed = (r: Rec): boolean => r.plugin?.record?.settings?.gov === 'governed';
 
-  /* ───────── what its home needs: the host's (ADR-0042) ───────── */
-  /** gives the bot what its home needs; what could not be done is a note on the bot, never a failed save */
   async function prepare(id: string, fresh: boolean): Promise<void> {
     if (!deps.bridge) return;
     let problems: readonly string[], unfinished = false;
     try { const p = await deps.bridge.prepare(id, fresh); problems = p.problems; unfinished = p.unfinished === true; } catch (e) { problems = [why(e)]; }
-    const r = recs.get(id); if (r) r.unfinished = unfinished; noteSetup(id, unfinished ? [] : problems);   /* half-made is no failed setup: a retry finishes it */
+    const r = recs.get(id); if (r) r.unfinished = unfinished; noteSetup(id, unfinished ? [] : problems);
   }
   function noteSetup(id: string, problems: readonly string[]): void {
     const r = recs.get(id);
@@ -313,9 +268,6 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     } else if (r) delete r.notes['setup'];
     if (r) events.emit({ type: 'bot', bot: toBot(r) });
   }
-  /** the bot's model, set by the host the one way it is set (`bots_set_model`: checked against what the bot can reach, written,
-      read back, then the bot prepared); what preparing could not do is a note. A model the engine asks about first is a
-      NeedsConfirmation carrying its question */
   async function setModel(id: string, next: { provider: string; model: string }, confirm: boolean): Promise<void> {
     if (!deps.bridge) throw new Error(NO_MODEL_HOST);
     try { noteSetup(id, (await deps.bridge.setModel(id, next.provider, next.model, confirm)).problems); }
@@ -335,7 +287,6 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     } catch (e) { log.info('the host had no notice to give', e); }
   }
 
-  /* ───────── the models to pick from ───────── */
   async function readModels(): Promise<void> {
     try {
       const o = await client.request('model.options', {}) as ModelOptionsResult;
@@ -361,16 +312,12 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     if (!split) throw new Error('"' + label + '" is not a model of a configured provider');
     return split;
   };
-  /** the model, read again from the engine when the list read at start does not have it: a key saved since (Settings › Models) makes
-      its provider's models pickable, and a bot made on one must not fail on the old list (QA batch B, on the real app) */
   const resolveFresh = async (label: string): Promise<{ provider: string; model: string }> => {
     try { return resolveModel(label); } catch { await readModels(); return resolveModel(label); }
   };
 
-  /* ───────── the plugin ───────── */
   const plug = <T>(method: string, params: Record<string, unknown>): Promise<T> => client.requestRaw('plugin.boopis.' + method, params) as Promise<T>;
 
-  /* ───────── the admin: what only a real profile has ───────── */
   const base = (id: string): string => 'profiles/' + id + '/';
   const rolesOf = (r: Rec): string => (r.detail?.role ?? r.row.description ?? '').trim();
 
@@ -379,7 +326,6 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     const taken = (n: string): boolean => profileNames.has(n) || recs.has(n);
     const profile = taken(wanted) || wanted === 'default' ? numbered(wanted, taken) : wanted;
     const notes: string[] = [];
-    /* the slug is never said: the bot keeps the name as typed in boopis's record and is shown by it */
     const model = currentModel && modelList().includes(currentModel) ? currentModel : modelList()[0] ?? null;
     if (!model) notes.push('It can’t run until you connect a model provider.');
     return { profile, folder: defaultHome ? defaultHome.replace(/[\\/]+$/, '') + '/profiles/' + profile : null, model, notes: notes.filter(Boolean) };
@@ -428,7 +374,6 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
         const res = await client.request('profiles.configure', params) as { ok?: boolean; applied?: Record<string, boolean | null> };
         for (const [key, ok] of Object.entries(res.applied ?? {})) if (ok === false) failures.push(({ soul: 'SOUL.md', description: 'the role' } as Record<string, string>)[key] ?? key);
       }
-      /* the model is the host's to set: checked against what the bot can reach, written, read back, then the bot prepared */
       if (next) {
         try { await setModel(id, next, opts?.confirmModel === true); }
         catch (e) {
@@ -465,7 +410,7 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
       const r = need(id);
       await plug('bots.toolsets', { name: id, on: [...on], off: [...off] });
       r.loaded = false;
-      await loadDetail(id);   /* the engine's own list, read back */
+      await loadDetail(id);
     },
     async setProject(id, folder) {
       const r = need(id);
@@ -486,7 +431,6 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
         }
         if (Object.keys(settings).length) body['settings'] = settings;
         if (approvals) body['approvals'] = approvals;
-        /* B47 H5: the plugin changes a bot's tiers or cap only with the owner's one-time grant, which the host gives this window */
         const purposes = [...(approvals ? ['bots.write.approvals' as const] : []), ...('cap' in settings ? ['bots.write.cap' as const] : [])];
         if (purposes.length && deps.bridge?.ownerGrant) {
           const grants: Record<string, string> = {};
@@ -495,17 +439,15 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
         }
       }
       const res = await plug<{ record: PluginBot['record'] }>('bots.write', body);
-      const tiers = r.plugin?.tiers && patch.cfg?.approvals ? { ...r.plugin.tiers, ...patch.cfg.approvals } : r.plugin?.tiers;   /* what was just enforced; the next read says it again */
+      const tiers = r.plugin?.tiers && patch.cfg?.approvals ? { ...r.plugin.tiers, ...patch.cfg.approvals } : r.plugin?.tiers;
       r.plugin = { ...(r.plugin ?? { name: id, path: r.row.path, problem: null, archived: null }), record: res.record, ...(tiers ? { tiers } : {}) };
       events.emit({ type: 'bot', bot: toBot(r) });
-      if (patch.cfg?.gov) await prepare(id, false);   /* the Governed switch is the bot's plugin mode */
+      if (patch.cfg?.gov) await prepare(id, false);
     },
     async removal(id): Promise<RemovalNote> {
-      /* an archived teammate (Settings › Bots' Archived) is no record any more: its folder is counted all the same */
       const r = recs.get(id) ?? (archivedNow.get().some((a) => a.id === id) ? null : need(id));
       const got = await plug<{ path: string; bytes: number; files: number; truncated: boolean; has_sessions: boolean; memory_files: number; skills: number; boopis_bytes: number }>('bots.inspect', { name: id });
       const mb = got.bytes < 1024 * 1024 ? Math.max(1, Math.round(got.bytes / 1024)) + ' KB' : (got.bytes / 1024 / 1024).toFixed(1) + ' MB';
-      /* only what is lost, a few words each (copy rule 6): what it does not have is not listed */
       const routines = !r || r.jobs === null ? 'Its routines' : r.jobs.length ? 'Its ' + r.jobs.length + ' ' + (r.jobs.length === 1 ? 'routine' : 'routines') : '';
       const lines = [
         'Its folder, ' + mb + ' in ' + got.files + (got.truncated ? '+' : '') + ' files',
@@ -540,7 +482,6 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
       return { undo: () => restoreArchived(done.name) };
     },
     async remove(id, confirm) {
-      /* an archived teammate has no link and no record: the plugin deletes its profile by the name it has now */
       if (!recs.has(id) && archivedNow.get().some((a) => a.id === id)) { await plug('bots.delete', { name: id, confirm }); await refreshRoster(); return; }
       need(id);
       await closeLink(id);
@@ -549,19 +490,17 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
       await refreshRoster();
     },
     note: () => rosterNote,
-    /* over the bot's own link: the plugin's side call runs in its scope, so the engine's auto route is the bot's own model */
     async interview(id, req) {
       need(id);
       const c = await link(id);
       return c.requestRaw('plugin.boopis.bots.interview', { ...req, answers: req.answers.map((x) => ({ q: x.q, a: x.a })) });
     }
   };
-  /** brings an archived teammate back under its old name. A name that is in use again is refused before anything moves (the plugin refuses it too) */
   async function restoreArchived(name: string): Promise<void> {
     const was = archivedNow.get().find((a) => a.id === name)?.was;
     if (was && (profileNames.has(was) || recs.has(was))) throw new Error('there is a teammate called ' + was + ' already; archive or delete it, then restore');
     const coming = was ?? name.replace(/^archived--/, '');
-    preparing.add(coming);   /* before it reappears, so a roster read meanwhile leaves it to this flow */
+    preparing.add(coming);
     let back: { name: string; paused_jobs: string[] };
     try { back = await plug<{ name: string; paused_jobs: string[] }>('bots.restore', { name }); } finally { preparing.delete(coming); }
     preparing.add(back.name);
@@ -578,43 +517,35 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     } catch (e) { log.warn('the routines that were paused could not be resumed', e); }
   }
 
-  /* ───────── the source ───────── */
   const catalog = (): BotCatalog => ({
     models: modelList(),
-    /* Hermes's messaging channels are the profile's own and boopis does not set them; only this app is listed */
     channels: [{ id: 'app', name: 'This app', hint: 'always on' }],
     approvals: APPROVALS,
     suggestions: SUGGESTIONS,
     reserved: ['default']
   });
   const sessionsOf: BotSessions = { open: (id, sessionId) => { need(id); return chat.open(id, sessionId); }, fresh: (id) => { chat.fresh(id); }, current: (id) => chat.current(id), ...botHistory(chat, { link, name: (id) => { const r = recs.get(id); return r ? toBot(r).name : id; } }) };
-  /** makes the profile, its record, its model; one at a time per profile, so a discard can wait for it */
   async function makeBot(plan: CreatePlan, draft: BotDraft & { instructions: string }, opts: { model: string | null }): Promise<Bot> {
     const params: Record<string, unknown> = { name: plan.profile, description: draft.role.trim(), no_alias: true };
     if (draft.instructions.trim()) params['soul'] = draft.instructions.trim() + '\n';
-    /* made on the main profile's model; its own is set by the host once its home has its provider's plugin (the engine could
-       not resolve the provider for it before), and read back */
     const next = opts.model ? await resolveFresh(opts.model) : null;
     if (next && !deps.bridge) throw new Error(NO_MODEL_HOST);
     preparing.add(plan.profile);
     const made = await client.requestRaw('profiles.create', params).catch((e: unknown) => { preparing.delete(plan.profile); throw e; }) as { path?: string; warnings?: string[]; model_set?: boolean };
     try {
-      /* a bot is ungoverned until the owner turns Governed on in its settings (ADR-0042) */
-      await plug('bots.write', { name: plan.profile, look: { shape: draft.shape, color: draft.color }, settings: { gov: OWN_SETTINGS.gov, workspace: OWN_SETTINGS.workspace }, ...(draft.name.trim() ? { display: draft.name.trim().slice(0, 64) } : {}) });   /* the name as typed: the slug is never shown */   /* no cap, and the plugin's default tiers until the owner chooses (ADR-0050) */
+      await plug('bots.write', { name: plan.profile, look: { shape: draft.shape, color: draft.color }, settings: { gov: OWN_SETTINGS.gov, workspace: OWN_SETTINGS.workspace }, ...(draft.name.trim() ? { display: draft.name.trim().slice(0, 64) } : {}) });
     } catch (e) { log.warn('the new teammate’s own record was not saved', e); }
     if (made.warnings?.length) log.warn('Hermes warned while making ' + plan.profile + ': ' + made.warnings.join(' '));
     try {
       await refreshRoster(); await prepare(plan.profile, true);
       if (next && opts.model) {
         const asked = opts.model;
-        /* it is made: a model it could not take is said on the bot, never as a bot that was not made */
         await setModel(plan.profile, next, false).catch((e: unknown) => {
           log.warn('a new teammate kept the main model', e);
           noteSetup(plan.profile, ['it runs on the main profile’s model, not ' + asked + ': ' + why(e) + (e instanceof NeedsConfirmation ? ' Pick it in its settings to confirm it.' : '')]);
         });
       }
     } finally { preparing.delete(plan.profile); }
-    /* discarded while it was being made: it is not shown, and the discard that waits for this deletes it */
     if (discarding.has(plan.profile)) throw new Error('This bot was discarded before it was made.');
     const r = need(plan.profile);
     await loadDetail(plan.profile);
@@ -639,9 +570,6 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     },
     create() { throw new Error('a bot is a folder of its own and is made with `admin.create`'); },
     archive(id) { admin.archive(id).catch((e: unknown) => { log.error('the bot was not archived', e); }); },
-    /* an untouched new bot the person left (QA W2-07): its row and orb go at once, as `bot-archived` says it, and the profile is deleted
-       after; the delete takes seconds, and a bot still being made is deleted when it exists. Until then it was in the list and the dock
-       as a ghost. A delete that fails puts the bot back with the next read */
     async discard(id) {
       discarding.add(id);
       const drop = (): void => { if (recs.delete(id)) { chat.forget(id); events.emit({ type: 'bot-archived', id }); } };
@@ -682,7 +610,6 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     }
   };
 
-  /* ───────── the link ───────── */
   let timer: ReturnType<typeof setTimeout> | null = null;
   const soon = (): void => { if (timer) return; timer = setTimeout(() => { timer = null; void refreshRoster(); }, 400); };
   client.onEvent((ev) => { if (ev.type === 'sessions.changed' || ev.type === 'cron.changed' || ev.type === 'profiles.changed') soon(); });

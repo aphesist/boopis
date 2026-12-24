@@ -1,6 +1,3 @@
-/* Where bots work, on the desktop host (ADR-0067): the host's `places_list`, `server_connect`, `place_test`,
-   `place_remove` and `bot_set_place`, and its `place-changed-event`, as the data seam's PlacesSource. The host's JSON is read here and
-   nothing is invented: a field the host did not send is left empty. */
 import type { ProfileRow } from '../../vendor/hermes-shared/gateway-contract.generated';
 import { isArchived, type PluginBot } from './map-bots';
 import type { BotPlace, LendState, Place, PlacesSource, SetupState } from '../../data/places';
@@ -34,13 +31,11 @@ export interface PlacesDeps {
   lend(action: string, code: string | null, docker: boolean | null): Promise<unknown>;
   wake(id: string): Promise<unknown>;
   tailnet(): Promise<unknown>;
-  /** the host's place-changed event; returns how to stop listening */
   onChanged(cb: () => void): () => void;
 }
 
 const why = (e: unknown): Error => new Error(e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : String(e));
 
-/** a place as the host shows it, in the data seam's shape; null for anything that is not one */
 export function placeFrom(v: unknown): Place | null {
   const o = (v && typeof v === 'object' ? v : {}) as Obj;
   const id = str(o['id']), label = str(o['label']), kind = o['kind'] as Place['kind'];
@@ -75,7 +70,6 @@ export function placeFrom(v: unknown): Place | null {
 }
 const listFrom = (v: unknown): Place[] => (Array.isArray(v) ? v.flatMap((x) => { const p = placeFrom(x); return p ? [p] : []; }) : []);
 
-/** where one bot works, as the host says it; null for anything that is not that */
 export function botPlaceFrom(v: unknown): BotPlace | null {
   const o = (v && typeof v === 'object' ? v : {}) as Obj, bot = (o['bot'] && typeof o['bot'] === 'object' ? o['bot'] : {}) as Obj;
   const place = str(bot['place']), dflt = str(o['default']);
@@ -83,7 +77,6 @@ export function botPlaceFrom(v: unknown): BotPlace | null {
   return place && dflt ? { default: dflt, runtime: str(o['runtime']), place, usesDefault: bot['uses_default'] === true, project: str(bot['project']), ...(moveFailed ? { moveFailed } : {}) } : null;
 }
 
-/** the lend screen as the host says it; a field it did not send is empty */
 function lendFrom(v: unknown): LendState {
   const o = (v && typeof v === 'object' ? v : {}) as Obj, offers = (o['offers'] && typeof o['offers'] === 'object' ? o['offers'] : {}) as Obj;
   return { on: o['on'] === true, open: o['open'] === true, code: str(o['code']), peer: str(o['peer']), ended: typeof o['ended'] === 'number' ? o['ended'] : 0, paired: str(o['paired']), port: typeof o['port'] === 'number' ? o['port'] : null, ssh: str(o['ssh']) ?? '', offers: { wake: offers['wake'] === true, docker: offers['docker'] === true } };
@@ -189,13 +182,11 @@ export function placesSource(d: PlacesDeps): PlacesSource {
   };
 }
 
-/** one server's bots from its roster: the engine's own profiles but the default and the archived, each with the plugin's records */
 function botsOf(r: { profiles: readonly unknown[]; bots: readonly unknown[] }): { profile: ProfileRow; own: PluginBot | undefined }[] {
   const own = new Map((r.bots as PluginBot[]).map((b) => [b.name, b]));
   return (r.profiles as ProfileRow[]).filter((x) => !x.is_default && x.name !== 'default' && !isArchived(x.name, own.get(x.name))).map((profile) => ({ profile, own: own.get(profile.name) }));
 }
 
-/** the bots of every server you rent that answers, each named `server-<slug>/<profile>` as the roster keeps them; a server that is down adds none */
 export async function remoteRoster(src: PlacesSource | null): Promise<{ row: ProfileRow; plugin: PluginBot | undefined }[]> {
   if (!src) return [];
   const got = await Promise.all(src.list.get().filter((p) => p.engine && p.state !== 'failed').map(async (p) => {
