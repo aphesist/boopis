@@ -17,6 +17,7 @@ from .types import ToolCall
 
 class Match(Enum):
     YES = "yes"
+    BY_NAME = "by name"
     NO = "no"
     UNKNOWN = "unknown"
 
@@ -238,23 +239,25 @@ def _command_parts(command: str, defaults: Defaults, *, deny_like: bool) -> list
 
 
 @lru_cache(maxsize=2)
-def _refusable(command: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
+def _refusable(command: str) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]] | None:
     defaults = load_defaults()
     parts = _command_parts(command, defaults, deny_like=True)
     if parts is None:
         return None
-    whole, inside = dict.fromkeys(parts), dict[str, None]()
+    whole, named, inside = dict.fromkeys(parts), dict[str, None](), dict[str, None]()
     try:
-        for words, _, handed_on in shellcmd.programs(command):
+        for words, program, handed_on in shellcmd.programs(command):
             bare = shellcmd.strip_wrappers(
                 words, defaults.command_wrappers, defaults.safe_env, strip_all_env=True, extra=shellcmd.WRAPPERS
             )
             whole.update({" ".join(words): None, " ".join(bare): None})
+            for found in (shellcmd.by_name(bare), program):
+                named[" ".join(found)] = None
             if handed_on:
                 inside[" ".join(handed_on)] = None
     except shellread.Unreadable:
         return None
-    return tuple(whole), tuple(inside)
+    return tuple(whole), tuple(named), tuple(inside)
 
 
 def _match_command(rule: Rule, call: ToolCall, defaults: Defaults, *, deny_like: bool) -> Match:
@@ -267,25 +270,35 @@ def _match_command(rule: Rule, call: ToolCall, defaults: Defaults, *, deny_like:
         found = _refusable(command)
         if found is None:
             return Match.UNKNOWN
-        whole, inside = found
-        hit = any(regex.match(text) for text in whole) or any(_starts_inside(rule.spec, regex, t) for t in inside)
-        return Match.YES if hit else Match.NO
+        whole, named, inside = found
+        if any(regex.match(text) for text in whole):
+            return Match.YES
+        if any(_starts_inside(rule.spec, regex, text, by_name=False) for text in inside):
+            return Match.YES
+        if any(regex.match(text) for text in named):
+            return Match.BY_NAME
+        return (
+            Match.BY_NAME if any(_starts_inside(rule.spec, regex, text, by_name=True) for text in inside) else Match.NO
+        )
     parts = _command_parts(command, defaults, deny_like=False)
     if parts is None:
         return Match.UNKNOWN
     return Match.YES if parts and all(regex.match(p) for p in parts) else Match.NO
 
 
-def _starts_inside(spec: str, regex: re.Pattern[str], text: str) -> bool:
+def _starts_inside(spec: str, regex: re.Pattern[str], text: str, *, by_name: bool) -> bool:
     head, star, _ = spec.strip().removesuffix(":*").removesuffix(" *").partition("*")
     start = 0
     while 0 <= start < len(text):
-        if text.startswith(head, start):
-            if regex.match(text[start:]):
-                return True
-            if star:
-                return False
-        start = text.find(" ", start) + 1 or -1
+        end = text.find(" ", start)
+        name = text.rfind("/", start, end if end >= 0 else len(text)) + 1
+        for at in (start, name) if name and by_name else (start,):
+            if text.startswith(head, at):
+                if regex.match(text[at:]):
+                    return True
+                if star:
+                    return False
+        start = end + 1 or -1
     return False
 
 

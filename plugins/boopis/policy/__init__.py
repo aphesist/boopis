@@ -134,12 +134,14 @@ def _check(call: ToolCall, session: SessionPolicy, defaults: Defaults) -> Decisi
                 return ruled
         elif tier is not None:
             return tier
+    allowed = any(match_rule(r, call, root, defaults, deny_like=False) is Match.YES for r in _parsed(session.allow))
     for rule in _parsed(session.ask):
-        if match_rule(rule, call, root, defaults, deny_like=True) is not Match.NO:
-            return _ask(rule.text, call, session)
-    for rule in _parsed(session.allow):
-        if match_rule(rule, call, root, defaults, deny_like=False) is Match.YES:
-            return ALLOW
+        asks = match_rule(rule, call, root, defaults, deny_like=True)
+        if asks is Match.NO or (asks is Match.BY_NAME and session.default == "deny" and not allowed):
+            continue
+        return _ask(rule.text, call, session)
+    if allowed:
+        return ALLOW
     if session.mode == "governed" and call.tool in defaults.network_tools and not careful.skips_network_ask(session):
         return _ask("network", call, session)
     if session.default == "deny":

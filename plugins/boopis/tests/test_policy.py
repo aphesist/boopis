@@ -91,7 +91,7 @@ BASH_DENY: list[tuple[str, str, bool]] = [
     ("Bash(rm *)", 'bash -lc "ls; rm x"', True),
     ("Bash(rm *)", "echo $(rm x)", True),
     ("Bash(rm *)", "echo 'rm x'", False),
-    ("Bash(curl *)", "/usr/bin/curl x", False),
+    ("Bash(curl *)", "/usr/bin/curl x", True),
     ("Bash(git push)", "git push --force", False),
     ("Bash(npm *)", "xargs npm install", True),
 ]

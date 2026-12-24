@@ -47,3 +47,12 @@ def test_a_project_s_own_rules_are_judged_with_where_the_shell_runs(
     )
     assert bool(listed) is here
     assert check(ToolCall("terminal", {"command": "rm x"}, "s1", "c1"), snap.policy).kind == "block"
+
+
+def test_a_project_s_own_rule_on_a_name_matches_it_at_any_path(place: tuple[Path, Path]) -> None:
+    home, project = place
+    snap = build("s1", str(project), home, ScanEnv(cwd=project, home=home))
+    assert snap.policy is not None
+    for command in ("rm x", "/bin/rm x", "./tools/rm x", "if true; then /bin/rm x; fi"):
+        assert check(ToolCall("terminal", {"command": command}, "s1", "c1"), snap.policy).kind == "block", command
+    assert check(ToolCall("terminal", {"command": "ls /bin/rm"}, "s1", "c1"), snap.policy).kind == "allow"

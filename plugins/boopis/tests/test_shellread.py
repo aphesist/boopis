@@ -4,13 +4,16 @@ import os
 import re
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
+import rules_before
 import shell_before
 from boopis import policy
 from boopis.bots.rules import from_record
-from boopis.policy import SessionPolicy, ToolCall, parse_rule
+from boopis.policy import SessionPolicy, ToolCall, parse_rule, rules
 from boopis.policy.data import load_defaults
 from boopis.policy.rules import Match, match_rule
 from boopis.policy.shellread import Unreadable, plain
@@ -200,3 +203,88 @@ def test_the_owner_s_rule_refuses_a_command_that_cannot_be_followed() -> None:
     call = ToolCall("terminal", {"command": "echo x" + "{a,b}" * 12}, "s", "c")
     assert plain(call.args["command"]) is not None
     assert match_rule(parse_rule("Bash(rm *)"), call, "/work", load_defaults(), deny_like=True) is Match.UNKNOWN
+
+
+PATHS = ("/usr/bin/", "./", "../bin/", "~/bin/", "bin/", "$HOME/bin/", "'/opt/my tools/'")
+NAMED = (
+    "{p}git push", "sudo {p}git push", "{p}sudo {p}git push", "{p}env A=1 {p}git push origin", "if true; then {p}git push; fi", "! {p}git push",
+    "xargs -n1 {p}git push", "find . -exec {p}git push \\;", "sudo -u me {p}git push", "{p}bash -c '/usr/bin/git push'", "eval {p}git push",
+    "echo $({p}git push)", "(cd src; {p}git push)", "timeout 5 {p}git push", "A=1 {p}git push > /dev/null", "{p}xargs {p}git push",
+)  # fmt: skip
+
+
+@pytest.mark.parametrize("command", NAMED)
+def test_the_owner_s_rule_on_a_name_matches_it_at_any_path(command: str) -> None:
+    for path in PATHS:
+        if " " in path and command.startswith("eval"):
+            continue
+        written = command.replace("{p}", path)
+        assert ruled(written, deny=("Bash(git push:*)",)) == "block", written
+        assert ruled(written, ask=("Bash(git push:*)",)) == "approve", written
+        if "(" not in command:
+            assert ruled(written.replace("push", "pull"), deny=("Bash(git push:*)",)) == "allow", written
+
+
+def test_a_rule_on_a_path_is_about_that_path() -> None:
+    deny = ("Bash(/opt/bin/git *)",)
+    assert ruled("/opt/bin/git push", deny=deny) == "block"
+    assert ruled("/usr/bin/git push", deny=deny) == ruled("git push", deny=deny) == "allow"
+    assert ruled("ls /opt/git/push", deny=("Bash(git *)", "Bash(push)")) == "allow"
+
+
+@pytest.mark.parametrize("path", PATHS)
+def test_an_allowed_name_is_not_allowed_at_another_path(path: str) -> None:
+    def kind(command: str) -> str:
+        session = SessionPolicy(
+            mode="ungoverned", cwd="/work", allow=("Bash(git status)", "Bash(git log *)"), default="ask"
+        )
+        return policy.check(ToolCall("terminal", {"command": command}, "s", "c"), session).kind
+
+    assert kind("git status") == kind("git log -1") == "allow"
+    assert (
+        kind(f"{path}git status") == kind(f"{path}git log -1") == kind(f"git status && {path}git status") == "approve"
+    )
+
+
+ORDER = {"allow": 0, "approve": 1, "block": 2}
+placed = st.lists(st.sampled_from([*PIECES, *PATHS, "/", "git push", "rm x", "/bin/"]), max_size=12).map("".join)
+some_rules = st.lists(
+    st.sampled_from([*RULES, "Bash(git *)", "Bash(/usr/bin/git *)", "Bash(*)", "Bash(echo:*)"]), max_size=2
+)
+
+
+@many
+@given(placed, some_rules, some_rules, some_rules, st.sampled_from(["allow", "ask", "deny"]))
+def test_the_owner_s_rules_never_allow_more_than_before(
+    text: str, deny: list[str], ask: list[str], allow: list[str], default: Any
+) -> None:
+    call = ToolCall("terminal", {"command": text}, "s", "c")
+    session = SessionPolicy(
+        mode="ungoverned", cwd="/work", deny=tuple(deny), ask=tuple(ask), allow=tuple(allow), default=default
+    )
+    now = policy.check(call, session)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(rules, "_match_command", rules_before.match_command)
+        before = policy.check(call, session)
+    assert ORDER[now.kind] >= ORDER[before.kind]
+    for rule in allow:
+        one = parse_rule(rule)
+        assert match_rule(one, call, "/work", load_defaults(), deny_like=False) is rules_before.match_command(
+            one, call, load_defaults(), deny_like=False
+        )
+
+
+def test_an_ask_rule_on_a_name_does_not_open_what_the_default_refuses() -> None:
+    for careful in ("", "full"):
+        session = SessionPolicy(
+            mode="ungoverned", cwd="/work", ask=("Bash(git push:*)",), default="deny", careful=careful
+        )
+        for command in ("/tmp/x/git push", "xargs -n1 /tmp/x/git push"):
+            assert policy.check(ToolCall("terminal", {"command": command}, "s", "c"), session).kind == "block", command
+        opened = replace(session, allow=("Bash(/tmp/x/git *)",), careful="")
+        assert policy.check(ToolCall("terminal", {"command": "/tmp/x/git push"}, "s", "c"), opened).kind == "approve"
+
+
+def test_a_name_that_runs_another_is_matched_at_its_path() -> None:
+    assert ruled("/usr/bin/sudo ls", deny=("Bash(sudo *)",)) == "block"
+    assert ruled("nice /usr/bin/sudo ls", deny=("Bash(sudo *)",)) == "block"

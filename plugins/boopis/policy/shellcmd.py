@@ -55,6 +55,11 @@ def strip_wrappers(
     return tuple(words[i:])
 
 
+def by_name(words: Sequence[str]) -> tuple[str, ...]:
+    name = os.path.basename(words[0]) if words else ""
+    return (name, *words[1:]) if name else tuple(words)
+
+
 def program(words: Sequence[str]) -> tuple[str, ...]:
     out = strip_wrappers(tuple(words), WRAPPERS, (), strip_all_env=True)
     while out and "/" in out[0]:
