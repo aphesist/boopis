@@ -42,7 +42,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from started import Started, refuse_if_held
+from started import Browser, Started, refuse_if_held
 
 PORT = 4466
 CDP_PORT = 9222  # the web view's debugging port in the Windows test build (desktop-window.yml)
@@ -509,10 +509,13 @@ def main() -> int:
         cmd = ["xvfb-run", "-a", "-s", "-screen 0 1440x900x24", "WebKitWebDriver", f"--port={PORT}"]
         caps = {"capabilities": {"alwaysMatch": {"webkitgtk:browserOptions": {"binary": binary, "args": []}}}}
     d = Driver(PORT)
+    browser: Browser | None = None
     try:
         if WINDOWS:
             app_proc = started.run([app], env=env)
-        started.run(cmd, env=env, stdout=subprocess.DEVNULL, stderr=None)
+            started.run(cmd, env=env, stdout=subprocess.DEVNULL, stderr=None)
+        else:
+            browser = Browser(started, cmd, "boopis", env)
         if app_proc:
             print("web view:", json.dumps(wait_for(cdp_version, f"the web view's debugging port {CDP_PORT}", 90)))
         wait_for(lambda: d.call("GET", "/status").get("value", {}).get("ready") is not None, "the web driver")
@@ -535,6 +538,8 @@ def main() -> int:
             return isinstance(got, dict) and bool(got.get("buttons"))
 
         wait_for(drawn, "the first-run screen", 90)
+        if browser:
+            browser.look()
         time.sleep(1.0)  # the host answers window_facts once; the bar lays itself out again then
         bar = d.js(BAR_SCRIPT)
         assert isinstance(bar, dict)
@@ -605,6 +610,10 @@ def main() -> int:
             check(soon(gone, 15), "Close closes the app")
         print("FAILED: " + "; ".join(FAILED) if FAILED else "every check passed")
         return 1 if FAILED else 0
+    except BaseException:
+        if browser:
+            print("--- the processes under test", browser.state(), sep="\n", flush=True)
+        raise
     finally:
         with contextlib.suppress(Exception):
             d.call("DELETE", f"/session/{d.sid}", timeout=15)

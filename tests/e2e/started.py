@@ -5,6 +5,7 @@ import os
 import signal
 import socket
 import subprocess
+import tempfile
 import time
 from collections.abc import Sequence
 from pathlib import Path
@@ -12,6 +13,7 @@ from typing import Any
 
 PROC = Path("/proc")
 LISTENING = "0A"
+PAGE = "WebKitWebProcess"
 ENDING = ("SIGINT", "SIGTERM", "SIGHUP")
 
 
@@ -70,9 +72,35 @@ def running(proc: subprocess.Popen[Any], program: str) -> set[int]:
     found = set()
     for pid in left_of(proc):
         with contextlib.suppress(OSError):
-            if program.encode() in (PROC / str(pid) / "cmdline").read_bytes().split(b"\0")[0]:
+            if (PROC / str(pid) / "cmdline").read_bytes().split(b"\0")[0].rpartition(b"/")[2] == program.encode():
                 found.add(pid)
     return found
+
+
+class Browser:
+    def __init__(self, started: Started, command: Sequence[str], app: str, env: dict[str, str]) -> None:
+        self.said = tempfile.TemporaryFile("a+b")  # noqa: SIM115
+        self.proc = started.run(command, env=env, stdout=self.said, stderr=self.said)
+        self.seen: dict[str, set[int]] = {p: set() for p in ("WebKitWebDriver", app, PAGE, "WebKitNetworkProcess")}
+
+    def look(self) -> None:
+        for program, pids in self.seen.items():
+            pids.update(running(self.proc, program))
+
+    def page_ended(self) -> bool:
+        return bool(self.seen[PAGE] - running(self.proc, PAGE))
+
+    def state(self, keep: int = 8000) -> str:
+        lines = []
+        for program, pids in self.seen.items():
+            alive = running(self.proc, program)
+            ended = sorted(pids - alive)
+            now = f"alive {sorted(alive)}" if alive else "not running"
+            lines.append(f"{program}: {now}{f', ended {ended}' if ended else ''}")
+        size = self.said.seek(0, os.SEEK_END)
+        self.said.seek(max(0, size - keep))
+        said = self.said.read().decode(errors="replace").strip() or "nothing"
+        return "\n".join([*lines, f"--- what the driver, the app and WebKit wrote (last {keep} bytes)", said])
 
 
 def ended_within(proc: subprocess.Popen[Any], seconds: float) -> bool:

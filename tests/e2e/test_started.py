@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 import pytest
-from started import Started, holder_of, refuse_if_held, running
+from started import Browser, Started, holder_of, refuse_if_held, running
 
 HERE = Path(__file__).parent
 WRAPPED = (
@@ -72,5 +72,25 @@ def test_a_program_that_ended_is_no_longer_running() -> None:
         os.kill(proc.pid, signal.SIGKILL)
         os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT)
         assert running(proc, "sleep") == set()
+    finally:
+        started.stop()
+
+
+def test_a_browser_says_what_lives_what_ended_and_what_was_written() -> None:
+    started = Started()
+    try:
+        browser = Browser(started, ["sh", "-c", "echo a panic >&2; sleep 60 & sleep 61; wait"], "sleep", {**os.environ})
+        while len(running(browser.proc, "sleep")) < 2:
+            time.sleep(0.05)
+        browser.look()
+        first, second = sorted(running(browser.proc, "sleep"))
+        os.kill(first, signal.SIGKILL)
+        while first in running(browser.proc, "sleep"):
+            time.sleep(0.05)
+        said = browser.state()
+        assert f"sleep: alive [{second}], ended [{first}]" in said
+        assert "WebKitWebProcess: not running\n" in said
+        assert said.endswith("a panic")
+        assert not browser.page_ended()
     finally:
         started.stop()

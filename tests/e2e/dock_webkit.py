@@ -75,9 +75,7 @@ import json
 import os
 import shutil
 import socket
-import subprocess
 import sys
-import tempfile
 import threading
 import time
 import urllib.error
@@ -85,7 +83,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from started import Started, running
+from started import Browser, Started
 
 HERE = Path(__file__).parent
 DEFAULT_DIST = HERE.parent.parent / "apps" / "desktop" / "ui" / "dist-e2e"
@@ -151,17 +149,15 @@ class Page:
         env = {**os.environ, "GDK_BACKEND": "x11", "LIBGL_ALWAYS_SOFTWARE": "1"}
         self.started = Started()
         self.sid = ""
-        self.pages: set[int] = set()
-        self.said = tempfile.TemporaryFile()  # noqa: SIM115
-        self.driver = self.started.run(
+        self.browser = Browser(
+            self.started,
             [
                 *(["xvfb-run", "-a", "-s", "-screen 0 1440x900x24"] if own_screen else []),
                 "WebKitWebDriver",
                 f"--port={self.port}",
             ],
-            env=env,
-            stdout=subprocess.DEVNULL,
-            stderr=self.said,
+            "MiniBrowser",
+            env,
         )
         try:
             self.wait_ready()
@@ -189,16 +185,13 @@ class Page:
             words = f"WebDriver {method} {path}: HTTP {e.code} {detail}{self.crashed()}"
             raise DriverError(words, value.get("error"), value.get("message")) from e
         if path.endswith("/url"):
-            self.pages = running(self.driver, "WebKitWebProcess")
+            self.browser.look()
         return answer
 
     def crashed(self) -> str:
-        gone = sorted(self.pages - running(self.driver, "WebKitWebProcess"))
-        if not gone:
+        if not self.browser.page_ended():
             return ""
-        self.said.seek(0)
-        said = self.said.read()[-2000:].decode(errors="replace").strip() or "nothing"
-        return f"\nWebKit's page process {gone} ended under this call, so the browser failed. It said:\n{said}"
+        return f"\nWebKit's page process ended under this call, so the browser failed.\n{self.browser.state()}"
 
     def picture(self) -> str:
         path = f"/session/{self.sid}/screenshot"

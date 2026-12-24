@@ -39,7 +39,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from started import Started, refuse_if_held
+from started import Browser, Started, refuse_if_held
 
 HERE = Path(__file__).parent
 PORT = 4455
@@ -76,6 +76,8 @@ def wait_for(fn, what: str, timeout: float = 60.0):
                 return got
         except Exception as e:  # the page is still loading
             last = e
+            if "invalid session id" in str(e):
+                raise SystemExit(f"the driver lost its session, waiting for {what} ({e})") from None
         time.sleep(0.4)
     raise SystemExit(f"timed out waiting for {what} ({last})")
 
@@ -86,6 +88,12 @@ def dump_logs(home: Path, keep: int = 3000) -> None:
         with contextlib.suppress(OSError):
             tail = log.read_bytes()[-keep:].decode(errors="replace")
             print(f"--- {log.relative_to(home)} (last {keep} bytes)", tail, sep="\n")
+
+
+def print_web_view_record(home: Path) -> None:
+    for record in home.rglob("diagnostics/webview-health.json"):
+        with contextlib.suppress(OSError):
+            print("--- what the app recorded of its web view", record.read_text()[-3000:], sep="\n", flush=True)
 
 
 # The only plugin a fresh private home holds: boopis's own. Everything else comes through boopis's store, when the user
@@ -142,6 +150,7 @@ def smoke(app: str, shot: str | None, started: Started, runtime: str) -> int:
         text=True,
     )
     sid = None
+    browser: Browser | None = None
     try:
         line = stack.stdout.readline()  # type: ignore[union-attr]
         if not line:
@@ -167,7 +176,8 @@ def smoke(app: str, shot: str | None, started: Started, runtime: str) -> int:
             "PATH": without_runtimes(info["env"].get("PATH", os.environ.get("PATH", "")), Path(runtime) / "bin"),
         }
         display_file = Path(runtime) / "display"
-        started.run(
+        browser = Browser(
+            started,
             [
                 "xvfb-run",
                 "-a",
@@ -177,9 +187,8 @@ def smoke(app: str, shot: str | None, started: Started, runtime: str) -> int:
                 "-c",
                 f'echo "$DISPLAY $XAUTHORITY" > {display_file}; exec WebKitWebDriver --port={PORT}',
             ],
-            env=env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            "boopis",
+            env,
         )
         wait_for(lambda: call("GET", "/status").get("value", {}).get("ready") is not None, "the web driver")
         caps = {"capabilities": {"alwaysMatch": {"webkitgtk:browserOptions": {"binary": app, "args": []}}}}
@@ -195,6 +204,7 @@ def smoke(app: str, shot: str | None, started: Started, runtime: str) -> int:
 
         # the app starts the engine itself (`--app-gateway`): a cold start of its gateway comes first
         wait_for(lambda: find("#hx-btn-new"), "the UI to load (the host connected to Hermes)", 180)
+        browser.look()
         print("ui loaded; connected to the gateway")
         project = Path(info["env"].get("HOME", str(Path.home()))) / "projects" / "calc"
         project.mkdir(parents=True, exist_ok=True)
@@ -300,6 +310,11 @@ def smoke(app: str, shot: str | None, started: Started, runtime: str) -> int:
             Path(shot).write_bytes(base64.b64decode(png))
             print("screenshot:", shot)
         return 0
+    except BaseException:
+        if browser:
+            print("--- the processes under test", browser.state(), sep="\n", flush=True)
+            print_web_view_record(Path(info["env"].get("HOME", str(Path.home()))))
+        raise
     finally:
         if sid:
             with contextlib.suppress(Exception):
