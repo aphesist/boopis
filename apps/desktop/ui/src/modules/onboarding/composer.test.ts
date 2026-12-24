@@ -56,8 +56,8 @@ describe('the boopis bot\'s composer in the first run', { timeout: 20000 }, () =
     localStorage.clear(); writeLedger({ sessions: 'done', bots: 'todo' });
     const sent = vi.spyOn(data().bots, 'send');
     openBot('boopis'); await tick(120);
+    expect(document.querySelector('.bt-rows [data-value="boopis"]')?.closest('[hidden]'), 'not in the list before it is met').not.toBeNull();
     const before = said();
-    expect(asks()).toBe('boopis is on its way');
     send('hello?'); await tick();
     expect(sent).not.toHaveBeenCalled();
     expect(said()).toEqual(before);

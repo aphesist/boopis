@@ -5,7 +5,6 @@ import { setProvider } from '../../data';
 import type { FormOutcome, FormSpec, FormsSource } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import { FORM_SPECS } from '../../lab/fixtures';
-import { cap as formCap } from './form-model';
 import { createCard } from './index';
 import type { HxCard } from './index';
 import { useFormsHost } from './forms-host';
@@ -164,6 +163,11 @@ describe('what a form lets through', () => {
     expect(c.querySelector<HTMLInputElement>('input[data-name="n"]')?.type).toBe('text');
   });
   it('the brand stays lowercase at the start of a sentence', () => {
-    for (const f of [cap, formCap]) expect([f('boopis asks'), f('nina asks')]).toEqual(['boopis asks', 'Nina asks']);
+    expect([cap('boopis asks'), cap('nina asks')]).toEqual(['boopis asks', 'Nina asks']);
+    const c = mount({ id: 'own', kind: 'choice', title: 'Names', schema: { properties: { boopis: { type: 'string' } }, required: ['boopis'] } } as unknown as FormSpec);
+    c.querySelector<HTMLElement>('[data-action="submit"]')?.click();
+    expect(c.state).toBe('invalid');
+    expect(c.textContent).toContain('boopis');
+    expect(c.textContent).not.toContain('Boopis');
   });
 });

@@ -55,6 +55,7 @@ function source(views: Record<string, KanbanView | Error>, boards = Object.keys(
   };
 }
 const v = (slug: string, tasks: KanbanTask[]): KanbanView => ({ board: board(slug), tasks });
+const awake = (hidden: boolean): void => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden }); };
 function mount(src: KanbanSource | undefined, poll: number | null = null): { host: HTMLElement; view: ReturnType<typeof mountBoard> } {
   const host = document.createElement('div');
   document.body.append(host);
@@ -153,4 +154,18 @@ describe('the board view', () => {
     expect(src.reads.length).toBe(n);
     vi.useRealTimers();
   });
+});
+
+it('a window nobody sees reads no board; shown again, it reads on', async () => {
+  vi.useFakeTimers();
+  const src = source({ 'paper-past': v('paper-past', []) }), { view } = mount(src, 1000);
+  view.show({ id: 'g', name: 'paper past' } as never); await vi.advanceTimersByTimeAsync(10);
+  const had = src.reads.length;
+  awake(true);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(src.reads).toHaveLength(had);
+  awake(false);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(src.reads.length).toBeGreaterThan(had);
+  view.stop(); vi.useRealTimers();
 });

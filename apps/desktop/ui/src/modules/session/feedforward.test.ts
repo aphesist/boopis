@@ -176,8 +176,8 @@ describe('feedforward: re-anchoring (section 5, test 14)', () => {
     expect(reanchor({ at: t.indexOf('the tests'), text: 'the tests' }, t, t + ' now')).toBe(t.indexOf('the tests'));
     const first = t.indexOf('the tests');
     expect(reanchor({ at: first, text: 'the tests' }, t, t.replace('the tests', 'the test'))).toBeNull();
-    const far = 'x'.repeat(40);
-    expect([reanchor({ at: 0, text: 'ship' }, far + 'ship', far + 'ship'), reanchor({ at: 0, text: 'ship' }, far + 'xship', far + 'xship')]).toEqual([40, null]);
+    const far = 'x'.repeat(10 * TIMING.nearby);
+    expect([reanchor({ at: 0, text: 'ship' }, 'xship', 'xship'), reanchor({ at: 0, text: 'ship' }, far + 'ship', far + 'ship')]).toEqual([1, null]);
     expect(editOf('abcdef', 'abXdef')).toEqual({ from: 2, oldEnd: 3, nowEnd: 3 });
   });
 });

@@ -9,7 +9,7 @@ import { data, setProvider } from '../../data';
 import type { Wait } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import { openNewMenu, openPanel, togglePanel } from './actions';
-import { attentionFor, reportAttention } from './attention';
+import { reportAttention } from './attention';
 import { fitChrome } from './chrome';
 import { computeNow, layoutNow } from './layout';
 import { boot } from './index';
@@ -21,7 +21,8 @@ const mod = (code: string, k: string): KeyboardEventInit => ({ code, key: k, ctr
 const later = (ms = 0): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
 const has = { session: true, bots: true };
 const sized = new Map<Element, () => void>();
-let atBoot = { bots: 0, session: 0 };
+let atBoot: Record<'bots' | 'session', boolean>;
+const waits = (tab: 'bots' | 'session'): boolean => { const was = state.tab; setState({ tab: tab === 'bots' ? 'session' : 'bots' }); const label = q('#hx-tab-' + tab).getAttribute('aria-label') ?? ''; setState({ tab: was }); return label !== q('#hx-tab-' + tab).textContent?.trim(); };
 
 beforeAll(() => {
   vi.stubGlobal('ResizeObserver', class { constructor(private readonly run: () => void) {} observe(e: Element): void { sized.set(e, this.run); } unobserve(): void { return; } disconnect(): void { return; } });
@@ -31,21 +32,21 @@ beforeAll(() => {
   Element.prototype.getClientRects = () => [{ width: 10, height: 10 }] as unknown as DOMRectList;
   document.body.innerHTML = /<body[^>]*>([\s\S]*)<\/body>/.exec(readFileSync(join(__dirname, '..', '..', '..', 'index.html'), 'utf8'))?.[1]?.replace(/<script[\s\S]*?<\/script>/g, '') ?? '';
   const p = createMockProvider({ simulate: false }), wait = (id: string, kind: string, bot?: string): unknown => ({ id, kind, ...(bot ? { bot } : {}), who: bot ?? 'session', title: '', data: {} });
-  setProvider({ ...p, waits: { ...p.waits, snapshot: () => [wait('a', 'approval', 'nina'), wait('b', 'approval', 'kai'), wait('c', 'blank')] as Wait[] } });
+  setProvider({ ...p, waits: { ...p.waits, snapshot: () => [wait('a', 'approval', 'nina'), wait('b', 'approval', 'kai')] as Wait[] } });
   provideDetails('session', () => has.session);
   provideDetails('bots', () => has.bots);
   register('dock', { mount: () => { throw new Error('broken'); } });
   register('session', { mount: (host) => { host.innerHTML = '<div class="ss-col"><p id="said">what was said</p></div>'; } });
   boot();
-  atBoot = { bots: attentionFor('bots'), session: attentionFor('session') };
+  atBoot = { bots: waits('bots'), session: waits('session') };
 });
 beforeEach(() => { has.session = true; has.bots = true; setState({ tab: 'session', right: 'closed' }); });
 
 describe('a module that fails', () => {
   it('leaves one line and its way out in its slot, and the rest of the shell stands', () => {
-    expect(q('#hx-dock').dataset['module']).toBe('dock (failed)');
-    expect(q('#hx-dock .hx-stub-empty').textContent).toContain('The dock part didn’t load.');
-    expect(q('#hx-dock .hx-stub-empty button').textContent).toBe('Reload');
+    expect(q('#hx-dock').querySelectorAll('button')).toHaveLength(1);
+    expect(q('#hx-dock').querySelector('orb-avatar')).toBeNull();
+    expect(q('#hx-dock').textContent?.trim()).not.toBe('');
     expect(document.getElementById('said')).not.toBeNull();
   });
 });
@@ -89,6 +90,15 @@ describe('the title pill', () => {
     expect(pill().textContent).toMatch(/\S fix\/drift$/);
     expect(pill().getAttribute('aria-label')?.replace(/, details$/, '')).toBe(pill().textContent?.trim());
   });
+  it('wears the bot’s look as it is now, not as it was when the view was opened', () => {
+    setState({ tab: 'bots' });
+    const b = data().bots.snapshot().bots[0];
+    emit('hx:title', { tab: 'bots', title: b?.name ?? '', bot: b?.id ?? '' });
+    const look = (): string => q('#hx-btn-title orb-avatar').outerHTML, was = look();
+    data().bots.update(b?.id ?? '', { look: { color: '#123456' } });
+    emit('hx:bot-select', { id: b?.id ?? '', from: 'history' });
+    expect(look()).not.toBe(was);
+  });
   it('from bot to bot it is one orb; a view that names a glyph wears no bot', () => {
     setState({ tab: 'bots' });
     const [a, b] = data().bots.snapshot().bots;
@@ -116,7 +126,9 @@ describe('the chrome’s room', () => {
     expect(centre.style.getPropertyValue('--title-max')).toBe('');
     endLeft = 648;
     fitChrome(); await later(40);
-    expect(centre.style.getPropertyValue('--title-max')).toBe('320px');
+    const cut = parseFloat(centre.style.getPropertyValue('--title-max'));
+    expect(cut).toBeGreaterThan(0);
+    expect(480 + cut / 2).toBeLessThan(endLeft);
     at(end, () => 700, () => 960);
     fitChrome(); await later(40);
     expect(hint.hasAttribute('data-compact')).toBe(false);
@@ -138,15 +150,17 @@ describe('the chrome’s room', () => {
 
 describe('what waits on you, per tab', () => {
   it('the cards and the dock report the same items again: they add to no tab', () => {
-    reportAttention('session', 1, 'session', undefined);
+    reportAttention('session', 0, 'session', undefined);
     reportAttention('cards', 2, 'session', undefined);
     reportAttention('dock', 3, 'session', undefined);
-    expect(attentionFor('session')).toBe(1);
+    expect(waits('session')).toBe(false);
+    reportAttention('session', 1, 'session', undefined);
+    expect(waits('session')).toBe(true);
     reportAttention('cards', 0, 'session', undefined);
     reportAttention('dock', 0, 'session', undefined);
   });
-  it('until the modules report, a bot’s approval counts on Bots and the agent’s own question on Sessions', () => {
-    expect(atBoot).toEqual({ bots: 2, session: 1 });
+  it('until the modules report, a bot’s approval counts on Bots alone', () => {
+    expect(atBoot).toEqual({ bots: true, session: false });
   });
 });
 

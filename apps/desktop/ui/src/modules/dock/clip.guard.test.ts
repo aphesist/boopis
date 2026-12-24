@@ -52,15 +52,3 @@ describe('a bot past what fits stays drawn', () => {
     expect(out).not.toMatch(/display|visibility/);
   });
 });
-
-describe('what the motion writes', () => {
-  it('each item’s place is its own transform, whole: the kit’s translate and scale of custom properties are off in the live dock', () => {
-    const css = read('src/modules/dock/dock.css'), ts = read('src/modules/dock/index.ts');
-    expect(css).toMatch(/^\.dk \.k7-dock__orb, \.dk \.k7-dock__row > \[data-more\], \.dk \.k7-dock__cap, \.dk \.k7-dock__ask \{ translate: none; scale: none; \}/m);
-    expect(ts).toMatch(/el\.style\.transform = tf/);
-  });
-  it('the dock’s box takes no pointer of its own: only what is drawn does', () => {
-    const css = read('src/modules/dock/dock.css').replace(/\/\*[\s\S]*?\*\//g, '');
-    for (const sel of ['\\.dk', '\\.dk > \\.k7-dock']) expect(new RegExp('^' + sel + ' \\{[^}]*pointer-events: none;', 'm').test(css), sel).toBe(true);
-  });
-});

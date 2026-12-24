@@ -1,19 +1,20 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kit } from '@boopis/ui';
+import { viewHasDetails } from '../../core/registry';
 import { setState } from '../../core/state';
 import { data, setProvider } from '../../data';
+import { MIN_COUNCIL } from '../../data/types';
 import type { AgentTurn, ChildTask, Conversation, ConversationEvent, DataProvider, FormSpec, Turn } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
-import { parseCss, read } from '../../guards/scan';
 import { emitter, store } from '../../data/store';
 import { syncDividers } from './attribution';
 import { childrenBlock, resetChildren, upsertChild } from './children';
 import type { ChildHost } from './children';
 import { openWhoAnswers } from './composer';
-import { VIEW, mountView, sessionHasDetails } from './conversation';
+import { VIEW, mountView } from './conversation';
 import { openCouncilForm } from './council';
-import { detailsHTML, mountDetails, overflowEntries } from './details';
+import { mountDetails, overflowEntries } from './details';
 
 const you = (id = 'u1'): Turn => ({ id, role: 'user', at: '09:42', text: 'Fix it.' });
 const agent = (o: Partial<AgentTurn> = {}): AgentTurn => ({ id: 'a1', role: 'assistant', model: 'sonnet 5.5', time: '', cost: '', stepCount: 0, steps: [], paragraphs: ['Reading the dock first.'], bullets: [], status: 'running', ...o });
@@ -139,7 +140,7 @@ describe('a turn', () => {
   });
   it('gives up what only the last turn shows as the next one starts', () => {
     boot([you(), agent({ status: 'done', gate: GATE }), you('u2')]);
-    const fix = (): boolean => [...root.querySelectorAll('[data-turn-id="a1"] button')].some((b) => b.textContent?.includes('Fix and retry'));
+    const fix = (): boolean => [...root.querySelectorAll('[data-turn-id="a1"] button')].some((b) => !!b.closest('[data-part="gate"], [data-kit~="FilesCard"]') && b.matches('[data-kit~="Button"]'));
     expect(fix()).toBe(true);
     ev.emit({ type: 'turn-added', turn: agent({ id: 'a2' }) });
     expect(fix()).toBe(false);
@@ -167,32 +168,33 @@ describe('the thread', () => {
     box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     expect([send.mock.calls.length, box.textContent, pickFolder.mock.calls.length]).toEqual([0, 'Fix the dock', 1]);
   });
-  it('keeps the room of what stands over its foot', () => {
-    const own = parseCss(read('src/modules/session/session.css')).rules.filter((r) => r.selector === '.ss-scroll').flatMap((r) => r.decls);
-    expect(own.find((d) => d.prop === '--hx-dock-space')?.value).toBe('var(--hx-dock-space-to)');
-  });
 });
 
 describe('the details', () => {
+  const pane = (): HTMLElement => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    setState({ right: 'closed' }); mountDetails(host); setState({ right: 'open' });
+    return host;
+  };
+  afterEach(() => { setState({ right: 'closed' }); });
   it('say under Use what the engine said of a cap or a mode it did not take', () => {
     boot([you()], (p) => ({ details: { ...p.details, todos: store([]), notes: store({ governance: 'The cap was not changed.' }) } as never }));
     VIEW.current = 's1';
-    expect(detailsHTML()).toContain('The cap was not changed.');
+    expect(pane().textContent).toContain('The cap was not changed.');
   });
   it('a new session with nothing in it has none; its first turn gives it some', () => {
     boot([], (p) => ({ sessions: { ...data().sessions, ...p.sessions, list: store([{ id: 's1', project: 'boopis', title: 'New session', when: '', branch: '', draft: true }]), conversation: () => ({ snapshot: (): Conversation => ({ turns }), subscribe: (fn) => ev.subscribe(fn) }) }, sessionControls: undefined as never }));
     VIEW.current = 's1';
-    expect(sessionHasDetails()).toBe(false);
+    expect(viewHasDetails('session')).toBe(false);
     turns = [you()];
-    expect(sessionHasDetails()).toBe(true);
+    expect(viewHasDetails('session')).toBe(true);
   });
   it('offer no Fork where the engine cannot, and say an unknown context is unknown', () => {
     boot([you()], (p) => ({ info: { ...p.info, unavailable: { ...p.info.unavailable, 'sessions.fork': 'Not in this engine.' } }, details: { ...p.details, todos: store([]), context: store({ ...p.details.context.get(), used: 0, total: 0 }) } }));
     VIEW.current = 's1';
     expect(overflowEntries().map((e) => e.label)).toEqual(['Settle']);
-    const pane = document.createElement('div');
-    pane.innerHTML = detailsHTML();
-    expect(pane.querySelector('[data-pane="context"]')?.textContent).toContain('unknown');
+    expect(pane().querySelector('[data-pane="context"]')?.textContent).toContain('unknown');
   });
   it('drawn again, keep the focus on the control it was on', () => {
     boot([you()]);
@@ -214,7 +216,7 @@ describe('a council', () => {
   it('of fewer than two models that can be used is said, and no form opens', async () => {
     boot([you()], (p) => ({ council: { ...p.council, can: () => ({ ok: true }), prepare: () => Promise.resolve({ options: [{ value: 'haiku 5.5', label: 'Haiku' }], choice: { members: [], combiner: '' } }) } as never }));
     await openCouncilForm(q('.ss-composer [data-plus]'), 's1', () => undefined);
-    expect(kit.notifyText()).toBe('A council needs at least 2 models you can use.');
+    expect(kit.notifyText()).toContain(String(MIN_COUNCIL));
     expect(document.querySelector('.k7-menu[data-floating]')).toBeNull();
   });
 });

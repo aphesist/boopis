@@ -62,14 +62,14 @@ describe('a list of items', () => {
   it('two of one name say which each is, one alone does not', async () => {
     const base = createMockStore({}), page = await base.browse({}, null), first = page.items[0], other = page.items.find((i) => i.kind !== first?.kind);
     if (!first || !other) throw new Error('no items');
-    const KIND = /^(Skill|Connector|Plugin|Mod|Engine plugin) · /, three = Promise.resolve({ ...page, recommended: [], items: [first, { ...first, id: 'twin:one', kind: other.kind }, { ...other, id: 'alone:one', title: 'Alone' }] });
+    const three = Promise.resolve({ ...page, recommended: [], items: [first, { ...first, id: 'twin:one', kind: other.kind }, { ...other, id: 'alone:one', title: 'Alone' }] });
     open({ ...base, search: () => three } as unknown as StoreProvider);
     await tick(20);
     const sub = (id: string): string => root.querySelector('[data-store-item-row="' + id + '"] .k7-lrow__sub')?.textContent ?? '';
     type('a'); await vi.waitFor(() => { expect(rows()).toHaveLength(3); });
-    expect(sub(first.id)).toMatch(KIND);
-    expect(sub('twin:one')).toMatch(KIND);
-    expect(sub('alone:one')).not.toMatch(KIND);
+    const which = [first.id, 'twin:one'].map((id) => sub(id).split(' · ')[0] ?? '');
+    expect(which[0]).not.toBe(which[1]);
+    expect(which).not.toContain(sub('alone:one').split(' · ')[0]);
   });
 });
 

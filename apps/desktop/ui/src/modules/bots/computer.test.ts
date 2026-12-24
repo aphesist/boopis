@@ -55,6 +55,17 @@ describe('a bot\'s Computer section', () => {
     expect(own.querySelector('.k7-shead__value')?.textContent).toBe('build-box');
     expect(sec.textContent).not.toContain('Always on');
   });
+  it('offers working straight on this computer only where no container program answers', async () => {
+    const offered = async (box: Place): Promise<boolean> => {
+      const { sec } = mount([box, HERE], S());
+      await tick();
+      sec.querySelector<HTMLElement>('[data-kit~="SelectorItem"]')?.click();
+      const row = document.querySelector('.k7-menu[data-floating] [data-value="here"]') !== null;
+      document.querySelector('.k7-menu[data-floating]')?.remove();
+      return row;
+    };
+    expect([await offered(BOX), await offered({ ...BOX, state: 'needs_runtime' })]).toEqual([false, true]);
+  });
   it('does not offer a server you rent as a place to send a bot to', async () => {
     const engine = P({ id: 'server-build-box', label: 'build-box', engine: true });
     const { sec } = mount([BOX, engine], S(), {});

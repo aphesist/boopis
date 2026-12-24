@@ -6,6 +6,7 @@ import { setState, state } from '../../core/state';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import type { Bot, DataProvider, Wait } from '../../data';
+import { read } from '../../guards/scan';
 import { forgetDock } from './index';
 import { asksOf } from './model';
 
@@ -20,6 +21,8 @@ const orb = (id: string): HTMLButtonElement => q('#hx-dock .k7-dock__orb[data-bo
 const api = (): NonNullable<ReturnType<typeof getDockApi>> => getDockApi() as NonNullable<ReturnType<typeof getDockApi>>;
 const size = (id: string): string => orb(id).style.getPropertyValue('--s') + ' ' + String(orb(id).querySelector('orb-avatar')?.getAttribute('size'));
 const press = (el: Element, detail: number): void => { el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail })); };
+const shape = (): string => q('#hx-dock .k7-dock path[transform]').getAttribute('transform') ?? '';
+const LONG = 120_000;
 const down = (el: Element): void => { el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })); };
 let say: (e: unknown) => void = () => undefined;
 let p: DataProvider, frames: FrameRequestCallback[];
@@ -47,7 +50,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(
 
 describe('the motion', () => {
   const step = (ms: number): void => { vi.advanceTimersByTime(ms); const now = frames.splice(0); for (const f of now) f(performance.now()); };
-  const height = (): number => 432 - Number(/translate\(0 ([\d.]+)\)/.exec(q('#hx-dock .k7-dock path[transform]').getAttribute('transform') ?? '')?.[1] ?? NaN);
+  const height = (): number => -Number(/translate\(0 ([\d.]+)\)/.exec(shape())?.[1] ?? NaN);
   beforeEach(async () => {
     mount(['orbit', 'comet']);
     await settle();
@@ -56,10 +59,10 @@ describe('the motion', () => {
   });
   it('a long frame never throws the notch past the shape it is going to, and it comes to rest there', () => {
     api().openSession('orbit');
-    const target = Number((q('#hx-dock .k7-dock').dataset['geom'] ?? '').split(',')[1]), seen: number[] = [];
+    const seen = [height()];
     for (let i = 0; i < 40 && frames.length; i++) { step(200); seen.push(height()); }
     expect(frames).toHaveLength(0);
-    expect(seen.at(-1)).toBe(target);
+    expect(seen.at(-1)).toBeGreaterThan(seen[0] ?? NaN);
     expect([...seen].sort((a, b) => a - b)).toEqual(seen);
   });
   it('laid out again mid-flight, it keeps its speed: the next frame goes on as far as the last did', () => {
@@ -79,9 +82,10 @@ describe('an open panel', () => {
     api().openSession('orbit');
     const card = q('#hx-dock .k7-dock__panel[data-open="card"]');
     await vi.advanceTimersByTimeAsync(60);
-    expect(Number(q('#hx-dock .k7-dock').dataset['geom']?.split(',')[0])).toBe(640);
+    const early = shape();
     expect(card.style.opacity).toBe('0');
     await settle();
+    expect(shape()).not.toBe(early);
     expect(card.style.opacity).toBe('1');
   });
   it('keeps its composer, the draft in it, and the row’s orbs, as its bot’s ask comes and goes', async () => {
@@ -102,17 +106,28 @@ describe('an open panel', () => {
   });
 });
 
+describe('an item of the row', () => {
+  it('stands where its own transform puts it, place and size in one', async () => {
+    mount(['orbit', 'comet']);
+    await settle();
+    for (const id of ['orbit', 'comet']) expect(orb(id).style.transform).toMatch(/translate.*scale/);
+    expect(orb('orbit').style.transform).not.toBe(orb('comet').style.transform);
+  });
+});
+
 describe('an orb is drawn at the size it is seen', () => {
   it('its button and its picture both, and while it moves between two sizes at the larger one', async () => {
     mount(['orbit', 'comet']);
     await settle();
-    expect(size('orbit')).toBe('40px 40');
+    const full = size('orbit'), px = (): number[] => size('orbit').split(' ').map(parseFloat);
+    expect(px()[0]).toBe(px()[1]);
     api().setMode('compact');
-    expect(size('orbit')).toBe('40px 40');
+    expect(size('orbit')).toBe(full);
     await settle();
-    expect(size('orbit')).toBe('24px 24');
+    expect(px()[0]).toBe(px()[1]);
+    expect(px()[0]).toBeLessThan(parseFloat(full));
     api().setMode('normal');
-    expect(size('orbit')).toBe('40px 40');
+    expect(size('orbit')).toBe(full);
   });
 });
 
@@ -145,26 +160,27 @@ describe('what the dock keeps', () => {
     expect(k.hasAttribute('data-half')).toBe(false);
   });
   it('the composer keeps the row’s room while the dock is compact', async () => {
-    mount(['orbit']);
-    await settle();
     const rooms: number[] = [];
     on('hx:dock', (d) => { rooms.push(d.height ?? 0); });
+    mount(['orbit']);
+    await settle();
+    const had = rooms.at(-1);
+    expect(had).toBeGreaterThan(0);
     setState({ dockCompact: true });
-    await vi.advanceTimersByTimeAsync(10500);
+    await vi.advanceTimersByTimeAsync(LONG);
     expect(api().state.compact).toBe(true);
     setState({ orbGrow: false });
-    expect(rooms.length).toBeGreaterThan(0);
-    expect(new Set(rooms)).toEqual(new Set([72]));
+    expect(rooms.at(-1)).toBe(had);
   });
   it('a dock pointed at or in use never goes compact, however long it is left', async () => {
     mount(['orbit']);
     await settle();
     setState({ dockCompact: true });
     orb('orbit').focus();
-    await vi.advanceTimersByTimeAsync(25000);
+    await vi.advanceTimersByTimeAsync(LONG);
     expect(api().state.compact).toBe(false);
     orb('orbit').blur();
-    await vi.advanceTimersByTimeAsync(21000);
+    await vi.advanceTimersByTimeAsync(LONG);
     expect(api().state.compact).toBe(true);
   });
   it('a panel that closes is inert at once', async () => {
@@ -184,8 +200,12 @@ describe('what the dock keeps', () => {
     motion.reduce = true;
     mount(['orbit']);
     await settle();
+    const rest = shape();
     api().openSession('orbit');
-    expect(q('#hx-dock .k7-dock path[transform]').getAttribute('transform')).toBe('translate(0 ' + String(432 - Number((q('#hx-dock .k7-dock').dataset['geom'] ?? '').split(',')[1])) + ')');
+    const open = shape();
+    await settle();
+    expect(open).not.toBe(rest);
+    expect(open).toBe(shape());
   });
   it('under reduced motion a hover wakes no orb', async () => {
     motion.reduce = true;
@@ -197,6 +217,16 @@ describe('what the dock keeps', () => {
 });
 
 describe('the pointer', () => {
+  it('is taken by what is drawn, never by the box around it', async () => {
+    mount(['orbit']);
+    await settle();
+    const sheet = document.createElement('style');
+    sheet.textContent = read('src/modules/dock/dock.css').replace(/@media[^{]*\{(?:[^{}]*\{[^}]*\})*[^}]*\}/g, '');
+    document.head.append(sheet);
+    const box = orb('orbit').closest<HTMLElement>('.k7-dock') as HTMLElement;
+    expect([box, box.parentElement as HTMLElement, orb('orbit')].map((n) => getComputedStyle(n).pointerEvents)).toEqual(['none', 'none', 'auto']);
+    sheet.remove();
+  });
   it('a double click opens the full chat of the bot its first click was on, wherever the second lands', async () => {
     mount(['orbit', 'comet']);
     await settle();

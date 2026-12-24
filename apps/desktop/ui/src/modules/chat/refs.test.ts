@@ -4,14 +4,14 @@ import { markdown } from '@boopis/ui';
 import { on } from '../../core/bus';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
-import { forgetPaths, mentionCtx, resolvePaths, wireRefs } from './refs';
+import { mentionCtx, resolvePaths, wireRefs } from './refs';
 
 const bots = [{ id: 'nina-2', name: 'nina', handle: 'Nina' }, { id: 'kai', name: 'kai' }];
-let log: HTMLElement;
+let log: HTMLElement, root = '', n = 0;
 const paths = (resolve: (asked: readonly string[]) => Promise<unknown[]>): void => {
   const p = createMockProvider({ simulate: false });
   setProvider({ ...p, files: { ...p.files, paths: { ...p.files.paths, resolve } as never } });
-  forgetPaths();
+  root = '/work' + String(++n);
 };
 const drawn = (): string[] => [...log.querySelectorAll<HTMLElement>('[data-path][data-abs]')].map((b) => b.dataset['path'] ?? '');
 
@@ -44,14 +44,14 @@ describe('a path in a message', () => {
   const found = { path: 'src/billing/cents.ts', abs: '/work/src/billing/cents.ts', kind: 'file', rel: 'src/billing/cents.ts' };
   it('is a button only where the host found it', async () => {
     paths((asked) => Promise.resolve(asked.map((p) => (p === found.path ? found : null))));
-    await resolvePaths(log, ['/work']);
+    await resolvePaths(log, [root]);
     expect(drawn()).toEqual(['src/billing/cents.ts']);
   });
   it('stays code while the host cannot say, and is asked again', async () => {
     const ask = vi.fn(() => Promise.reject(new Error('no host')));
     paths(ask);
-    await resolvePaths(log, ['/work']);
-    await resolvePaths(log, ['/work']);
+    await resolvePaths(log, [root]);
+    await resolvePaths(log, [root]);
     expect(drawn()).toEqual([]);
     expect(ask).toHaveBeenCalledTimes(2);
   });
@@ -60,11 +60,11 @@ describe('a path in a message', () => {
     const sc = document.querySelector('.ui-scroll') as HTMLElement;
     Object.defineProperties(sc, { scrollHeight: { value: 1000 }, clientHeight: { value: 400 } });
     sc.scrollTop = 200;
-    await resolvePaths(log, ['/work']);
+    await resolvePaths(log, [root]);
     expect(sc.scrollTop).toBe(200);
     log.replaceChildren(markdown('See `src/billing/cents.ts`.', {}));
     sc.scrollTop = 600;
-    await resolvePaths(log, ['/work']);
+    await resolvePaths(log, [root]);
     expect(sc.scrollTop).toBe(1000);
   });
 });

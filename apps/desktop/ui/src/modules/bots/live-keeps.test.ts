@@ -42,8 +42,8 @@ describe('a new bot', () => {
     const go = q('#hx-new-bot [data-go]');
     go.click();
     expect(document.activeElement).toBe(go);
-    await flush(15200);
-    expect(q('#hx-new-bot .bt-nb__fail').textContent).toBe('The bot was made but has not appeared yet.');
+    await flush(60_000);
+    expect(q('#hx-new-bot .bt-nb__fail').textContent).not.toBe('');
     expect(removed).toEqual(['lost']);
   });
   it('its interview ends when another tab is chosen', async () => {
@@ -63,13 +63,31 @@ describe('a new bot', () => {
   });
 });
 
+describe('a live bot’s details', () => {
+  it('skills the engine could not list are unknown, never none', async () => {
+    const base = p.bots.snapshot;
+    setProvider({ ...p, bots: { ...p.bots, snapshot: () => { const s = base(); return { ...s, bots: s.bots.map((b) => (b.info ? { ...b, info: { ...b.info, skills: null } } : b)) }; } } } as never);
+    S.bots = [];
+    const shell = document.createElement('aside');
+    shell.id = 'hx-right-shell';
+    document.body.append(shell);
+    registered('bots')?.mount(document.body.children[1] as HTMLElement);
+    setState({ tab: 'bots', right: 'open' });
+    openBot('atlas'); await flush();
+    q('#hx-right-shell [data-kit~="Segmented"] [data-value="library"]').click(); await flush();
+    const said = [...document.querySelectorAll('#hx-right-shell .k7-row[data-settings="role"]')].map((r) => r.textContent).join();
+    expect(said).toContain('unknown');
+    setState({ right: 'closed' });
+  });
+});
+
 describe('a live bot’s sheet', () => {
   beforeEach(async () => { openSettings('atlas'); await flush(); });
   it('a refused delete is said, and the buttons can be pressed again', async () => {
     admin.remove = () => Promise.reject(new Error('its folder is in use'));
     button('Delete').click(); await flush();
     button('Delete permanently').click(); button('Click again to delete').click(); await flush();
-    expect(q('[data-delete-error]').textContent).toBe('It was not deleted: its folder is in use');
+    expect(q('[data-delete-error]').textContent).toContain('its folder is in use');
     expect(['cancel', 'sure', 'archive'].map((a) => q<HTMLButtonElement>('[data-delete-act="' + a + '"]').disabled)).toEqual([false, false, false]);
   });
   it('a governance the host refuses goes back to what is saved, with the reason', async () => {

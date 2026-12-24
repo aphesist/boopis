@@ -441,7 +441,7 @@ describe('the theme card, and every way its preview ends', () => {
     expect([themeApi.previewing(), brass(), c.state]).toEqual([true, '#b8a4f0', 'open']);
   });
   it('the card names the colours the app has no use for', () => {
-    expect(offer({ ...DUSK, 'surface-0': '#101010', red: 'red' }).querySelector('.k7-ask__sub')?.textContent).toContain('all but surface-0, red.');
+    expect(offer({ ...DUSK, 'surface-0': '#101010', red: 'red' }).querySelector('.k7-ask__sub')?.textContent).toMatch(/surface-0.*red/);
   });
   it('closing or removing the card restores it, and so does the conversation being redrawn', () => {
     const c = offer(DUSK);

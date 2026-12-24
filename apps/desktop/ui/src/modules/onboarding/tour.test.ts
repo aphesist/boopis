@@ -39,6 +39,7 @@ describe('scene: the mark walks the person through Sessions', () => {
     expect(h()).toBe('Say what should change'); expect(lit()).toBe('composer');
     await vi.advanceTimersByTimeAsync(800 + TRY_DRAFT.length * TYPE_MS + 1500);
     expect(root.querySelector('.hx-tour__try .k7-composer__text')?.textContent?.trim(), 'Try it\'s example, on its own composer').toBe(TRY_DRAFT);
+    expect(root.querySelector('.hx-tour__try')?.closest('[inert]'), 'only to look at').not.toBeNull();
     expect(root.querySelector('.ss-new__composer [data-kit~="Composer"]:not(.hx-tour__try *)')?.closest('[hidden]'), 'the session\'s own composer stands aside').toBeTruthy();
     for (let i = 0; i < 40 && h() === 'Say what should change'; i++) await vi.advanceTimersByTimeAsync(500);
     expect(root.querySelector('.hx-tour__try'), 'gone with the beat').toBeNull();

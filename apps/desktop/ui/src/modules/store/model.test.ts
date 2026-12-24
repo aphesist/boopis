@@ -180,6 +180,7 @@ describe('how an item reads in a list', () => {
 describe('a failure', () => {
   it('is the host’s own sentence, and boopis’s where there is none: never raw text', () => {
     expect(errorText({ code: 'hx.store.x', message: 'That source is off.' })).toBe('That source is off.');
-    for (const raw of ['Traceback: KeyError', { message: { detail: 'x' } }, { code: 'hx.store.x' }, null]) expect(errorText(raw)).toBe('boopis could not do that.');
+    expect(errorText(null)).toMatch(/\.$/);
+    for (const raw of ['Traceback: KeyError', { message: { detail: 'x' } }, { code: 'hx.store.x' }]) expect(errorText(raw)).toBe(errorText(null));
   });
 });

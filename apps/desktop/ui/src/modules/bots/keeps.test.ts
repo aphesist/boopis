@@ -116,10 +116,14 @@ describe('a bot’s settings sheet', () => {
     off();
     expect([got[0], got.at(-1)]).toEqual([420, 0]);
   });
+  it('never turns the app itself off as a place to talk', () => {
+    openSettings('atlas');
+    expect(q('.bt-sheet [role="switch"][data-switch="ch-app"]').matches('[aria-disabled="true"], :disabled')).toBe(true);
+  });
   it('of the boopis bot offers no Archive', async () => {
     await boot((b) => { const s = b.bots.snapshot(); return { bots: { ...b.bots, snapshot: () => ({ ...s, bots: [{ ...(s.bots[0] as Bot), id: BOOPIS_ID, name: 'boopis' }, ...s.bots] }) } }; });
     openSettings(BOOPIS_ID);
-    expect(q('.bt-sheet').textContent).toContain('Done');
+    expect(document.querySelector('.bt-sheet [data-act="done"]')).not.toBeNull();
     expect(document.querySelector('.bt-sheet [data-act="archive"]')).toBeNull();
     openSettings('atlas');
     expect(document.querySelector('.bt-sheet [data-act="archive"]')).not.toBeNull();

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import { MODEL, fakeSpeech } from '../../lab/settings-fixtures';
-import { mountVoice } from './voice';
+import { modelWords, mountVoice } from './voice';
 
 let host: HTMLElement;
 beforeEach(() => { vi.useFakeTimers(); setProvider(createMockProvider({ simulate: false })); host = document.createElement('div'); document.body.replaceChildren(host); });
@@ -14,10 +14,10 @@ it('a download is followed while it runs: the row changes with it, and the langu
   let model = MODEL({ state: 'fetching', done: 1_000_000 });
   mountVoice(host, { ...fakeSpeech(), model: () => Promise.resolve(model) });
   await flush();
-  expect(host.querySelector('[data-model-state]')?.textContent).toBe('Downloading, 1 of 60 MB');
+  expect(host.querySelector('[data-model-state]')?.textContent).toBe(modelWords(model));
   model = MODEL({ language: 'English' });
-  await flush(600);
-  expect(host.querySelector('[data-model-state]')?.textContent).toBe('Ready, 60 MB');
+  await flush(10_000);
+  expect(host.querySelector('[data-model-state]')?.textContent).toBe(modelWords(model));
   expect(host.textContent).toContain('English');
   expect(vi.getTimerCount()).toBe(0);
 });
@@ -36,7 +36,7 @@ it('a voice server on this computer is kept only once it has its address', async
   mountVoice(host, s);
   await flush();
   host.querySelector<HTMLElement>('[data-select="voice"]')?.click();
-  [...document.querySelectorAll<HTMLElement>('.k7-menu [role^="menuitem"]')].find((x) => x.textContent?.includes('A server on this computer'))?.click();
+  document.querySelector<HTMLElement>('.k7-menu [data-value="local"]')?.click();
   await flush();
   expect(s.calls).toEqual([]);
   expect(host.querySelector('#hx-voice-url')).not.toBeNull();
