@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -313,3 +315,30 @@ def test_usage_recorded_carries_the_turn_id(make_runtime: MakeRuntime) -> None:
     turn("p", "m", "turn-xyz")
     usage = [e["payload"] for e in rt.ledger(rt.state(SID)).read() if e["type"] == "usage.recorded"]
     assert usage[-1]["turn_id"] == "turn-xyz"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such mode")
+@pytest.mark.parametrize("write", ["worker", "question", "refused"])
+def test_the_book_is_the_persons_alone_also_one_that_was_not(make_runtime: MakeRuntime, write: str) -> None:
+    rt, _ = make_runtime()
+    state = rt.state(SID)
+    path = turns.book_path(rt, state)
+
+    def add() -> None:
+        if write == "worker":
+            turns.worker_ended(rt, state, {"child_session_id": "c", "summary": "s", "goal": "g"})
+        elif write == "question":
+            turns.asked(rt, state, "f", "c", "Change a.py?", {"files": [], "whole": True}, "once")
+        else:
+            turns.dispatch_refused(rt, state, {}, "no_gate")
+
+    was = os.umask(0)
+    try:
+        add()
+        assert path.stat().st_mode & 0o777 == 0o600
+        path.chmod(0o644)
+        add()
+    finally:
+        os.umask(was)
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert len(path.read_text().splitlines()) == 2

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 from collections.abc import Mapping, Sequence
@@ -207,10 +208,7 @@ def bind(rt: Runtime, state: SessionState, params: Mapping[str, Any]) -> dict[st
     if children:
         record["children"] = children
     try:
-        path = book_path(rt, state)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(record, separators=(",", ":")) + "\n")
+        _write(rt, state, record)
     except OSError:
         _log.error("the turn's model was not recorded", exc_info=True)
         return {"recorded": False}
@@ -222,15 +220,21 @@ def book_path(rt: Runtime, state: SessionState) -> Any:
     return ledger.with_name(ledger.name.removesuffix(".jsonl") + ".turns.jsonl")
 
 
+def _write(rt: Runtime, state: SessionState, record: Mapping[str, Any]) -> None:
+    line = json.dumps(record, separators=(",", ":")) + "\n"
+    path = book_path(rt, state)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600), "a", encoding="utf-8") as f:
+        os.chmod(path, 0o600)
+        f.write(line)
+
+
 def worker_ended(rt: Runtime, state: SessionState, worker: Mapping[str, Any]) -> None:
     summary, cut = _text(worker.get("summary"), SUMMARY_MAX)
     goal, _ = _text(worker.get("goal"), GOAL_MAX)
     record = {**worker, "summary": summary, "goal": goal, **({"cut": True} if cut else {})}
     try:
-        path = book_path(rt, state)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps({"worker": record}, separators=(",", ":")) + "\n")
+        _write(rt, state, {"worker": record})
     except OSError:
         _log.error("how a worker ended was not recorded", exc_info=True)
     try:
@@ -251,10 +255,7 @@ def asked(
             "ended": ended,
             "at": time.time(),
         }
-        path = book_path(rt, state)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps({"question": question}, separators=(",", ":")) + "\n")
+        _write(rt, state, {"question": question})
     except Exception:  # noqa: BLE001 - the answer stands whether or not the thread can show it later
         _log.error("a worker's question was not kept", exc_info=True)
 
@@ -277,10 +278,7 @@ def dispatch_refused(rt: Runtime, state: SessionState, args: Mapping[str, Any], 
 
     digest = tool_called_payload("", "dispatch", "ok", 0, args)["args_sha256"]
     try:
-        path = book_path(rt, state)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps({"refused": {"args_sha256": digest, "code": code}}, separators=(",", ":")) + "\n")
+        _write(rt, state, {"refused": {"args_sha256": digest, "code": code}})
     except OSError:
         _log.error("a refused dispatch was not recorded", exc_info=True)
 
