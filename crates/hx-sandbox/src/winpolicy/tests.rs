@@ -192,3 +192,23 @@ fn container_names_fit_and_are_distinct() {
 fn job_limits_include_the_clipboard_and_desktop() {
     assert_eq!(JOB_UI_LIMITS, 0xFF);
 }
+
+#[test]
+fn only_exe_and_com_files_are_programs() {
+    assert_eq!(program_file_names("tool"), ["tool.exe", "tool.com"]);
+    for program in ["tool.exe", "TOOL.EXE", "tool.com", "a.b.exe"] {
+        assert_eq!(program_file_names(program), [program]);
+    }
+    for other in [
+        "tool.bat",
+        "tool.cmd",
+        "TOOL.Cmd",
+        "tool.exe.bat",
+        "tool.bat.",
+        "tool.bat ",
+        "tool.cmd::$DATA",
+        "tool.ps1",
+    ] {
+        assert!(program_file_names(other).is_empty(), "{other:?}");
+    }
+}

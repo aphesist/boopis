@@ -28,19 +28,12 @@ fn is_runnable(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|m| m.is_file())
 }
 
-#[cfg(windows)]
-// HAZARD: cmd.exe parses the arguments of .bat and .cmd files again, so quoting does not keep one argument whole.
-const WINDOWS_EXTENSIONS: &[&str] = &["exe", "com"];
-
 fn candidates(dir: &Path, name: &str) -> Vec<PathBuf> {
     #[cfg(windows)]
     {
-        if Path::new(name).extension().is_some() {
-            return vec![dir.join(name)];
-        }
-        WINDOWS_EXTENSIONS
+        crate::winpolicy::program_file_names(name)
             .iter()
-            .map(|ext| dir.join(format!("{name}.{ext}")))
+            .map(|file| dir.join(file))
             .collect()
     }
     #[cfg(not(windows))]

@@ -1,6 +1,6 @@
 use std::ffi::OsString;
 use std::fmt::Write as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::normalize::ResolvedPolicy;
 use crate::policy::NetworkPolicy;
@@ -109,6 +109,26 @@ pub(crate) fn quote_arg(arg: &str) -> String {
     out.extend(std::iter::repeat_n('\\', backslashes * 2));
     out.push('"');
     out
+}
+
+// HAZARD: cmd.exe parses the arguments of .bat and .cmd files again, so quoting does not keep one argument whole.
+const PROGRAM_EXTENSIONS: &[&str] = &["exe", "com"];
+
+pub(crate) fn program_file_names(name: &str) -> Vec<String> {
+    match Path::new(name).extension() {
+        Some(given)
+            if PROGRAM_EXTENSIONS
+                .iter()
+                .any(|ext| given.eq_ignore_ascii_case(ext)) =>
+        {
+            vec![name.to_owned()]
+        }
+        Some(_) => Vec::new(),
+        None => PROGRAM_EXTENSIONS
+            .iter()
+            .map(|ext| format!("{name}.{ext}"))
+            .collect(),
+    }
 }
 
 pub(crate) fn command_line(program: &str, args: &[String]) -> Result<String, &'static str> {
