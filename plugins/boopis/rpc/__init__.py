@@ -40,6 +40,7 @@ CAPABILITIES = (
     "form.submit",
     "form.cancel",
     "form.list",
+    "worker.stop",
     "mod.press",
     "mod.input",
     "mod.select",
@@ -288,6 +289,15 @@ def turns_bind(params: Mapping[str, Any], *, session_id: str | None = None, **_:
     return turns.bind(rt, rt.state(_session_id(params, session_id)), params)
 
 
+def worker_stop(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
+    from ..governance.lifecycle import stop_worker
+
+    child = params.get("child_session_id")
+    if not isinstance(child, str) or not child:
+        raise InvalidParamsError("child_session_id is required")
+    return {"stopped": stop_worker(runtime(), _session_id(params, session_id), child)}
+
+
 def turns_models(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
     from .. import turns
 
@@ -437,6 +447,7 @@ def handlers() -> dict[str, Handler]:
         "mode.once": mode_once,
         "turns.bind": turns_bind,
         "turns.models": turns_models,
+        "worker.stop": worker_stop,
         "budget.state": budget_state,
         "budget.get": budget_get,
         "budget.set": budget_set,

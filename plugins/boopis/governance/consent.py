@@ -120,6 +120,18 @@ def _answer(rt: Runtime, caller: Caller, link: WorkerLink, title: str, about: di
             link.ask = ""
 
 
+def stop(rt: Runtime, link: WorkerLink) -> bool:
+    in_time = link.stop()
+    end(rt, link)
+    try:
+        from ..exec import stop_session
+
+        stop_session(link.session_id, "the worker was stopped")
+    except Exception:  # noqa: BLE001 - its code has no way to write; the ship is what the stop holds back
+        _log.error("a stopped worker's code could not be ended", exc_info=True)
+    return in_time
+
+
 def end(rt: Runtime, link: WorkerLink) -> None:
     from ..forms.tools import service
 

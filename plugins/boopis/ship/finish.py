@@ -19,6 +19,8 @@ from .common import T_DISCARD, T_RESTORE, Abort, emit, file_entries, log, read_t
 from .digest import record_fields
 from .evidence import unchanged_files_named
 
+STOPPED = "the worker was stopped"
+
 
 def chain_base(state: SessionState) -> str | None:
     link = state.continued
@@ -148,7 +150,10 @@ def _gate_andrecord(
         actor,
         {"task_id": task_id, "attempt": 1, "files": sorted(touched), "files_sha256": digest} | tags,
     )
+    if worker is not None and worker.stopped:
+        raise Abort(STOPPED)
     if not gate_on:
+        _keep_unless_stopped(worker)
         record(state, rt, "gate.decided", "gate", gate_mod.disabled_payload(task_id) | tags)
         return None
     timeout = float(state.project.settings.gate_timeout_s) if state.project else 600.0
@@ -161,8 +166,15 @@ def _gate_andrecord(
             client, state.settings.gate.allow_unsandboxed, bool(state.project and state.project.settings.gate_git)
         ),
     )  # fmt: skip
+    if run.passed:
+        _keep_unless_stopped(worker)
     record(state, rt, "gate.decided", "gate", run.payload | tags)
     return run
+
+
+def _keep_unless_stopped(worker: WorkerLink | None) -> None:
+    if worker is not None and not worker.keep():
+        raise Abort(STOPPED)
 
 
 def _announce_gate(rt: Runtime, state: SessionState, worker: WorkerLink) -> None:

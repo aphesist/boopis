@@ -10,7 +10,7 @@ from .._vendor.contraprova.projections import TERMINAL, project_tasks
 from ..session import Runtime, SessionState
 from ..util.log import get_logger
 from . import consent, handover
-from .engine import CURRENT, LaunchError, launch
+from .engine import CURRENT, STOPPED, LaunchError, launch
 from .links import Refusal, WorkerLink
 from .runs import Final, TaskRun
 from .state import Attempt, next_step, replay
@@ -18,6 +18,7 @@ from .state import Attempt, next_step, replay
 _log = get_logger("governance.lifecycle")
 SUBMISSION_GATE = "T0.submission"
 SHIP_MARGIN_S = 300.0
+AFTER_STOP = "Nothing of it was kept. Tell the user it was stopped, and stop. Do not dispatch it again."
 
 
 def announce(rt: Runtime, state: SessionState, run: TaskRun, status: str, tier_index: int, attempt: int) -> None:
@@ -52,6 +53,7 @@ def on_start(rt: Runtime, **kw: Any) -> None:
         model=tier.model.id,
         scope=run.brief.scope,
     )
+    run.worker, link.stopped = child, run.stopped
     rt.links[child] = link
     state = rt.state(launching.session_id)
     rt.ledger(state).append(
@@ -61,12 +63,24 @@ def on_start(rt: Runtime, **kw: Any) -> None:
     )
 
 
+def stop_worker(rt: Runtime, session_id: str, child: str) -> bool:
+    run = rt.cascades.active(session_id)
+    if run is None or run.worker != child:
+        return False
+    run.stopped = True
+    link = rt.links.get(child)
+    return link is None or consent.stop(rt, link)
+
+
 def on_stop(rt: Runtime, **kw: Any) -> None:
     link = rt.links.pop(str(kw.get("child_session_id") or ""), None)
     run = rt.cascades.find(link.task_id) if link is not None else None
     if link is None or run is None:
         return
     state = rt.state(link.parent_session_id)
+    if kw.get("child_status") == "interrupted":
+        run.stopped = True
+        consent.stop(rt, link)
     consent.end(rt, link)
     gate_s = float(state.project.settings.gate_timeout_s) if state.project else 600.0
     settled = link.shipping.acquire(timeout=gate_s + SHIP_MARGIN_S)
@@ -102,6 +116,8 @@ def _tell_how_it_ended(
         outcome = "shipped"
     elif link.refusal is not None:
         outcome = link.refusal.code
+    elif link.stopped:
+        outcome = "stopped"
     else:
         outcome = "nothing" if link.verdict is None and link.failure is None else "gate"
     duration = kw.get("duration_ms")
@@ -121,6 +137,9 @@ def _tell_how_it_ended(
 
 def _advance(rt: Runtime, state: SessionState, run: TaskRun, link: WorkerLink, kw: Mapping[str, Any]) -> None:
     run.gating = False
+    if link.verdict != "pass" and run.stopped and link.refusal is None:
+        fail(rt, state, run, STOPPED, code="stopped", advice=AFTER_STOP)
+        return
     if link.verdict is None:
         _close_without_ship(rt, state, run, link, str(kw.get("child_status") or "ended"), kw.get("child_summary"))
     ledger = rt.ledger(state)

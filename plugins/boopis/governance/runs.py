@@ -31,6 +31,8 @@ class TaskRun:
     told: bool = False
     reason: str = ""
     turn_id: str = ""
+    worker: str = ""
+    stopped: bool = False
     lock: threading.RLock = field(default_factory=threading.RLock)
 
 

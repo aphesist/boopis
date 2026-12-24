@@ -42,7 +42,7 @@ def command_is_read_only(command: str, defaults: Defaults) -> bool:
 def _own_tool(call: ToolCall, defaults: Defaults, role: Role, ship_closed: str) -> Decision:
     if call.tool not in defaults.roles.get(role, frozenset()):
         return block(f"{_HINT} `{call.tool}` is not available to this session. {_BY_ROLE[role]}", "governed_role")
-    if call.tool == "ship" and role == "worker" and ship_closed:
+    if call.tool in ("ship", "exec") and role == "worker" and ship_closed:
         return block(ship_closed, "attempt_over")
     return ALLOW
 

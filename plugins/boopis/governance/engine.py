@@ -35,6 +35,9 @@ class Launch:
 CURRENT: ContextVar[Launch | None] = ContextVar("boopis_launch", default=None)
 
 
+STOPPED = "it was stopped"
+
+
 class Refused(Exception):
     def __init__(self, message: str, code: str | None = None) -> None:
         super().__init__(message)
@@ -180,6 +183,8 @@ def _router_hash(ladder: TierLadder, first: int) -> str:
 def launch(rt: Runtime, state: SessionState, run: TaskRun, step: Step, previous: handover.Failure | None) -> None:
     from .lifecycle import announce
 
+    if run.stopped:
+        raise LaunchError(STOPPED)
     tier = run.ladder.tiers[step.tier_index]
     stop = budget.cap_block(state, tier.model.provider, tier.model.id)
     if stop is not None:

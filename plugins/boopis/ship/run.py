@@ -161,6 +161,8 @@ def _run(rt: Runtime, state: SessionState, args: Mapping[str, Any], worker: Work
             return _before_write(rt, state, worker, exc, protected)
         if again != planned:
             return out.refused("the files changed in the meantime. Nothing was written.", "hx.txn.changed_since")
+    if worker is not None and worker.stopped:
+        return out.refused("the worker was stopped. Nothing was written.", "stopped")
     original = {f.path: read_text(root / f.path) for f in planned.files if f.sha256_before is not None}
     kept = keep_originals(root, planned.files)
     before_hashes = gate_mod.protected_hashes(root, protected, "ship")

@@ -37,6 +37,7 @@ const ENDED: Readonly<Partial<Record<WorkerOutcome, readonly [word: string, tone
   ask_unanswered: ['no answer', 'owe', 'Nobody answered in time.'],
   ask_withdrawn: ['stopped', 'neutral', 'It was stopped before you answered.'],
   ask_failed: ['not asked', 'red', 'boopis could not ask you.'],
+  stopped: ['stopped', 'neutral', 'It was stopped before its change was kept.'],
   ask_unshowable: ['not asked', 'red', 'boopis could not show you its change safely.']
 };
 const endedAs = (c: Pick<ChildTask, 'status' | 'outcome'>): readonly [string, 'neutral' | 'red' | 'owe', string] | undefined => (isLive(c) || !c.outcome ? undefined : ENDED[c.outcome]);

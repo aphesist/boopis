@@ -812,6 +812,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     stopChild(id, childId) {
       const hit = childOf(id, childId);
       if (!hit?.child.subagentId) return;
+      if (hit.child.childSession) client.requestRaw('plugin.boopis.worker.stop', { session_id: hit.gw, child_session_id: hit.child.childSession }).catch((e: unknown) => { log.warn('the plugin was not told of the stop', e); });
       client.request('subagent.interrupt', { session_id: hit.gw, subagent_id: hit.child.subagentId }).catch((e: unknown) => { log.warn('could not stop the task', e); });
     },
     async childTranscript(id, childId) {

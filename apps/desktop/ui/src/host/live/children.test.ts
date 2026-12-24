@@ -123,11 +123,14 @@ describe('the live provider: children over fake subagent frames', () => {
 
   it('stops a child by the engine\'s subagent id, and the card ends when the engine says it was interrupted', async () => {
     ev('message.start', {});
-    ev('subagent.start', { subagent_id: 'sa-0', goal: 'long job', model: 'gpt-6-luna' });
+    ev('subagent.start', { subagent_id: 'sa-0', goal: 'long job', model: 'gpt-6-luna', child_session_id: CHILD_SESSION });
     await tick();
     provider.sessions.stopChild?.((globalThis as { __sid?: string }).__sid as string, 'sa-0');
     await tick();
     expect(calls('subagent.interrupt')).toEqual([{ session_id: SID, subagent_id: 'sa-0' }]);
+    expect(calls('plugin.boopis.worker.stop')).toEqual([{ session_id: SID, child_session_id: CHILD_SESSION }]);
+    const order = host.sent.map((s) => String(s.frame['method']));
+    expect(order.indexOf('plugin.boopis.worker.stop')).toBeLessThan(order.indexOf('subagent.interrupt'));
     ev('subagent.complete', { subagent_id: 'sa-0', goal: 'long job', status: 'interrupted', duration_seconds: 3 });
     await tick();
     expect(lastChild()).toMatchObject({ status: 'stopped', seconds: 3 });

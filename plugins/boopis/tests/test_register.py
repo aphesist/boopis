@@ -71,6 +71,7 @@ def test_register_wires_hooks_rpc_and_the_prompt_section() -> None:
         "form.submit",
         "form.cancel",
         "form.list",
+        "worker.stop",
         "mod.press",
         "mod.input",
         "mod.select",

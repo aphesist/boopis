@@ -32,13 +32,27 @@ class WorkerLink:
     shipping: threading.Lock = field(default_factory=threading.Lock)
     ask: str = ""
     ended: bool = False
+    stopped: bool = False
+    kept: bool = False
     refusal: Refusal | None = None
 
     @property
     def actor(self) -> str:
         return f"worker:{self.provider}/{self.model}"
 
+    def stop(self) -> bool:
+        with self.lock:
+            self.stopped = self.ended = True
+            return not self.kept
+
+    def keep(self) -> bool:
+        with self.lock:
+            self.kept = not self.stopped
+            return self.kept
+
     def closed_reason(self) -> str:
+        if self.stopped and not self.kept:
+            return "This worker was stopped, so nothing more of it runs. Stop now."
         if self.refusal is not None:
             return (
                 f"This attempt is over: {self.refusal.reason}. Nothing was written. Do not call ship again: stop and "

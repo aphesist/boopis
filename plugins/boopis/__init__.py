@@ -49,6 +49,7 @@ RPC_METHODS = (
     "form.submit",
     "form.cancel",
     "form.list",
+    "worker.stop",
     "mod.press",
     "mod.input",
     "mod.select",
