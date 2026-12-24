@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use sha2::{Digest, Sha256};
 
 use crate::error::{Error, Result};
+use crate::journal::create_private;
 
 pub const KEY_FILE: &str = ".hx-journal-key";
 
@@ -38,10 +39,10 @@ fn unusable(path: &Path, why: &str) -> Error {
     )
 }
 
-fn read_key(path: &Path) -> Result<Option<Key>> {
+fn is_private_file(path: &Path) -> Result<bool> {
     let md = match fs::symlink_metadata(path) {
         Ok(md) => md,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
         Err(e) => return Err(Error::io("reading the journal key", e)),
     };
     if !md.is_file() {
@@ -57,14 +58,30 @@ fn read_key(path: &Path) -> Result<Option<Key>> {
             return Err(unusable(path, "owned by another user"));
         }
     }
+    Ok(true)
+}
+
+fn key_bytes(file: &fs::File) -> Result<Vec<u8>> {
     let mut bytes = Vec::with_capacity(KEY_LEN);
-    fs::File::open(path)
-        .and_then(|f| f.take(KEY_LEN as u64 + 1).read_to_end(&mut bytes))
+    file.take(KEY_LEN as u64 + 1)
+        .read_to_end(&mut bytes)
         .map_err(|e| Error::io("reading the journal key", e))?;
-    let key: [u8; KEY_LEN] = bytes
+    Ok(bytes)
+}
+
+fn whole_key(path: &Path, bytes: Vec<u8>) -> Result<Key> {
+    bytes
         .try_into()
-        .map_err(|_| unusable(path, "not 32 bytes"))?;
-    Ok(Some(Key(key)))
+        .map(Key)
+        .map_err(|_| unusable(path, "not 32 bytes"))
+}
+
+fn read_key(path: &Path) -> Result<Option<Key>> {
+    if !is_private_file(path)? {
+        return Ok(None);
+    }
+    let file = fs::File::open(path).map_err(|e| Error::io("reading the journal key", e))?;
+    whole_key(path, key_bytes(&file)?).map(Some)
 }
 
 pub fn load(journal_dir: &Path) -> Result<Option<Key>> {
@@ -73,29 +90,34 @@ pub fn load(journal_dir: &Path) -> Result<Option<Key>> {
 
 pub fn load_or_create(journal_dir: &Path) -> Result<Key> {
     let path = key_path(journal_dir);
-    if let Some(key) = read_key(&path)? {
+    if let Ok(Some(key)) = read_key(&path) {
         return Ok(key);
+    }
+    match create_private(&path) {
+        Ok(_) => {}
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+        Err(e) => return Err(Error::io("creating the journal key", e)),
+    }
+    if !is_private_file(&path)? {
+        return Err(unusable(&path, "vanished"));
+    }
+    let mut file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&path)
+        .map_err(|e| Error::io("opening the journal key", e))?;
+    file.lock()
+        .map_err(|e| Error::io("locking the journal key", e))?;
+    let found = key_bytes(&file)?;
+    if !found.is_empty() {
+        return whole_key(&path, found);
     }
     let mut bytes = [0u8; KEY_LEN];
     getrandom::fill(&mut bytes)
         .map_err(|e| Error::io("drawing a journal key", io::Error::other(e.to_string())))?;
-    let mut options = OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    match options.open(&path) {
-        Ok(mut f) => f
-            .write_all(&bytes)
-            .and_then(|()| f.sync_all())
-            .map_err(|e| Error::io("writing the journal key", e))?,
-        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
-            return read_key(&path)?.ok_or_else(|| unusable(&path, "vanished"));
-        }
-        Err(e) => return Err(Error::io("creating the journal key", e)),
-    }
+    file.write_all(&bytes)
+        .and_then(|()| file.sync_all())
+        .map_err(|e| Error::io("writing the journal key", e))?;
     Ok(Key(bytes))
 }
 
@@ -205,5 +227,42 @@ mod tests {
         fs::remove_file(&path).unwrap();
         std::os::unix::fs::symlink("elsewhere", &path).unwrap();
         assert!(load(&jd).is_err(), "a symlink is not a key");
+    }
+
+    #[test]
+    fn first_transactions_started_together_share_one_key() {
+        for round in 0..200 {
+            let t = tempfile::tempdir().unwrap();
+            let jd = t.path().join("journals").join("s");
+            fs::create_dir_all(&jd).unwrap();
+            let gate = std::sync::Barrier::new(8);
+            let keys: Vec<Result<Key>> = std::thread::scope(|s| {
+                let started: Vec<_> = (0..8)
+                    .map(|_| {
+                        s.spawn(|| {
+                            gate.wait();
+                            load_or_create(&jd)
+                        })
+                    })
+                    .collect();
+                started.into_iter().map(|h| h.join().unwrap()).collect()
+            });
+            let stored = load(&jd).unwrap().unwrap();
+            for key in keys {
+                let key = key.unwrap_or_else(|e| panic!("round {round}: {e}"));
+                assert_eq!(key.0, stored.0, "round {round}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_key_file_left_empty_by_a_stopped_creation_is_filled() {
+        let t = tempfile::tempdir().unwrap();
+        let jd = t.path().join("journals").join("s");
+        fs::create_dir_all(&jd).unwrap();
+        create_private(&key_path(&jd)).unwrap();
+        assert!(load(&jd).is_err(), "no key yet");
+        let key = load_or_create(&jd).unwrap();
+        assert_eq!(load(&jd).unwrap().unwrap().0, key.0);
     }
 }
