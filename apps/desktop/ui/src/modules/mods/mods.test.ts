@@ -1,8 +1,5 @@
 // @vitest-environment jsdom
-/* The places a mod draws into (2b, the lead's decisions for conflict 32), against the events the real plugin sent (the recording of
-   plugins/boopis/tests/test_mods_frames.py) and small fakes: the band in the strip's slot over the composer (the kit's Queue), a mod's
-   status on the composer's own line, panes as tabs of the tools after their fixed tabs, notices, a log line as a SystemLine and a
-   placed row as a ToolRow, and the theme card with every way a preview ends. */
+import { emit } from '../../core/bus';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import type { DataProvider, ModsSource, ModSession } from '../../data';
@@ -22,7 +19,6 @@ import { surface } from './surfaces';
 import { openCards, previewingCard, recheck, themeCard, themeColors, placeThemeCard, swatchesOf } from './theme-card';
 import type { HxCard } from '../cards';
 
-/* jsdom has no stylesheet: the catalog preset's colours go on the page, so the theme card's contrast guard reads what a browser would */
 beforeAll(() => { installThemes(); });
 
 const RECORDED = fixtures.mods.filter((r) => r.dir === 'in' && r.frame['method'] === 'event')
@@ -67,6 +63,20 @@ beforeEach(() => {
 });
 afterEach(() => { themeApi.use('dark'); setTokenReader(null); });
 
+describe('the same conversation drawn again', () => {
+  it('gives its band back to the new slot over the composer', () => {
+    follow();
+    play('mod.render', { component: 'AbovePrompt', plugin: 'm', kind: 'tree', tree: tree('Running tests') });
+    expect(rig.band.textContent).toContain('Running tests');
+    const fresh = document.createElement('div');
+    rig.band.replaceWith(fresh);
+    surface.band = fresh;
+    follow();
+    expect(fresh.textContent).toContain('Running tests');
+    expect(fresh.hidden).toBe(false);
+  });
+});
+
 describe('what the recording says, drawn', () => {
   it('draws every surface from the real events: panes as tabs, the band, two statuses on the line, the log in the conversation and a theme card', () => {
     follow();
@@ -82,7 +92,7 @@ describe('what the recording says, drawn', () => {
     follow();
     for (const e of RECORDED) rig.model.handle(SID, e.type, e.payload);
     const row = (): Element | null => rig.band.querySelector('[data-kit-part~="QueueRow"]');
-    expect(row()?.getAttribute('aria-label')).toBe('test-runner mod');   // two mods are loaded: the event says which drew the row
+    expect(row()?.getAttribute('aria-label')).toBe('test-runner mod');
     expect(row()?.querySelector('.k7-queue__who svg')).toBeTruthy();
     expect(rig.col.querySelector('[data-mod-log] [data-kit~="StatusWord"]')?.textContent).toBe('test-runner');
     expect(rig.col.querySelector('[data-mod-log] .k7-sys__meta')?.textContent).toMatch(/\d\d:\d\d/);
@@ -91,7 +101,7 @@ describe('what the recording says, drawn', () => {
     expect(row()?.getAttribute('aria-label')).toBe('only-one mod');
     rig.model.list(SID, { plugins: [{ name: 'a' }, { name: 'b' }] });
     play('mod.render', { component: 'AbovePrompt', kind: 'tree', tree: tree('x') });
-    expect(row()?.getAttribute('aria-label')).toBe('Mods');   // no mod named, several loaded: never a guess
+    expect(row()?.getAttribute('aria-label')).toBe('Mods');
     play('mod.render', { component: 'AbovePrompt', kind: 'tree', tree: tree('x'), plugin: 'b' });
     expect(row()?.getAttribute('aria-label')).toBe('b mod');
   });
@@ -358,7 +368,7 @@ describe('the theme card, and every way its preview ends', () => {
     expect(c.querySelector('.k7-ask__ask')?.textContent).toBe('Apply dusk’s colours?');
     expect(c.querySelector('.k7-ask__who')?.textContent).toBe('dusk mod asks');
     expect([...c.querySelectorAll('.k7-ask__answers .k7-chip__label')].map((b) => b.textContent)).toEqual(['Keep', 'Later', 'Reject']);
-    expect(c.querySelector('.k7-ask__head .k7-word')?.textContent).toBe('previewing');   // not owed: no "needs you", the preview said instead
+    expect(c.querySelector('.k7-ask__head .k7-word')?.textContent).toBe('previewing');
     expect(c.hasAttribute('data-previewing')).toBe(true);
   });
   it('previews the whole app while the card is open and on screen, and never saves it', () => {
@@ -376,7 +386,6 @@ describe('the theme card, and every way its preview ends', () => {
     expect(c.hasAttribute('data-previewing')).toBe(false);
   });
   describe('a colour that would make text hard to read', () => {
-    /* dark text on the theme's dark frame, and quiet text that is dark too: both would be unreadable, so neither is applied */
     const DARK_TEXT = { '--text': '#1a1a1a', '--text-quiet': '#222222', '--brass': '#b8a4f0', '--bg-2': '#201e31' };
     const text = (): string => root.style.getPropertyValue('--text');
     it('is not applied while the card previews, the rest is, and the card says which it skipped in plain words', () => {
@@ -405,7 +414,7 @@ describe('the theme card, and every way its preview ends', () => {
       const d = offer(DARK_TEXT, 'dusk2');
       d.querySelector<HTMLElement>('[data-action="submit"]')?.focus();
       d.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-      expect([themeApi.previewing(), brass(), d.state]).toEqual([false, '', 'cancelled']);   // Esc is Reject's key (REPASS.md 6d)
+      expect([themeApi.previewing(), brass(), d.state]).toEqual([false, '', 'cancelled']);
     });
     it('another theme chosen ends the preview, and a card opened again checks again', () => {
       const c = offer(DARK_TEXT);
@@ -416,7 +425,6 @@ describe('the theme card, and every way its preview ends', () => {
     });
     it('a card Kept without a preview showing it is checked before it is stored', async () => {
       const c = offer(DARK_TEXT);
-      /* the card is set aside (another tab): no preview holds it, and Keep is still the guard's */
       c.closest('[data-mod-card]')?.setAttribute('hidden', '');
       recheck();
       expect(themeApi.previewing()).toBe(false);
@@ -447,6 +455,17 @@ describe('the theme card, and every way its preview ends', () => {
     click(c, 'reopen');
     expect([themeApi.previewing(), brass(), c.state]).toEqual([true, '#b8a4f0', 'open']);
   });
+  it('moving to another tab or session looks again at once: a card its view set aside holds no preview', async () => {
+    offer(DUSK);
+    await new Promise((r) => { setTimeout(r, 40); });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 0, height: 0 } as DOMRect);
+    emit('hx:tab', { tab: 'bots' });
+    await new Promise((r) => { setTimeout(r, 40); });
+    expect([themeApi.previewing(), brass()]).toEqual([false, '']);
+  });
+  it('the card names the colours the app has no use for', () => {
+    expect(offer({ ...DUSK, 'surface-0': '#101010', red: 'red' }).querySelector('.k7-ask__sub')?.textContent).toContain('all but surface-0, red.');
+  });
   it('closing or removing the card restores it, and so does the conversation being redrawn', () => {
     const c = offer(DUSK);
     c.closest('[data-mod-card]')?.remove();
@@ -473,7 +492,6 @@ describe('the theme card, and every way its preview ends', () => {
   });
   it('scrolled out of the window still counts as shown: reading the conversation never drops the preview', () => {
     offer(DUSK);
-    /* the card is rendered and in the page; where it sits in the scroller does not matter */
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: -4000, left: 0, right: 10, bottom: -3990, width: 10, height: 10, x: 0, y: -4000, toJSON: () => ({}) } as DOMRect);
     recheck();
     expect(themeApi.previewing()).toBe(true);

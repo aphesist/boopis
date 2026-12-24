@@ -1,17 +1,10 @@
-/* Where a mod's parts stand in the session (2b, the lead's decisions for conflict 32). Placement only: every look is the kit's (Queue
-   for the band, ModView for what a mod draws, SystemLine and ToolRow for its rows, the Notice, the AskCard in the theme card). */
-
-/* the band: the held or queued strip's slot over the composer, 8 above it; an empty slot takes no room */
 .ss-strip { display: flex; flex-direction: column; margin-bottom: var(--sp-2); }
 .ss-strip[hidden] { display: none; }
 
-/* a pane: a tab of the tools; its tree on the Pane's ground, as wide as the Diff's files */
 .ss-mod-pane { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
 
-/* the theme card, and a placed row, at the thread's width */
 .ss-mod-card { display: flex; min-width: 0; }
 .ss-mod-card > hx-card { width: 100%; }
 
-/* a mod's status on the composer's line: it gives way first, cut by its ellipsis, so the line never runs past the composer */
-.ss-composer .k7-composer__item[data-mod-status] { flex: 0 1000 auto; min-width: 0; }   /* it gives way before every item of the line */
+.ss-composer .k7-composer__item[data-mod-status] { flex: 0 1000 auto; min-width: 0; }
 .ss-composer .k7-composer__item[data-mod-status] > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
