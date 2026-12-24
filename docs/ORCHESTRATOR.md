@@ -777,6 +777,34 @@ repository at the pinned tag and at its main branch, the subscription plugin at 
   wording: the lead's rule stands on his leave of 25 November and "do your thing", and is put to him again only
   through what he sees (uncovered screens are shown to him in batches).
 
+- **24 December, on a deny or ask rule written with a bare command name** (asked as: should it also match the
+  command given by its full path): "make it match both". Built and merged the same night.
+
+- **24 December, 17:12 UTC, on what agents had left on disk after their own deletes were refused:** "delete the
+  leftovers and keep going / as for the other things, you'd have to remind me of them." The lead deleted them after
+  checking that nothing ran from them, and sent the reminders as six numbered decisions.
+
+- **24 December, on six decisions** (asked as: 1, the words of the new states of a worker's question and of the
+  Store's unreadable source, kept as built with two changes: after a quit with a question open say that boopis was
+  closed where it says "Nobody answered in time.", and drop "What changes" from the row whose lines were not kept;
+  2, in dark five floating surfaces have no hairline because two shadow tokens are `none`, and icon buttons scale
+  when pressed inside a container against the kit's rule: restore the line and make icon buttons follow the rule;
+  3, the plan's 250 MB for host plus UI is not met (340 to 419 MB, about 170 of it the web view's libraries): count
+  the app's private memory against the 250, draw long threads only where visible together with the motion work, do
+  not drop closed Settings and Store pages, and let the boopis mark rest after a few seconds of nothing happening;
+  4, a Session in the home folder: refuse it, allow it with a fixed list of sensitive files always out of reach and
+  one sentence of caution when picking, or leave it, the lead recommending the middle one; 5, three refusals the
+  lead had decided: a damaged run table is set aside and calls go on, no private channel where the sandbox cannot
+  tell its own program from the plugin, `.bat` and `.cmd` never run on Windows; 6, the film's fourth cut):
+  "1 - Keep them and your changes / 2 - Follow your recommendation / 3 - Follow your reccomendation / 4 - Sounds
+  good / 5 - Sure / 6 - Can you resend it to me?".
+  So: the words stand, with the two changes; the hairline comes back in dark and icon buttons stop scaling inside a
+  container; the memory budget is 250 MB of the app's private memory, long threads are drawn where visible when the
+  motion work is done, closed pages stay, and the mark rests when nothing happens; a Session may be in the home
+  folder, with a fixed list of the person's sensitive files out of its reach and one sentence of caution when the
+  folder is picked; the three refusals stand; the fourth cut was sent to him again and he has not yet said what he
+  thinks of it.
+
 ### Comments: the census and the policy (23 December)
 
 The census (read-only; tokenizers validated against tree-sitter, Rust 19,531 of 19,531 comments; a sample of 455
