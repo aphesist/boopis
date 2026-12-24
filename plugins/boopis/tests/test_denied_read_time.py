@@ -22,12 +22,12 @@ size = int(size)
 text = (unit * (size // len(unit) + 1))[:size] + close
 tool = {"path": "read_file", "command": "terminal"}.get(key, "some_tool")
 args = {key: text.split("\\0")} if key == "paths" else {key: text}
-began = time.monotonic()
+began = time.process_time()
 bot = from_record("kai", {"approvals": {}}, None) if key == "command" else None
 deny = ("Bash(zz *)", "Bash(git *zz)", "Bash(* zz)") if bot else ()
 session = SessionPolicy(mode="ungoverned", deny=deny, cwd=work, hermes_home=home, hermes_root=home, bot=bot, rules=store.shipped() if bot else None)
 kind = check(ToolCall(tool, args), session).kind
-print(json.dumps([kind, time.monotonic() - began]))
+print(json.dumps([kind, time.process_time() - began]))
 """
 PATHS = (
     "a/",
