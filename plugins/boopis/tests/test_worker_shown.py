@@ -206,3 +206,34 @@ def test_what_is_shown_is_read_from_the_bytes_that_were_checked(tmp_path: Path) 
     assert shown._text(file, hashlib.sha256(b"one\n").hexdigest()) == "one\n"
     with pytest.raises(shown.Unshowable):
         shown._text(file, hashlib.sha256(b"two\n").hexdigest())
+
+
+def test_fifty_files_are_shown_and_one_more_is_not_asked_about(world: World, ship: Ship) -> None:
+    files = [create(f"f{n:02}.txt", "x\n") for n in range(51)]
+    assert ship(*files).done()["code"] == "ask_too_long"
+    call = ship(*files[:50])
+    form = world.question()
+    assert len(form["about"]["files"]) == 50
+    finish(world, call, form)
+
+
+def test_the_room_is_one_for_all_files_together(world: World, ship: Ship) -> None:
+    text = ("x" * 99 + "\n") * 350
+    assert ship(create("a.txt", text), create("b.txt", text)).done()["code"] == "ask_too_long"
+    call = ship(create("a.txt", text))
+    finish(world, call, world.question())
+
+
+def test_a_change_that_touches_more_than_was_checked_is_not_shown(world: World) -> None:
+    from boopis.hx.types import CreateEdit, FileChange, ReplaceEdit
+
+    client = world.rt.hx_client()
+    assert client is not None
+    after = BEFORE.replace("a - b", "a + b")
+    sums = [hashlib.sha256(t.encode()).hexdigest() for t in (BEFORE, after)]
+    planned = [FileChange(False, False, "calc.py", sums[1], sums[0])]
+    edit = ReplaceEdit("a + b", "a - b", "calc.py")
+    title, _ = shown.change(str, client, world.root, [edit], planned)
+    assert title == "Change calc.py?"
+    with pytest.raises(shown.Unshowable, match="as it was checked"):
+        shown.change(str, client, world.root, [edit, CreateEdit("x\n", "more.txt")], planned)
