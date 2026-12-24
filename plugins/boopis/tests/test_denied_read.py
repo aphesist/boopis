@@ -618,13 +618,13 @@ def test_a_shell_on_another_computer_is_not_answered_from_this_one(
     elsewhere: dict[str, Any] = (
         {"own_computer": True} if known_by == "own_computer" else {"shell_elsewhere": lambda: True}
     )
-    (work / "kept" / "boopis").mkdir(parents=True)
-    (work / "kept" / "boopis" / "host-channel.json").write_text("")
+    (work / "kept" / "notes").mkdir(parents=True)
+    (work / "kept" / "notes" / "new.txt").write_text("")
     monkeypatch.setattr(os, "scandir", _never_list)
     answers = set()
-    for command in ("cat kept/*/h?st*", "cat k*/n*", "cat z*/n*", "cd k*pt && ls", "cd z*pt && ls"):
+    for command in ("cat kept/*/n?w*", "cat k*/n*", "cat z*/n*", "cd k*pt && ls", "cd z*pt && ls"):
         answers.add(run(work, "terminal", {"command": command}, **elsewhere).kind)
-    answers.add(run(work, "read_file", {"path": "kept/boopis/h?st-channel.json"}, **elsewhere).kind)
+    answers.add(run(work, "read_file", {"path": "kept/notes/n?w.txt"}, **elsewhere).kind)
     assert answers == {"allow"}
     assert_denied(run(work, "terminal", {"command": "cat ~/.hermes/boopis/h?st-channel.json"}, **elsewhere))
     assert_denied(run(work, "terminal", {"command": "ls ~/.h*"}, **elsewhere))

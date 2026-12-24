@@ -76,7 +76,7 @@ PUSHES = (
     "A=1 git push", "git push 2>&1", "git 2>/dev/null push", "git &>/dev/null push", ">/dev/null git push", "true; git push # done",
     "eval 'git push'", "eval git push", "bash -c 'git push'", "bash -c 'if true; then git push; fi'", "bash <<EOF\ngit push\nEOF",
     "bash <<< 'git push'", "echo x | xargs -n1 git push", "find . -maxdepth 0 -exec git push \\;", "time git push", "time -p git push",
-    "command git push", "git -C . push", "git push|cat", "git push&", "cat <<EOF\n$(git push)\nEOF", "true $(( $(git push) 0 ))",
+    "command git push", "git push|cat", "git push&", "cat <<EOF\n$(git push)\nEOF", "true $(( $(git push) 0 ))",
 )  # fmt: skip
 INSIDE = (
     "{c}", "if true; then {c}; fi", "if false; then :; else {c}; fi", "if {c}; then :; fi", "for i in 1; do {c}; done", "f() {{ {c}; }}; f",
@@ -141,12 +141,16 @@ def test_a_command_that_does_not_push_is_not_blocked(command: str) -> None:
     assert judged(command).kind == "allow"
 
 
+def test_a_bot_s_rule_sees_a_push_after_an_option() -> None:
+    assert judged("git -C . push").rule == "push"
+
+
 def ruled(command: str, *, deny: tuple[str, ...] = (), ask: tuple[str, ...] = ()) -> str:
     session = SessionPolicy(mode="ungoverned", cwd="/work", deny=deny, ask=ask)
     return policy.check(ToolCall("terminal", {"command": command}, "s", "c"), session).kind
 
 
-@pytest.mark.parametrize("push", [p for p in PUSHES if p != "git -C . push"])
+@pytest.mark.parametrize("push", PUSHES)
 def test_the_owner_s_own_rule_sees_every_push_a_bot_s_rule_sees(push: str) -> None:
     for around in INSIDE:
         if ("EOF" in push or "#" in push) and not around.endswith("{c}"):
