@@ -215,5 +215,33 @@ pub(super) fn make(probe: &Probe, policy: &ResolvedPolicy) -> Result<Plan> {
     })
 }
 
+pub(super) fn channel(probe: &Probe, plan: &Plan) -> std::result::Result<(), String> {
+    let filtered = plan.socket_mode.is_some();
+    let landlocked = plan.landlock_abi.is_some();
+    let descends = match plan.tree {
+        TreeMethod::PidNamespace(_) => true,
+        TreeMethod::Subreaper => plan.landlock_abi.is_some_and(|abi| abi >= 6),
+        TreeMethod::Cgroup | TreeMethod::GroupOnly => false,
+    };
+    let marked = (filtered && probe.own_filters_counted)
+        || ((filtered || landlocked) && !probe.own_no_new_privs);
+    if descends || marked {
+        return Ok(());
+    }
+    let seccomp = if filtered {
+        "this kernel does not count seccomp filters"
+    } else {
+        "no working seccomp"
+    };
+    let privileges = if filtered || landlocked {
+        "hx already runs with no_new_privs"
+    } else {
+        "no Landlock"
+    };
+    Err(format!(
+        "a private channel is not opened here, because a process of the program that leaves its parent and its session cannot be told from the plugin: no PID namespace, {seccomp}, and {privileges}"
+    ))
+}
+
 #[cfg(test)]
 mod tests;

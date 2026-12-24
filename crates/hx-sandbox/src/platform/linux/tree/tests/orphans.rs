@@ -52,7 +52,12 @@ fn host_with(tree: Tree, seccomp: bool) -> Option<Probe> {
     Some(p)
 }
 
-async fn connect_as(probe: &Probe, tree: Tree, network: NetworkPolicy, peer: Peer) -> Outcome {
+async fn connect_as(
+    probe: &Probe,
+    tree: Tree,
+    network: NetworkPolicy,
+    peer: Peer,
+) -> Option<Outcome> {
     let tmp = tempfile::tempdir().unwrap();
     let dir = std::fs::canonicalize(tmp.path()).unwrap();
     let exe = std::env::current_exe().unwrap();
@@ -98,6 +103,16 @@ async fn connect_as(probe: &Probe, tree: Tree, network: NetworkPolicy, peer: Pee
         }
     };
     let prepared = prepare_with(probe, &policy.resolve().unwrap()).unwrap();
+    if let Err(refused) = prepared.allow_channel() {
+        let text = refused.to_string();
+        assert!(
+            text.contains("a private channel is not opened here"),
+            "{text}"
+        );
+        drop(channel);
+        assert!(!answers.join().unwrap());
+        return None;
+    }
     let launch = prepared
         .spawn(LaunchSpec {
             program: Path::new("/bin/bash"),
@@ -132,7 +147,7 @@ async fn connect_as(probe: &Probe, tree: Tree, network: NetworkPolicy, peer: Pee
     drop(channel);
     let served = answers.join().unwrap();
     assert_eq!(out().contains("test result: ok"), served, "{}", out());
-    Outcome { connected, served }
+    Some(Outcome { connected, served })
 }
 
 const PEERS: [Peer; 4] = [
@@ -141,6 +156,11 @@ const PEERS: [Peer; 4] = [
     Peer::Orphan,
     Peer::OrphanInItsOwnSession,
 ];
+
+fn opens(host: &Probe, tree: Tree) -> bool {
+    let supervised = tree == Tree::Subreaper && host.usable_landlock_abi() >= Some(6);
+    host.seccomp_enforces || !host.own_no_new_privs || tree == Tree::PidNamespace || supervised
+}
 
 async fn nothing_the_program_starts_is_served(tree: Tree) {
     for seccomp in [true, false] {
@@ -153,10 +173,10 @@ async fn nothing_the_program_starts_is_served(tree: Tree) {
             NetworkPolicy::On,
         ] {
             for peer in PEERS {
-                let expected = Outcome {
+                let expected = opens(&host, tree).then_some(Outcome {
                     connected: network != NetworkPolicy::Off || !seccomp,
                     served: false,
-                };
+                });
                 assert_eq!(
                     connect_as(&host, tree, network.clone(), peer).await,
                     expected,

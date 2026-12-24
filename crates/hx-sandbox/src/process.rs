@@ -22,6 +22,7 @@ const DRAIN_GRACE: Duration = Duration::from_millis(500);
 pub struct SpawnOptions {
     pub piped_stdin: bool,
     pub inherit: Option<InheritedHandle>,
+    pub(crate) serves_channel: bool,
 }
 
 impl SpawnOptions {
@@ -41,6 +42,12 @@ impl SpawnOptions {
         self.inherit = Some(handle);
         self
     }
+
+    #[must_use]
+    pub(crate) fn serving_channel(mut self, end: InheritedHandle) -> Self {
+        self.serves_channel = true;
+        self.with_inherit(end)
+    }
 }
 
 #[allow(
@@ -57,6 +64,7 @@ async fn begin(
     policy: &SandboxPolicy,
     stdin: StdinMode,
     inherit: Option<InheritedHandle>,
+    serves_channel: bool,
 ) -> Result<Begun> {
     let Some(argv0) = argv.first() else {
         return Err(Error::invalid("argv is empty"));
@@ -66,6 +74,12 @@ async fn begin(
         tokio::task::spawn_blocking(move || -> Result<(ResolvedPolicy, platform::Prepared)> {
             let resolved = policy.resolve()?;
             let prepared = platform::prepare(&resolved)?;
+            #[cfg(target_os = "linux")]
+            if serves_channel {
+                prepared.allow_channel()?;
+            }
+            #[cfg(not(target_os = "linux"))]
+            let _ = serves_channel;
             Ok((resolved, prepared))
         })
         .await
@@ -129,7 +143,7 @@ fn millis(since: Instant) -> u64 {
 
 pub async fn run(argv: &[String], policy: &SandboxPolicy) -> Result<RunResult> {
     let started = Instant::now();
-    let (mut child, enforcement) = match begin(argv, policy, StdinMode::Null, None).await? {
+    let (mut child, enforcement) = match begin(argv, policy, StdinMode::Null, None, false).await? {
         Begun::Failed(reason, enforcement) => {
             return Ok(RunResult {
                 exit: ExitOutcome::SpawnFailed { reason },
@@ -241,7 +255,8 @@ pub async fn spawn(
     } else {
         StdinMode::Null
     };
-    let (mut child, enforcement) = match begin(argv, policy, stdin, options.inherit).await? {
+    let begun = begin(argv, policy, stdin, options.inherit, options.serves_channel);
+    let (mut child, enforcement) = match begun.await? {
         Begun::Failed(reason, _) => return Err(Error::Spawn(reason)),
         Begun::Started(child, enforcement) => (child, enforcement),
     };

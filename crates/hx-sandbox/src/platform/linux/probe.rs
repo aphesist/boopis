@@ -31,6 +31,8 @@ pub(super) struct Probe {
     pub cap_last: u32,
     pub can_drop_bounding: bool,
     pub is_root: bool,
+    pub own_no_new_privs: bool,
+    pub own_filters_counted: bool,
 }
 
 impl Probe {
@@ -97,6 +99,9 @@ fn run() -> Probe {
         cap_last,
         can_drop_bounding: cap_eff & CAP_SETPCAP != 0,
         is_root: euid == 0,
+        own_no_new_privs: status_field("NoNewPrivs").as_deref() != Some("0"),
+        own_filters_counted: status_field("Seccomp_filters").is_some()
+            || status_field("Seccomp").as_deref() == Some("0"),
     }
 }
 

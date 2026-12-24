@@ -22,6 +22,8 @@ fn probe(
         cap_last: 40,
         can_drop_bounding: false,
         is_root: false,
+        own_no_new_privs: false,
+        own_filters_counted: true,
     }
 }
 
@@ -276,4 +278,59 @@ fn loopback_without_seccomp_is_unavailable_unless_degraded_and_never_names_it() 
     assert_eq!(p.network.mechanisms, ["netns"]);
     assert_eq!(p.netns, Some(NsAccess::Direct));
     assert_eq!(p.socket_mode, None);
+}
+
+#[test]
+fn a_channel_needs_a_way_to_know_the_program_s_own_processes() {
+    let degraded = Degraded {
+        fs: true,
+        network: true,
+        process: true,
+    };
+    let answer = |pr: &Probe| {
+        let plan = make(pr, &policy(NetworkPolicy::On, degraded)).unwrap();
+        channel(pr, &plan)
+    };
+    let host = |tree: (NsAccess, bool, bool), abi: Option<u32>, seccomp: bool, held: bool| Probe {
+        landlock_abi: abi.ok_or_else(|| "ENOSYS".to_owned()),
+        landlock_enforces: abi.is_some(),
+        seccomp_enforces: seccomp,
+        own_no_new_privs: held,
+        ..tree_probe(tree.0, tree.1, tree.2)
+    };
+    let namespace = (NsAccess::Direct, true, true);
+    let cgroup = (NsAccess::None, true, true);
+    let subreaper = (NsAccess::None, false, true);
+    let group = (NsAccess::None, false, false);
+    for tree in [namespace, cgroup, subreaper, group] {
+        for held in [false, true] {
+            assert_eq!(answer(&host(tree, None, true, held)), Ok(()));
+        }
+        assert_eq!(answer(&host(tree, Some(7), false, false)), Ok(()));
+    }
+    assert_eq!(answer(&host(namespace, None, false, true)), Ok(()));
+    assert_eq!(answer(&host(subreaper, Some(6), false, true)), Ok(()));
+    for (tree, abi, held, why) in [
+        (cgroup, Some(7), true, "hx already runs with no_new_privs"),
+        (group, Some(7), true, "hx already runs with no_new_privs"),
+        (
+            subreaper,
+            Some(5),
+            true,
+            "hx already runs with no_new_privs",
+        ),
+        (cgroup, None, false, "no Landlock"),
+        (group, None, false, "no Landlock"),
+        (subreaper, None, false, "no Landlock"),
+    ] {
+        let refusal = answer(&host(tree, abi, false, held)).unwrap_err();
+        assert!(refusal.starts_with("a private channel is not opened here"));
+        assert!(refusal.contains("no working seccomp"), "{refusal}");
+        assert!(refusal.ends_with(why), "{refusal}");
+    }
+    let uncounted = Probe {
+        own_filters_counted: false,
+        ..host(cgroup, Some(7), true, true)
+    };
+    assert!(answer(&uncounted).unwrap_err().contains("does not count"));
 }

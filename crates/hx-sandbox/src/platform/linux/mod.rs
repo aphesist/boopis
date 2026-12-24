@@ -17,7 +17,7 @@ use super::rlimits::{self, RlimitContext, RlimitSpec};
 use super::unix::{StatusPipe, TreeBackend, start};
 use super::{Launch, LaunchSpec};
 use crate::capabilities::{Capabilities, Capability};
-use crate::error::{Error, Result};
+use crate::error::{Dimension, Error, Result};
 use crate::normalize::ResolvedPolicy;
 use crate::report::{DimensionReport, Enforcement};
 use child::{ChildPlan, NamespacePlan, TreePlan, UserMaps, step_name};
@@ -37,11 +37,18 @@ pub(crate) struct Prepared {
     tree: TreeMethod,
     rlimits: Vec<RlimitSpec>,
     drop_bounding_to: Option<u32>,
+    channel: std::result::Result<(), String>,
 }
 
 impl Prepared {
     pub(crate) fn enforcement(&self) -> &Enforcement {
         &self.enforcement
+    }
+
+    pub(crate) fn allow_channel(&self) -> Result<()> {
+        self.channel
+            .clone()
+            .map_err(|why| Error::unavailable(Dimension::Process, why))
     }
 
     pub(crate) fn spawn(self, spec: LaunchSpec<'_>) -> Result<Launch> {
@@ -127,6 +134,7 @@ fn prepare_with(probe: &Probe, policy: &ResolvedPolicy) -> Result<Prepared> {
         }
     }
 
+    let channel = plan::channel(probe, &plan);
     let ruleset = match plan.landlock_abi {
         Some(abi) => Some(
             landlock::build(policy, abi).map_err(|e| probe_error("build landlock ruleset", e))?,
@@ -190,6 +198,7 @@ fn prepare_with(probe: &Probe, policy: &ResolvedPolicy) -> Result<Prepared> {
         tree: plan.tree,
         rlimits,
         drop_bounding_to,
+        channel,
     })
 }
 

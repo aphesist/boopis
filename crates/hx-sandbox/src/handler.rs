@@ -122,7 +122,7 @@ impl SandboxHandler {
             policy
                 .env_set
                 .insert(request.env.clone(), open.info.fd.to_string());
-            options = options.with_inherit(open.take_child_end());
+            options = options.serving_channel(open.take_child_end());
             channel = Some(open);
         }
         let mut child = crate::spawn(&argv, &policy, options)
