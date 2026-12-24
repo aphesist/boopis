@@ -117,8 +117,9 @@ def test_a_worker_asks_the_person_after_the_turn_ended_and_ships_once_allowed(wo
     form = world.question()
     assert ship.verdict is None
     assert (form["kind"], form["title"]) == ("permission", "Change calc.py?")
-    assert form["about"]["files"] == [{"path": "calc.py", "add": 1, "del": 1}]
-    assert "+    return a + b" in form["about"]["diff"]
+    (view,) = form["about"]["files"]
+    assert (view["path"], view["state"], view["add"], view["del"]) == ("calc.py", "changed", 1, 1)
+    assert view["rows"][1:3] == [["-", 2, "    return a - b"], ["+", 2, "    return a + b"]]
     assert world.text == BEFORE
     assert not world.payloads("ship.applied")
     form_submit({"form_id": form["form_id"], "values": {"choice": "once"}})

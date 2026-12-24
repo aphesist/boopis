@@ -103,9 +103,9 @@ def exec_handler(args: Mapping[str, Any], **kw: Any) -> str:
         if decision.kind == "block":
             return json.dumps({"error": decision.message, "code": "hx.policy.denied"})
         if caller.worker:
-            from ..governance import consent
+            from ..governance import consent, shown
 
-            refused = consent.require(rt, caller, "exec", args, lambda: consent.about_code(rt, str(args.get("code"))))
+            refused = consent.require(rt, caller, "exec", args, lambda: shown.code(rt.redactor(), args.get("code")))
             if refused is not None:
                 return json.dumps(refused, ensure_ascii=False)
             started = time.monotonic()

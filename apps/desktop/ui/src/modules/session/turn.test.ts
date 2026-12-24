@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentTurn, FormSpec, Step } from '../../data';
 import { workSummary } from '../../data/tool-words';
+import type { ShownFile } from '../../data/worker';
 import { approvalCard, askShape, footOf, lapsedCard, statusOf, stepRows, toolAnswers, toolRow, workLine } from './turn';
 
 const tools = (name: string, n: number): Step[] => Array.from({ length: n }, () => ({ title: name, mono: true, time: '' }));
@@ -85,11 +86,15 @@ describe('what waits on you', () => {
     expect(toolRow(EDIT, 'sonnet 5.5')).toMatchObject({ kind: 'edit', tool: 'modules/dock/dock.css', add: 2, del: 1, state: 'waiting', model: 'sonnet 5.5' });
     expect(toolRow(COMMAND, '')).toMatchObject({ kind: 'command', tool: 'npm test', state: 'waiting' });
     expect(toolRow(COMMAND, '').model).toBeUndefined();
-    const worker = toolRow({ ...EDIT, diff: '--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b', about: { more: 2, add: 1, del: 1, cut: true } }, '');
-    expect(worker).toMatchObject({ add: 1, del: 1, target: 'and 2 more' });
-    expect(worker.after).toContain('What changes');
-    expect(worker.after).toContain('The rest of the change is not shown');
-    expect(toolRow({ ...COMMAND, code: 'print(1)', about: { more: 0, cut: false } }, '')).toMatchObject({ kind: 'command', tool: 'Python', command: 'print(1)', open: true });
+    const file = (path: string, more: Partial<ShownFile> = {}): ShownFile => ({ path, state: 'changed', rows: [['+', 1, 'line of ' + path]], add: 1, del: 0, ...more });
+    const worker = toolRow({ ...COMMAND, file: 'a.py', about: { files: [file('a.py'), file('b/prod.sh', { state: 'added' }), file('c.txt', { state: 'deleted', rows: [], del: 5000, hidden: { lines: 5000 } })] } }, '');
+    expect(worker).toMatchObject({ kind: 'edit', tool: 'a.py', add: 3, del: 5000, target: 'and 2 more' });
+    for (const said of ['What changes', 'a.py', 'line of a.py', 'b/prod.sh, new file', 'line of b/prod.sh', 'c.txt, deleted', '5,000 lines not shown']) expect(worker.after).toContain(said);
+    expect(toolRow({ ...COMMAND, file: 'a.py', about: { files: [file('a.py', { masked: { lines: 2, chars: 38 } })] } }, '').after).toContain('38 characters in 2 lines are masked as a secret');
+    const code = toolRow({ ...COMMAND, code: 'print(1)', about: { files: [], masked: { lines: 1, chars: 9 } } }, '');
+    expect(code).toMatchObject({ kind: 'command', tool: 'Python', command: 'print(1)', open: true });
+    expect(code.after).toContain('9 characters in 1 line are masked');
+    expect(toolRow({ ...COMMAND, file: 'a.py', about: { files: [file('a.py', { rows: [['+', 1, '++ a/f()'], ['-', 1, '<b>x</b>']] })] } }, '').after).toContain('++ a/f()');
   });
   it('says what became of it at the row\'s end, with a decline\'s feedback quoted', () => {
     expect(toolRow(EDIT, '', { status: 'submitted', choice: 'once', at: '09:43' })).toMatchObject({ state: 'done', word: 'Allowed once 09:43' });

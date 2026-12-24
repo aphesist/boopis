@@ -1,14 +1,27 @@
 import type { FormSpec } from '../../data/types';
+import type { Masked, ShownFile, ShownRow } from '../../data/worker';
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {});
-const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+const count = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const masks = (v: unknown): { masked?: Masked } => { const m = obj(v), lines = count(m['lines']), chars = count(m['chars']); return lines ? { masked: { lines, chars: chars ?? 0 } } : {}; };
 
-export function aboutOf(raw: unknown): Pick<FormSpec, 'file' | 'diff' | 'code' | 'about'> {
-  const a = obj(raw), files = Array.isArray(a['files']) ? a['files'].map(obj) : [], path = str(files[0]?.['path']), cut = a['cut'] === true;
-  if (typeof a['code'] === 'string') return { code: a['code'], about: { more: 0, cut } };
-  if (!path) return {};
-  const total = (key: string): number | undefined => (files.every((f) => typeof f[key] === 'number') ? files.reduce((n, f) => n + Number(f[key]), 0) : undefined);
-  const more = Math.max(0, (typeof a['total'] === 'number' ? a['total'] : files.length) - 1), add = more < files.length ? total('add') : undefined, del = more < files.length ? total('del') : undefined;
-  return { file: path, diff: str(a['diff']), about: { more, cut, ...(add === undefined ? {} : { add }), ...(del === undefined ? {} : { del }) } };
+function rowOf(v: unknown): ShownRow {
+  const [sign, n, text] = list(v);
+  return [sign === '+' || sign === '-' ? sign : ' ', count(n) ?? null, typeof text === 'string' ? text : ''];
+}
+
+function fileOf(v: unknown): ShownFile {
+  const f = obj(v), add = count(f['add']), del = count(f['del']), lines = count(obj(f['hidden'])['lines']), bytes = count(obj(f['hidden'])['bytes']);
+  return {
+    path: typeof f['path'] === 'string' ? f['path'] : '?', state: f['state'] === 'added' || f['state'] === 'deleted' ? f['state'] : 'changed', rows: list(f['rows']).map(rowOf),
+    ...(add === undefined ? {} : { add }), ...(del === undefined ? {} : { del }), ...(f['hidden'] ? { hidden: { ...(lines === undefined ? {} : { lines }), ...(bytes === undefined ? {} : { bytes }) } } : {}), ...masks(f['masked'])
+  };
+}
+
+export function aboutOf(raw: unknown): Pick<FormSpec, 'file' | 'code' | 'about'> {
+  const a = obj(raw), files = list(a['files']).map(fileOf), first = files[0];
+  if (typeof a['code'] === 'string') return { code: a['code'], about: { files: [], ...masks(a['masked']) } };
+  return first ? { file: first.path, about: { files } } : {};
 }

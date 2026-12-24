@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import BoopisError, HxCallError, HxTimeoutError
-from ..governance import consent
+from ..governance import consent, shown
 from ..governance.links import WorkerLink
 from ..hx import HxClient
 from ..hx.types import (
@@ -142,8 +142,16 @@ def _run(rt: Runtime, state: SessionState, args: Mapping[str, Any], worker: Work
     except HxCallError as exc:
         return _before_write(rt, state, worker, exc, protected)
     if worker is not None:
+
+        def show() -> consent.Shown:
+            return shown.change(rt.redactor(), client, root, edits, planned.files)
+
         refused = consent.require(
-            rt, Caller(state, worker), "ship", args, lambda: consent.about_change(rt, root, edits, planned.files)
+            rt,
+            Caller(state, worker),
+            "ship",
+            args,
+            show,
         )
         if refused is not None:
             return refused

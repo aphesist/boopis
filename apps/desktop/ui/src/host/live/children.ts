@@ -23,7 +23,7 @@ export function statusOf(s: string | null | undefined): ChildStatus {
   }
 }
 
-const OUTCOMES: ReadonlySet<string> = new Set<WorkerOutcome>(['shipped', 'gate', 'nothing', 'unknown', 'ask_declined', 'ask_unanswered', 'ask_withdrawn', 'ask_failed']);
+const OUTCOMES: ReadonlySet<string> = new Set<WorkerOutcome>(['shipped', 'gate', 'nothing', 'unknown', 'ask_declined', 'ask_unanswered', 'ask_withdrawn', 'ask_failed', 'ask_unshowable']);
 export const outcomeOf = (v: unknown): { outcome?: WorkerOutcome } => (typeof v === 'string' && OUTCOMES.has(v) ? { outcome: v as WorkerOutcome } : {});
 
 function endChild(list: readonly ChildTask[], p: Record<string, unknown>): { list: ChildTask[]; child: ChildTask } | null {
