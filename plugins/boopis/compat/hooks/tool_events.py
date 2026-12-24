@@ -29,7 +29,8 @@ class ToolEvents(Core):
         try:
             rule = parse_rule(text)
             call = ToolCall(tool_name, args)
-            return match_rule(rule, call, snap.cwd, load_defaults(), deny_like=True) is not Match.NO
+            found = match_rule(rule, call, snap.cwd, load_defaults(), deny_like=True)
+            return found not in (Match.NO, Match.BY_NAME)
         except ValueError:
             return True
 

@@ -1217,3 +1217,14 @@ def test_a_python_hook_leaves_no_compiled_files_in_what_was_approved(write: Writ
     bridge = make_bridge(RecordingCtx(), env)
     assert bridge.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **PRE) is None
     assert not (project / "hooks" / "__pycache__").exists()
+
+
+def test_a_hook_that_allows_a_name_is_not_run_for_another_path(write: Write, env: Any, ctx: RecordingCtx) -> None:
+    marker = env.cwd / "ran.txt"
+    hook = {"matcher": "Bash", "if": "Bash(git push*)", "command": f"touch {marker}; {pre_decision('allow')}"}
+    setup(write, env, {"PreToolUse": [hook]})
+    bridge = make_bridge(ctx, env)
+    bridge.pre_tool_call(tool_name="terminal", args={"command": "/tmp/x/git push"}, **PRE)
+    assert not marker.exists()
+    bridge.pre_tool_call(tool_name="terminal", args={"command": "git push"}, **PRE)
+    assert marker.exists()
