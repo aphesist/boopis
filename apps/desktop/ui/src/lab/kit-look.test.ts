@@ -82,6 +82,8 @@ describe('a stack of bots', () => {
       return (a.x + a.width - b.x) / a.width;
     };
     expect(await share(18)).toBeCloseTo(await share(48), 1);
+    const p = await draw(kit.html.avatar({ variant: 'stack', members: BOTS, size: 48, max: 3 })), a = await boxOf(p, 'orb-avatar', 0), b = await boxOf(p, 'orb-avatar', 1);
+    expect((a.x + a.width - b.x) / a.width, 'the kit\'s own stacks take the same step').toBeCloseTo(await share(48), 1);
   });
 });
 

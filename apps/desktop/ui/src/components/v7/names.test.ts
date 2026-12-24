@@ -50,6 +50,13 @@ describe('what stands for something else is drawn, not written', () => {
     expect([at(4).tabIndex, at(3).tabIndex]).toEqual([0, -1]);
     expect(at(4).getAttribute('aria-label')).toMatch(/kai.*nina.*moss.*iris/);
   });
+  it('a rail room draws three orbs at most, on either rail, and counts the members past them in its "+N" (docs/UI-COMPONENTS.md, row 40)', () => {
+    const drawn = (size: 'a' | 'b', n: number): [number, string | null] => {
+      const r = put(kit.rail({ size, bots: [], groups: [{ name: 'crew', members: ['kai', 'nina', 'moss', 'iris', 'hex'].slice(0, n).map((x) => ({ id: x, name: x })) }] }));
+      return [r.querySelectorAll('orb-avatar').length, r.querySelector('[data-more]')?.getAttribute('data-more') ?? null];
+    };
+    for (const size of ['a', 'b'] as const) expect([2, 3, 4, 5].map((n) => drawn(size, n))).toEqual([[2, null], [3, null], [3, '+1'], [3, '+2']]);
+  });
   it('members a stack cannot draw still count, so a room never reads as fewer than it has', () => {
     const st = put(kit.avatar({ variant: 'stack', members: ['kai', 'nina', 'moss'].map((n) => ({ id: n, name: n })), max: 3, extra: 2 }));
     expect(st.querySelectorAll('orb-avatar').length + Number(/\d+/.exec(st.querySelector('[data-more]')?.getAttribute('data-more') ?? '')?.[0])).toBe(5);
