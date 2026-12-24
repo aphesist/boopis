@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-/* Q4 (PLAN.md section 7): the journeys' goals against a red list that can only shrink, and their numbers against a stored baseline,
-   per runner class; it flags, and journey-ab.mjs judges the flags base against head. Usage and the rule: README.md, "Q4 in CI". */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,7 +26,6 @@ const variant = String(opt('variant', 'baseline'));
 const NAMES = opt('journeys', false) ? String(opt('journeys')).split(',') : Array.from({ length: 16 }, (_, i) => 'j' + (i + 1));
 const NOT_PASS = new Set(['fail', 'unknown', 'error']);
 const MODES = ['report', 'goals', 'all'];
-/* Q4_BLOCKING=goals for every engine, or chromium=goals,webkit-cpu=report; an engine not named reports */
 function blockingOf(eng) {
   const s = String(opt('blocking', process.env.Q4_BLOCKING || 'report'));
   const m = s.includes('=') ? (s.split(',').map((x) => x.split('=')).find(([e]) => e === eng) || [, 'report'])[1] : s;
@@ -47,7 +44,6 @@ const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const key = (k) => +(k.match(/^j(\d+)/) || [0, 99])[1];
 const byKey = (a, b) => key(a) - key(b) || (a < b ? -1 : 1);
 const sortKeys = (o) => Object.fromEntries(Object.keys(o).sort(byKey).map((k) => [k, o[k]]));
-/* one entry per line, so a lowered list reads as a short diff */
 function save(file, b) {
   mkdirSync(dirname(file), { recursive: true });
   const obj = (o) => '{' + Object.entries(o).map(([k, v]) => '\n    ' + JSON.stringify(k) + ': ' + JSON.stringify(v)).join(',') + (Object.keys(o).length ? '\n  ' : '') + '}';
@@ -63,7 +59,6 @@ function load(dir, eng) {
   if (!r.variants[variant]) throw new Error(f + ' has no variant ' + variant);
   return { r, base: r.variants[variant] };
 }
-/* a fresh baseline from K runs: a goal is listed if it did not pass in any, n/a if it was n/a in all, a number is the worst seen */
 function record(eng) {
   const runs = dirs.map((d) => load(d, eng));
   const red = {}, na = [], numbers = {};
@@ -77,7 +72,6 @@ function record(eng) {
       const k = n + ' ' + g, s = all.filter((x) => x !== 'n/a'), bad = [...new Set(s.filter((x) => NOT_PASS.has(x)))];
       if (!s.length) { na.push(k); continue; }
       if (!bad.length) continue;
-      /* passing in one run and not in another: listed, allowed either way, with the evidence as its reason */
       const passed = s.filter((x) => x === 'pass').length;
       red[k] = passed ? `flaky: passed in ${passed} of ${runs.length} runs` : bad.length === 1 ? bad[0] : 'fail';
     }
@@ -87,7 +81,6 @@ function record(eng) {
     runs: `${runs.length} runs (timing median of ${runs.map((x) => x.r.repeat).join('/')}; ${r0.passes.join(',')})`, red, numbers };
 }
 
-/* one run against the baseline. items: what the A/B judges (journey-ab.mjs), a goal finding, a flaky goal not passing, a regression */
 function judge(base, b, r, eng) {
   const o = { goals: [], findings: [], stale: [], notes: [], regressions: [], improved: [], flaky: [], items: [] };
   const item = (j, kind, what, x) => o.items.push({ j, kind, what, ...x });
@@ -96,7 +89,6 @@ function judge(base, b, r, eng) {
     for (const [g, s] of Object.entries(statesOf(base[n]))) {
       const k = n + ' ' + g, v = b.red[k];
       o.goals.push({ k, s, listed: v || null });
-      /* an error, a missing pass or a bare flaky is a broken run or list, not a timing question: real at once, never rerun */
       const hard = (t) => { o.findings.push(t); item(n, 'goal', g, { state: s, src: 'hard', text: t }); };
       if (s === 'n/a') { if (!na.has(k)) hard(`${k}: n/a now, applicable in the baseline (a pass missing?)`); continue; }
       if (s === 'error') { if (v !== 'error') hard(`${k}: error` + (base[n] ? '' : ' (journey missing from the report)')); continue; }
@@ -126,13 +118,11 @@ function judge(base, b, r, eng) {
       } else if (w.better) o.improved.push(`${n} ${m}: ${v0} -> ${v}${u}`);
     }
   }
-  /* L-code-30's reported numbers, beside their baseline, never held */
   o.reported = NAMES.flatMap((n) => Object.entries(base[n] ? reportedOf(base[n], eng, n) : {})
     .map(([m, v]) => `${n} ${m} ${v}${METRICS[m].unit}` + (b.numbers[n]?.[m] !== undefined ? ` (baseline ${b.numbers[n][m]})` : '')));
   return o;
 }
 
-/* --init over some journeys (--journeys) leaves the others' entries as they were */
 const ours = (k) => NAMES.includes(k.split(' ')[0]);
 const others = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !ours(k)));
 const summary = [];
@@ -146,7 +136,6 @@ for (const eng of engines) {
     console.log(`q4 ${eng} (${cls}): baseline written from ${dirs.length} runs, ${Object.keys(b.red).length} on the red list (${Object.values(b.red).filter(isFlaky).length} flaky), ${b.na.length} n/a`);
     continue;
   }
-  /* every check leaves what --init would write, so CI's first run hands a maintainer the file to commit */
   save(cand, record(eng));
   const { r, base } = load(dirs[0], eng);
   console.log(`\n== q4 journeys: ${eng} (${r.engine}), runner class ${cls}, blocking: ${block} ==`);
@@ -163,7 +152,6 @@ for (const eng of engines) {
     const bad = all.flatMap((x) => x.findings);
     if (bad.length) { console.error(`q4 ${eng}: --${mode} refused: ${bad.length} goal findings in the runs; fix them, nothing was written`); bad.forEach((x) => console.error('  ' + x)); failed = true; continue; }
     if (mode === 'write') {
-      /* an entry goes only when its goal passed in every run given; a single lucky run lowers nothing */
       const passedAll = (k) => runs.every((x) => statesOf(x[k.split(' ')[0]])[k.split(' ')[1]] === 'pass');
       const red = Object.fromEntries(Object.entries(b.red).filter(([k]) => !ours(k) || !passedAll(k)));
       save(baseFile(eng), { ...b, red });
@@ -190,7 +178,6 @@ for (const eng of engines) {
   for (const x of o.stale) warn('stale: ' + x);
   for (const x of o.findings) console.error('finding: ' + x);
   for (const x of o.regressions) console.error('regression' + (o.comparable ? ': ' : ' (reported): ') + x);
-  /* the verdict is journey-ab.mjs's: it reruns these base against head and decides what is real, what fails and the clean-run count */
   writeFileSync(join(dirs[0], `q4-check-${eng}.json`), JSON.stringify({ engine: eng, version: r.engine, cls, block, variant, ...o }, null, 1));
   const js = [...new Set(o.items.map((x) => x.j))];
   console.log(`q4 ${eng}: ${o.findings.length} goal findings, ${o.flaky.filter((x) => !x.includes(': pass (')).length} flaky not passing, ` +

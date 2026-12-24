@@ -1,5 +1,4 @@
 #!/usr/bin/python3.12
-"""Lay out a journey's frames as one small labelled JPEG: strip.py OUT.jpg TITLE 'LABEL=FRAME.jpg' ..."""
 import io, sys
 from PIL import Image, ImageDraw
 
@@ -15,7 +14,6 @@ for i, (lab, im) in enumerate(frames):
     x, y = (i % COLS) * TW, 18 + (i // COLS) * (th + 16)
     sheet.paste(im.resize((TW, th), Image.LANCZOS), (x, y + 14))
     d.text((x + 4, y + 1), lab, fill=(255, 210, 90))
-# under ~150 KB: lower the quality before the size
 for q in (70, 60, 50, 40):
     buf = io.BytesIO()
     sheet.save(buf, 'JPEG', quality=q, optimize=True)

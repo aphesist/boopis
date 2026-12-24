@@ -1,5 +1,3 @@
-/* The perf harness: the same scenarios in a real WebKitGTK webview (under Xvfb) and in Chromium (Playwright), frame times
-   from requestAnimationFrame deltas. `pnpm perf:webkit -- --help` for the options. See README.md. */
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
@@ -13,8 +11,6 @@ import { JOURNEYS, runJourneys } from './journey-run.mjs';
 const require = createRequire(import.meta.url);
 void require;
 const HERE = dirname(fileURLToPath(import.meta.url));
-/* the in-page code: the scenarios and the frame recorder, then the journey instruments and the journeys; J15's rest pass gets a
-   copy that sets the flag for its counters before anything boots */
 const SCENARIOS_JS = join(OUT, 'perf', '.inpage.js'), REST_JS = join(OUT, 'perf', '.inpage-rest.js');
 mkdirSync(join(OUT, 'perf'), { recursive: true });
 const inpage = ['scenarios.js', 'snap.js', 'journeys.js', 'journey-rest.js', 'journey-list.js'].map((f) => readFileSync(join(HERE, f), 'utf8')).join('\n');
@@ -68,11 +64,10 @@ const realDisplay = opt('display', 'xvfb') === 'real';
 const PYTHON = String(opt('python', '/usr/bin/python3.12'));
 const EXTRA_ENV = Object.fromEntries(String(opt('env', '')).split(',').filter(Boolean).map((kv) => kv.split(/=(.*)/s).slice(0, 2)));
 const profileOf = opt('profile', null);
-const PROBE = !!opt('probe', false);   /* a scenario to CPU-profile in Chromium */
+const PROBE = !!opt('probe', false);
 function printProfile(p, name) {
   const self = new Map(), byId = new Map(p.nodes.map((n) => [n.id, n]));
   p.samples.forEach((id, i) => { const n = byId.get(id), f = n.callFrame, k = `${f.functionName || '(anon)'} ${f.url.split('/').pop()}:${f.lineNumber + 1}`; self.set(k, (self.get(k) || 0) + (p.timeDeltas[i] || 0)); });
-  /* a native that forces style or layout (getPropertyValue, getBoundingClientRect, getClientRects, offset*) is charged to the page function that called it */
   const parent = new Map(); for (const n of p.nodes) for (const c of n.children || []) parent.set(c, n.id);
   const FORCERS = /^(getPropertyValue|getBoundingClientRect|getClientRects|getComputedStyle|querySelectorAll|matches|closest|focus|animate)$/;
   const callers = new Map();
@@ -86,19 +81,15 @@ function printProfile(p, name) {
 const KEYS = ['layoutMsPerFrame', 'styleMsPerFrame', 'taskMsPerFrame', 'busyMsPerFrame', 'layouts', 'styleRecalcs', 'p50', 'p95', 'p99', 'max', 'over8', 'over16', 'over33', 'fps', 'scriptMsPerFrame', 'canvasClears', 'blankOrbFrames', 'frames', 'compFrames', 'compGapsOver25', 'compMaxGap'];
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 
-/* --dist DIR serves another build of the UI (a `dist-e2e` of an earlier commit) with this harness, for a before-and-after */
 const distArg = opt('dist', null) ? resolve(String(opt('dist'))) : null;
-/* the same mounts as startServers: the mock provider replays /__frames/, taken from the build's own tree when it has one */
 const ownFrames = distArg && join(distArg, '..', 'tests', 'fixtures', 'frames');
 const srv = distArg ? await serve({ '/': distArg, '/__frames/': existsSync(ownFrames) ? ownFrames : join(OUT, '..', 'tests', 'fixtures', 'frames') }) : await startServers();
-const url = srv.origin + '/index.html' + (opt('query', false) ? '?' + opt('query', '') : '');     /* e.g. --query orbs=main: the main-thread orbs in a build that can use the worker */
+const url = srv.origin + '/index.html' + (opt('query', false) ? '?' + opt('query', '') : '');
 const at = (...more) => { const q = more.filter(Boolean).join('&'); return q ? url + (url.includes('?') ? '&' : '?') + q : url; };
 const PAINT = { 'webkit-cpu': 'paint=cpu', 'webkit-nocomp': 'paint=cpu' }, MOTION = opt('motion', false) ? 'motion=' + String(opt('motion')) : '';
 const scenariosSrc = readFileSync(SCENARIOS_JS, 'utf8');
-const results = {};   /* engine -> variant -> scenario -> stats */
+const results = {};
 
-/* async on purpose: the static server runs in this process, and a blocking spawn would starve the page it has to serve */
-/* x: a journey cell's extras: mode (timing, sample, strip), probe, query (the page's query string), ready (a boot condition), grab */
 async function webkitOnce(eng, variant, names, tmp, x = {}) {
   const v = VARIANTS[variant] ?? {};
   const page = at(x.query, PAINT[eng], MOTION);
@@ -137,7 +128,6 @@ async function chromiumOnce(browser, variant, names, x = {}) {
     if (op === 'resize') {
       for (let i = 1; i <= args.steps; i++) { await page.setViewportSize({ width: Math.round(args.from + (args.to - args.from) * i / args.steps), height: H }); await page.waitForTimeout(args.ms); }
     }
-    /* a mouse-wheel gesture Chromium synthesises itself, per frame, at the notches' speed (Playwright's wheel steps are not animated) */
     if (op === 'wheel') {
       await page.mouse.move(args.x, args.y);
       const speed = Math.round(Math.abs(args.dy) * 1000 / args.ms);
@@ -148,7 +138,7 @@ async function chromiumOnce(browser, variant, names, x = {}) {
     if (op === 'strip' && !args.on) await cdp0.send('Page.stopScreencast');
   });
   await page.addInitScript({ content: x.rest ? 'window.__perfRestPass = true;\n' + scenariosSrc : scenariosSrc });
-  if (x.early) await cdp0.send('Page.startScreencast', screencast);   /* J1's strip starts before the page loads */
+  if (x.early) await cdp0.send('Page.startScreencast', screencast);
   page.on('pageerror', (e) => console.error('pageerror', e.message));
   await page.goto(at(x.query, MOTION));
   const booted = () => window.__hx && document.querySelector('#hx-dock .k7-dock__row') && !document.getElementById('hx-app').classList.contains('is-booting');
@@ -163,14 +153,11 @@ async function chromiumOnce(browser, variant, names, x = {}) {
   await cdp.send('Performance.enable');
   const metrics = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
   for (const n of names) {
-    /* Chromium only: how the frame splits into layout, style recalculation and script (seconds from CDP, here in ms per frame) */
     const profiling = profileOf === n;
     const journey = JOURNEYS.includes(n);
     if (!journey) await page.evaluate(() => window.__perf.reset());
     if (profiling) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start'); }
     const m0 = await metrics();
-    /* compositor frames actually drawn (viz's DrawAndSwap), for the loaded scenarios: a main thread stuck in a long task cannot
-       stop a compositor-driven animation from drawing, and cannot help a script-driven one */
     const tracing = /-(load|stall)$/.test(n);
     const events = [];
     if (tracing) { cdp.on('Tracing.dataCollected', (e) => events.push(...e.value)); await cdp.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['viz', 'cc'] } }); }
@@ -182,7 +169,7 @@ async function chromiumOnce(browser, variant, names, x = {}) {
       await cdp.send('Tracing.end'); await done;
       const ts = events.filter((e) => e.name === 'Display::DrawAndSwap' && e.ph === 'X' || e.name === 'Display::DrawAndSwap' && e.ph === 'B').map((e) => e.ts / 1000).sort((a, b) => a - b);
       const gaps = []; for (let i = 1; i < ts.length; i++) gaps.push(ts[i] - ts[i - 1]);
-      const busy = gaps.filter((g) => g < 100);       /* a gap past 100 ms is the page being idle between two animations */
+      const busy = gaps.filter((g) => g < 100);
       r.compFrames = ts.length; r.compGapsOver25 = busy.filter((g) => g > 25).length; r.compMaxGap = +Math.max(0, ...busy).toFixed(1);
     }
     const per = (k) => +(((m1[k] - m0[k]) * 1000) / Math.max(1, r.frames)).toFixed(2);

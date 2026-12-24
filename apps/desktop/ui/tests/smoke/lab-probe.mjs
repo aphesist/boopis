@@ -1,6 +1,3 @@
-/* The lab's own checks, on pages made to break them. The owner's Store dialog cut its switches and buttons at the right
-   edge (a body that scrolls down with overflow-x hidden), and the lab passed it: geometry.contain skipped everything under a
-   scroller. A scroller hides only what it scrolls, so a box that shows in part past a side it does not scroll is reported. */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check, scenario } from './harness.mjs';
@@ -24,8 +21,6 @@ export async function labProbe(env) {
   await s.safe('lab-probe', async () => {
     const store = await cuts(page('overflow-y:auto;overflow-x:hidden', row(500)));
     check('lab-probe', 'a switch cut at the right edge of a column that only scrolls down is reported (the Store dialog)', store.length === 1 && /16px past its right edge/.test(store[0] ?? ''), store);
-    /* the real dialog (agent S): the body scroller is width: 100% plus padding, so it is wider than the card, and the card's
-       overflow: hidden is what cuts the switch; the nearest clipper (the scroller) holds the switch whole */
     const dialog = await cuts(`<!doctype html><body style="margin:0;background:#111">
 <div id="dlg" style="position:absolute;left:40px;top:40px;width:500px;height:400px;background:#222;border-radius:20px;overflow:hidden">
   <div id="body" style="width:100%;height:100%;padding:0 20px;overflow-y:auto">${row(500).replace('padding:16px', 'padding:16px 0')}<div style="height:900px"></div></div></div></body>`);
@@ -34,10 +29,6 @@ export async function labProbe(env) {
     check('lab-probe', 'a row that fits reports nothing', (await cuts(page('overflow-y:auto;overflow-x:hidden', row(420)))).length === 0);
     check('lab-probe', 'what a column scrolls out of view below is not a cut', (await cuts(page('overflow-y:auto;overflow-x:hidden', row(420)).replace('</div></div></body>', below + '</div></div></body>'))).length === 0);
   });
-  /* inline-baseline: a capsule in a sentence, trimmed to its words' cap height and baseline and padded by half of what is left, is
-     on its line; the same capsule nudged 4px down is not. The family's italic face is drawn smaller (size-adjust), as a face that has
-     not loaded yet stands in a smaller fallback: the probes take the text's own face, never the italic an <i> would ask for (CI run
-     207 read Liberation Sans's cap height off Libre Franklin's unloaded italic, a chip 0.7px low that was not) */
   const chips = async (nudge) => {
     await p.setContent(`<!doctype html><style>
 @font-face { font-family: LabSans; src: local("DejaVu Sans"), local("Liberation Sans"), local("Arial"); font-weight: 100 900; }
@@ -53,8 +44,6 @@ export async function labProbe(env) {
     const off = await chips('-4px');
     check('lab-probe', 'inline-baseline: the same capsule nudged 4px down is off its line', off.length === 1 && /\(a\) its text's baseline is 4 device px below/.test(off[0] ?? ''), off);
   });
-  /* geometry.target: a word of running text that opens a menu (a composer's mark), small and beside a button, is 2.5.8's inline
-     exception, as a link in a sentence is; drawn as an inline-block, or set in a box that is not running text, it is still measured */
   const targets = async (host, display) => {
     const mark = `<span role="button" aria-haspopup="menu" style="display:${display}">it</span><button style="width:24px;height:24px;padding:0;border:0">x</button>`;
     await p.setContent(`<!doctype html><body style="margin:0;background:#111;color:#eee;font:15px/19px sans-serif"><div id="t" style="width:600px;padding:20px">${host.replace('%', mark)}</div></body>`);

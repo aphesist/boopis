@@ -1,10 +1,5 @@
-/* A visible orb is never redrawn (owner test 1, 15). Across each action that leaves an orb on screen (a tab switch, the sidebar and the
-   rail, the details panel, a new message, a status, a rename, the theme and the accent, Settings over it, the dock, a window resize, a
-   minute idle, a bot being made) every orb that was visible before and is visible after must be the same element, never taken out of
-   the page and put back (a MutationObserver sees every removal), and its look must not have been written again needlessly. */
 import { check, scenario } from './harness.mjs';
 
-/* in the page: who is visible now, by place and bot, and every orb element removed since the last read */
 const WATCH = () => {
   if (window.__orbWatch) return;
   const removed = new Set();
@@ -22,7 +17,7 @@ const WATCH = () => {
       const before = window.__orbSnap, out = [];
       for (const [k, o] of before) {
         const now = [...document.querySelectorAll('orb-avatar')].find((x) => visible(x) && key(x) === k);
-        if (!now) continue;   /* not on screen after: free to go */
+        if (!now) continue;
         if (now !== o) out.push(k + ': a new element');
         else if (removed.has(o)) out.push(k + ': taken out and put back');
       }
@@ -43,13 +38,12 @@ export async function orbsStay(env) {
     ['the details panel closes', (p) => p.keyboard.press('Control+i')],
     ['the open bot chosen again', (p) => p.evaluate(() => { const id = document.querySelector('.bt-rows [aria-current]')?.getAttribute('data-value'); if (id) __hx.emit('hx:bot-select', { id, from: 'smoke' }); })],
     ['the rail, then Sessions and Bots in it', async (p) => { await p.evaluate(() => __hx.setState({ left: 'rail' })); await p.waitForTimeout(500); await p.keyboard.press('Alt+1'); await p.waitForTimeout(400); await p.keyboard.press('Alt+2'); await p.waitForTimeout(400); await p.evaluate(() => __hx.setState({ left: 'open' })); }],
-    ['a message, a status and a rename', (p) => p.evaluate(async () => { const d = __hx.data(); const b = d.bots.snapshot().bots[3]; try { d.bots.send?.(b.id, 'hello'); } catch { /* the mock */ } })],
+    ['a message, a status and a rename', (p) => p.evaluate(async () => { const d = __hx.data(); const b = d.bots.snapshot().bots[3]; try { d.bots.send?.(b.id, 'hello'); } catch { } })],
     ['the theme changes', (p) => p.evaluate(() => __hx.theme.use('light'))],
     ['and back', (p) => p.evaluate(() => __hx.theme.use('dark'))],
     ['Settings opens over it', (p) => p.keyboard.press('Control+Comma')],
     ['Settings closes', (p) => p.keyboard.press('Escape')],
     ['the dock opens the asks and closes', async (p) => { await p.evaluate(() => __hx.dock()?.openAsks()); await p.waitForTimeout(700); await p.evaluate(() => __hx.dock()?.closeSession()); await p.keyboard.press('Escape'); }],
-    /* the dock's states and switches (finding 15 over the dock rework): its row's orbs and a card's head orb are made once */
     ['the dock: back to Sessions', (p) => p.keyboard.press('Alt+1')],
     ['the dock: a hover along the row', async (p) => { const r = await p.evaluate(() => { const b = document.querySelector('#hx-dock .k7-dock__row').getBoundingClientRect(); return [b.left, b.right, (b.top + b.bottom) / 2]; }); for (let x = r[0]; x < r[1]; x += 20) { await p.mouse.move(x, r[2]); await p.waitForTimeout(16); } await p.mouse.move(700, 300); }],
     ['the dock: a card opens', (p) => p.evaluate(() => __hx.dock().openSession(__hx.dock().botAt(1)))],

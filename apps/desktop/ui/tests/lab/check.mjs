@@ -25,7 +25,6 @@ const DIST = join(UI_ROOT, 'dist-e2e');
 const REPORT = join(UI_ROOT, 'lab-report');
 const TOKEN_NAMES = [...new Set(['tokens.css', 'tokens.v7.css'].flatMap((f) => [...readFileSync(join(UI_ROOT, 'src', 'styles', f), 'utf8').matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1])))];
 
-/* ───────── arguments ───────── */
 const argv = process.argv.slice(2);
 const flag = (n) => argv.includes('--' + n);
 const opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; };
@@ -33,20 +32,18 @@ const quick = flag('quick');
 const THEMES = opt('themes', 'dark,light').split(',');
 if (THEMES.some((t) => t !== 'dark' && t !== 'light')) { console.error('unknown theme: ' + THEMES.join(',') + ' (themes: dark, light)'); process.exit(2); }
 const isKit = (row) => typeof row.story === 'string' && row.story.startsWith('kit/');
-/* a v7 surface of the app (stories/v7/: the shell, the rail, the Bots chat and rooms on the kit): v7's themes and v7's rules, as the kit's */
 const isV7 = (row) => isKit(row) || (typeof row.story === 'string' && row.story.startsWith('v7/'));
 const WIDTHS = opt('widths', quick ? '1440' : '390,1200,1440,1920').split(',').map(Number);
 const AREA = opt('area', '') ? opt('area', '').split(',').map(areaOf) : null;
 const STORY = opt('story', '');
 const STATE = opt('state', '');
 const ONLY_OVERLAY = flag('only-overlay');
-/* --only button.rule: just that check, at every width and in the short window, no forced states, axe, screenshots or stability (a fast loop for one rule) */
 const ONLY = opt('only', '');
 const JOBS = Number(opt('jobs', '3'));
 const SHARD = shardArg(argv, 'lab:check');
 const SHARDED = flag('shard');
 const GOLDEN = resolve(opt('goldens', join(UI_ROOT, 'tests', 'lab-golden')));
-const DPR = Number(opt('dpr', '1'));   /* --dpr 1.6: the owner's fractional scale, as the device pixel ratio */
+const DPR = Number(opt('dpr', '1'));
 const UPDATE = flag('update');
 let VISUAL = !flag('no-visual');
 const AXE_ON = !flag('no-axe');
@@ -54,13 +51,11 @@ const STABLE = !flag('no-stability');
 const DRAW_ONLY = flag('draw-only');
 const FORCES = ['hover', 'focus', 'active'];
 const FORCED_CHECKS = ['geometry.contain', 'concentric', 'tokens.computed', 'overlay', 'concentric.strict'];
-/* the v7 checks (probe-v7.js, LAB-v7 section 4); same-component is compared across renders, same-component.mjs */
 const V7_CHECKS = ['geometry.wrap', 'geometry.row', 'geometry.escape', 'geometry.padding', 'geometry.align', 'concentric.strict', 'mark.rest', 'sweep', 'centre', 'geometry.edges', 'geometry.apart', 'button.rule'];
 const MAX_CROPS = 900;
 const known = (x) => process.env.LAB_V7_BLOCKING !== '1' && !!CHECKS[x.check]?.v7;
 if (AREA && AREA.some((a) => !AREAS.includes(a))) { console.error('unknown area: ' + AREA.join(',') + ' (areas: ' + AREAS.join(', ') + ')'); process.exit(2); }
 
-/* ───────── build and serve ───────── */
 function build() {
   const dist = join(DIST, 'lab.html');
   const newest = (dir) => readdirSync(dir, { withFileTypes: true }).reduce((m, d) => Math.max(m, d.isDirectory() ? newest(join(dir, d.name)) : statSync(join(dir, d.name)).mtimeMs), 0);
@@ -82,9 +77,8 @@ function serve() {
   return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok({ origin: 'http://127.0.0.1:' + server.address().port, close: () => new Promise((r) => server.close(r)) })));
 }
 
-/* ───────── results ───────── */
-const findings = new Map();   // key -> finding (with every place it showed)
-const overlapCost = { n: 0, sum: 0, max: 0 };   // geometry.overlap's time per state drawn (ms), printed at the end
+const findings = new Map();
+const overlapCost = { n: 0, sum: 0, max: 0 };
 let crops = 0;
 function record(row, f, where) {
   const key = row.story + '|' + row.state + '|' + f.key;
@@ -112,16 +106,15 @@ async function cropFor(page, x, f) {
     await page.screenshot({ path: join(REPORT, name), clip: { x: cx, y: cy, width: cw, height: ch }, fullPage: true, animations: 'disabled' });
     await page.evaluate(() => document.getElementById('__lab_mark')?.remove());
     x.crop = name;
-  } catch { /* outside the page: no crop */ }
+  } catch { }
 }
 
-/* ───────── the in-page work ───────── */
 async function openState(browser, origin, row, o = {}) {
-  const z = row.zoom || 1;   /* a zoomed window: laid out at 1/z of its width, drawn z times larger (the desktop's interface size) */
+  const z = row.zoom || 1;
   const ctx = await browser.newContext({ viewport: { width: Math.round(1440 / z), height: Math.round(900 / z) }, deviceScaleFactor: (o.dpr ?? DPR) * z, reducedMotion: o.motion ? 'no-preference' : 'reduce' });
   await ctx.addInitScript(seedRandom);
   const page = await ctx.newPage();
-  if (!o.motion) await page.addInitScript(REST_LOGOS);   /* a still: the logo at rest (the motion checks keep its live eyes) */
+  if (!o.motion) await page.addInitScript(REST_LOGOS);
   page.errorsSeen = [];
   page.on('console', (m) => { if (m.type() === 'error') page.errorsSeen.push('console: ' + m.text().slice(0, 300)); });
   page.on('pageerror', (e) => page.errorsSeen.push('pageerror: ' + e.message.slice(0, 300)));
@@ -133,9 +126,6 @@ async function openState(browser, origin, row, o = {}) {
   await page.addScriptTag({ path: PROBE });
   return { ctx, page, ready: ready[0] === '1', error: ready[1] || (ready[0] ? '' : 'the state never finished drawing (30 s)') };
 }
-/* wait the given time, then until the web fonts have loaded and two frames have passed: text that reflows when a late
-   font arrives (CI's fonts arrive later than a developer machine's) is measured again, and so are the shapes and
-   tooltips the app recomputes one frame after a size change (the squircle paths, the clipped-name tooltips) */
 const settle = async (page, ms) => {
   await page.waitForTimeout(ms);
   await page.evaluate(() => (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))).catch(() => {});
@@ -149,7 +139,6 @@ async function setWindow(page, row, w, h) {
   if (cur && cur.width === size.width && cur.height === size.height) return;
   await page.setViewportSize(size);
   await settle(page, row.app ? 260 : 120);
-  /* an open layer closes when the window resizes (layer.ts) and a tooltip keeps its old place: draw the state again at this size */
   if (row.overlay) await redraw(page, row);
 }
 async function redraw(page, row) {
@@ -166,12 +155,6 @@ async function redraw(page, row) {
     await settle(page, 260);
   }
 }
-/* probe.js's checks, then probe-v7.js's (injected here when a reload dropped it): one list of findings, and the v7 run's
-   same-component signatures when `sigs` asks for them */
-/* The logo's live eyes glance and blink on their own (vendor/boopis-logo.js; reduced motion does not stop a glance), so a still read
-   mid-glance puts them pixels off where they rest, and the centre check measured a glance (CI's slower runs met it). In a still the
-   lab checks, every logo is drawn at rest from its first frame: each one has its glances and blinks off as it enters the page, before
-   it is laid out, so nothing moves under a placed layer and every render draws it the same way */
 const REST_LOGOS = `(() => {
   const rest = (l) => { if (l.getAttribute('gaze') !== 'off') l.setAttribute('gaze', 'off'); if (l.getAttribute('blink') !== 'off') l.setAttribute('blink', 'off'); };
   new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.localName === 'boopis-logo') rest(n); for (const l of n.querySelectorAll ? n.querySelectorAll('boopis-logo') : []) rest(l); } })
@@ -181,10 +164,9 @@ const probe = async (page, checks, overlay, sigs = false) => {
   if (!(await page.evaluate(() => !!window.__labProbeV7))) await page.addScriptTag({ path: PROBE_V7 });
   const v7 = checks ? V7_CHECKS.filter((c) => checks.includes(c)) : V7_CHECKS;
   const found = await page.evaluate(([c, t, ov, b, v7c, forced, targets, pairs, sg]) => {
-    /* and an entrance that has an end (a CSS animation that does not loop: reduced motion's short fade, owner test 1) is read where it ends */
     for (const a of document.getAnimations()) {
       const once = typeof CSSAnimation !== 'undefined' && a instanceof CSSAnimation && Number.isFinite(a.effect?.getComputedTiming?.().iterations ?? Infinity);
-      if ((typeof CSSTransition !== 'undefined' && a instanceof CSSTransition) || once) { try { a.finish(); } catch { /* already done */ } }
+      if ((typeof CSSTransition !== 'undefined' && a instanceof CSSTransition) || once) { try { a.finish(); } catch { } }
     }
     const r = window.__labProbe.run({ checks: c, tokenNames: t, overlay: ov, brandAllow: b });
     const r7 = v7c.length || sg ? window.__labProbeV7.run({ checks: v7c, forced, targets, accentPairs: pairs, signatures: sg }) : { findings: [], sigs: [] };
@@ -206,15 +188,12 @@ async function axeRun(page) {
 async function axeRect(page, target) { return page.evaluate((t) => { try { const e = document.querySelector(t); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height }; } catch { return null; } }, target); }
 
 async function shot(page, row) {
-  await page.evaluate(() => { for (const a of document.getAnimations()) if (typeof CSSAnimation !== 'undefined' && a instanceof CSSAnimation && Number.isFinite(a.effect?.getComputedTiming?.().iterations ?? Infinity)) { try { a.finish(); } catch { /* already done */ } } });
+  await page.evaluate(() => { for (const a of document.getAnimations()) if (typeof CSSAnimation !== 'undefined' && a instanceof CSSAnimation && Number.isFinite(a.effect?.getComputedTiming?.().iterations ?? Infinity)) { try { a.finish(); } catch { } } });
   await page.addStyleTag({ content: 'orb-avatar, .ui-hold__fx, canvas { visibility: hidden !important } * { caret-color: transparent !important; animation-play-state: paused !important }' });
   await settle(page, 60);
   const clip = await page.evaluate((app) => {
       const scope = window.__lab.scope();
       if (app && (!scope || scope.id === 'hx-app' || scope === document.body)) return null;
-      /* a stage state is cropped to its cell, joined with the scope it names: the first-run layer is drawn inside the cell
-         but fixed over the whole window, so the cell alone was a 24 px strip and its screenshot compared nothing. A scope
-         that holds the cell (the default, the stage) changes nothing; one inside the cell's box changes nothing either */
       const cell = document.querySelector('.lab-cell');
       const apart = !app && scope && cell && scope !== document.body && !scope.contains(cell) ? scope : null;
       const els = [app ? scope : cell, apart, ...document.querySelectorAll('.k7-tip.is-in, .k7-pop.is-in')].filter(Boolean);
@@ -225,8 +204,6 @@ async function shot(page, row) {
       const x = Math.max(0, Math.floor(x0 - pad)), y = Math.max(0, Math.floor(y0 - pad));
       return { x, y, width: Math.min(innerWidth - x, Math.ceil(x1 - x0 + 2 * pad)), height: Math.min(1600, Math.ceil(y1 - y0 + 2 * pad)) };
     }, row.app);
-  /* a full-page shot of a page taller than the window grows the window, and a tip a focused control holds closes on that resize: such a
-     clip with a tip open is shot in a window grown to hold it, once the tip is back at its control (L-scroll-16) */
   const vp = page.viewportSize();
   if (clip && vp && clip.y + clip.height > vp.height && await page.evaluate(() => !!document.querySelector('.k7-tip.is-in') && document.documentElement.scrollHeight > innerHeight)) {
     await page.setViewportSize({ width: vp.width, height: Math.ceil(clip.y + clip.height) });
@@ -289,7 +266,6 @@ async function checkRow(browser, origin, row, log) {
   try {
     if (!first.ready) { const x = record(row, { check: 'errors', msg: first.error.split('\n')[0].slice(0, 400), key: 'errors|draw' }, 'dark/1440'); x.extra = { stack: first.error.slice(0, 2000) }; undrawn.push(row); return; }
     const allow = row.allow || {};
-    /* an allowance is a reason (the whole check) or { reason, el } (only findings whose element description contains el) */
     const whole = (c) => typeof allow[c] === 'string';
     const skip = (c, f) => { if (c === 'concentric' && isV7(row)) return true; if (f && STANDING_ALLOW.some((s) => s.check === c && String(f.el ?? '').includes(s.el))) return true; const a = allow[c]; if (!a) return false; if (typeof a === 'string') return true; return !!f && String(f.el ?? '').includes(a.el); };
     if (DRAW_ONLY) { for (const e of page.errorsSeen) record(row, { check: 'errors', msg: e, key: 'errors|' + e.slice(0, 120) }, 'load'); return; }
@@ -297,15 +273,14 @@ async function checkRow(browser, origin, row, log) {
       await page.evaluate((p) => window.__lab.theme(p), theme);
       await settle(page, 80);
       for (const w of WIDTHS) {
-        if (row.zoom && w < 900) continue;   /* a zoomed window is a desktop window: not 390 wide */
-        if (!row.app && row.width && row.width + 48 > w) continue;   /* a fixed-width cell wider than this window: not meaningful */
+        if (row.zoom && w < 900) continue;
+        if (!row.app && row.width && row.width + 48 > w) continue;
         await setWidth(page, row, w);
         const where = theme + '/' + w;
         const rest = await probe(page, ONLY ? [ONLY] : null, row.overlayDecl, !ONLY && theme === THEMES[0] && w === 1440 && !skip('same-component'));
         for (const [cls0, geom, el] of rest.sigs || []) { const cls = (isV7(row) ? 'kit ' : '') + cls0; drawn.set(row.k + '|' + cls + '|' + geom, { k: row.k, cls, geom, el, story: row.story, state: row.state, area: row.area, kind: row.kind, board: row.board, allowed: !!(row.allow || {})['same-component'] }); }
         if (rest.overlapMs != null) { overlapCost.n++; overlapCost.sum += rest.overlapMs; overlapCost.max = Math.max(overlapCost.max, rest.overlapMs); }
-        /* a crop is a full-page screenshot, which resizes the window for a moment, and an open layer closes on a resize (layer.ts):
-           after a crop, a state with an overlay is drawn again before anything else measures it */
+        // HAZARD: a full-page screenshot resizes the window for a moment, which closes any layer that closes on a resize.
         const reopen = async (before) => { if (row.overlay && crops !== before) await redraw(page, row); };
         let c0 = crops;
         for (const f of rest.findings || []) { if (skip(f.check, f)) continue; const x = record(row, f, where); await cropFor(page, x, f); }
@@ -323,7 +298,7 @@ async function checkRow(browser, origin, row, log) {
         }
         if (!ONLY && w === 1440 && AXE_ON && !whole('axe')) {
           for (const v of await axeRun(page)) for (const n of v.nodes) {
-            if (skip('axe', { el: n.target + ' ' + v.id })) continue;   /* an axe finding's description: its target and the rule's id */
+            if (skip('axe', { el: n.target + ' ' + v.id })) continue;
             const rect = await axeRect(page, n.target);
             const x = record(row, { check: 'axe', msg: v.id + ' (' + v.impact + '): ' + v.help + (n.msg ? '. ' + n.msg : ''), el: n.target, key: 'axe|' + v.id + '|' + n.target, rect }, where);
             await cropFor(page, x, { rect });
@@ -337,7 +312,6 @@ async function checkRow(browser, origin, row, log) {
         }
       }
     }
-    /* the owner's smallest window, 960 x 640: where the first run's actions stand side by side and the page scrolls; the Button's rule is read there too */
     if (!row.zoom && !(row.width && row.width + 48 > SHORT.width) && !skip('button.rule')) {
       const theme = THEMES[0];
       await page.evaluate((p) => window.__lab.theme(p), theme);
@@ -346,7 +320,6 @@ async function checkRow(browser, origin, row, log) {
     }
     for (const e of page.errorsSeen) record(row, { check: 'errors', msg: e, key: 'errors|' + e.slice(0, 120) }, 'load');
     if (!STABLE || ONLY) return;
-    /* render twice */
     if (!skip('stability.render')) {
       await page.evaluate(() => window.__lab.theme('dark'));
       await setWidth(page, row, 1440);
@@ -371,7 +344,6 @@ async function checkRow(browser, origin, row, log) {
     await ctx.close();
     log(row, Date.now() - t0);
   }
-  /* interactions, with full motion, on a fresh load */
   if (STABLE && !ONLY && !DRAW_ONLY && row.interact && typeof (row.allow || {})['stability.interact'] !== 'string') {
     const second = await openState(browser, origin, row, { motion: true });
     try {
@@ -442,7 +414,6 @@ async function accentContrast() {
   return out;
 }
 
-/* ───────── run ───────── */
 const free = (() => { try { const s = statfsSync(UI_ROOT); return s.bavail * s.bsize; } catch { return Infinity; } })();
 if (VISUAL && free < 400e6 && (UPDATE || process.env.LAB_VISUAL_BLOCKING === '1')) { console.error('lab: less than 400 MB free on the disk, and this run needs its screenshots'); process.exit(2); }
 if (VISUAL && free < 400e6) { console.warn('lab: less than 400 MB free on the disk; screenshots (visual) are off for this run'); VISUAL = false; }
@@ -451,8 +422,6 @@ build();
 rmSync(REPORT, { recursive: true, force: true });
 for (const d of ['crops', 'board', 'diffs']) mkdirSync(join(REPORT, d), { recursive: true });
 const srv = await serve();
-/* a long run can lose its browser (it closed itself at state 1043 of a local run, and the whole report went with it): the
-   next state relaunches it, and the run still ends in a report */
 let browser = await chromium.launch();
 let relaunching = null;
 const liveBrowser = async () => {
@@ -471,7 +440,6 @@ let rows;
 }
 const all = rows.length;
 rows.forEach((r, k) => { r.k = k; });
-/* an area's run also takes the whole-window pages: their findings are assigned to the area whose region they are in */
 rows = rows.filter((r) => (!AREA || AREA.includes(r.area) || r.kind === 'page') && (!STORY || (STORY.includes(',') ? STORY.split(',').includes(r.story) : r.story === STORY || r.story.includes(STORY))) && (!STATE || r.state === STATE || r.state.includes(STATE)) && (!ONLY_OVERLAY || r.overlay));
 const selected = rows;
 rows = takeShard(rows, SHARD);
@@ -487,13 +455,12 @@ await Promise.all(Array.from({ length: Math.max(1, JOBS) }, async () => {
     const b = await liveBrowser();
     try { await checkRow(b, srv.origin, row, log); }
     catch (e) {
-      if (!b.isConnected() && !row.retried) { row.retried = true; queue.push(row); continue; }   /* the browser died under this state: checked once more in the new one */
+      if (!b.isConnected() && !row.retried) { row.retried = true; queue.push(row); continue; }
       record(row, { check: 'errors', msg: 'the checker failed on this state: ' + String(e.message).split('\n')[0], key: 'errors|harness' }, 'harness'); undrawn.push(row); log(row, 0);
     }
   }
 }));
 
-/* the static scan belongs to every run that is not narrowed to a story */
 flushHashes();
 const staticFindings = STORY || STATE || SHARD.shard > 1 ? [] : [...scan(), ...scanV7(), ...await accentContrast()].filter((f) => !AREA || AREA.includes(f.area));
 const list = [...[...findings.values()].map(({ isNew, ...x }) => x), ...(SHARDED ? [] : sameComponent([...drawn.values()], THEMES[0]))].filter((x) => !AREA || AREA.includes(x.area));

@@ -42,13 +42,11 @@ export const CHECKS = {
 };
 export const checkIds = Object.keys(CHECKS);
 
-/** the fix agents' areas and the words that select them */
 export const AREAS = ['components', 'composer', 'shell', 'settings', 'bots', 'cards', 'dock', 'store'];
 export const AREA_TITLES = { components: 'Components (the engines the kit draws with)', composer: 'Conversation and composer', shell: 'Shell (sidebar, palette, menus, toasts)', settings: 'Settings and first run', bots: 'Bots', cards: 'Cards, forms and mods', dock: 'Dock', store: 'Store', static: 'Source (static scan)' };
 const ALIAS = { conversation: 'composer', session: 'composer', sidebar: 'shell', palette: 'shell', menus: 'shell', toasts: 'shell', 'first-run': 'settings', firstrun: 'settings', forms: 'cards', mods: 'cards', primitives: 'components', ui: 'components' };
 export const areaOf = (word) => ALIAS[word] ?? word;
 
-/** which area owns a source file (the static scan) */
 export function areaOfPath(p) {
   if (/modules\/session|components\/composer/.test(p)) return 'composer';
   if (/modules\/shell|components\/(toast|tooltip|layer)/.test(p)) return 'shell';
@@ -60,27 +58,16 @@ export function areaOfPath(p) {
   return 'components';
 }
 
-/** where the engine's name may show: a plugin store item, under its own name or publisher (core/engine-words.ts). Add the selector of the
-    component that draws one, with the reason, when it exists. */
 export const BRAND_ALLOW = [
-  '[data-store-item]',        // a plugin store item (its name or publisher), as core/engine-words.ts marks it
-  '[data-publisher]'          // a publisher's name as the store gives it
+  '[data-store-item]',
+  '[data-publisher]'
 ];
 
-/** Allowances that hold in every state, for an element whose case the rule itself leaves out. check.mjs's skip() honours each one for any
-    state of any story: `el` is matched against the finding's element description, as a story's `{ el, reason }` allowance is. */
 export const STANDING_ALLOW = [
-  /* the light theme's quiet words, as the light boards draw them (tokens.v7.css `--text-quiet: #1c1c1c8f`, the boards' own token): 3.9:1
-     on --bg-2, under axe's 4.5. Board 11 light: the chrome's search hint ("Search" and its keys); board P2: the search pill's "Search";
-     board 17 light: a card of steps' times and the steps not yet begun (kit.css `.step .t`, `.step.todo`). The board wins (REPASS rule 7,
-     6f); the owner's question is the light theme's quiet token, not these pieces. Dark passes. */
   { check: 'axe', el: '.k7-search-hint color-contrast', reason: 'board 11 light: the search hint in the quiet token' },
   { check: 'axe', el: 'k7-search-pill__label color-contrast', reason: 'board P2: the search pill\'s word in the quiet token' },
   { check: 'axe', el: '.k7-step__time', reason: 'board 17 light: a step\'s time in the quiet token (kit.css `.step .t`)' },
   { check: 'axe', el: '.k7-step__text color-contrast', reason: 'board 17 light: a step not yet begun in the quiet token (kit.css `.step.todo`); a step begun or done is --text-dim or --text, which pass' },
   { check: 'axe', el: 'k7-shead__count', reason: 'boards K02 and 11 light: a section head\'s count in mono 11 --text-quiet (kit.css `.inbox-h` and `.sb-head`)' },
-  /* a StatusWord's tones are the boards' own tokens (--owe-text, --red-text): the attention amber on a SystemLine's pill on the bone ground
-     is 4.2:1 (an escalation the cap stopped says "capped" in it, the lead's 6e decision). The owner's question is the light amber, as with
-     the quiet words above */
   { check: 'axe', el: '.k7-word color-contrast', reason: 'a StatusWord in the boards\' attention amber or red' },
 ];

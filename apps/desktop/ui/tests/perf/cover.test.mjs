@@ -1,5 +1,3 @@
-/* L-code-36 on fixture pages in Chromium: the sampler (journeys.js) hides a mover under an opaque top layer, as j12's first-run page.
-   node --test tests/perf/cover.test.mjs; needs Playwright's Chromium (snap.test.mjs holds the same rule without a browser). */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,7 +8,6 @@ import { summarizeSample } from './journey-run.mjs';
 
 const inpage = ['scenarios.js', 'snap.js', 'journeys.js'].map((f) => readFileSync(join(HERE, 'perf', f), 'utf8')).join('\n');
 const BOX = 'position:absolute;left:200px;top:200px;width:240px;height:40px;background:#888;display:none';
-/* shadow: the box lives in a shadow root under #host */
 const page = (cover, attrs = '', shadow = false, inner = '') => `<!doctype html><body style="margin:0;background:#222">
 <div id="app" style="position:relative;height:100vh">${shadow ? '<div id="host"></div>' : `<div id="box" style="${BOX}"></div>`}</div>
 <div id="cover" style="position:fixed;z-index:10;${cover}" ${attrs}>${inner}</div>
@@ -21,7 +18,6 @@ let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
 
-/* one input: the box gets its place (under the cover), changes once there, then what `then` does; R9 and the sampler's cover frames */
 async function run(cover, then, attrs, shadow, inner) {
   const p = await browser.newPage({ viewport: { width: 900, height: 600 } });
   await p.route('http://fixture.test/', (r) => r.fulfill({ contentType: 'text/html', body: page(cover, attrs, shadow, inner) }));
@@ -33,9 +29,7 @@ async function run(cover, then, attrs, shadow, inner) {
     J.MOVERS.box = '#box'; P.mode = 'sample';
     if (host) { const qsa = document.querySelectorAll.bind(document); document.querySelectorAll = (q) => (q === '#box' ? [box] : qsa(q)); }
     const steps = {
-      /* w33: the page goes, then the entrance (a fade and a slide) */
       entrance: async () => { box.style.opacity = '0'; cv.remove(); await P.sleep(50); box.animate([{ opacity: 0, transform: 'translateX(-16px)' }, { opacity: 1, transform: 'none' }], { duration: 300, fill: 'forwards' }); },
-      /* w35: the page fades out, and after it the box's width jumps (the dock's font pop) */
       latePop: async () => { cv.style.transition = 'opacity 200ms'; cv.style.opacity = '0'; await P.sleep(400); box.style.width = '230px'; }
     };
     P.scenarios.fx = { query: 'fixture', movers: ['box'], run: () => J.act('use', async () => {
@@ -76,7 +70,6 @@ test('w35 shape: a width jump after the cover has faded out is still a late pop'
   assert.equal((await run(FULL, 'latePop')).r9, 'fail');
 });
 
-/* fail closed (review of L-code-36): each of these is not a cover, so the change under it is a settle and the entrance a late pop */
 const CHILD = '<div style="position:absolute;left:0;top:0;width:900px;height:600px;background:#111"></div>';
 const NOT_COVERS = {
   'a transparent gradient': 'inset:0;background:linear-gradient(transparent,transparent)',

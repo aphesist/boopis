@@ -1,9 +1,3 @@
-/* Forms (docs/FORMS.md, ADR-0020), in a real browser:
-   1. the form card family on the mock provider: every kind in every state, the keyboard rules, accessible errors, hold to
-      approve, the secret that never stays in the page, axe with zero violations;
-   2. forms raised by the plugin, over the recorded frames of a real gateway and plugin (`?provider=live-replay&frames=forms`):
-      they appear inline in the conversation and among what waits on you (the provider's waits: the v7 dock carries your bots' approvals only, DESIGN-SYSTEM.md v7 21.4, so a form is answered where it was raised), and a secret
-      reaches the keychain and nowhere else (not the DOM, not one RPC payload). */
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { check, scenario } from './harness.mjs';
@@ -12,7 +6,6 @@ const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const SECRET = 'sk-smoke-SECRET-0123456789abcdef';
 
-/* the kinds as their senders send them: the schema is MCP elicitation's plus the x- extensions */
 const SPECS = {
   credential: { id: 'f-key', kind: 'credential', origin: { kind: 'agent', model: 'sonnet 5.5' }, title: 'Add your OpenAI key', why: 'The embeddings step needs a key.', effect: 'Saves to your keychain.', provider: 'OpenAI', expires: 'expires in 30 min',
     schema: { properties: { key: { type: 'string', title: 'OpenAI API key', 'x-secret': true, 'x-secret-ref': 'secret://provider.openai/api_key', pattern: '^sk-[A-Za-z0-9_-]{20,}$', 'x-error': 'That is not an OpenAI key: it starts with sk-' } }, required: ['key'] } },
@@ -29,7 +22,6 @@ export async function formCards(env) {
   const s = scenario(env);
   await s.safe('forms', async () => {
     const page = await s.fresh({ w: 1100, h: 900 });
-    /* every kind in every state, on every size: drawn, labelled, no console error */
     const drawn = await page.evaluate(([specs, states]) => {
       const host = document.createElement('div'); host.id = 'gal'; host.style.cssText = 'position:fixed;inset:0;z-index:9999;overflow:auto;background:var(--bg-0);padding:16px;display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,500px))';
       document.body.append(host);
@@ -56,7 +48,6 @@ export async function formCards(env) {
   await s.safe('forms', async () => {
     const page = await s.fresh({ w: 1100, h: 900, reduced: true });
     const mount = (spec, o) => page.evaluate(([sp, op]) => { let h = document.getElementById('gal'); if (!h) { h = document.createElement('div'); h.id = 'gal'; h.style.cssText = 'position:fixed;inset:0;z-index:9999;overflow:auto;background:var(--bg-0);padding:16px;max-width:540px'; document.body.append(h); } h.replaceChildren(); const c = __hx.card('form', sp, op); window.__c = c; h.append(c); window.__events = []; c.addEventListener('hx:card-action', (e) => window.__events.push(JSON.stringify({ a: e.detail.action, v: e.detail.value }))); }, [spec, o]);
-    /* validation: errors are in the field's description, the field is invalid, the first one is announced and focused */
     await mount(SPECS.credential, { size: 'inline' });
     await page.keyboard.press('Tab');
     await page.locator('#gal hx-card [data-action="submit"]').click();
@@ -68,7 +59,6 @@ export async function formCards(env) {
     v = await page.evaluate(() => ({ err: __c.querySelector('[data-field="key"] .k7-field__error').textContent }));
     check('forms', 'a value that fails its pattern says why, in the schema\'s own words', /not an OpenAI key/.test(v.err), v);
 
-    /* the secret: typed, submitted, and gone from the page */
     await page.fill('#gal input[data-secret]', SECRET);
     await page.keyboard.press('Enter');
     await page.waitForTimeout(100);
@@ -78,7 +68,6 @@ export async function formCards(env) {
     const done = await page.evaluate((sec) => ({ state: __c.state, text: __c.textContent, html: document.documentElement.outerHTML.includes(sec), mem: JSON.stringify(Object.assign({}, __c.formState)).includes(sec) }), SECRET);
     check('forms', 'the done receipt says what happened and holds no secret', done.state === 'done' && /You saved the key for OpenAI/.test(done.text) && !done.html && !done.mem, done);
 
-    /* keys: 1-9 pick, the arrows move and choose; Later puts it off and Open brings it back; Esc cancels (REPASS.md 6d: the end answer's key) */
     await mount(SPECS.question, { size: 'inline' });
     await page.locator('#gal hx-card .k7-orows .k7-orow').first().focus();
     await page.keyboard.press('2');
@@ -97,7 +86,6 @@ export async function formCards(env) {
     await page.waitForTimeout(150);
     check('forms', 'Esc cancels, and the one row says so in a quiet word', await page.evaluate(() => __c.state === 'cancelled' && __c.querySelector('.k7-ask__head .k7-word')?.textContent === 'cancelled'));
 
-    /* hold to approve: one second, in a form */
     await mount(SPECS.approval, { size: 'inline' });
     const hold = page.locator('#gal hx-card [data-hold]');
     check('forms', 'an approval form asks for the hold, with Deny beside it', (await hold.count()) === 1 && (await page.locator('#gal hx-card [data-action="cancel"]').count()) === 1);
@@ -112,7 +100,6 @@ export async function formCards(env) {
     const final = await page.evaluate(() => __c.state);
     check('forms', 'holding Space for a second approves (not before)', (mid === 'holding' || mid === 'open') && (final === 'submitting' || final === 'done') && Date.now() - t0 >= 1000, { mid, final });
 
-    /* a sign-in the build cannot run says so on the control, and a card with several sources of origin stays valid */
     await mount(SPECS.signin, { size: 'inline' });
     check('forms', 'the sign-in control draws, with its provider named on its row', await page.evaluate(() => __c.querySelector('[data-action="signin"] .k7-chip__label').textContent === 'Sign in' && /Linear/.test(__c.querySelector('[data-signin-row]').textContent)));
   });
@@ -136,7 +123,6 @@ export async function formCards(env) {
   await s.close();
 }
 
-/* ───────── forms raised by the plugin, over a real gateway's recorded frames ───────── */
 export async function liveForms(env) {
   const s = scenario(env);
   await s.safe('forms-live', async () => {
@@ -155,7 +141,6 @@ export async function liveForms(env) {
     check('forms-live', 'and they wait on you, next to approvals and blanks (none of them in the dock: its asks are your bots\' approvals)', raised.dock === 3 && raised.dockAsks === 0 && raised.waits.join() === 'form:credential,form:question,form:setup', raised);
     check('forms-live', 'each says who is asking: the agent, with its model', raised.origin.every((o) => o === 'agent'), raised.origin);
 
-    /* answer the credential INLINE, with a secret */
     const inlineKey = page.locator('.ss-forms hx-card').filter({ hasText: 'openai' }).first();
     await inlineKey.locator('input[data-secret]').fill(SECRET);
     await inlineKey.locator('[data-action="submit"]').click();
@@ -174,9 +159,7 @@ export async function liveForms(env) {
     await page.waitForTimeout(1300);
     check('forms-live', 'and it no longer waits on you', await page.evaluate(() => __hx.data().waits.snapshot().filter((w) => w.kind === 'form').length === 2 && !document.querySelector('#hx-dock input[data-secret]')));
 
-    /* answer the question, inline (the dock's Needs-you page went with v7: a session's form is answered in the session) */
     const inlineQ = page.locator('.ss-forms hx-card[data-kind="form"]').filter({ hasText: 'Keep the old alias?' }).first();
-    /* a question with options: a chip or a row answers it at once; a list of fields waits for its verb */
     await inlineQ.locator('[data-value="yes"]').first().click();
     if (await inlineQ.locator('[data-action="submit"]').count()) await inlineQ.locator('[data-action="submit"]').click();
     await page.waitForTimeout(600);
@@ -185,7 +168,6 @@ export async function liveForms(env) {
     await page.waitForTimeout(1300);
     check('forms-live', 'one form is left waiting', await page.evaluate(() => __hx.data().waits.snapshot().filter((w) => w.kind === 'form').length === 1));
 
-    /* cancel the third inline */
     const inlineSetup = page.locator('.ss-forms hx-card').filter({ hasText: 'gate command' }).first();
     await inlineSetup.locator('[data-action="cancel"]').click();
     await page.waitForTimeout(1600);
@@ -196,7 +178,6 @@ export async function liveForms(env) {
   await s.close();
 }
 
-/* ───────── Hermes's string prompts (secret, sudo), over a real gateway's recorded frames ───────── */
 export async function liveRequests(env) {
   const s = scenario(env);
   const TYPED = 'smoke-typed-0123456789abcdef';
@@ -215,7 +196,6 @@ export async function liveRequests(env) {
       waits: __hx.data().waits.snapshot().map((w) => w.kind + ':' + w.data.kind)
     }));
 
-    /* a skill whose token is missing: Hermes's `secret` request */
     await say('use the skill');
     let c = await cards();
     check('forms-requests', 'a secret request is a credential form, inline in the turn that raised it, from the session', c.inline.length === 1 && c.inline[0].kind === 'credential' && c.inline[0].title === 'boopis needs BOOPIS_TEST_TOKEN' && c.inline[0].origin === 'hermes', c);
@@ -241,7 +221,6 @@ export async function liveRequests(env) {
     await page.waitForTimeout(1300);
     check('forms-requests', 'nothing waits on you any more', (await cards()).dock === 0);
 
-    /* a sudo request the gateway withdraws when the turn is interrupted */
     await say('run sudo');
     c = await cards();
     const sudo = page.locator('.ss-forms hx-card').filter({ hasText: 'sudo password' }).last();
@@ -252,7 +231,6 @@ export async function liveRequests(env) {
     const closed = await page.evaluate(() => [...document.querySelectorAll('.ss-forms hx-card')].map((x) => x.state));
     check('forms-requests', 'the gateway withdrawing it (request.cancel) closes the form everywhere, with nothing sent', c.dock === 0 && closed.at(-1) === 'cancelled' && (await page.evaluate(() => window.__hxReplay.responses.length)) === 1, { dock: c.dock, closed });
 
-    /* the next sudo request is answered */
     await say('run sudo again');
     const sudo2 = page.locator('.ss-forms hx-card').filter({ hasText: 'sudo password' }).last();
     await sudo2.locator('input[data-secret]').fill(TYPED + '-sudo');

@@ -1,22 +1,3 @@
-/* `pnpm lab:board <board> [<board> ...] | --all`: the proof that a screen of the app is its approved board.
-
-   For each board of tests/lab/boards.json, in dark and light, at 1440 x 900 and a device pixel ratio of 2 (the approved images' size):
-     1. the board is drawn from its own source (docs/design/v7/boards/src, served at /__boards; the orb library is the app's vendored one),
-     2. the app's lab story for that board is drawn (the real modules, fed the board's content as fixture data),
-     3. a side-by-side sheet (board | app), a pixel-difference image and the difference as a percentage are written: of the whole
-        window, of each region the board's row names (chrome, rail, thread, composer, dock, pane ...), and of the window with every
-        orb left out (a live orb is caught mid-behaviour, so two renders of one board differ there),
-     4. the orbs are compared as boxes: how many each side has, and how far each is from its counterpart,
-     5. the board's own render is compared with the approved image (the archive's JPEG) when one is at hand, which proves the source
-        still draws what the owner approved.
-   A row with `scope` is the reference for the regions it names only (the others have a later board of their own, compared by its
-   own row); a region of six numbers [x, y, w, h, dx, dy] says the app's part sits dx, dy from the board's.
-
-   Live things rest: both pages run with reduced motion, and the boards' own `still` class holds their marks.
-
-   Flags: --all, --theme dark|light, --out <dir> (default test-results/boards), --origin <url> (a dev server already running:
-   `pnpm dev`), --approved <dir> (the approved images, as the archive branch lays them out; else `git show origin/w33/boards-archive:`),
-   --threshold <0..1> (pixelmatch's colour threshold, default 0.015: a grey step of 4 levels counts), --max <percent> (exit 1 when a board differs more), --json. */
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { createServer as netServer } from 'node:net';
@@ -38,8 +19,6 @@ const VALUED = new Set(['theme', 'out', 'origin', 'approved', 'threshold', 'max'
 const ids = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && VALUED.has(args[i - 1].slice(2))));
 const OUT = resolve(opt('out', join(UI_ROOT, 'test-results', 'boards')));
 const THEMES = opt('theme') ? [opt('theme')] : ['dark', 'light'];
-/* pixelmatch's colour threshold. Its usual 0.1 lets a grey step of up to 26 levels pass, and this design is made of smaller ones (a
-   current row is 8% of ink over its ground, a tinted control 4%, a hairline less): at 0.015 a step of 4 levels counts */
 const THRESHOLD = Number(opt('threshold', '0.015'));
 const { w: W, h: H, dpr: DPR } = MAP.viewport;
 mkdirSync(OUT, { recursive: true });
@@ -48,7 +27,6 @@ const wanted = flag('all') ? Object.keys(MAP.boards) : ids;
 if (!wanted.length) { console.error('lab:board: name a board (' + Object.keys(MAP.boards).join(', ') + ') or pass --all'); process.exit(2); }
 for (const id of wanted) if (!MAP.boards[id]) { console.error('lab:board: no board "' + id + '" in tests/lab/boards.json (' + Object.keys(MAP.boards).join(', ') + ')'); process.exit(2); }
 
-/* ───────── the server: a dev server of our own unless one is given ───────── */
 async function freePort() { return new Promise((ok) => { const s = netServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); }); }
 async function serve() {
   const given = opt('origin');
@@ -60,10 +38,8 @@ async function serve() {
   return { origin: 'http://127.0.0.1:' + port, close: () => vite.close() };
 }
 
-/* ───────── drawing ───────── */
 const orbBoxes = () => [...document.querySelectorAll('orb-avatar')].map((o) => { const r = o.getBoundingClientRect(); return { shown: o.checkVisibility ? o.checkVisibility({ visibilityProperty: true, opacityProperty: true }) : true, x: r.left, y: r.top, w: r.width, h: r.height, shape: o.getAttribute('shape') || '', color: ((c) => { const m = /^var\((--[\w-]+)(?:,\s*(.+))?\)$/.exec(c); return m ? getComputedStyle(o).getPropertyValue(m[1]).trim() || (m[2] ?? '') : c; })(o.getAttribute('color') || '').toLowerCase(), reaction: o.getAttribute('reaction') || 'idle' }; }).filter((b) => b.w > 0 && b.h > 0 && b.x < innerWidth && b.y < innerHeight && b.shown);
 async function shot(browser, url, wait, ready) {
-  /* the board is drawn as it was approved; the app rests its live things (the sweep, the breath) as the boards' `still` does */
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: DPR, ...(ready ? { reducedMotion: 'reduce' } : {}) });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message)));
@@ -82,14 +58,12 @@ async function shot(browser, url, wait, ready) {
   return { png, orbs, errors };
 }
 
-/* ───────── comparing ───────── */
 let pixelmatch;
 function diffOf(a, b) {
   const out = new PNG({ width: a.width, height: a.height });
   const n = pixelmatch(a.data, b.data, out.data, a.width, a.height, { threshold: THRESHOLD, includeAA: true, alpha: 0.25, diffColor: [255, 0, 96] });
   return { n, out };
 }
-/** the differing pixels of a diff image inside a rect of CSS px (a differing pixel is drawn in the diff colour) */
 function countIn(diff, rect, skip = []) {
   const [x0, y0, w, h] = rect.map((v) => Math.round(v * DPR));
   const skips = skip.map((r) => r.map((v) => Math.round(v * DPR)));
@@ -104,15 +78,11 @@ function countIn(diff, rect, skip = []) {
   }
   return { n, total, pct: total ? (100 * n) / total : 0 };
 }
-/** a rect of CSS px cut out of a screenshot */
 function crop(png, [x, y, w, h]) {
   const out = new PNG({ width: Math.round(w * DPR), height: Math.round(h * DPR) });
   PNG.bitblt(png, out, Math.round(x * DPR), Math.round(y * DPR), out.width, out.height, 0, 0);
   return out;
 }
-/** one named part of the window, the board's against the app's: `rect` is [x, y, w, h] on the board and, when the app's part sits
-    elsewhere (a later board moved what is around it), [x, y, w, h, dx, dy] with the app's offset. Counts the differing pixels,
-    and again with every orb's box left out */
 function regionDiff(b, a, rect, threshold = THRESHOLD) {
   const [x, y, w, h, dx = 0, dy = 0] = rect;
   const bc = crop(b.png, [x, y, w, h]), ac = crop(a.png, [x + dx, y + dy, w, h]);
@@ -131,7 +101,6 @@ function sideBySide(a, b) {
   PNG.bitblt(b, out, 0, 0, b.width, b.height, a.width + gap, 0);
   return out;
 }
-/** each board orb's nearest app orb of the same shape and colour: how far apart, and the size difference */
 function matchOrbs(board, app) {
   const left = [...app], rows = [];
   for (const o of board) {
@@ -150,7 +119,6 @@ function approvedImage(rel) {
     return buf;
   } catch { return null; }
 }
-/** the approved JPEG as pixels: decoded by the browser, drawn at its own size */
 async function decode(browser, buf) {
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   const data = await page.evaluate(async (b64) => {
@@ -163,7 +131,6 @@ async function decode(browser, buf) {
   return PNG.sync.read(Buffer.from(data, 'base64'));
 }
 
-/* ───────── the run ───────── */
 pixelmatch = (await import('pixelmatch')).default;
 const srv = await serve();
 const browser = await chromium.launch();
@@ -180,8 +147,6 @@ try {
       const { n, out } = diffOf(b.png, a.png);
       const orbRects = [...b.orbs, ...a.orbs].map((o) => [o.x - 1, o.y - 1, o.w + 2, o.h + 2]);
       const regions = Object.fromEntries(Object.entries(row.regions ?? {}).map(([name, rect]) => [name, regionDiff(b, a, rect)]));
-      /* a board that is the reference for some parts only (`scope`: the names of those regions) is measured over those parts: its
-         other parts have a board of their own (board 12's sidebar is K02's) */
       const scoped = row.scope ? row.scope.map((k) => [k, row.regions[k]]) : null;
       const whole = scoped ? sum(scoped.map(([k]) => regions[k])) : { n, total: b.png.width * b.png.height, pct: (100 * n) / (b.png.width * b.png.height) };
       const noOrbs = scoped ? sum(scoped.map(([k]) => regions[k].noOrbs)) : countIn(out, [0, 0, W, H], orbRects);
@@ -197,7 +162,6 @@ try {
       if (jpg) {
         const ap = await decode(browser, jpg);
         if (ap.width === b.png.width && ap.height === b.png.height) {
-          /* a JPEG's own noise is under this threshold; what is left is a real difference between the source and the approved image */
           const tmp = new PNG({ width: ap.width, height: ap.height });
           const m = pixelmatch(ap.data, b.png.data, tmp.data, ap.width, ap.height, { threshold: 0.2, includeAA: true });
           const am = scoped ? sum(scoped.map(([, r]) => regionDiff({ png: ap }, a, r, 0.2))).pct : (100 * pixelmatch(ap.data, a.png.data, tmp.data, ap.width, ap.height, { threshold: 0.2, includeAA: true })) / (ap.width * ap.height);

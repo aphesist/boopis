@@ -1,6 +1,4 @@
 #!/usr/bin/python3.12
-"""Print WebKitGTK's own `webkit://gpu` page as text: the version, the buffer path (DMABUF or shared memory), the
-acceleration policy and the GL/EGL vendor. Run under Xvfb like webkit-runner.py, or on a real display."""
 import sys
 import gi
 gi.require_version('Gtk', '3.0')

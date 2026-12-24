@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-/* Q4's verdict (L-code-27): what journey-check.mjs flagged is rerun on this runner, base build against head, interleaved, five rounds
-   each, and judged by journey-verdict.mjs. It writes the job summary's A/B table and the clean-run count. README.md, "Q4 in CI". */
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -34,7 +32,6 @@ if (opt('help', false)) {
 const dir = String(opt('dir', 'q4-report')), engines = String(opt('engines', 'chromium')).split(',');
 const rounds = +opt('rounds', ROUNDS), baseDist = opt('base-dist', false) ? resolve(String(opt('base-dist'))) : null;
 const GH = !!process.env.GITHUB_ACTIONS, ROUND_MIN = 20;
-/* stop at whichever comes first: the deadline from the job's start (--start), or the step's timeout less a round's margin */
 const NOW0 = Date.now(), T0 = opt('start', false) ? +opt('start') * 1000 : NOW0;
 const STOP = Math.min(opt('deadline-min', false) ? T0 + +opt('deadline-min') * 60000 : Infinity,
   opt('step-timeout-min', false) ? NOW0 + (+opt('step-timeout-min') - MARGIN_MIN) * 60000 : Infinity);
@@ -42,8 +39,6 @@ const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const summary = [];
 let failed = false;
 const record = !!opt('record', false), sameUi = opt('same-ui', false);
-/* the clean-run count, from the count this process found: record runs leave it alone, a broken or unjudged run resets it, and
-   only a run that judged everything it flagged stores its head as the next run's base */
 const SF = opt('streak', false) ? String(opt('streak')) : null;
 const PREV = SF && existsSync(SF) ? readJson(SF) : null;
 function writeStreak(clean, judged = false, hold = false, baseline = undefined) {
@@ -52,7 +47,6 @@ function writeStreak(clean, judged = false, hold = false, baseline = undefined) 
   mkdirSync(dirname(SF), { recursive: true }); writeFileSync(SF, JSON.stringify(s) + '\n');
   return s;
 }
-/* the hash of baselines/<class>/journeys-<engine>.json's red list and numbers (null when missing; undefined with no class) */
 const baselineHash = (cls, eng) => {
   if (!cls) return undefined;
   const f = join(HERE, 'baselines', String(cls), `journeys-${eng}.json`);
@@ -62,8 +56,6 @@ const restartText = (bh) => (SF && !record && restartNote(PREV, bh) ? ' ' + rest
 const streakText = (s, hold, bh) => (record ? ' Record run, streak unchanged.' : hold ? ' Same UI, streak held.' : '') + restartText(bh) +
   (s ? ` Clean runs in a row on this branch: goals ${s.goals}, numbers ${s.numbers}.` : '');
 const NOT_CLEAN = { goals: false, numbers: false };
-/* whether base already held the stored baseline file: true for the same blob, false only when a base that resolves lacks the
-   file, null otherwise (unknown, or changed since), which counts as before (fail closed) */
 function baselineBeforeBase(file) {
   const sha = opt('base-sha', false);
   if (!sha || !existsSync(file)) return null;
@@ -75,13 +67,11 @@ function baselineBeforeBase(file) {
   return now.status === 0 && inBase.stdout.trim() === now.stdout.trim() ? true : null;
 }
 
-/* one round on one side: every rerun journey once, in a fresh run.mjs (its own server, so base and head never share a page) */
 function round(eng, side, n, names, passes, variant) {
   const out = join(dir, 'ab', `${side}-${n}`, `journeys-${eng}.json`);
   const args = [join(HERE, 'run.mjs'), '--scenarios', names.join(','), '--engines', eng, '--passes', passes.join(','), '--repeat', '1',
     '--variants', variant, '--out', out, ...(side === 'base' ? ['--dist', baseDist] : []), ...(opt('python', false) ? ['--python', String(opt('python'))] : [])];
   console.log(`q4 a/b ${eng}: ${side} round ${n}/${rounds}: ${names.join(',')} (${passes.join(',')})`);
-  /* a hung round must not eat the job: past ROUND_MIN, or 2 minutes before the stop, it is killed and counts as missing */
   const timeout = Math.min(ROUND_MIN * 60000, STOP - Date.now() - 120000);
   if (timeout <= 0) { console.error(`q4 a/b ${eng}: no time left for ${side} round ${n}: stopped`); return undefined; }
   const r = spawnSync(process.execPath, args, { stdio: ['ignore', 'inherit', 'inherit'], timeout, killSignal: 'SIGKILL' });
@@ -89,7 +79,6 @@ function round(eng, side, n, names, passes, variant) {
   return readJson(out).variants[variant] || null;
 }
 
-/* "fails on base too": the red-list rows (or baseline numbers) to add, so the item stops being flagged */
 function fixes(rows, c, eng) {
   const both = rows.filter((r) => r.verdict === BOTH);
   if (!both.length) return [];
@@ -121,9 +110,7 @@ for (const eng of engines) {
   const sides = { base: [], head: [] };
   if (run.length && baseDist && existsSync(join(baseDist, 'index.html'))) {
     const passes = passesFor(rerun, eng);
-    /* interleaved, base first: a drift in the runner over the job lands on both sides alike */
-    writeStreak(NOT_CLEAN, false, false, bh);   /* a run killed mid-A/B must not keep the last clean count */
-    /* checked before every round; a round with no time left returns undefined and ends the A/B */
+    writeStreak(NOT_CLEAN, false, false, bh);
     outer: for (let n = 1; n <= rounds; n++) {
       for (const [side, v] of [['base', baseVariant], ['head', variant]]) {
         const r = Date.now() >= STOP ? undefined : round(eng, side, n, run, passes, v);
@@ -139,7 +126,6 @@ for (const eng of engines) {
     : numberVerdict(x.what, numbers('base', x), numbers('head', x), sides.head.find((r) => r && r[x.j])?.[x.j], { was: x.was, baselineBeforeBase: before }));
   const comparable = c.comparable !== false;
   const { rows, clean, hold } = verdicts(items, run, judge, { comparable, sameUi: !!sameUi });
-  /* judged: every item that needed the A/B got all its rounds on a base build, nothing past the cap, no hard item */
   const judged = !over.length && !items.some((x) => x.src === 'hard') && (!rerun.length || (sides.base.length === rounds && sides.head.length === rounds && sides.base.every(Boolean) && sides.head.every(Boolean)));
   const streak = writeStreak(clean, judged, hold, bh);
   const holdGoals = block !== 'report', holdNumbers = block === 'all';

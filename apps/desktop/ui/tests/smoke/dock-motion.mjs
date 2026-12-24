@@ -1,24 +1,12 @@
-/* The dock in motion (owner, Linux: "the dock is really bugged out, flickering and stuff"). What a viewer sees as a
-   flicker is one of a few mechanical things, and each is asserted here by recording the v7 dock on every animation frame
-   across a bot's card opening and closing, the asks opening and closing, a hover sweep, a bot made and a bot archived:
-   - nothing is replaced: the bot buttons and the live orbs of the row are the same elements before and after (a re-render
-     that rebuilds the DOM loses hover and focus and pulls the orbs out of their places; WebKitGTK then stops painting them);
-   - the slab never leaves its path: between the row (72) and an open size (a card as tall as its lines, the asks 432) it never
-     overshoots, no frame takes most of the way at once, and its height never passes through a size it is not going to (a card
-     changing bot goes straight to the next card's height, never back through the row);
-   - focus is never lost to the page: it is in the dock when the slab has settled;
-   - the frames: no long task while the dock moves.
-   Gone with the v7 dock (DESIGN-SYSTEM.md v7 21.4): the expanded roster, the pages and their nub, the minimised pill, the Run page. */
 import { check, scenario } from './harness.mjs';
 
 const INSTALL = () => {
   const root = document.querySelector('#hx-dock .dk');
   const ids = new WeakMap(); let n = 0; const idOf = (e) => { if (!ids.has(e)) ids.set(e, ++n); return ids.get(e); };
   window.__ids = () => ({ bots: [...root.querySelectorAll('.k7-dock__row .k7-dock__orb')].map(idOf), orbs: [...root.querySelectorAll('.k7-dock__row orb-avatar')].map(idOf) });
-  window.__long = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__long.push(e.duration); }).observe({ entryTypes: ['longtask'] }); } catch { /* none */ }
+  window.__long = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__long.push(e.duration); }).observe({ entryTypes: ['longtask'] }); } catch { }
   window.__rec = []; window.__on = false;
   const tick = () => {
-    /* the notch as it is drawn on this frame: the slab's path (its box takes the shape it is going to at once; the path moves there) */
     const s = root.querySelector('.k7-dock__slab path').getBoundingClientRect(), f = parseFloat(getComputedStyle(root.querySelector('.k7-dock')).getPropertyValue('--dk-f')) || 0;
     window.__rec.push({ t: performance.now(), h: s.height, w: s.width - 2 * f, top: s.top, bottom: s.bottom, focusIn: root.contains(document.activeElement), ...window.__ids() });
     if (window.__on) requestAnimationFrame(tick);
@@ -63,7 +51,6 @@ export async function dockMotion(env) {
     };
     check('motion', 'the row at rest is 72 tall and the row has its bots', base.bots.length > 5 && base.orbs.length === base.bots.length && Math.abs((await page.evaluate(() => document.querySelector('#hx-dock .k7-dock').getBoundingClientRect().height)) - 72) <= 0.5, base.bots.length);
 
-    /* keyboard: Enter on a bot opens its card, Esc folds it; the same from the API; the asks */
     await page.keyboard.press('Control+g'); await page.keyboard.press('d'); await page.waitForTimeout(500);
     const open = await run('a card opens (keyboard, Enter)', () => page.keyboard.press('Enter'), { focus: true });
     check('motion', 'the open dock is the one fixed size, 640 x 432', Math.abs(open.h1 - 432) <= 0.5 && Math.abs(open.w1 - 640) <= 0.5, { w: open.w1, h: open.h1 });
@@ -74,21 +61,15 @@ export async function dockMotion(env) {
     await run('the card closes', () => page.evaluate(() => __hx.dock().closeSession()));
     const asks = await run('the asks open (the ask pill)', () => page.click('#hx-dock .k7-dock__ask'), { focus: true });
     check('motion', 'the asks open at the same fixed size', Math.abs(asks.h1 - 432) <= 0.5 && Math.abs(asks.w1 - 640) <= 0.5, { w: asks.w1, h: asks.h1 });
-    /* Esc on an ask is its Deny; the asks fold from their head's close button and nothing is decided, so the pill is still there for the sweep */
     await run('the asks fold (the close button)', () => page.click('#hx-dock .k7-dock__head [aria-label="Close the asks"]'), { focus: true });
     check('motion', 'folding the asks decides nothing: the ask pill is back at the row\'s end', await page.evaluate(() => __hx.dock().state.asks > 0 && !!document.querySelector('#hx-dock .k7-dock__ask')));
     const y = await page.evaluate(() => { const r = document.querySelector('#hx-dock .k7-dock__row').getBoundingClientRect(); return (r.top + r.bottom) / 2; });
-    /* the dock's own clock runs four times slower for the sweep (its 200 ms are 800): a busy machine's frame cannot swallow the ease */
     await page.evaluate(() => __hx.dock().timeScale(0.25));
     const sweep = await run('a hover sweep across the row', async () => { for (let x = 300; x < 1150; x += 25) { await page.mouse.move(x, y); await page.waitForTimeout(16); } await page.mouse.move(700, 300); }, { wait: 1600 });
     await page.evaluate(() => __hx.dock().timeScale(1));
-    /* a hovered bot grows in place and its name and state take the end slots, which the ask pill already holds open here: the slab keeps
-       its height and its width (where the slots open, the width eases: no frame takes most of the change at once) */
     check('motion', 'a hover sweep: the slab keeps its height, and its width stays or eases (no frame takes most of a change)', sweep.total <= 0.5 && (sweep.rangeW <= 0.5 || sweep.maxStepW <= 0.7 * sweep.rangeW), { maxStepW: sweep.maxStepW, rangeW: sweep.rangeW, total: sweep.total, maxGap: sweep.maxGap, frames: sweep.frames });
     check('motion', 'the pointer gone, no bot is hovered and the pill is back', await page.evaluate(() => __hx.dock().state.hover === null && !!document.querySelector('#hx-dock .k7-dock__ask')));
 
-    /* a bot made and a bot archived: the others stay put (the bots already in the row keep their order; the new one takes the place
-       its rank gives it; how many fit is the row's own business: "N more" is measured for the longest count it could say) */
     const rowNow = () => page.evaluate(() => { const d = __hx.dock().state; return { n: document.querySelectorAll('#hx-dock .k7-dock__orb').length, more: d.more, row: d.row }; });
     const samePrefix = (a, b) => { const k = Math.min(a.length, b.length); return k > 0 && a.slice(0, k).join() === b.slice(0, k).join(); };
     const row0 = await rowNow();

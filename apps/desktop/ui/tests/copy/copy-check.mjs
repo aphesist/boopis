@@ -1,17 +1,3 @@
-/* The copy check (docs/kit/RULES.md section 7, the owner's rule for every word the app shows): reads the UI's source, the host's error
-   catalog and the providers catalogue, no browser. A string counts as copy when it fills a slot a person reads: a kit prop or a key
-   named for one (hint, sub, lede, desc, note, foot, tip, placeholder, text, title, label, why, effect, ...), an `aria-label`,
-   `data-tip`, `placeholder` or `title` attribute in markup, a page note's text, a notice, toast, announcement or thrown error, or a
-   constant named for one (`*_HINT`, `*_TIP`, `*_NOTE`, `*_WORDS`, ...). It fails on
-     copy.sentences   more than one sentence
-     copy.words       more than 12 words in a hint, lede, note or notice
-     copy.so          " so " joining clauses ("X, so Y": how boopis decided)
-     copy.colons      chained colons ("A: b: c"), or a label followed by a clause ("Talk: set up a voice model first")
-     copy.parens      parentheses in a hint, lede, note or notice
-     copy.env         the user's environment named (a desktop, a window manager, a keyring program, a display server, the web view)
-                      outside Settings › Diagnostics and its report
-   Board-drawn words and legal or safety text that must keep more are in ALLOW, each with its reason; nothing else is skipped.
-   `node tests/copy/copy-check.mjs` prints the findings and exits 1 when there are any; `src/copy.test.ts` runs it in `pnpm test`. */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,14 +6,10 @@ const UI_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const REPO = join(UI_ROOT, '..', '..', '..');
 const SRC = join(UI_ROOT, 'src');
 
-/* generated, vendored, sample content, the lab, and words for a model (the new-bot interview's prompts): not the app's words */
 const SKIP = [/^vendor\//, /^host\/bindings\.ts$/, /\.d\.ts$/, /\.test\.ts$/, /\.stories\.ts$/, /^lab\//, /^host\/fixtures\//, /^data\/mock-data\.ts$/, /^data\/mock-store\.ts$/, /^data\/mock-groups\.ts$/, /^data\/mock-provider\.ts$/, /^modules\/bots\/interview\.ts$/];
-/* Settings › Diagnostics and the renderer report it copies: the one place the environment is named */
 const DIAGNOSTICS = [/^modules\/settings\/diagnostics\.ts$/, /^modules\/settings\/host\.ts$/, /^host\/renderer\.ts$/];
-/* the renderer report itself: technical lines a person copies into a bug report, checked by nothing here */
 const REPORT = [/^host\/renderer\.ts$/];
 
-/* Each entry is a whole string the rules would refuse, kept on purpose. `why` is the reason, reviewed with the owner's rule. */
 export const ALLOW = [
   { text: 'A minute of setup here, then sessions, then your bots. I’ll walk you through it.', why: 'board O-P01 draws this lede word for word' },
   { text: 'Finish signing in in your browser. This page moves on by itself when it’s done.', why: 'board O-P05 draws this lede word for word' },
@@ -58,27 +40,20 @@ export const ALLOW = [
   { text: 'So each bot gets its own container', why: 'story v7/bots-computer-setup 7b draws this sub word for word (design round, 11 Dec 2026)' },
   { text: 'boopis turns on SSH, and waking over the network if this computer can', why: 'story v7/bots-computer-setup 5a draws this sub word for word (owner, 11 Dec 2026)' },
   { text: 'The server refused the key. Put it on the server for X, then test again.', why: 'story v7/bots-computer-setup 6d draws this error word for word' },
-  /* the owner's call (5 December 2026): the one exception to the copy rules that is a choice, not a board's word for word; the lede keeps its " so " */
   { text: 'You’re already set up, so this takes a few seconds. One thing is new.', why: 'the owner\'s call: board O-X03 draws this lede word for word, and the owner approved it over the copy rules' }
 ];
 const allowed = new Set(ALLOW.map((a) => a.text));
 
-/* the slots, by the kit's prop names and the keys the app fills */
 const SHORT = new Set(['hint', 'sub', 'lede', 'desc', 'description', 'note', 'foot', 'tip', 'data-tip', 'effect', 'meaning', 'placeholder', 'detail', 'notice', 'why', 'empty', 'reason', 'caption', 'gaugesNote']);
 const LONG = new Set(['text', 'title', 'label', 'aria-label', 'ariaLabel', 'message', 'ask', 'error', 'body', 'heading', 'who', 'receipt', 'word', 'closeLabel', 'inert', 'status']);
-/* calls whose first argument a person reads */
 const CALLS = { notify: 'notice', announce: 'notice', say: 'notice', Error: 'error', refused: 'notice', sayError: 'error' };
-/* calls that are a bot speaking in its chat (thread content, not copy: RULES section 7), by file */
 const CHAT_CALLS = { 'modules/onboarding/bots.ts': new Set(['notice']), 'modules/onboarding/exchange.ts': new Set(['notice']), 'modules/onboarding/team-step.ts': new Set(['notice']) };
-/* constants named for a slot */
 const CONST_SLOT = /(?:^|_)(HINT|TIP|DESC|NOTE|LINE|WORDS|FOOT|LEDE|SETUP|WHY|NATURE|BUILT_IN|TEXT|SUB|MESSAGE|NOTICE|EMPTY|SAID)(?:_|$)/;
 
-/* the environment: desktops, window managers, display servers, keyring programs, the web view */
 const ENV = /\b(?:GNOME|KDE|Plasma|KWallet|Hyprland|Sway|sway|i3wm|Xfce|Cinnamon|Budgie|X11|Xorg|Wayland|WebKitGTK|WebKit|Secret Service|gnome-keyring|libsecret|Mutter|KWin|llvmpipe|Mesa|Credential Manager|Keychain Access)\b/;
 
 const blank = (m) => m.replace(/[^\n]/g, ' ');
 
-/** the string literals of a TypeScript source, with where each starts, its text (an interpolation is `X`) and its slot */
 export function literals(src) {
   const out = [];
   let i = 0;
@@ -112,7 +87,6 @@ export function literals(src) {
   return out;
 }
 
-/** the ranges of `defineContract(…)` calls: a contract describes a component for the docs, and a person never reads it in the app */
 function contractRanges(src) {
   const out = [];
   for (const m of src.matchAll(/defineContract\s*(?:<[^>(]*>)?\s*\(/g)) {
@@ -123,13 +97,11 @@ function contractRanges(src) {
   return out;
 }
 
-/** the slot a literal at `at` fills, from the code before it on its own expression: `key:`, a call, or a named constant */
 function slotOf(code, at) {
   const before = code.slice(Math.max(0, at - 240), at);
-  /* the expression the literal is part of: back to the last separator that is not inside a ternary or a concatenation */
   const m = /(?:[{,(]|^)\s*(?:'([\w-]+)'|"([\w-]+)"|([A-Za-z_$][\w$]*))\s*:\s*([^,;{}]*)$/.exec(before);
   if (m && !/=>/.test(m[4] ?? '')) return m[1] ?? m[2] ?? m[3];
-  if (/\blog(?:ger)?\.(?:debug|info|warn|error)\s*\([^;]*$/.test(before)) return 'log';   /* the log: read in Diagnostics, never on a screen */
+  if (/\blog(?:ger)?\.(?:debug|info|warn|error)\s*\([^;]*$/.test(before)) return 'log';
   const call = /(?:\b|\.)(notify|announce|say|Error|refused|sayError)\s*\(\s*([^,;{}()]*)$/.exec(before);
   if (call) return CALLS[call[1]];
   const k = /\bconst\s+([A-Z][A-Z0-9_]*)\s*(?::[^=]+)?=\s*([^,;{}]*)$/.exec(before);
@@ -140,11 +112,10 @@ function slotOf(code, at) {
 const words = (t) => (t.match(/[\p{L}\p{N}][\p{L}\p{N}'’.-]*/gu) ?? []).length;
 const plain = (t) => t.replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim();
 
-/** what is wrong with one string in one slot; [] when nothing */
 export function judge(text, slot, { diagnostics = false } = {}) {
   const t = plain(text);
   if (!t || allowed.has(t) || allowed.has(text)) return [];
-  if (!/[a-z]{2,}\s+[a-z]{2,}/i.test(t)) return [];          /* a word or two, an id, a code: nothing to judge */
+  if (!/[a-z]{2,}\s+[a-z]{2,}/i.test(t)) return [];
   const short = SHORT.has(slot) || slot === 'notice' || slot === 'error' || slot.startsWith('const:');
   const bad = [];
   const ends = t.match(/[\p{L}\p{N})”’"X][.?!…](?=\s+[\p{Lu}X“"(])/gu) ?? [];
@@ -171,13 +142,11 @@ function sourceFiles(dir) {
   return out;
 }
 
-/** scan one source's text; `rel` is its path under src */
 export function scanSource(src, rel) {
   const findings = [];
   const diagnostics = DIAGNOSTICS.some((r) => r.test(rel));
   const contracts = contractRanges(src);
   const lineOf = (at) => src.slice(0, at).split('\n').length;
-  /* the code with every literal and comment blanked, so the slot is read from code only */
   const lits = literals(src);
   let code = src;
   for (const l of lits) code = code.slice(0, l.at + 1) + blank(code.slice(l.at + 1, l.end - 1)) + code.slice(l.end - 1);
@@ -193,14 +162,11 @@ export function scanSource(src, rel) {
     const slot = slotOf(code, l.at);
     if (slot === 'log' || (slot && CHAT_CALLS[rel]?.has(slot))) continue;
     if (slot && (SHORT.has(slot) || LONG.has(slot) || slot === 'notice' || slot === 'error' || slot.startsWith('const:'))) add(slot, l.text);
-    /* any other literal that reads as prose (a returned sentence, a part of a concatenation): the sentence, "so", colon and
-       environment rules, without a slot's word limit */
     else if (!/[{};=<>|\\]|=>|\$\{/.test(l.text) && /\p{Lu}?[\p{Ll}’']{2,} [\p{Ll}’']{2,} [\p{Ll}’']{2,}/u.test(l.text)) add('text', l.text);
   }
   return findings;
 }
 
-/* the data files whose words reach the UI: the error catalog's sentences and the providers catalogue's hints, notes and reasons */
 const PROVIDER_KEYS = new Set(['hint', 'summary', 'text', 'reason', 'not_applicable', 'none_listed']);
 function scanJson(path, rel) {
   const findings = [];
@@ -218,7 +184,6 @@ function scanJson(path, rel) {
   return findings;
 }
 
-/** every finding of the app's copy */
 export function scanCopy() {
   const findings = [];
   for (const f of sourceFiles(SRC)) {

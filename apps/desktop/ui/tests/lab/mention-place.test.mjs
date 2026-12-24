@@ -1,5 +1,3 @@
-/* bots/group "a mention hovered" at 1440: the room keeps its place and the mention's card stays on its mention through the lab's own walk
-   of windows (390, 1200, 1440), at full speed and at CPU throttle 4x and 6x (the CI runner's).   node --test tests/lab/mention-place.test.mjs (builds dist-e2e) */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -34,7 +32,6 @@ before(async () => {
 });
 after(async () => { await browser?.close(); server?.close(); });
 
-/** the room's place and the card's, once the story is drawn and again after the page has been idle */
 async function run(rate) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
@@ -58,7 +55,6 @@ async function run(rate) {
     await page.waitForFunction(([x, y]) => innerWidth === x && innerHeight === y && document.querySelector('.bt-group .bt-scroll').clientWidth > 0, [w, h], { timeout: 120000 });
     await frames(2);
   }
-  /* the card is settled when its rect holds over a run of frames */
   await page.waitForFunction(() => new Promise((ok) => {
     const key = () => { const r = document.querySelector('.k7-pop')?.getBoundingClientRect(); return r ? [r.top, r.left, r.height].join() : ''; };
     let last = key(), same = 0;

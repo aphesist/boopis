@@ -1,10 +1,5 @@
-/* The Sessions section on the live provider over recorded frames (a real gateway's and plugin's answers, replayed;
-   `?provider=live-replay`): it must boot without errors, show what the recording says, and show no mock content, in the
-   list, the conversation, the details panels, the composer and the dock. The bots are Hermes profiles, and the recording
-   has no roster: the Bots tab must show none of the mock's, not say Preview, and open on the form that makes the first. */
 import { check, scenario } from './harness.mjs';
 
-/* words only the mock's data contains (data/mock-data.ts). Its model names ('sonnet 5.5') are left out: a readable Claude model name is also what a real ladder reads as */
 const MOCK = ['billing-api', 'proration', 'prorate', 'qwen3', 'cents/proration', '142 passed', 'src/billing', 'invoices-sample', 'bubblewrap', 'github', 'postgres', 'linear', 'sentry'];
 const text = (page, sel) => page.evaluate((q) => [...document.querySelectorAll(q)].map((n) => n.textContent).join('\n'), sel);
 const leaks = (t) => MOCK.filter((w) => t.toLowerCase().includes(w.toLowerCase()));
@@ -18,10 +13,8 @@ export async function liveSessions(env) {
 
     await page.keyboard.press('Control+i');
     await page.waitForTimeout(900);
-    /* the session's details are the kit's pane (board S40): what the recorded session knows is in its rows; its changed files are the
-       diff the panel shows in their place; its tasks are in the thread while a turn runs (below) */
     const panel = await text(page, '#hx-right');
-    const want = { connectors: /fakemcp/i, environment: /\/work\/proj/, version: /Version\s*\d+\.\d+\.\d+/ };   /* the app's version, never the engine's (QA B8) */
+    const want = { connectors: /fakemcp/i, environment: /\/work\/proj/, version: /Version\s*\d+\.\d+\.\d+/ };
     const missing = Object.entries(want).filter(([, re]) => !re.test(panel)).map(([k]) => k);
     const ungoverned = await page.evaluate(() => ({ governed: window.__hx.data().details.governance.get().governed, cap: !!document.querySelector('#hx-right [data-pane="cap"]') }));
     await page.evaluate(() => window.__hx.emit('hx:open-panel', { panel: 'changes', from: 'smoke' }));
@@ -30,10 +23,8 @@ export async function liveSessions(env) {
     if (!/a\.py/.test(diff)) missing.push('changes');
     if (ungoverned.governed || ungoverned.cap) missing.push('governance');
     check('live', 'the details pane shows the recorded session (connectors, environment, no cap for an ungoverned session), and its diff the changed files', missing.length === 0, { missing, ungoverned, panel: panel.slice(-700), diff: diff.slice(0, 300) });
-    /* what the engine cannot do is drawn as what it changes (no Fork, Compact off), and its method names are Diagnostics' alone (QA B8) */
     const cannot = await page.evaluate(() => ({ fork: (window.__hx.data().info.unavailable ?? {})['sessions.fork'] !== undefined, compact: window.__hx.data().details.can.get().compact }));
     check('live', 'the details pane says what it cannot do instead of pretending, in the person\'s words (no method names)', !/sessions\.|schedules\.|runNow|no price for/.test(panel) && (cannot.compact === false || !cannot.fork), { panel: panel.slice(0, 600), cannot });
-    /* Compact, by its name, where the Context row opens it */
     await page.evaluate(() => window.__hx.emit('hx:open-panel', { panel: 'context', from: 'smoke' }));
     await page.waitForTimeout(400);
     const compact = await page.evaluate(() => {
@@ -45,7 +36,6 @@ export async function liveSessions(env) {
     const session = await text(page, '.ss-view, #hx-list-session, #hx-right, [data-hx-composer]');
     check('live', 'the Sessions section shows no mock content', leaks(session).length === 0, leaks(session));
 
-    /* send a message: the recorded turn plays back, with its steps, its blank and its todo list */
     const composer = await page.$('.ss-composer textarea, .ss-composer [contenteditable="true"], .ss-composer [role="textbox"]');
     check('live', 'the session composer is there', !!composer);
     if (composer) {

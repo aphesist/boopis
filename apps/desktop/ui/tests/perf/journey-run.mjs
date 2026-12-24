@@ -1,5 +1,3 @@
-/* The journeys' passes (run.mjs --journeys): each journey in a fresh page per pass and repeat, the medians of the timing runs,
-   the sample run's mover and audit data trimmed, J15's rest runs, and the frame strips. See README.md, "Journeys". */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -16,8 +14,6 @@ const KEYS = ['frames', 'p50', 'p95', 'p99', 'max', 'over16', 'over20', 'pctOver
   'styleMsPerFrame', 'interactiveMs', 'wallMs'];
 const firstLines = (e) => String(e).split('\n').slice(0, 2).join(' ');
 
-/* a minified position (file.js:line:col) to its source file and line, through the build's source maps. source-map-js comes with
-   Vite (through PostCSS); without it the attribution would be guesswork, so it stops the run */
 let Consumer = null;
 const maps = new Map();
 function consumer() {
@@ -54,7 +50,6 @@ function summarizeTiming(runs) {
   return out;
 }
 
-/* G4 from the rest runs: the orbs' own scheduling apart from everything else, by the source file the maps name */
 function summarizeRest(runs, dist) {
   const ok = runs.filter((r) => r && !r.error && r.g4);
   const out = { runs: ok.length };
@@ -80,7 +75,6 @@ function summarizeRest(runs, dist) {
 
 export function summarizeSample(r) {
   if (!r || r.error) return { error: r ? firstLines(r.error) : 'no result' };
-  /* the frame moves are kept only where a snap is possible (a move over 24 px), so a stored report can be judged again */
   const pick = (s) => ({ cls: s.cls, steps: s.steps, jump: s.jump, snapPx: s.snapPx, snapAt: s.snapAt, first: s.first, bursts: s.bursts, travel: s.travel,
     minOp: s.minOp, ...(s.jump > 24 && s.disp ? { disp: s.disp } : {}) });
   const segs = (r.segs || []).map((g) => ({ label: g.label, frames: g.frames, first: g.firstChange, land: g.land,
@@ -101,18 +95,15 @@ export function summarizeSample(r) {
     r5: r.r5, reduced: r.reduced, frames: r.frames, note: r.note };
 }
 
-/* R10: per mover and input, whether it animated, dipped (an opacity dip with the position snapped) or snapped */
 export const R10_METERS = ['progress'];
 function summarizeReduced(r) {
   const s = summarizeSample(r);
   if (s.error) return s;
   const cls = { animated: [], dipped: [], snapped: [] };
-  /* the one R10 exception (lead, 4 Dec): a meter steps to its value; only a mover named progress (.k7-progress__fill) */
   for (const g of s.segs) for (const [m, v] of Object.entries(g.movers)) if (cls[v.cls] && !(v.cls === 'snapped' && R10_METERS.includes(m))) cls[v.cls].push(g.label + ': ' + m);
   return { reduced: s.reduced, counts: Object.fromEntries(Object.entries(cls).map(([k, v]) => [k, v.length])), ...cls };
 }
 
-/* ~12 frames from the strip input on (or spread over a mark's span: J1's boot, J15's rest), labelled with their offset, one JPEG */
 function makeStrip(eng, name, c, dir, PYTHON) {
   const mark = (c.r && c.r.marks || []).find((m) => m.strip);
   if (!mark) return { error: 'no strip mark' };
@@ -130,7 +121,6 @@ function makeStrip(eng, name, c, dir, PYTHON) {
     const pts = execFileSync('ffprobe', probe, { encoding: 'utf8' }).trim().split('\n').map(Number);
     const all = pts.map((t, n) => [t * 1000, n]).filter(([t]) => t >= mark.epoch - 40 && t <= t1).map(([, n]) => n);
     if (!all.length) return { error: 'no grabbed frame in the window' };
-    /* the grab is 30 fps and a WebKitGTK transition can outlast 12 of its frames: every second frame, about 800 ms */
     const idx = mark.span ? spread(all, 12) : all.filter((_, i) => i % 2 === 0).slice(0, 12);
     const sel = `select='${idx.map((n) => `eq(n\\,${n})`).join('+')}'`;
     execFileSync('ffmpeg', ['-v', 'error', '-i', c.tmp + '.nut', '-vf', sel, '-vsync', '0', '-start_number', '0', join(tmpd, '%d.jpg')]);
@@ -145,8 +135,8 @@ function makeStrip(eng, name, c, dir, PYTHON) {
 
 export async function runJourneys(o) {
   const passes = String(o.opt('passes', 'timing,sample')).split(','), stripsDir = o.opt('strips', null);
-  const dist = o.opt('dist', null) || join(HERE, '..', '..', 'dist-e2e');   /* --dist: another build's source maps */
-  if (passes.includes('rest')) consumer();   /* fail before an hour of runs, not after */
+  const dist = o.opt('dist', null) || join(HERE, '..', '..', 'dist-e2e');
+  if (passes.includes('rest')) consumer();
   for (const eng of o.engines) {
     const wk = eng.startsWith('webkit');
     const res = { when: new Date().toISOString(), engine: null, window: `${o.W}x${o.H} at ${o.scale}x`, repeat: o.repeat, passes, variants: {} };
@@ -170,7 +160,6 @@ export async function runJourneys(o) {
         };
         const J = {};
         if (passes.includes('timing')) J.timing = summarizeTiming(await times({ mode: 'timing' }));
-        /* J15's G4: the counters and the worker wrapper are on only here, with the orbs drifting and then still */
         if (passes.includes('rest') && name === 'j15') {
           J.rest = summarizeRest(await times({ mode: 'timing', rest: true }), dist);
           J.restPose = summarizeRest(await times({ mode: 'timing', rest: true }, 'orbs-rest'), dist);

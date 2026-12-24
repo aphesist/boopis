@@ -6,7 +6,6 @@ import { chromium, ROOT, startServers } from './lib.mjs';
 const OUT = resolve(process.argv[2] || join(ROOT, '..', '..', '..', '.github', 'readme'));
 mkdirSync(OUT, { recursive: true });
 
-/* a form as an agent sends it (docs/FORMS.md): MCP elicitation's schema plus boopis's extensions */
 const QUESTION = {
   id: 'f-round', kind: 'question', origin: { kind: 'agent', model: 'sonnet 5.5' }, title: 'How should line items round?', why: 'Pick a rule for the proration split.',
   schema: { properties: { rule: { type: 'string', title: 'Rule', enum: ['half-away', 'half-even', 'none'], enumNames: ['Half away from zero', 'Half to even', 'Do not round'], 'x-other': true } }, required: ['rule'] },
@@ -19,7 +18,6 @@ const SHOTS = {
     await page.setViewportSize({ width: 1280, height: 980 });
     await page.waitForTimeout(500);
     await page.evaluate((spec) => {
-      /* where a turn's forms go (modules/session/conversation.ts: `.ss-forms`, a child of the turn, in the model's gutter) */
       const turn = [...document.querySelectorAll('.ss-col .ss-turn')].at(-1);
       const box = document.createElement('div');
       box.className = 'ss-forms'; box.style.marginTop = '14px';
@@ -40,7 +38,7 @@ for (const theme of THEMES) {
     const page = await ctx.newPage();
     const url = `${srv.origin}/index.html?theme=${theme}`;
     await page.goto(url);
-    await page.evaluate(() => { try { localStorage.clear(); } catch { /* blocked */ } });
+    await page.evaluate(() => { try { localStorage.clear(); } catch { } });
     await page.goto(url);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(1400);
@@ -54,10 +52,9 @@ for (const theme of THEMES) {
 await browser.close();
 await srv.close();
 
-/* lossless optimisation: oxipng when there is one on PATH, else pyoxipng (`pip install pyoxipng`); skipped when neither is there */
 const PY = 'import oxipng, sys\nfor f in sys.argv[1:]: oxipng.optimize(f, level=4, strip=oxipng.Strip.safe())';
 const files = [];
 for (const theme of Object.keys(THEMES)) for (const name of Object.keys(SHOTS)) files.push(join(OUT, `app-${name}-${theme}.png`));
 for (const cmd of [['oxipng', ['-o', '4', '--strip', 'safe', ...files]], ['python3', ['-c', PY, ...files]]]) {
-  try { execFileSync(cmd[0], cmd[1], { stdio: 'ignore' }); break; } catch { /* try the next */ }
+  try { execFileSync(cmd[0], cmd[1], { stdio: 'ignore' }); break; } catch { }
 }

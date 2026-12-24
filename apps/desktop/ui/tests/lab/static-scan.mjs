@@ -4,8 +4,6 @@ import { UI_ROOT } from './serve.mjs';
 import { areaOfPath } from './rules.mjs';
 
 const SRC = join(UI_ROOT, 'src');
-/* the v7 tokens (generated, and their JSON source) are token files too; components/v7/theme/theme.ts holds the v7 surfaces the accent and a
-   bot's fill are measured against (section 18; from tokens.v7.json) and the white or ink text those rules choose */
 const SKIP = [/^styles\/tokens\.css$/, /^styles\/tokens\.v7\.(css|json)$/, /^components\/v7\/theme\/theme\.ts$/, /^vendor\//, /\.test\.ts$/, /^test\//, /\.stories\.ts$/, /^lab\//, /^host\/bindings\.ts$/, /^data\/(mock-data|bot-catalog)\.ts$/, /^components\/look\.ts$/, /\.d\.ts$/, /^host\/fixtures\//, /^components\/squircle-golden\.json$/];
 const DATA_FILES = [/^styles\/theme\.ts$/, /^components\/mod-colors\.ts$/, /^modules\/bots\/(paint|new-bot|names)\.ts$/, /^vendor\//];
 
@@ -36,7 +34,6 @@ export function scan() {
           at('literal colour ' + m[0], m);
         }
         const sw = /scrollbar-(width|color)\s*:\s*([^;]+)/.exec(line);
-        /* R-scroll-1 allows exactly one setting: scrollbar-width: none on a hidden bar (R-scroll-7's tab strips) */
         if (sw && !(sw[1] === 'width' && sw[2].trim() === 'none')) findings.push({ check: 'scrollbar', area: areaOfPath(rel), file: 'src/' + rel, line: i + 1, msg: 'sets scrollbar-' + sw[1] + ' (' + sw[2].trim() + '), which WebKitGTK ignores; scrollbars are drawn with ::-webkit-scrollbar (R-scroll-1)', snippet: line.trim().slice(0, 160), key: 'scrollbar|' + rel + '|' + i });
         const fs = /font(?:-size)?\s*:[^;]*?\b(\d+(?:\.\d+)?)px/.exec(line);
         if (fs && !/var\(--fs/.test(line.slice(fs.index, fs.index + fs[0].length + 10))) at('literal font size ' + fs[1] + 'px', fs);
@@ -44,8 +41,8 @@ export function scan() {
         if (br && /\b([1-9]\d*(?:\.\d+)?)px/.test(br[1]) && !/var\(/.test(br[1]) && !/^\s*(999px|50%)/.test(br[1])) at('literal radius ' + br[1].trim(), br);
       } else if (!DATA_FILES.some((r) => r.test(rel))) {
         for (const m of line.matchAll(/['"`][^'"`]*?(#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b(?![0-9a-fA-F])|rgba?\(\s*\d[^)]*\))[^'"`]*?['"`]/g)) {
-          if (/[a-z]{2,} [a-z]{2,} [a-z]{2,}/i.test(m[0])) continue;   /* a sentence that names a colour (copy), not styling */
-          if (/^#[0-9a-f]{3}$/i.test(m[1]) && !/(color|background|fill|stroke|border)/i.test(line)) continue;   /* '#abc' as an id or a hash, not a colour */
+          if (/[a-z]{2,} [a-z]{2,} [a-z]{2,}/i.test(m[0])) continue;
+          if (/^#[0-9a-f]{3}$/i.test(m[1]) && !/(color|background|fill|stroke|border)/i.test(line)) continue;
           at('literal colour ' + m[1] + ' in a string', m);
         }
         for (const m of line.matchAll(/style(?:=\\?["']|\.cssText\s*=\s*['"`])[^'"`]*?\b(gap|padding|margin|width|height|font-size)\s*:\s*(\d+(?:\.\d+)?)px/g)) if (m[2] !== '0') at('literal ' + m[1] + ' ' + m[2] + 'px in an inline style', m);

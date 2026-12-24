@@ -1,11 +1,5 @@
-/* orb.edges (ported from the character probes' edges.py): `judge` fails what differs from the bare orb3 (orb-replay.mjs); `frameStats`,
-   run in the page (it closes over nothing), describes each frame's A-B-A pixels for the failure message (docs/UI-LAB.md) */
-
-/* the guards' limits, from orb3 3.0.2's own frames across sizes, zoom and reactions: a failure's description, never its verdict */
 export const LIMITS = { size: 0.15, move: 0.1, recur: 8, near: 2 };
 
-/** one frame's numbers for one canvas from three RGBA frames, newest `d`, then `p1`, then `p2` (either may be null). A-B-A: alpha moved by
-    more than 24 and came back within 4. `iso`: A-B-A pixels whose four neighbours held still. `coh`, `px`, `g`: the coherent reversal */
 export function frameStats(d, p1, p2, w, h, off = {}, lim = { size: 0.15, move: 0.1 }) {
   let ch = 0, sa = 0;
   for (let i = 3; i < d.length; i += 4) sa += d[i];
@@ -20,7 +14,7 @@ export function frameStats(d, p1, p2, w, h, off = {}, lim = { size: 0.15, move: 
   let sign = 0, mixed = false;
   for (let q = 0; q < n; q++) {
     const u = Math.abs(A(p1, q) - A(p2, q)), v = Math.abs(A(d, q) - A(p2, q));
-    if (u > 4 && v <= u / 2) inR[q] = 1;   /* the reversing stretch: moved and came most of the way back */
+    if (u > 4 && v <= u / 2) inR[q] = 1;
     if (u > 24 && v <= 4) { isA[q] = 1; px.push(q); const s = A(p1, q) > A(p2, q) ? 1 : -1; if (sign && s !== sign) mixed = true; sign = s; }
   }
   out.aba = px.length;
@@ -34,7 +28,6 @@ export function frameStats(d, p1, p2, w, h, off = {}, lim = { size: 0.15, move: 
     if (nb <= 8) iso++;
   }
   out.iso = iso;
-  /* the body: the largest 8-connected region of p1 at least 200 opaque; its outline: partly covered pixels (8 to 254) touching it */
   const body = new Uint8Array(n);
   {
     const lab = new Int32Array(n).fill(-1);
@@ -52,11 +45,8 @@ export function frameStats(d, p1, p2, w, h, off = {}, lim = { size: 0.15, move: 
   }
   const part = (v) => v >= 8 && v <= 254;
   const onOutline = (q, f) => part(A(f, q)) && nbrs(q, (k) => body[k] === 1);
-  /* on the silhouette: partly covered in one of the three frames, within 2 px of the body and of an empty pixel (under 8) there; an
-     outline that steps out over empty pixels and back is one, a pixel inside the body or a flash off it is not */
   const within2 = (q, fn) => { const x = q % w, y = (q / w) | 0; for (let ay = -2; ay <= 2; ay++) for (let ax = -2; ax <= 2; ax++) { const X = x + ax, Y = y + ay; if (X >= 0 && Y >= 0 && X < w && Y < h && fn(Y * w + X)) return true; } return false; };
   const edge = px.every((q) => within2(q, (k) => body[k] === 1) && [p2, p1, d].some((f) => part(A(f, q)) && within2(q, (k) => A(f, k) < 8)));
-  /* one run: every A-B-A pixel in one 8-connected stretch of reversing pixels */
   const seen = new Uint8Array(n);
   let runs = 0;
   for (const s of px) {
@@ -65,8 +55,6 @@ export function frameStats(d, p1, p2, w, h, off = {}, lim = { size: 0.15, move: 
     const st = [s];
     while (st.length) { const q = st.pop(); nbrs(q, (k) => { if (!seen[k] && (inR[k] || isA[k])) { seen[k] = 1; st.push(k); } return false; }); }
   }
-  /* in motion: outline pixels away from the reversing stretch and its 1 px fringe whose alpha moved by 8 or more, in either step;
-     particles, glyphs and the flicker's own fringe are not the body's outline */
   let mov1 = 0, mov2 = 0;
   for (let q = 0; q < n; q++) {
     if (inR[q] || isA[q] || nbrs(q, (k) => inR[k] === 1 || isA[k] === 1)) continue;
@@ -81,8 +69,6 @@ export function frameStats(d, p1, p2, w, h, off = {}, lim = { size: 0.15, move: 
   return out;
 }
 
-/** the findings for one state's frames (`S`: frameStats plus hash, rest, x, y, w per orb) and `bare`, per orb, the frames that differ from
-    the bare orb3 (orbs.mjs `bareRender`): orb.edges fails a difference, a jump or a refit; the A-B-A guards only describe a failure */
 export function judge(orbs, S, bare = []) {
   const out = [];
   for (const o of orbs) {
@@ -94,7 +80,6 @@ export function judge(orbs, S, bare = []) {
     if (restChanged.length) out.push({ check: 'orb.rest', el: o.el, msg: `a bot at rest changed pixels in ${restChanged.length} of ${restFrames} resting frames (up to ${Math.max(...restChanged.map((x) => x.ch))} px); at rest it changes 0` });
     const b = bare[o.j], bad = [];
     if (!b) bad.push('no bare render');
-    /* once the frames part the orbs draw differently, so a replay that ran past its recorded draws only says so */
     else if (b.bad.length) bad.push(`differs from the bare orb3 in ${b.bad.length} of ${f.length} frames: ${b.detail}` + (b.exact ? '' : ` (the replay was not exact: ${b.why})`));
     if (b && b.policy && b.policy.length) bad.push(`the runtime's schedule broke its policy: ${b.policy.slice(0, 3).join('; ')}${b.policy.length > 3 ? ` (and ${b.policy.length - 3} more)` : ''}`);
     if (jumps) bad.push(`the canvas jumped ${jumps} time${jumps > 1 ? 's' : ''}`);

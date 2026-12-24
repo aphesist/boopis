@@ -1,8 +1,5 @@
-/* A pane that is not shown is not rendered (L-code-39), and nothing that started in it while hidden plays when it comes back: a new
-   mark is drawn already and a state change has settled, while the tab switch's own motion still runs. Chromium is the engine that would replay. */
 import { check, scenario } from './harness.mjs';
 
-/* Bots mounts on its first need (shell/stages.ts): each case opens it once and returns to Sessions, so the pane is mounted, then hidden */
 async function mountedThenHidden(page) {
   await page.click('#hx-tab-bots'); await page.waitForTimeout(900);
   await page.click('#hx-tab-session'); await page.waitForTimeout(900);
@@ -14,7 +11,6 @@ export async function panes(env) {
     const page = await s.fresh({ settle: 600 });
     await mountedThenHidden(page);
     const hidden = await page.evaluate(() => getComputedStyle(document.getElementById('hx-view-bots')).contentVisibility);
-    /* while Sessions is in front: a new mark into the Bots view, and a Bots-list row made current (its ground transitions) */
     await page.evaluate(() => {
       const box = document.createElement('div'); box.id = 'smoke-panes';
       box.innerHTML = __hx.kit.html.mark({ text: 'drawn', isNew: true });
@@ -39,7 +35,6 @@ export async function panes(env) {
     check('panes', 'a row made current in the hidden list does not transition when the list comes back', frames.every((f) => !f.changed.length), frames);
     check('panes', 'the tab switch\'s own motion still runs in the view that comes back (its lift above the dock)', frames.some((f) => f.switch > 0), frames);
   });
-  /* the dock toggled while Bots is hidden: everything in the view, its room's ground strip (a pseudo-element) too, moves from the same lift */
   await s.safe('panes', async () => {
     const page = await s.fresh({ settle: 600 });
     await mountedThenHidden(page);

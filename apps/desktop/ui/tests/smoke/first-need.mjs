@@ -1,5 +1,3 @@
-/* The other side mounts on its first need (shell/stages.ts, L-code-55): whichever tab the app boots on, each way to the other side
-   mounts it with its content: the tab, Alt+1/2, F8, a select from elsewhere, the #hash, and a dock orb or the palette. */
 import { check, scenario } from './harness.mjs';
 
 const SIDES = {
@@ -9,7 +7,6 @@ const SIDES = {
 const ENTRIES = {
   tab: (p, o) => p.click('#hx-tab-' + o.other),
   alt: (p, o) => p.keyboard.press(o.alt),
-  /* F8 goes through what needs you in front first, then the other side's (the store's list) */
   f8: async (p, o) => {
     for (let i = 0; i < 6 && (await p.evaluate(() => __hx.state.tab)) !== o.other; i++) { await p.keyboard.press('F8'); await p.waitForTimeout(250); }
   },
@@ -18,7 +15,6 @@ const ENTRIES = {
     else __hx.emit('hx:session-select', { id: __hx.data().sessions.list.get().find((s) => !s.draft).id, from: 'palette' });
   }, o.other),
   hash: (p, o) => p.evaluate((other) => { location.hash = '#' + other; }, o.other),
-  /* booting on Sessions: a double click on a dock orb (its full chat); booting on Bots: the palette's session row */
   elsewhere: async (p, o) => {
     if (o.other === 'bots') { await p.dblclick('#hx-dock .k7-dock__orb[data-bot]'); return; }
     await p.keyboard.press('Control+k'); await p.waitForTimeout(300); await p.keyboard.type('webhook'); await p.waitForTimeout(300); await p.keyboard.press('Enter');
@@ -32,7 +28,7 @@ export async function firstNeed(env) {
       const o = SIDES[boot];
       const page = await s.fresh({ settle: 400 });
       if (boot === 'bots') {
-        await page.goto(page.url().split('#')[0] + '#bots'); await page.reload();   /* a hash alone does not reload */
+        await page.goto(page.url().split('#')[0] + '#bots'); await page.reload();
         await page.waitForFunction(() => window.__hx && !document.getElementById('hx-app').classList.contains('is-booting'), null, { timeout: 10000 });
         await page.waitForTimeout(400);
       }
@@ -42,7 +38,6 @@ export async function firstNeed(env) {
       check('first-need', `booted on ${boot}: ${name} mounts the ${o.other} side with its content`, before.tab === boot && !before.mounted && !!after.list && !!after.view && after.rows > 0 && page.errors.length === 0, { before, after, errors: page.errors });
     });
   }
-  /* and only its own first need: what is done on the side in front never mounts the other one */
   await s.safe('first-need', async () => {
     let page = await s.fresh({ settle: 400 });
     const mounted = (sel) => page.evaluate((x) => !!document.querySelector(x).dataset.module, sel);

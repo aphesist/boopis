@@ -1,5 +1,3 @@
-/* The journeys J1-J16 (PLAN.md section 5), driven as a person would: clicks, keys and wheel input on the real e2e build.
-   Seeding goes through the provider (`__hx.data()`), never through src/. Loaded after journeys.js. */
 (() => {
   const P = window.__perf, J = P && P.J;
   if (!J || P.scenarios.j2) return;
@@ -11,7 +9,6 @@
     while (performance.now() - t < ms) { const v = fn(); if (v) return v; await sleep(50); }
     throw new Error('timed out waiting');
   };
-  /* a click as the pointer makes it: pointer and mouse events at the element's centre, then click */
   const tap = (el) => {
     const r = el.getBoundingClientRect();
     const o = { bubbles: true, cancelable: true, composed: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true };
@@ -31,7 +28,6 @@
   const botRow = (name) => byText('#hx-list-bots .bt-rows .k7-lrow', new RegExp('^\\s*' + name + '\\b'));
   const toBots = async () => { if (H().state.tab !== 'bots') { tap(need('#hx-tab-bots')); await sleep(900); } };
   const closeRight = async () => { if (H().state.right !== 'closed') { H().setState({ right: 'closed' }); await sleep(700); } };
-  /* six bots in one room: made through the provider once, then opened from the sidebar */
   const room6 = async () => {
     const g = H().data().groups;
     let room = g.snapshot().groups.find((x) => x.name === 'perf six');
@@ -70,7 +66,6 @@
         'and the property test splits windows five thousand ways. ';
       for (let i = 0; i < 30; i++) ss.send('s2', (i % 3 ? long : long + long) + '(' + (i + 1) + ')', { model: 'sonnet 5.5', governed: false, smart: false, assume: [] });
       ss.stop('s2');
-      /* by id: s1 sits under Needs you now, so a position picks another session */
       tap(need('#hx-list-session .k7-lrow[data-id="s2"]')); await sleep(1500);
     },
     run: async () => {

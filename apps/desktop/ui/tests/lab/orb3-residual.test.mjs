@@ -1,5 +1,3 @@
-/* orb.edges as a differential check (orb-replay.mjs, docs/UI-LAB.md "The bare render"): orbs driven on the app's path pass against their
-   bare render, orb3's own pops pass, and 25 app-path injections and 6 defects made through the runtime fail.   node --test tests/lab/orb3-residual.test.mjs (builds dist-e2e) */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -18,7 +16,6 @@ const SHAPES = ['squircle', 'hexagon', 'triangle', 'star', 'ghost', 'soft', 'clo
 const REACTIONS = ['idle', 'listening', 'thinking', 'speaking', 'happy', 'done', 'error', 'needs', 'sleeping', 'work', 'work-dot', 'dots', 'pose'];
 const MOSS = { shape: 'squircle', color: '#2fd26a', 'eye-color': 'var(--bg-1)', home: '38 22 -24', 'face-scale': '1.25', reaction: 'idle', 'idle-motion': 'lively', mode: 'drift', jelly: '0' };
 
-/* dist-e2e, as lab:orbs builds it, when it is missing or older than the sources */
 {
   const newest = (dir) => readdirSync(dir, { withFileTypes: true }).reduce((m, d) => Math.max(m, d.isDirectory() ? newest(join(dir, d.name)) : statSync(join(dir, d.name)).mtimeMs), 0);
   const lab = join(DIST, 'lab.html');
@@ -48,11 +45,9 @@ async function open(path) {
   return p;
 }
 const app = await open('/lab.html?frame=1&orbs=main&story=kit%2Frail&state=typical&theme=dark');
-const bareRecord = await open('/lab.html?orbbare=1&orbrecord=1');   /* orb3 alone, recorded as the app is */
-const bare = await open('/lab.html?orbbare=1');                      /* where every log is replayed */
+const bareRecord = await open('/lab.html?orbbare=1&orbrecord=1');
+const bare = await open('/lab.html?orbbare=1');
 
-/* in a page: one orb driven by hand, two 16 ms updates a frame (or one of `step` s), the first when it was fitted, clock pinned and
-   Math.random seeded; after each frame `inject` (an app-path defect, as source) may touch its canvas; returns each frame's numbers */
 const DRIVE = ([attrs, size, steps, step, inject, look, hold]) => {
   const hurt = inject ? new Function('k', 'cv', 'g', 'o', inject) : null;
   let a = 0x9e3779b9; const r0 = Math.random;
@@ -67,7 +62,7 @@ const DRIVE = ([attrs, size, steps, step, inject, look, hold]) => {
   const cv = o.shadowRoot.querySelector('canvas'), g = cv.getContext('2d');
   const out = []; let p1 = null, p2 = null;
   for (let k = 0; k < steps; k++) {
-    if (hold) window.__labOrbHold();   /* the dock moving, as it holds the orbs outside it */
+    if (hold) window.__labOrbHold();
     if (step) { T = k * step; o._update(k ? step : 0, T); } else for (let j = 0; j < 2; j++) { if (k || j) T += 0.016; o._update(k || j ? 0.016 : 0, T); }
     if (hurt) hurt(k, cv, g, o);
     const w = cv.width, h = cv.height, d = w ? g.getImageData(0, 0, w, h).data : new Uint8ClampedArray(0);
@@ -82,8 +77,6 @@ const DRIVE = ([attrs, size, steps, step, inject, look, hold]) => {
   host.remove(); performance.now = pn; Math.random = r0;
   return { stats: out.map((x) => ({ ...x, px: [] })), intent };
 };
-/** drives an orb in `page`, replays what the page asked and when the runtime drew on the bare orb (as lab:orbs does), checks the
-    runtime's schedule against its policy; returns orb.edges's verdict */
 async function check(page, attrs, size, steps, { step = 0, inject = null, look = null, hold = false } = {}) {
   const { stats, intent } = await page.evaluate(DRIVE, [attrs, size, steps, step, inject, look, hold]);
   const [rep] = await bare.evaluate(ORB_REPLAY_INTENT, [[intent], [], null]);
@@ -92,7 +85,6 @@ async function check(page, attrs, size, steps, { step = 0, inject = null, look =
   return { stats, ...b, slots: intent.intent.filter((x) => x.k === 'slot'), findings: judge([{ j: 0, el: 'orb' }], stats.map((x) => [x]), [b]) };
 }
 
-/* an orb looking at a point (`_target`) is never ambient, so the orb runtime gives it every frame; a drifting one is held back */
 const LOOK = [300, 200];
 for (const [how, look] of [['looking at a point', LOOK], ['drifting', null]]) {
   test(`the survey on the app's path, ${how}: ${SHAPES.length} shapes, ${REACTIONS.length} reactions, sizes 24 and 64, 120 frames each, match their bare render and keep the policy`, async () => {
@@ -122,7 +114,6 @@ test('the app\'s path with nothing done to the orb passes, looking, drifting and
   assert.ok(held.slots.filter((x) => x.dt > 0).every((x) => !x.draws.length), 'held by the dock, it draws nothing');
 });
 
-/* app-path defects, each touching the orb's canvas after orb3 drew it (`edge`: its partly covered pixels, alpha 40 to 215) */
 const H = 'const w = cv.width, h = cv.height; if (!w) return; const im = g.getImageData(0, 0, w, h), d = im.data; const edge = []; for (let i = 3; i < d.length; i += 4) if (d[i] > 40 && d[i] < 215) edge.push(i); const put = () => g.putImageData(im, 0, 0);';
 const INJECT = {
   'a one-way run (3 outline px +60, once)': 'if (k !== 20) return; ' + H + ' for (const i of edge.slice(0, 3)) d[i] += 60; put();',
@@ -158,8 +149,6 @@ for (const [name, inject] of Object.entries(INJECT)) {
     assert.match(r.findings[0].msg, /differs from the bare orb3|jumped|refit/);
   });
 }
-/* defects made through the runtime or the page, not on the canvas: the bare orb draws without them, or the schedule breaks the policy.
-   Each patches the shared prototype and puts it back. `V` is orb3's own update, past the runtime */
 const V = 'const P = Object.getPrototypeOf(o), was = P._update, V = Object.getPrototypeOf(P)._update; ';
 const THINKING = { ...MOSS, reaction: 'thinking' };
 const THROUGH = [
@@ -184,17 +173,14 @@ test('fails on the app\'s path when the runtime held the orb back too: a stale f
   assert.match(r.findings[0].msg, /differs from the bare orb3/);
 });
 
-/* the runtime's out-of-view rule (orb-runtime.ts `drawOnceInView`): an orb resized out of view is not repainted, and is drawn on the
-   first frame it is in view, a jump scroll or a slow one; its frames still match the bare orb and the schedule keeps the policy */
 test('the runtime: an orb resized out of view is drawn on the first frame it is in view, not before', async () => {
-  /* observers' news held and given after each frame is read, as a browser gives it after the frame that saw it */
   const own = await browser.newContext({ viewport: { width: 600, height: 400 }, deviceScaleFactor: 1 });
   await own.clock.install({ time: 0 });
   await own.addInitScript(OBSERVERS);
   await own.addInitScript(ORB_RECORDER);
   const p = await own.newPage();
   await p.goto(origin + '/lab.html?frame=1&orbs=main&story=kit%2Frail&state=typical&theme=dark');
-  await p.clock.pauseAt(Math.ceil(await p.evaluate(() => performance.now())) + 5000);   /* the clock otherwise runs on in real time, and a fit lands at a load-dependent time */
+  await p.clock.pauseAt(Math.ceil(await p.evaluate(() => performance.now())) + 5000);
   for (let i = 0; i < 400 && !(await p.evaluate(() => (window.__flushObservers(), document.documentElement.dataset.labReady === '1'))); i++) await p.clock.runFor(50);
   const frame = async () => { await p.clock.runFor(16); const f = await p.evaluate(() => { const o = window.__t, cv = o.shadowRoot.querySelector('canvas'), d = cv.width ? cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data : [];
     let x = 0x811c9dc5, ink = 0; for (let i = 0; i < d.length; i++) { x = Math.imul(x ^ d[i], 0x01000193) >>> 0; if (i % 4 === 3 && d[i]) ink++; }
@@ -222,7 +208,6 @@ test('the runtime: an orb resized out of view is drawn on the first frame it is 
     for (const y of scroll) { await p.evaluate((y) => { window.__box.scrollTop = y; }, y); f = await frame(); if (f.shown) seen.push(f.ink); }
     for (let i = 0; i < 10; i++) f = await frame();
     assert.ok(seen.length && seen.every((n) => n > 0), how + ': drawn on every frame it shows, the first included: ' + seen.join(','));
-    /* every orb of the page replayed, as lab:orbs does: orb3's loop is one for all of them */
     const [all, id, ticks] = await p.evaluate(() => [window.__orbAllIntents(), window.__t.__id, window.__orbTicks()]);
     assert.deepEqual(schedulePolicy(all[id].intent), [], how);
     const rep = await bare.evaluate(ORB_REPLAY_INTENT, [all, ticks, null]);

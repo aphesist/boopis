@@ -14,7 +14,6 @@ mkdirSync(OUT, { recursive: true });
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.map': 'application/json' };
 
-/** build the app for the tests unless dist-e2e is newer than the sources */
 export function buildE2E({ force = false } = {}) {
   const dist = join(ROOT, 'dist-e2e', 'index.html');
   const newest = (dir) => readdirSync(dir, { withFileTypes: true }).reduce((m, d) => Math.max(m, d.isDirectory() ? newest(join(dir, d.name)) : statSync(join(dir, d.name)).mtimeMs), 0);
@@ -27,7 +26,6 @@ export function serve(mounts) {
     const url = decodeURIComponent((req.url || '/').split('?')[0]);
     const m = Object.keys(mounts).sort((a, b) => b.length - a.length).find((k) => url.startsWith(k));
     if (!m) { res.writeHead(404); res.end(); return; }
-    /* inside the mount or the mount itself: a sibling folder that shares its prefix is outside */
     const root = resolve(mounts[m]);
     let file = normalize(join(root, url.slice(m.length)));
     if (file !== root && !file.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
@@ -52,13 +50,10 @@ export async function open(browser, o) {
   const url = o.origin + '/index.html';
   const q = o.q ? '?' + o.q : '';
   await page.goto(url + q);
-  await page.evaluate(() => { try { localStorage.clear(); } catch { /* blocked */ } });
+  await page.evaluate(() => { try { localStorage.clear(); } catch { } });
   await page.goto(url + q);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(o.settle || 700);
-  /* the shell turns its motion off while it boots (`is-booting`, removed two frames after boot) and while the window resizes
-     (`is-resizing`): a check that acts then sees no motion, so wait for both (a page still booting after 5 s is left as it is,
-     for the boot check to report) */
   await page.waitForFunction(() => { const a = document.getElementById('hx-app'); return !a || !(a.classList.contains('is-booting') || a.classList.contains('is-resizing')); }, null, { timeout: 5000 }).catch(() => {});
   page.ctx = ctx;
   return page;

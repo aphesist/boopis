@@ -40,7 +40,6 @@ if (want('boot')) {
   const s = scenario(env);
   for (const [w, h] of [[1440, 900], [1920, 1080], [390, 844]]) {
     const page = await s.fresh({ w, h });
-    /* the Bots tab mounts on first need (shell/stages.ts): the app is whole once it is opened */
     const read = () => page.evaluate(() => ({ tab: __hx.state.tab, orbs: document.querySelectorAll('orb-avatar').length, dock: !!document.querySelector('#hx-dock .dk'), turns: document.querySelectorAll('[data-hx-turn]').length, booting: document.getElementById('hx-app').classList.contains('is-booting'), mounted: document.querySelectorAll('#hx-app [data-module]').length, botsView: !!document.getElementById('hx-view-bots').dataset.module }));
     const r0 = await read();
     await page.evaluate(() => { __hx.setState({ tab: 'bots' }); }); await page.waitForTimeout(400);
@@ -59,7 +58,7 @@ if (want('ground')) {
         const seen = []; window.__grounds = seen;
         const look = () => {
           const app = document.getElementById('hx-app');
-          if (document.body) { const a = app && getComputedStyle(app); seen.push(getComputedStyle(document.body).backgroundColor + (a && a.visibility !== 'hidden' ? ' | ' + a.backgroundColor : '')); }   /* a hidden root paints nothing */
+          if (document.body) { const a = app && getComputedStyle(app); seen.push(getComputedStyle(document.body).backgroundColor + (a && a.visibility !== 'hidden' ? ' | ' + a.backgroundColor : '')); }
           if (seen.length < 240) requestAnimationFrame(look);
         };
         requestAnimationFrame(look);
@@ -67,7 +66,6 @@ if (want('ground')) {
       await page.reload();
       await page.waitForFunction(() => (window.__grounds || []).length >= 240, null, { timeout: 20000 });
       const frames = await page.evaluate(() => window.__grounds);
-      /* before the script has themed it the page paints nothing (transparent: the window's own ground, which the host sets, shows) */
       const clear = 'rgba(0, 0, 0, 0)';
       const off = [...new Set(frames.flatMap((f) => f.split(' | ')).filter((c) => c !== ground && c !== clear))];
       const themed = frames.findIndex((f) => f.startsWith(ground)), late = frames.slice(Math.max(0, themed)).filter((f) => !f.startsWith(ground)).length;

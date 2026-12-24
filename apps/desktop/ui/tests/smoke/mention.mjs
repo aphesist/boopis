@@ -1,5 +1,3 @@
-/* The "@" while typing is a list of suggestions (files and bots, QA B4), never a picker that takes the keyboard (ADR-0036). The release smoke typed
-   "@@reply ...@@" (the fake model's syntax) and the menu swallowed the text; these walk the cases a person types. */
 import { readFileSync } from 'node:fs';
 import { check, scenario } from './harness.mjs';
 
@@ -8,7 +6,7 @@ const LOOKS = [...new Set(readFileSync(new URL('../../src/components/look.ts', i
 export async function mentions(env) {
   const s = scenario(env);
   const page = await s.fresh();
-  const box = '.ss-composer .k7-composer__text';   /* the session's composer is the kit's (boards S20, S23) */
+  const box = '.ss-composer .k7-composer__text';
   const value = () => page.evaluate((sel) => (document.querySelector(sel)?.textContent ?? '').replace(/ /g, ' '), box);
   const menuOpen = () => page.evaluate(() => !!document.querySelector('.k7-menu[data-floating]'));
   const inBox = () => page.evaluate((sel) => !!document.activeElement?.closest(sel.replace(' .k7-composer__text', '')), box);
@@ -47,7 +45,6 @@ export async function mentions(env) {
     check('mention', 'the down arrow moves into the suggestions', onOption);
     await page.keyboard.press('Enter'); await page.waitForTimeout(300);
     const v2 = await value();
-    /* a row is a file or a bot (QA B4): a file is written as its reference ("@file:src/a.ts"), whose name the row shows */
     check('mention', 'Enter on a row writes it after the "@" and the caret is back in the message', v2.startsWith('ask @') && v2.toLowerCase().includes(first.toLowerCase()) && !(await menuOpen()) && (await inBox()), v2);
 
     await clear();
@@ -56,8 +53,6 @@ export async function mentions(env) {
     check('mention', 'Esc closes the suggestions and keeps the "@"', (await value()) === '@' && !(await menuOpen()) && (await inBox()), await value());
   });
 
-  /* the same "@" in a group room (the owner, 0.1.9: "it stays as a text"): the members in the kit's Menu, a chip in the text, one Backspace,
-     and "@kai." left as text, as the engine reads it */
   await s.safe('mention', async () => {
     const room = await s.fresh({ q: 'fixture=groups&fixture=paper-past' });
     await room.evaluate(() => { __hx.setState({ tab: 'bots' }); }); await room.waitForTimeout(400);

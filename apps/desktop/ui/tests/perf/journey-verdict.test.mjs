@@ -1,4 +1,3 @@
-/* Q4's A/B rules (journey-verdict.mjs, L-code-27). node --test tests/perf/journey-verdict.test.mjs; CI runs it in the checks job. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GOALS, g3, metricsFor, noData } from './journey-goals.mjs';
@@ -11,9 +10,7 @@ test('a goal is real only when head misses it in 4 of 5 rounds or more and base 
   assert.equal(goalVerdict(r('pass pass pass pass pass'), r('fail fail fail fail fail')).real, true);
   assert.equal(goalVerdict(r('fail pass pass pass pass'), r('fail fail pass fail fail')).real, true);
   assert.equal(goalVerdict(r('pass pass pass pass pass'), r('fail fail fail pass pass')).real, false);
-  /* a flaky single-frame goal on the same build, listed flaky: noise */
   assert.equal(goalVerdict(r('fail pass fail pass pass'), r('pass fail pass fail pass'), 'flaky').verdict, NOISE);
-  /* a head miss or two with base clean is a fluke */
   assert.equal(goalVerdict(r('pass pass pass pass pass'), r('fail pass pass pass pass')).verdict, NOISE);
 });
 
@@ -27,10 +24,8 @@ test('a goal that fails on base too: real when unlisted, or listed flaky with no
   assert.equal(goalVerdict(r('fail fail fail fail fail'), r('fail fail fail fail fail'), 'new').fix, '"fail"');
   const flaky = goalVerdict(r('fail fail pass fail pass'), r('fail fail fail fail fail'), 'flaky');
   assert.deepEqual([flaky.real, flaky.verdict], [false, NOISE]);
-  /* fails on base too never counts the run clean */
   const v = verdicts([{ j: 'j6', kind: 'goal', what: 'G1', src: 'new' }], ['j6'], () => unlisted);
   assert.deepEqual([v.rows[0].verdict, v.clean.goals], [BOTH, false]);
-  /* unknown misses as fail does (never a pass) */
   assert.equal(goalVerdict(r('pass pass pass pass pass'), r('unknown unknown unknown unknown pass')).real, true);
 });
 
@@ -38,20 +33,15 @@ test('a goal base cannot run, or with rounds missing, stays real', () => {
   assert.match(goalVerdict(r('error pass pass pass pass'), r('fail pass pass pass pass')).why, /base could not run/);
   assert.equal(goalVerdict(r('error pass pass pass pass'), r('pass pass pass pass pass')).real, true);
   assert.equal(goalVerdict(r('pass pass pass'), r('pass pass pass pass pass')).real, true);
-  /* a head error is a miss */
   assert.equal(goalVerdict(r('pass pass pass pass pass'), r('error error fail fail pass')).real, true);
 });
 
 test('a number is real when head\'s median is over base\'s by 10% and the floor', () => {
   assert.equal(numberVerdict('p95', [16.7, 16.8, 16.8, 16.7, 16.9], [35, 35.1, 16.8, 36, 34.9]).real, true);
-  /* over 10% but under one frame */
   assert.equal(numberVerdict('p95', [16.7, 16.8, 16.8, 16.7, 16.9], [25, 25, 25, 25, 25]).real, false);
-  /* medians: two bad head rounds do not make a regression */
   assert.equal(numberVerdict('p95', [16.8, 16.8, 16.8, 16.8, 16.8], [50, 50, 16.8, 16.8, 16.8]).real, false);
   assert.equal(numberVerdict('over20', [0, 1, 0, 0, 1], [4, 3, 5, 3, 4]).real, true);
-  /* the 2-frame floor holds in the A/B too: a 1-frame floor called known noise real in the replay (L-code-27) */
   assert.equal(numberVerdict('over20', [0, 1, 0, 0, 1], [2, 2, 1, 2, 2]).real, false);
-  /* % over budget: one point, or two frames' share of a short journey */
   assert.equal(numberVerdict('pctOver', [1, 1, 1, 1, 1], [2.5, 2.5, 2.5, 2.5, 2.5], tj(1000)).real, true);
   assert.equal(numberVerdict('pctOver', [1, 1, 1, 1, 1], [2.5, 2.5, 2.5, 2.5, 2.5], tj(100)).real, false);
   assert.equal(numberVerdict('g4', [0, 0, 0, 0, 0], [1, 1, 1, 0, 1]).real, true);
@@ -121,7 +111,6 @@ test('a record run leaves the clean-run count as it was; other runs count or res
   assert.deepEqual(nextStreak(prev, { goals: false, numbers: false }, true), prev);
   assert.deepEqual(nextStreak(prev, { goals: true, numbers: false }, false), { goals: 4, numbers: 0, runs: 8 });
   assert.deepEqual(nextStreak(null, { goals: true, numbers: true }, false), { goals: 1, numbers: 1, runs: 1 });
-  /* the judged head is kept as the next run's base; a record run keeps the old one */
   assert.equal(nextStreak(prev, { goals: true, numbers: true }, false, 'abc').head, 'abc');
   assert.equal(nextStreak({ ...prev, head: 'old' }, { goals: true, numbers: true }, true, 'abc').head, 'old');
   assert.equal(nextStreak({ ...prev, head: 'old' }, { goals: false, numbers: false }, false).head, 'old');
@@ -132,16 +121,12 @@ test('a changed baseline restarts the count from 0, then this run counts (lead r
   assert.deepEqual(nextStreak(prev, clean, false, 'new', false, 'bbb'), { goals: 1, numbers: 1, runs: 6, head: 'new', baseline: 'bbb' });
   assert.deepEqual(nextStreak(prev, { goals: true, numbers: false }, false, null, false, 'bbb'), { goals: 1, numbers: 0, runs: 6, head: 'old', baseline: 'bbb' });
   assert.equal(restartNote(prev, 'bbb'), 'The baseline changed (its red list or numbers): the count restarted from 0.');
-  /* same-UI after a change: from 0 and held */
   assert.equal(nextStreak(prev, clean, false, null, true, 'bbb').goals, 0);
-  /* the same hash keeps counting, and says nothing */
   assert.deepEqual(nextStreak(prev, clean, false, 'new', false, 'aaa'), { goals: 3, numbers: 2, runs: 6, head: 'new', baseline: 'aaa' });
   assert.equal(restartNote(prev, 'aaa'), '');
-  /* an older cache with no hash counts as changed */
   const old = { goals: 2, numbers: 2, runs: 5 };
   assert.deepEqual(nextStreak(old, clean, false, null, false, 'aaa'), { goals: 1, numbers: 1, runs: 6, baseline: 'aaa' });
   assert.match(restartNote(old, 'aaa'), /no baseline hash .* restarted from 0/);
-  /* no cache at all: a first count, not a restart; a record run keeps count and hash */
   assert.equal(restartNote(null, 'aaa'), '');
   assert.deepEqual(nextStreak(null, clean, false, null, false, 'aaa'), { goals: 1, numbers: 1, runs: 1, baseline: 'aaa' });
   assert.deepEqual(nextStreak(prev, clean, true, 'new', false, 'bbb'), prev);
@@ -153,11 +138,9 @@ test('the baseline hash reads the red list, the n/a list and numbers, not the fo
   const h = baselineHashOf(JSON.stringify(base, null, 1)), prev = { goals: 2, numbers: 2, runs: 5, baseline: h };
   const keeps = (text) => assert.deepEqual(nextStreak(prev, { goals: true, numbers: true }, false, null, false, baselineHashOf(text)).goals, 3);
   const resets = (text) => assert.deepEqual(nextStreak(prev, { goals: true, numbers: true }, false, null, false, baselineHashOf(text)).goals, 1);
-  /* whitespace only, keys reordered at every level, other sections edited: the same hash */
   keeps(JSON.stringify(base));
   keeps(JSON.stringify({ numbers: { j2: { over20: 11, p95: 33.2 }, j1: { over20: 2, p95: 16.8 } }, red: { 'j6 G1': 'flaky: passed in 11 of 12', 'j1 G1': 'fail' }, na: ['j1 G2'] }, null, 4));
   keeps(JSON.stringify({ ...base, recorded: '2026-12-06' }));
-  /* a changed label, a red-list addition, a lowered entry, a changed number, a changed n/a list: restart */
   resets(JSON.stringify({ ...base, red: { ...base.red, 'j6 G1': 'flaky: passed in 10 of 12' } }));
   resets(JSON.stringify({ ...base, red: { ...base.red, 'j12 R9': 'fail' } }));
   resets(JSON.stringify({ ...base, red: { 'j1 G1': 'fail' } }));
@@ -172,27 +155,50 @@ test('a deleted baseline resets once, then holds; an unknown hash keeps the stor
   assert.equal(restartNote(prev, null), 'The baseline file is missing: the count restarted from 0.');
   assert.deepEqual(nextStreak(gone, clean, false, null, false, null), { goals: 2, numbers: 2, runs: 7, baseline: null });
   assert.equal(restartNote(gone, null), '');
-  /* the file back: a restart that names the missing file, not an older cache */
   assert.equal(restartNote(gone, 'bbb'), 'The baseline file was missing on the last run: the count restarted from 0.');
   assert.equal(nextStreak(gone, clean, false, null, false, 'bbb').goals, 1);
-  /* undefined (no class known): nothing compared, the stored hash kept */
   assert.deepEqual(nextStreak(prev, clean, false, null, false, undefined), { goals: 3, numbers: 3, runs: 6, baseline: 'aaa' });
   assert.equal(restartNote(prev, undefined), '');
   assert.equal(baselineHashOf(null), null);
 });
 
 test('a gate with no data reads unknown, "no data", never a pass or a fail (L-code-62)', () => {
-  /* J4's run when the scroller did not scroll: travel 0, no step measured */
   const none = { timing: { runs: 3, g3: { travel: [0, 0], frames: 0, changed: 0, sharePct: null, medianStep: 0, maxStep: 0, maxOverMedian: null } } };
   assert.equal(GOALS.G3(none), 'unknown');
   assert.match(g3(none)[0], /^no data/);
-  /* a median of 0 with moved frames is no data too (null <= 2 is true in JS: it used to pass) */
   assert.equal(GOALS.G3({ timing: { runs: 1, g3: { sharePct: 100, maxOverMedian: null, travel: [5] } } }), 'unknown');
   assert.equal(GOALS.G3({ timing: { runs: 1, g3: { sharePct: 100, maxOverMedian: 1.5 } } }), 'pass');
   assert.equal(GOALS.G3({ timing: { runs: 1, g3: { sharePct: 100, maxOverMedian: 2.9 } } }), 'fail');
-  /* a held number the baseline has and the run lacks */
   assert.equal(noData('g3', none, 1.5), true);
   assert.equal(noData('g3', { timing: { runs: 1, g3: { maxOverMedian: 1.2 } } }, 1.5), false);
   assert.equal(noData('g4', none, 0), false);
   assert.equal(noData('g3', {}, 1.5), false);
+});
+
+test('what was not measured is never a pass: no long tasks, an old report, no CPU at rest', () => {
+  const still = { runs: 1, over20: 0, pctOver: 0, p95: 16, max: 17 };
+  assert.equal(GOALS.G1({ timing: { ...still, long: { count: 0, max: 0 } } }), 'pass');
+  assert.equal(GOALS.G1({ timing: still }), 'unknown');
+  assert.equal(GOALS.G1({ timing: { ...still, over20: 3 } }), 'fail');
+  const moves = { minSteps: 9, maxFirst: 1, pops: [], snaps: [] };
+  assert.equal(GOALS.R3({ sample: { g2: { ...moves, maxSnap: 0, maxJump: 80 } } }), 'pass');
+  assert.equal(GOALS.R3({ sample: { g2: { ...moves, maxJump: 10 } } }), 'pass');
+  assert.equal(GOALS.R3({ sample: { g2: { ...moves, maxJump: 80 } } }), 'unknown', 'the raw jump alone does not prove a snap');
+  const none = { raf: 0, timers: 0, ports: 0 }, rest = { runs: 1, g4: { other: none, orbs: none, infinite: 0, toWorker: 0, fromWorker: 0, orbsInView: 0 } };
+  assert.equal(GOALS.G4({ rest }), 'unknown');
+  assert.equal(GOALS.G4({ rest, restPose: { g4: { cpu: { main: 0, worker: 0 } } } }), 'pass');
+});
+
+test('a pass that failed to run is an error, never "not applicable"', () => {
+  const broken = { timing: { runs: 1, error: 'x' }, sample: { error: 'x' }, rest: { error: 'x' }, reduced: { error: 'x' } };
+  for (const g of Object.keys(GOALS)) assert.equal(GOALS[g](broken), 'error', g);
+  assert.equal(GOALS.R10({ reduced: { reduced: false, counts: { snapped: 0 } } }), 'error', 'the media query did not match, so nothing was measured');
+  assert.equal(GOALS.R10({ reduced: { reduced: true, counts: { snapped: 0 } } }), 'pass');
+  assert.equal(GOALS.R10({}), 'n/a');
+});
+
+test('a finding past the cap is real without a rerun; a goal listed flaky is not', () => {
+  const v = verdicts([it('j1', 'goal', 'G1', 'new'), it('j2', 'goal', 'G1', 'flaky')], [], () => { throw new Error('nothing was rerun'); });
+  assert.deepEqual(v.rows.map((x) => x.real), [true, false]);
+  assert.equal(v.clean.goals, false);
 });

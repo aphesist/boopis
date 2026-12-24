@@ -1,11 +1,8 @@
-/* J15's rest pass only: the runner sets window.__perfRestPass before boot. These wraps change how the app's timers and its
-   orb worker run, so every other pass goes without them. Loaded after journeys.js; J.rest is what J15 calls. */
 (() => {
   const P = window.__perf, J = P && P.J;
   if (!J || !window.__perfRestPass || J.rest) return;
   const nowMs = () => performance.now(), sleep = P.sleep, desc = J.desc;
 
-  /* ---- what the page schedules (the harness uses raf0 and st0, so it is not counted) ---- */
   const src = () => {
     const l = (new Error().stack || '').split('\n').slice(2).find((x) => /https?:\/\//.test(x)) || '';
     const m = l.match(/(https?:\/\/[^\s)]+):(\d+):(\d+)/);
@@ -26,11 +23,9 @@
     const s = src() + ' every ' + ms;
     return siv.call(window, function () { if (cnt.on) note('interval', s); return fn.apply(this, arguments); }, ms, ...a);
   };
-  /* MessageChannel posts by the page (the harness marks its own ports) */
   const portPost = MessagePort.prototype.postMessage;
   MessagePort.prototype.postMessage = function (...a) { if (cnt.on && !this.__perf) note('port', src()); return portPost.apply(this, a); };
 
-  /* ---- the orb worker, the one thing allowed to run at rest (owner, 4 Dec): wrapped so its frames and cost are counted apart ---- */
   const WORKER_PRE = `(() => { const s = { draws: 0, ticks: 0, canvases: 0, cbMs: 0, cbs: 0 }; let last = -1e9, seen = new Set();
     const mark = (c) => { const t = performance.now(); if (t - last > 4) { s.ticks++; seen = new Set(); } last = t;
       if (!seen.has(c)) { seen.add(c); s.canvases++; } s.draws++; };
@@ -45,10 +40,9 @@
   if (W0) window.Worker = class extends W0 {
     constructor(url, o) {
       const abs = new URL(url, location.href).href, mod = o && o.type === 'module';
-      /* the worker resolves its assets against self.location, which is the blob's: point that base back at the real script */
       const base = `(() => { const U = self.URL, real = ${JSON.stringify(abs)};
         self.URL = class extends U { constructor(u, b) { super(u, b !== undefined && String(b) === self.location.href ? real : b); } }; })();\n`;
-      /* static imports, the counters first: a top-level await would let the page's first messages arrive before the worker listens */
+      // HAZARD: a module worker that awaits at top level gets the messages posted meanwhile before it listens, so the counters come in as a static import.
       const blob = (t) => URL.createObjectURL(new Blob([t], { type: 'text/javascript' }));
       super(mod ? blob('import ' + JSON.stringify(blob(base + WORKER_PRE)) + ';\nimport ' + JSON.stringify(abs) + ';')
         : blob(base + WORKER_PRE + '\nimportScripts(' + JSON.stringify(abs) + ');'), o);
@@ -66,10 +60,7 @@
     return w.perfStats;
   };
 
-  /* ---- G4: counts over a window at rest, with no harness rAF running (J15 calls this after its recording) ---- */
   J.rest = async (ms) => {
-    /* busy time: ping-pong gaps over max(1 ms, 3x the median gap). The median reads 0 where the clock is coarse (WebKitGTK), so the
-       cut is 1 ms there and lower in Chromium: busy ms/s is for comparing runs of one engine, not engines */
     const gaps = []; let pon = true, plast = 0; const ch = new MessageChannel(); ch.port1.__perf = ch.port2.__perf = true;
     ch.port1.onmessage = () => { if (!pon) return; const t = nowMs(); if (plast) gaps.push(t - plast); plast = t; ch.port2.postMessage(0); };
     const stop = () => {
@@ -93,8 +84,6 @@
       .map((a) => desc(a.effect.target) + ' ' + (a.animationName || a.transitionProperty || 'waapi'));
     const orbs = [...document.querySelectorAll('orb-avatar')].filter((o) => { const r = o.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; }).length;
     const hx = window.__hx && window.__hx.orbs;
-    /* the drift's own cost: worker frames that drew, canvases repainted and worker script time per second, and the main thread's
-       busy time at rest (all of it: compare with orbs-static for the drift's share) */
     const drift = { mode: hx ? hx.mode + (hx.why ? ' (' + hx.why + ')' : '') : '?', workerFramesPerS: per('ticks'), canvasesPerS: per('canvases'),
       drawsPerS: per('draws'), workerMsPerS: per('cbMs'), canvasesPerOrbPerS: w0 && w1 && orbs ? +(per('canvases') / orbs).toFixed(1) : null,
       mainBusyMsPerS: +(busy.busy / secs).toFixed(1), idleGapMs: +busy.med.toFixed(3), mainLong: busy.long };

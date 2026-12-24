@@ -1,12 +1,7 @@
-/* L-scroll-7's and L-scroll-10's edge treatments on the chat, Settings and the Store, priced side by side without touching src/; kept as
-   the measurement history (scroll-edge/c-vs-a.md). `c` is full C, `c-lite` the lighter C the kit ships, `frame` the kit's ScrollFrame. */
 export const EDGE = { h: 28, blur: [1, 1.5, 2, 3], tint: 50, c: [1, 2, 4, 8], cLite: [1, 2, 4] };
-/* full C's feather per band, from the edge inward (src/probe.html); the kit no longer draws it */
 const C_MASK = ['transparent 0%, #000 25%, #000 50%, transparent 75%', 'transparent 25%, #000 50%, #000 75%, transparent 100%', 'transparent 50%, #000 75%, #000 100%', 'transparent 75%, #000 100%'];
-/* lighter C (the lead, 4 Dec): three bands, at most 4 px, the same feathers in thirds; scroll-frame.css has these stops */
 const C_LITE_MASK = ['transparent 0%, #000 33%, #000 67%, transparent 100%', 'transparent 33%, #000 67%, #000 100%', 'transparent 67%, #000 100%'];
 
-/* today's edges, taken off in every variant: the chat's strips and the Settings page's bottom mask */
 const HIDE = `
 .ss-view::before, .ss-view::after { display: none !important; }
 #hx-settings-page:not(.pe-masked) { -webkit-mask-image: none !important; mask-image: none !important; }`;
@@ -33,7 +28,6 @@ ${layers}
 .pe-band > i.tint { background: linear-gradient(var(--pe-dir), transparent, ${tintC}); }`;
   }
   if (kind === 'blur') {
-    /* nested from the edge: band n spans (4-n+1)/4 of the height, so the blurs compound toward the edge (about 4 px at it) */
     const layers = blur.map((b, i) => `.pe-band > i:nth-child(${i + 1}) { height: ${(h * (blur.length - i)) / blur.length}px; -webkit-backdrop-filter: blur(${b}px); backdrop-filter: blur(${b}px); }`).join('\n');
     const tintC = `color-mix(in srgb, var(--pe-ground) ${tint}%, transparent)`;
     return base + `
@@ -44,7 +38,6 @@ ${layers}
 .pe-band.t > i.tint { background: linear-gradient(${tintC}, transparent); }
 .pe-band.b > i.tint { background: linear-gradient(transparent, ${tintC}); }`;
   }
-  /* mask: the fade is on the scroller itself; the chat's bottom fade ends at the composer's top, as the strip's does */
   return base + `
 .pe-masked { --pe-t: 0px; --pe-b: 0px;
   -webkit-mask-image: linear-gradient(transparent, #000 var(--pe-t), #000 calc(100% - var(--pe-foot, 0px) - var(--pe-b)), transparent calc(100% - var(--pe-foot, 0px)));
@@ -52,7 +45,6 @@ ${layers}
 .pe-masked[data-pe-top] { --pe-t: ${h}px; } .pe-masked[data-pe-bottom] { --pe-b: ${h}px; }`;
 };
 
-/* the page script: finds the three scrollers as they appear, lays an overlay over each and keeps its edge flags */
 const js = (kind) => `(() => {
   const KIND = ${JSON.stringify(kind)};
   const FOOT = 'calc(var(--ss-comp-h, 68px) + var(--pe-dock, 0px) + var(--composer-bottom))';
@@ -109,7 +101,6 @@ const js = (kind) => `(() => {
   window.__peEdge = { kind: KIND, live };
 })();`;
 
-/* the kit's ScrollFrame put around each scroller (its own markup, CSS and look check through the e2e build's __hx.kit) */
 const frameJs = `(() => {
   const kit = window.__hx.kit;
   const FOOT = 'calc(var(--ss-comp-h, 68px) + var(--pe-dock, 0px) + var(--composer-bottom))';

@@ -1,12 +1,3 @@
-/* The dock with no bots, and the row's own geometry. It used to be a lone "+" in a tall black tombstone (owner, Linux), then a
-   session part with no roster; the v7 dock (DESIGN-SYSTEM.md v7 21.4, board K06) settles it: with no bot of your own there is
-   NO dock in the Sessions tab, and the composer keeps no room for it. This part says what there is instead:
-   - a first install (`?fixture=fresh`) and a workspace with sessions and no bots (`?fixture=none`) show no dock at all: not
-     drawn, inert, out of the accessibility tree, below the window's edge, and "Show the dock" is still on;
-   - with bots the slab keeps the geometry the tombstone broke: 72 tall, flush to the window's edge, as wide as its content (at
-     most 640), a flat top between its two corners, and everything in the row inside the slab's body, 30 from its sides (nothing
-     in a corner zone); there is no "+" in it (new bots are made in the Bots tab).
-   Geometry assertions, plus a screenshot in test-results/. */
 import { join } from 'node:path';
 import { check, scenario } from './harness.mjs';
 import { OUT } from '../lib.mjs';
@@ -45,13 +36,11 @@ export async function dockEmpty(env) {
       }
     }
 
-    /* the dock with the default bots: the row's geometry */
     const page = await s.fresh({ settle: 1200 });
     const m = await page.evaluate(MEASURE);
     check('dock', 'with bots the dock is the row: the kit\'s Dock in its row geometry (its shape written as width,72,30,30), with bots in it and no "+"', m.kind === 'row' && /^\d+,72,30,30$/.test(m.geom) && +m.geom.split(',')[0] === Math.round(m.body.w) && m.orbs > 3 && m.add === 0, { kind: m.kind, geom: m.geom, orbs: m.orbs, add: m.add });
     check('dock', 'the slab is 72 tall, flush to the window\'s edge, and as wide as its shape (at most 640)', Math.abs(m.body.h - 72) <= 0.5 && Math.abs(m.body.b - m.innerH) <= 0.5 && m.body.w <= 640.5 && m.body.w > 200, m.body);
-    /* the bots are one group on the notch's axis, the same distance from both sides; the end slots stand either side of it */
-    const group = m.items.filter((k) => /k7-dock__orb/.test(k.cls));   /* "N more" stands in the left end slot */
+    const group = m.items.filter((k) => /k7-dock__orb/.test(k.cls));
     const left = Math.min(...group.map((k) => k.l)) - m.body.l, right = m.body.r - Math.max(...group.map((k) => k.r));
     const outL = Math.min(...m.items.map((k) => k.l)) - m.body.l, outR = m.body.r - Math.max(...m.items.map((k) => k.r));
     check('dock', 'its bots sit on its centre axis: the same padding on both sides, and nothing in the row nearer than 30 to the slab\'s sides (out of the corner zones)', Math.abs(left - right) <= 0.5 && outL >= 29.5 && outR >= 29.5, { left, right, outL, outR });

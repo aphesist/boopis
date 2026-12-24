@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-/* A missed golden retake (docs/UI-LAB.md, "Stale goldens"; L-dock-7): `node tests/lab/stale-goldens.mjs [--base <sha>] [--summary <path>]
-   [--base-summary <the base run's summary.json>]`. A CI note, always exit 0; the base is --base or $BASE, else HEAD^1. */
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -9,20 +7,15 @@ import { areaOfPath } from './rules.mjs';
 
 const UI_ROOT = join(fileURLToPath(import.meta.url), '..', '..', '..');
 
-/** the golden folder of a story, relative to apps/desktop/ui (check.mjs's GOLDEN) */
 export const goldenDir = (story) => 'tests/lab-golden/' + story.replace(/\//g, '__') + '/';
 
-/** whether a changed file (relative to apps/desktop/ui) is one of a story's sources: its own stories file, or a file under src/ (not a
-    test or another story) that is module code of its area or shared (areaOfPath's 'components': the kit, tokens, core, lab fixtures) */
 export function isSource(path, { area, file }) {
   if (path === file) return true;
   if (!path.startsWith('src/') || /\.(test|stories)\.ts$/.test(path)) return false;
-  /* no dependency map: a shared change may move any story, so it counts for every one */
   const owner = areaOfPath(path);
   return owner === area || owner === 'components';
 }
 
-/** each story's visual findings in a summary: its area (check.mjs records a visual finding with the story's own area) and its states */
 export function visualByStory(summary) {
   const out = new Map();
   for (const f of summary?.findings ?? []) {
@@ -33,8 +26,6 @@ export function visualByStory(summary) {
   return out;
 }
 
-/** the stories to note: a visual finding, a source changed, its golden folder unchanged; with the base run's summary, only a story
-    whose count of differing states rose against it (standing differences, such as the runner's rasteriser, are left out) */
 export function staleStories({ changed, summary, files = {}, baseSummary = null }) {
   const base = baseSummary ? visualByStory(baseSummary) : null;
   const out = [];
@@ -48,7 +39,6 @@ export function staleStories({ changed, summary, files = {}, baseSummary = null 
   return out.sort((a, b) => a.story.localeCompare(b.story));
 }
 
-/** story id to the file that defines it, from the literal ids in the stories files (src/lab/registry.ts finds the same files) */
 export function storyFiles(root = UI_ROOT) {
   const out = {};
   const walk = (dir) => { if (!existsSync(join(root, dir))) return; for (const d of readdirSync(join(root, dir), { withFileTypes: true })) {
@@ -59,16 +49,12 @@ export function storyFiles(root = UI_ROOT) {
   return out;
 }
 
-/** a workflow command, its data and properties escaped as the runner reads them */
 const escData = (s) => String(s).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 const escProp = (s) => escData(s).replace(/:/g, '%3A').replace(/,/g, '%2C');
 export const command = (name, msg, props = {}) => '::' + name + (Object.keys(props).length ? ' ' + Object.entries(props).map(([k, v]) => k + '=' + escProp(v)).join(',') : '') + '::' + escData(msg);
 
-/* GitHub shows at most 10 annotations of a kind per step */
 const MAX_WARNINGS = 10;
 
-/** the lines CI prints and the step summary. Against the base run: a warning per story, up to the cap. Without it: one warning that
-    points to the summary, since standing differences would fill the annotations */
 export function render(stale, base, { compared = false } = {}) {
   const title = { title: 'Golden not retaken?' };
   const one = (s) => s.story + ': ' + s.sources.length + ' source file(s) changed since ' + base.slice(0, 10) + ' (' + s.sources.slice(0, 3).join(', ') +

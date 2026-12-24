@@ -1,20 +1,3 @@
-/* `pnpm lab:orbs`: the v7 orb checks on every story state that draws an orb (docs/UI-LAB.md, "The orb checks"), ported from the
-   bots' character probes (docs/design/v7/character/ORBS.md on w31/bot-character: probes/tools/rec.cjs and edges.py).
-
-   Each state loads with full motion, the orbs on the main thread (`?orbs=main`, so their canvases can be read) and Playwright's clock
-   installed and paused. Time moves only by `step`: once the page has no request in flight, has had a rendering update (observers) and
-   its fonts are in, never sooner, so whatever the machine's load, every event lands at the same page time and a state reads the same
-   frames on every run. While it draws, 50 ms a step; then 32 ms a frame (two orb updates exactly). After
-   1.5 s, FRAMES frames are read from every orb's own canvas pixels (exact: no screenshot, no encoding):
-     orb.rest    an orb at rest (in the dock's row, the Bots sidebar or the rail, its reaction a rest one, not hovered, no attribute
-                 changed for 1.5 s) changes 0 pixels between frames (G5)
-     orb.edges   for every orb: a frame the bare orb3 does not draw when its recorded calls are replayed (orb-replay.mjs), a canvas
-                 that jumps on the screen or refits its backing store (G6, G7). orb3's own flicker passes; the A-B-A guards
-                 (orb-edges.mjs) only describe a failure.
-
-   pnpm lab:orbs [--story v7/dock] [--state "one bot"] [--frames 48] [--jobs 3] [--shard 2/4]
-   Writes lab-report-orbs/summary.json (the lab's summary shape: findings[] with check, story, state, el, msg; gate.mjs reads it) and
-   hashes.json (each state's frames, to compare two runs). */
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
@@ -63,7 +46,6 @@ function serve() {
 }
 
 
-/* in the page: mark the orbs to follow (visible, at most MAX_ORBS) and watch their attributes */
 const SETUP = ([max, restSel, restReactions]) => {
   window.__T = 0;
   const orbs = [...document.querySelectorAll('orb-avatar')].filter((o) => { const r = o.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && o.shadowRoot && o.shadowRoot.querySelector('canvas'); }).slice(0, max);
@@ -79,7 +61,6 @@ const SETUP = ([max, restSel, restReactions]) => {
     return { j, el: 'orb-avatar[' + (host ? host.getAttribute('data-bot') : j) + '] in ' + d, size: +o.getAttribute('size') || 0, rest: o.__restSurface };
   });
 };
-/* in the page: one frame's numbers per orb, from its canvas (rec.cjs's STAT) */
 const STAT = ([t, i]) => {
   window.__T = t;
   const dpr = devicePixelRatio;
@@ -91,7 +72,6 @@ const STAT = ([t, i]) => {
     try { d = w && h ? cv.getContext('2d').getImageData(0, 0, w, h).data : new Uint8ClampedArray(0); } catch { d = new Uint8ClampedArray(0); }
     const p1 = o.__p1, p2 = o.__p2, e = window.__frameStats(d, p1, p2, w, h, {}, window.__orbLimits);
     o.__p2 = p1; o.__p1 = d;
-    /* the frame as the bare replay will see it: a mark in the orb's call log, its hash, and its pixels kept for a failure's detail */
     window.__orbMark(o, i);
     let hash = 0x811c9dc5;
     for (let k = 0; k < d.length; k++) hash = Math.imul(hash ^ d[k], 0x01000193) >>> 0;
@@ -101,17 +81,11 @@ const STAT = ([t, i]) => {
   });
 };
 
-/* in the page: whether it is settled, after one rendering update (a new ResizeObserver's first call comes in one, so every observer's news
-   is in) and a task turn: true once every font face is loaded and no CSS or Web Animation with an end is running (they run on real time) */
 const SETTLED = () => new Promise((ok) => {
   const ro = new window.__NativeRO(() => {
     ro.disconnect();
-    /* the observers' news, held since the last step, is given to the page now (OBSERVERS) */
     let ran = window.__flushObservers() > 0;
-    /* an animation with an end is finished now, as story.ts `settled` does: the state is its end, whatever the machine's speed */
-    for (const a of document.getAnimations()) if (a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)) { try { a.finish(); ran = true; } catch { /* left as it is */ } }
-    /* every face the stylesheets declare is loaded before time moves: one loaded late (a text drawn later) reflows the page at a moment
-       the network decides, and an orb sized in between draws a sub-pixel apart */
+    for (const a of document.getAnimations()) if (a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)) { try { a.finish(); ran = true; } catch { } }
     let fonts = document.fonts.status !== 'loaded';
     for (const f of document.fonts) if (f.status !== 'loaded' && f.status !== 'error') { fonts = true; if (f.status === 'unloaded') f.load().catch(() => {}); }
     const c = new MessageChannel();
@@ -120,8 +94,6 @@ const SETTLED = () => new Promise((ok) => {
   });
   ro.observe(document.documentElement);
 });
-/** moves the page's clock by `ms` once the page is settled twice running with no request in flight or started (a module that arrived
-    may ask for the next); a page that never settles is an error */
 async function step(page, net, ms) {
   for (let i = 0, ok = 0; ; i++) {
     const seq = net.seq;
@@ -136,8 +108,6 @@ async function step(page, net, ms) {
   await page.clock.runFor(ms);
 }
 
-/** per followed orb, the marks whose canvas differs from the bare orbs given what the page asked and when the runtime drew
-    (`ORB_REPLAY_INTENT`), and what in the runtime's schedule broke its policy (`schedulePolicy`; docs/UI-LAB.md) */
 async function bareRender(ctx, origin, page, S) {
   const [all, ids, ticks] = await page.evaluate(() => [window.__orbAllIntents(), window.__orbs.map((o) => o.__id), window.__orbTicks()]);
   const bare = await ctx.newPage();
@@ -158,8 +128,6 @@ async function bareRender(ctx, origin, page, S) {
 }
 const around = (i) => [i - 1, i, i + 1];
 const appFrame = (page, j, i) => page.evaluate(([j, i]) => Array.from(window.__orbs[j].__frames[i] || []), [j, i]);
-/* the same rasteriser on both sides, so the frames match exactly; a channel within 4 is still counted the same in the detail (the
-   lab's board comparison, tests/lab/board.mjs: pixelmatch's threshold 0.015, a step of 4 levels) */
 function diffDetail(app, bare, i) {
   if (!bare?.[i]) return `the bare orb drew no frame ${i + 1}`;
   const differ = (a, b) => { if (!a || !b || a.length !== b.length) return Infinity; let n = 0; for (let k = 0; k < a.length; k += 4) if (Math.abs(a[k] - b[k]) > 4 || Math.abs(a[k + 1] - b[k + 1]) > 4 || Math.abs(a[k + 2] - b[k + 2]) > 4 || Math.abs(a[k + 3] - b[k + 3]) > 4) n++; return n; };
@@ -170,19 +138,15 @@ function diffDetail(app, bare, i) {
   return `${at} px differ from the bare orb's at frame ${i + 1}` + (at === 0 ? ' (all within 4 of 255)' : '');
 }
 
-/** a short hash of a state's frames (FNV-1a over their numbers) */
 function hashOf(S) { let x = 0x811c9dc5; for (const c of JSON.stringify(S)) x = Math.imul(x ^ c.charCodeAt(0), 0x01000193) >>> 0; return x.toString(16).padStart(8, '0'); }
 
 async function checkRow(browser, origin, row) {
   const ctx = await clockedContext(browser, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'no-preference' }, async (ctx) => {
-  /* the orbs' idle life draws on Math.random: seeded, so with the page's time moved only between settled steps the run is exact */
   await ctx.addInitScript(`window.__frameStats = ${frameStats}; window.__orbLimits = ${JSON.stringify(LIMITS)};`);
   await ctx.addInitScript(OBSERVERS);
   await ctx.addInitScript(ORB_RECORDER);
-  /* every CSS transition, CSS animation and Web Animation with an end is finished as it starts: they run on real time, and a size read
-     half way through one (a ResizeObserver's) would differ run to run. The state is drawn at its ends, as story.ts `settled` does */
   await ctx.addInitScript(() => {
-    const end = (a) => { try { if (Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)) a.finish(); } catch { /* left as it is */ } };
+    const end = (a) => { try { if (Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)) a.finish(); } catch { } };
     for (const t of ['transitionrun', 'animationstart']) addEventListener(t, (e) => { for (const a of e.target.getAnimations?.() ?? []) end(a); }, true);
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (...args) { const a = animate.apply(this, args); queueMicrotask(() => end(a)); return a; };
@@ -195,7 +159,6 @@ async function checkRow(browser, origin, row) {
   for (const e of ['requestfinished', 'requestfailed']) page.on(e, (r) => { net.n--; net.open.delete(r.url()); });
   const run = (ms) => step(page, net, ms);
   try {
-    /* the page's own clock (performance.now, frame times) counts the real time from install to pause: bring it to 2000 exactly */
     await page.goto('data:text/html,');
     const t0 = await page.evaluate(() => performance.now());
     if (t0 >= 2000) throw new Error('the clock ran ' + t0 + ' ms before it paused');
@@ -205,7 +168,6 @@ async function checkRow(browser, origin, row) {
     for (let i = 0; i < 400 && !(await page.evaluate(() => document.documentElement.dataset.labReady).catch(() => null)); i++) await run(50);
     const ready = await page.evaluate(() => document.documentElement.dataset.labReady);
     if (ready !== '1') {
-      /* say why: the lab frame keeps what the state's setup threw (frame.ts `fail`) */
       const why = await page.evaluate(() => String(window.__labError || '').split('\n')[0].slice(0, 300) || `nothing thrown; page time ${performance.now()} ms`).catch((e) => String(e.message));
       return { orbs: 0, findings: [], error: 'the state never finished drawing: ' + why };
     }
@@ -261,7 +223,7 @@ await browser.close().catch(() => {});
 await srv.close();
 const byCheck = {};
 for (const f of findings) byCheck[f.check] = (byCheck[f.check] ?? 0) + 1;
-writeFileSync(join(REPORT, 'inexact.json'), JSON.stringify(inexact, null, 1));   /* orbs whose replay was not exact, and why: the target is none */
-writeFileSync(join(REPORT, 'hashes.json'), JSON.stringify(hashes, null, 1));   /* each state's frames, to compare two runs */
+writeFileSync(join(REPORT, 'inexact.json'), JSON.stringify(inexact, null, 1));
+writeFileSync(join(REPORT, 'hashes.json'), JSON.stringify(hashes, null, 1));
 writeFileSync(join(REPORT, 'summary.json'), JSON.stringify({ generated: new Date().toISOString(), seconds: Math.round((Date.now() - t0) / 1000), states: rows.length, withOrbs, frames: FRAMES, failures: findings.length, byCheck, followed, inexact: inexact.length, findings }, null, 1));
 console.log(`lab:orbs: ${findings.length} findings in ${withOrbs} states with orbs, ${inexact.length} of ${followed} orbs with no exact bare render (${Math.round((Date.now() - t0) / 1000)} s)`, byCheck);

@@ -1,8 +1,3 @@
-/* Controls: the app's choosers in a real engine (step 2a: the v6 select and its listbox went; every list is the kit's Menu). No platform
-   popup anywhere: a bot's model field (the kit's SelectorItem in its settings sheet) opens the kit's Menu of models, grouped by
-   provider with their marks, the chosen one focused; the keyboard walks it (Esc, Down, a word typed, Enter); it opens inside the
-   Settings dialog; and axe finds nothing on the open picker in a dark and a light theme. With CONTROLS_SHOTS=<dir> it leaves a
-   screenshot of the open picker per theme. */
 import { mkdirSync } from 'node:fs';
 import { check, scenario } from './harness.mjs';
 
@@ -21,7 +16,6 @@ export async function controls(env, AXE) {
   for (const [name, q] of [['dark', 'theme=dark'], ['light', 'theme=light']]) {
     const page = await s.fresh({ q });
     await s.safe('controls', async () => {
-      /* noct is the mock's ungoverned bot: its sheet's Model section has the model field (the mock offers opus, sonnet, haiku and qwen) */
       await page.keyboard.press('Alt+2'); await page.waitForTimeout(400);
       await page.evaluate(() => { __hx.emit('hx:bot-settings', { open: true, id: 'noct', section: 'model', from: 'keyboard' }); });
       await page.waitForTimeout(1700);
@@ -50,7 +44,6 @@ export async function controls(env, AXE) {
       const bad = await AXE_RUN(page);
       check('controls', `${name}: axe finds nothing on the open model picker`, bad.length === 0, bad);
 
-      /* the keyboard: Esc closes and returns to the field, Down opens, a word typed jumps, Enter chooses and says so */
       await page.keyboard.press('Escape'); await page.waitForTimeout(250);
       const esc = await page.evaluate(() => ({ list: !!document.querySelector('.k7-menu[data-floating]'), field: document.activeElement.hasAttribute('data-model-pick'), ex: document.activeElement.getAttribute('aria-expanded') }));
       check('controls', `${name}: Esc closes the list and focus goes back to the field`, !esc.list && esc.ex === 'false' && esc.field, esc);
@@ -64,7 +57,6 @@ export async function controls(env, AXE) {
     });
   }
 
-  /* Settings > Appearance (board 14's rows on the kit): the theme select opens its Menu inside the modal dialog, on top, the choice applies; there is no Accent row and the accent is Iris */
   const page = await s.fresh({ q: 'theme=dark' });
   await s.safe('controls', async () => {
     await page.addScriptTag({ content: AXE });
@@ -80,7 +72,6 @@ export async function controls(env, AXE) {
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   });
 
-  /* every Settings tab and the sheets: nothing the platform draws is left in the DOM */
   const walk = await s.fresh();
   await s.safe('controls', async () => {
     const seen = [];

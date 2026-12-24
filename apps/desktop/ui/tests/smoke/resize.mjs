@@ -1,5 +1,3 @@
-/* A reader keeps their place through a resize (L-scroll-16): 1440 -> 390 -> 1200 -> 1440, a bot's chat and a room read to their end stay
-   there, a room read part way keeps its message in view, the bot sheet keeps its section, and a keyboard-focused control's tip comes back. */
 import { check, scenario } from './harness.mjs';
 
 const SIZES = [[390, 844], [1200, 900], [1440, 900]];
@@ -32,7 +30,6 @@ export async function resizeAnchor(env) {
     await page.waitForTimeout(300);
     const end = await through(page, END, sel);
     check('resize', 'a room read to its end is at its end at 390, 1200 and back at 1440', end.every((x) => x.gap <= 1), end);
-    /* part way: a message near the view's top, read up to it by the reader (the end can stop it short of 40) */
     const start = await page.evaluate((sel) => {
       const sc = document.querySelector(sel), msgs = [...sc.querySelectorAll('[data-hx-turn]')], m = msgs[Math.floor(msgs.length / 2)];
       m.id = 'smoke-anchor';
@@ -58,10 +55,9 @@ export async function resizeAnchor(env) {
   });
   await s.safe('resize', async () => {
     const page = await s.fresh({ settle: 900 });
-    await page.keyboard.press('Shift');   /* the keyboard's modality: a tip opens on focus only from the keyboard */
+    await page.keyboard.press('Shift');
     await page.evaluate(() => { document.getElementById('hx-btn-left').focus(); });
     await page.waitForTimeout(300);
-    /* the tip shows the control's words at each size (narrow, the toggle says Show sidebar) */
     const tip = () => {
       const b = document.getElementById('hx-btn-left'), t = document.querySelector('.k7-tip.is-in'), cs = t && getComputedStyle(t), r = t?.getBoundingClientRect();
       const shown = !!t && cs.visibility === 'visible' && Number(cs.opacity) > 0.9 && r.width > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight;

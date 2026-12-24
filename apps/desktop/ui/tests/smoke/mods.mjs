@@ -1,15 +1,8 @@
-/* Mods, on the live provider over a recording of real mod events (plugins/boopis/tests/test_mods_frames.py: two mods in the real
-   hx worker, their events captured as the plugin emitted them and spliced into a recorded session). Checks the places of 2b (the
-   lead's decisions for conflict 32) in a real engine: the band in the held or queued strip's slot (the kit's Queue), a mod's status on
-   the composer's own line with nothing rising, panes as tabs of the tools after their fixed tabs at every width, tick progress in the
-   band, one notice at a time with "+N", the theme card with its live preview and every way the preview ends, a mod's question in the
-   conversation, and the refusals. */
 import { check, scenario } from './harness.mjs';
 
 const URL = 'provider=live-replay&frames=mods';
 const text = (page, sel) => page.evaluate((q) => [...document.querySelectorAll(q)].map((n) => n.textContent).join('\n'), sel);
 
-/** records every Web Animation made from now on: what moved, and how */
 const RECORD = () => {
   window.__anims = [];
   const real = Element.prototype.animate;
@@ -27,7 +20,6 @@ const send = async (page) => {
   await page.waitForTimeout(2200);
 };
 const composerTop = (page) => page.evaluate(() => document.querySelector('.ss-composer .ss-composer__slot').getBoundingClientRect().top);
-/** the room the shell keeps for the dock: none until a session has started (this recording has no bots, and the dock only rises with the first message) */
 const dockSpace = (page) => page.evaluate(() => window.__hx.layout()?.dockSpace || 0);
 
 export async function mods(env, AXE) {
@@ -50,13 +42,11 @@ export async function mods(env, AXE) {
     check('mods', 'the band is the kit\'s Queue in the strip\'s slot: the mod\'s row (its glyph and name)', /Tests idle/.test(st.band) && st.bandGlyph, st);
     check('mods', 'the log lines are the kit\'s SystemLine, the mod\'s glyph and name leading', st.logs.join() === 'test-runner,token-meter' && st.glyphs === 2, st);
 
-    /* nothing rises (2b): the composer's line holds the status, so the composer stays where it was but for the room the dock now keeps */
     const top1 = await composerTop(page);
     const rise = await page.evaluate(() => window.__anims.filter((a) => a.frames.some((f) => 'transform' in f) && /k7-composer|ss-composer__slot/.test(a.cls || '')));
     const room1 = await dockSpace(page);
     check('mods', 'a status lifts nothing: the composer moves only by the room the dock keeps, and nothing travels', Math.abs((top0 - top1) - (room1 - room0)) <= 1 && rise.length === 0, { top0, top1, room0, room1, rise });
 
-    /* notices (the kit's floating Notice): one at a time, in order, led by the mod, with a quiet "+N" */
     check('mods', 'notices show one at a time, led by "name mod", with "+2" while two wait', /1 test failing/.test(st.notice) && /mod$/.test(st.noticeWho) && st.noticeMore === '+2', st);
     await page.waitForTimeout(4600);
     const t2 = await page.evaluate(() => ({ text: (() => { const n = document.querySelector('.k7-notify .k7-notice__text'); const w = n?.querySelector('.k7-notice__title')?.textContent ?? ''; return (n?.textContent ?? '').slice(w.length).trim(); })(), more: document.querySelector('.k7-notify .k7-notice__more')?.textContent ?? '' }));
@@ -65,16 +55,13 @@ export async function mods(env, AXE) {
     const t3 = await page.evaluate(() => ({ text: (() => { const n = document.querySelector('.k7-notify .k7-notice__text'); const w = n?.querySelector('.k7-notice__title')?.textContent ?? ''; return (n?.textContent ?? '').slice(w.length).trim(); })(), more: document.querySelector('.k7-notify .k7-notice__more')?.textContent ?? '', shown: !!document.querySelector('.k7-notify[data-in]') }));
     check('mods', 'dismissing a notice shows the next at once, and the last has no count', t3.text === 'Context is at 78%' && t3.more === '' && t3.shown, t3);
 
-    /* the theme card previews live; the dock stays black */
     const pv = await page.evaluate(() => ({ previewing: __hx.theme.previewing(), brass: getComputedStyle(document.documentElement).getPropertyValue('--brass').trim(), card: document.querySelector('hx-card[data-mod-theme] .k7-ask__ask')?.textContent, live: document.querySelector('hx-card[data-previewing] .k7-ask__head .k7-word')?.textContent, dock: getComputedStyle(document.querySelector('#hx-dock .k7-dock__slab path')).fill, saved: localStorage.getItem('hx.theme') }));
     check('mods', 'the theme card asks "Apply name\'s colours?" and the whole app previews them, "Previewing" showing', pv.previewing && pv.brass === '#b8a4f0' && /Apply test-runner.s colours\?/.test(pv.card) && pv.live === 'previewing', pv);
     check('mods', 'a preview is never saved, and the dock stays pitch black in it', !/b8a4f0/.test(pv.saved ?? '') && pv.dock === 'rgb(0, 0, 0)', pv);
 
-    /* continuous corners: only leaf controls are clipped, never a container of a mod's drawing */
     const clipped = await page.evaluate(() => [...document.querySelectorAll('.ss-strip, .ss-strip [data-kit~="Queue"], .k7-mv, .k7-mv__box, hx-card[data-mod-theme]')].filter((n) => getComputedStyle(n).clipPath !== 'none').map((n) => n.className));
     check('mods', 'no container of a mod\'s drawing is clipped (only leaf controls are)', clipped.length === 0, clipped);
 
-    /* the tools: a tab per pane after their fixed tabs (here the Diff); the details have none */
     await page.keyboard.press('Control+i'); await page.waitForTimeout(900);
     const inDetails = await page.evaluate(() => document.querySelectorAll('#hx-right .k7-pane__tabs [role="tab"]').length);
     await page.evaluate(() => __hx.emit('hx:open-panel', { panel: 'changes', from: 'smoke' })); await page.waitForTimeout(900);
@@ -84,7 +71,6 @@ export async function mods(env, AXE) {
     const chart = await page.evaluate(() => { const f = [...document.querySelectorAll('.ss-mod-pane svg rect')].map((r) => getComputedStyle(r).fill); return { n: f.length, fills: [...new Set(f)] }; });
     check('mods', 'the chart is drawn in theme: claude is the accent as a mark, a literal that holds its contrast is kept', chart.n >= 8 && chart.fills.some((x) => x === 'rgb(184, 164, 240)') && chart.fills.length === 2, chart);
 
-    /* the pane and its handlers: a press, a select and an input go back by id */
     await page.click('#hx-right .k7-pane__tabs [data-value="tests"]'); await page.waitForTimeout(400);
     await page.click('.ss-mod-pane [data-kit~="Button"]:has-text("Re-run")'); await page.waitForTimeout(700);
     const run = await page.evaluate(() => ({ dots: !!document.querySelector('.ss-strip [data-kit-part~="ModProgress"][data-indeterminate]'), runner: document.querySelector('.ss-mod-pane')?.textContent.includes('Running tests'), req: window.__hxReplay.requests.filter((r) => r.method === 'plugin.boopis.mod.press').map((r) => r.params) }));
@@ -96,7 +82,6 @@ export async function mods(env, AXE) {
     const sel = await page.evaluate(() => window.__hxReplay.requests.filter((r) => r.method === 'plugin.boopis.mod.select').map((r) => r.params.value));
     check('mods', 'a choice in a Select goes back as ui.select with its value', sel.join() === 'failing', sel);
 
-    /* a mod's question: a form with the mod as its origin, in the conversation and among what waits on you (the v7 dock carries your bots' approvals only) */
     const waits0 = await page.evaluate(() => __hx.data().waits.snapshot().filter((w) => w.kind === 'form').length);
     await page.click('.ss-mod-pane [data-kit~="Button"]:has-text("Ask which")'); await page.waitForTimeout(1200);
     const ask = await page.evaluate(() => ({
@@ -113,7 +98,6 @@ export async function mods(env, AXE) {
     const done = await page.evaluate(() => ({ sub: window.__hxReplay.requests.filter((r) => r.method === 'plugin.boopis.form.submit').map((r) => r.params.values), waits: __hx.data().waits.snapshot().filter((w) => w.kind === 'form').length }));
     check('mods', 'answering it sends form.submit through the plugin and it waits no more', done.sub.length === 1 && done.waits === waits0, done);
 
-    /* Reject, and every way a preview ends */
     await page.evaluate(() => document.querySelector('hx-card[data-mod-theme] [data-action="cancel"]')?.scrollIntoView());
     await page.click('hx-card[data-mod-theme] [data-action="cancel"]'); await page.waitForTimeout(300);
     const rj = await page.evaluate(() => ({ previewing: __hx.theme.previewing(), brass: getComputedStyle(document.documentElement).getPropertyValue('--brass').trim(), saved: localStorage.getItem('hx.theme'), text: document.querySelector('hx-card[data-mod-theme]')?.textContent }));
@@ -124,7 +108,6 @@ export async function mods(env, AXE) {
   await s.safe('mods', async () => {
     const page = await s.fresh({ q: URL, settle: 1500 });
     await send(page);
-    /* Keep commits; Later restores (Esc is Reject's key since 6d); opening it again previews it again; another theme chosen ends it without bringing the old one back */
     const card = 'hx-card[data-mod-theme]';
     const st = () => page.evaluate(() => ({ previewing: __hx.theme.previewing(), brass: getComputedStyle(document.documentElement).getPropertyValue('--brass').trim(), theme: document.documentElement.dataset.hxTheme }));
     await page.click(card + ' [data-action="defer"]'); await page.waitForTimeout(300);
@@ -144,7 +127,6 @@ export async function mods(env, AXE) {
   await s.safe('mods', async () => {
     const page = await s.fresh({ q: URL, settle: 1500 });
     await send(page);
-    /* the card leaves the screen: the view is set aside (another tab), and back again */
     await page.keyboard.press('Alt+2'); await page.waitForTimeout(700);
     const away = await page.evaluate(() => ({ previewing: __hx.theme.previewing() }));
     await page.keyboard.press('Alt+1'); await page.waitForTimeout(700);
@@ -155,8 +137,6 @@ export async function mods(env, AXE) {
   });
 
   await s.safe('mods', async () => {
-    /* contrast (owner decision, 19 November 2026): a colour that would make text hard to read is not applied, in the real cascade. A second mod offers
-       dark text on the dark frame and quiet text that is dark too, with a light accent; the card says what it skipped and the rest applies. */
     const page = await s.fresh({ q: URL, settle: 1500 });
     await send(page);
     await page.evaluate(() => {
@@ -177,7 +157,6 @@ export async function mods(env, AXE) {
   });
 
   await s.safe('mods', async () => {
-    /* Reject, Esc and another theme restore a theme that had skipped colours just as they restore any other */
     const page = await s.fresh({ q: URL, settle: 1500 });
     await send(page);
     await page.evaluate(() => {
@@ -193,7 +172,6 @@ export async function mods(env, AXE) {
   });
 
   await s.safe('mods', async () => {
-    /* at every width a pane is a tab of the tools (2b): nothing is drawn over the composer but the band, and nothing runs off the window */
     for (const w of [1199, 1000, 390]) {
       const page = await s.fresh({ q: URL, w, h: 800, settle: 1500 });
       await send(page);

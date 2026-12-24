@@ -1,15 +1,7 @@
-/* Concentric corners and overlay placement in the real cascade (DESIGN-SYSTEM.md §8.2, §14.10, §14.23; rules R-corner-3,
-   R-corner-4, R-corner-5, R-float-1, R-tip-2; findings F39, F40): every composer (the session's, the Bots tab's, the one in a
-   bot's card in the dock) is the kit's one-row Composer, and holds its controls inside its box, the two at its ends equally
-   inset from the edges of their corner (within 1px) and concentric with it (inset + radius = the box's radius: one centre),
-   empty, typed, hovered, focused (the ring inside the box too) and pressed; and such a control's tooltip sits outside it,
-   centred on it, inside the window, and never over the text. */
 import { booted, check } from './harness.mjs';
 
 const CASES = [['dark', '', 1], ['light', 'theme=light', 2], ['dark 1.6', '', 1.6]];
 
-/* every number the checks need, read in the page: the box (the kit Composer's one row), its controls, the tip.
-   The corner controls are the first and the last of the row: "+" at the start, the primary circle at the end */
 const MEASURE = (sel) => {
   const root = document.querySelector(sel); if (!root) return null;
   const boxEl = root.querySelector('.k7-composer__box'); if (!boxEl) return null;
@@ -30,7 +22,6 @@ const MEASURE = (sel) => {
   };
 };
 
-/** the corner checks on one measure; returns the failures (empty when every rule holds) */
 function cornerFaults(m, state) {
   const out = [];
   if (!m) return ['no composer'];
@@ -39,8 +30,6 @@ function cornerFaults(m, state) {
     const name = c.name + ' ' + state;
     const ring = Math.max(0, c.ring);
     if (Math.min(c.l, c.r, c.t, c.b) - ring < 1 - 0.01) out.push(name + ': crosses or touches the border ' + JSON.stringify(c));
-    /* a corner control is an end control standing in the box's corner zone (R-corner-3): the dock's own composer has no "+", so its
-       first control (the mic) stands beside the send, not in a corner */
     if (!c.corner || Math.min(c.l, c.r) > box.rad + 1) continue;
     const side = c.l < c.r ? c.l : c.r;
     if (state !== 'pressed' && !(near(side, c.b) && near(side, c.t))) out.push(name + ': not equally inset (side ' + side + ', top ' + c.t + ', bottom ' + c.b + ')');
@@ -56,7 +45,6 @@ function tipFaults(m, anchor, align) {
   for (const k of m.keep) if (hit(t, k)) out.push('covers the text ' + JSON.stringify({ t, k }));
   if (hit(t, anchor)) out.push('covers its control');
   if (t.l < 7.5 || t.t < 7.5 || t.r > m.W - 7.5 || t.b > m.H - 7.5) out.push('leaves the window');
-  /* R-float-3: a tooltip is centred on its anchor, unless the window's margin moves it */
   if (Math.abs((t.l + t.r) / 2 - (anchor.l + anchor.r) / 2) > 1 && t.l > 8.5 && t.r < m.W - 8.5) out.push('not centred on the control: tip ' + (t.l + t.r) / 2 + ' vs control ' + (anchor.l + anchor.r) / 2);
   return out;
 }
@@ -71,9 +59,7 @@ export async function concentric(env) {
     const keyFocus = async (sel) => { await page.mouse.move(2, 2); await page.keyboard.press('Shift'); await page.evaluate((s) => document.querySelector(s).focus(), sel); await page.waitForTimeout(250); };
     try {
       await go();
-      /* the session's composer, the Bots tab's, then the one in a bot's card in the dock: empty, typed, hover, focus, pressed, and the tips */
       for (const [label, sel, to] of [['session', '.ss-composer', null], ['bots', '#hx-view-bots .bt-composer-zone', async () => {
-          /* the Bots side mounts on this first need (shell/stages.ts): measured once its composer has drawn, then settled as before */
           await page.keyboard.press('Alt+2'); await page.waitForSelector('#hx-view-bots .bt-composer-zone [data-kit~="Composer"] .k7-composer__text', { timeout: 20000 }); await page.waitForTimeout(700);
         }],
         ['dock card', '#hx-dock .k7-dock__panel', async () => { await page.keyboard.press('Alt+1'); await page.waitForTimeout(500); await page.keyboard.press('Control+g'); await page.waitForTimeout(100); await page.keyboard.press('d'); await page.waitForTimeout(400); await page.keyboard.press('Space'); await page.waitForTimeout(1200); }]]) {

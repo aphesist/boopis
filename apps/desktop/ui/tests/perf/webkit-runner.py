@@ -1,19 +1,4 @@
 #!/usr/bin/python3.12
-"""Drive the built UI in a real WebKitGTK webview (the engine Tauri uses on Linux) and print frame statistics as JSON.
-
-Run it under Xvfb (`run.mjs` does): xvfb-run -s "-screen 0 2880x1800x24" /usr/bin/python3.12 webkit-runner.py ...
-It needs the system's PyGObject (`gi` with WebKit2 4.1), which is built for the distribution's Python, not for any
-other Python on PATH (hence the explicit interpreter).
-
-  --url URL            the page (the e2e build served over http)
-  --scenarios a,b,c    scenario names from scenarios.js
-  --css FILE / --js FILE   a variant: a stylesheet and/or a script applied after the app has booted
-  --width/--height     the window in CSS pixels; GDK_SCALE=2 in the environment makes it a 2x display
-  --out FILE           the JSON result
-  --ready JS           the boot condition (default: the app booted with its dock row)
-  --grab-clock         with --grab: write <out>.nut with wall-clock timestamps (for the journeys' frame strips)
-  --grab-early         with --grab: start before the page loads (J1's boot)
-"""
 import argparse, json, os, sys, time
 import gi
 gi.require_version('Gtk', '3.0')
@@ -88,7 +73,6 @@ xt = {}
 
 
 def wheel(args, done):
-    """Wheel notches through the X server (XTest buttons 4 and 5), as a mouse wheel arrives: GTK and WebKit see real input."""
     import ctypes
     if not xt:
         x11, tst = ctypes.CDLL('libX11.so.6'), ctypes.CDLL('libXtst.so.6')

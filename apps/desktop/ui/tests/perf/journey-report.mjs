@@ -1,5 +1,3 @@
-/* journeys.md from the journeys' JSON: one row per journey and engine against PLAN.md section 2, then the R1, R5 and R10
-   findings, J15's rest, the strips and the variant table. node tests/perf/journey-report.mjs DIR (holds journeys-<engine>.json). */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { g1, g2, g3, g4 } from './journey-goals.mjs';
@@ -158,7 +156,6 @@ if (existsSync(join(dir, vf))) {
 }
 const out = join(dir, 'journeys.md');
 const prev = existsSync(out) ? readFileSync(out, 'utf8') : '';
-/* a hand-written part after this marker survives a regeneration */
 const keep = prev.includes('<!-- notes -->') ? prev.slice(prev.indexOf('<!-- notes -->')) : '';
 writeFileSync(out, L.join('\n') + '\n' + (keep ? '\n' + keep : ''));
 console.log('written', out);

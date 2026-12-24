@@ -1,5 +1,3 @@
-/* An orb fitted while its pane is content-visibility:hidden is drawn in the first frame that paints the pane (the shell's landing
-   pass, flushParked), not after it. Main-thread orbs, the real shell.   node --test tests/lab/orb-reveal.test.mjs (builds dist-e2e) */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -47,12 +45,11 @@ test('an orb fitted in a hidden pane has ink in the first frame that paints the 
     document.querySelector('.hx-view.ss-view').append(o);
   });
   await frames(10);
-  await tab('Bots').click(); await frames(60);                           /* the pane is hidden, the orb out of view */
+  await tab('Bots').click(); await frames(60);
   const hidden = await page.evaluate(() => { const o = document.getElementById('probe-orb'); return [getComputedStyle(o.closest('.hx-view')).contentVisibility, o._visible]; });
   assert.deepEqual(hidden, ['hidden', false]);
-  await page.evaluate(() => { const o = document.getElementById('probe-orb'); o.setAttribute('size', '36'); o.style.width = '36px'; o._resized(36); });   /* the fit its ResizeObserver would make */
+  await page.evaluate(() => { const o = document.getElementById('probe-orb'); o.setAttribute('size', '36'); o.style.width = '36px'; o._resized(36); });
   await frames(5);
-  /* the click is real input; the page records the canvas at the first frame callback and at layout of the frame that paints the pane */
   await page.evaluate(() => {
     const o = document.getElementById('probe-orb'), seen = (window.__seen = []);
     const ink = () => { const cv = o.shadowRoot.querySelector('canvas'); if (!cv.width) return -1; const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; };

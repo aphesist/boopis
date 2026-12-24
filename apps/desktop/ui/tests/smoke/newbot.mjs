@@ -1,8 +1,3 @@
-/* New bot (the owner, 29 November 2026: like the reference app; 4 December: a popup to name it and choose its look): + opens a small
-   popup (the orb, the Name, the Look) and makes nothing; Cancel makes nothing; Create makes the bot with that name and look and opens
-   its chat on its head, its greeting and the first card, the composer focused and its line the model alone; its row stands once, the
-   pill wears the bot's orb; an answer collapses its card to the question and the answer and the next card follows; a press on the orb
-   rolls another look on the same orb; left before any answer, the bot stays. */
 import { check, scenario } from './harness.mjs';
 
 const card = (page, label) => page.evaluate((l) => {
@@ -44,7 +39,6 @@ export async function newBot(env) {
     check('newbot', 'Create makes the bot as named and opens its chat: no form, the head, the greeting and the first card; the model the line\'s one setting; the composer focused',
       r.made && r.name === 'Maple' && r.bots === before + 1 && !r.form && r.greet && r.q1 === 'What should I help with most?' && r.choices === 5 && r.line.join() === 'model' && r.focus, r);
     check('newbot', 'the bot has one row, the pill wears its orb and its name as shown', r.drafts === 0 && r.rows === 1 && r.title === r.name && r.pill === 'orb' && r.pillBot === r.id, r);
-    /* the look rolled again: the same orb element, another look */
     const roll = await page.evaluate(() => { const o = document.querySelector('.bt-iv-head orb-avatar'); window.__ivOrb = o; const was = o.getAttribute('shape') + o.getAttribute('color'); document.querySelector('[data-iv-roll]').click(); return was; });
     await page.waitForTimeout(400);
     const rolled = await page.evaluate((was) => { const o = document.querySelector('.bt-iv-head orb-avatar'); return { same: o === window.__ivOrb, changed: o.getAttribute('shape') + o.getAttribute('color') !== was }; }, roll);

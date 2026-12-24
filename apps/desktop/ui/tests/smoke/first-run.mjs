@@ -1,5 +1,3 @@
-/* The first run never dead-ends (QA on 0.1.10, G1 and G2): Skip, pressed at every step (the welcome, the model question, no engine, a
-   model the engine refused), lands in the app. The real module over a scripted host (`?firstrun=`, the e2e build only). */
 import { fileURLToPath } from 'node:url';
 import { booted, check, scenario } from './harness.mjs';
 
@@ -19,8 +17,6 @@ export async function firstRun(env) {
       check('first-run', `Skip at ${script} lands in the app` + (script === 'refused' ? ', after the refusal brought the model question back with one sentence' : ''), r.gone && r.app && (script !== 'refused' || refusedNote === 'This engine does not include the Claude subscription.'), { ...r, refusedNote });
     });
   }
-  /* the Button's rule (docs/kit/RULES.md, section 8) on the model step the owner photographed: a refused key at 960 x 640 and at 1280 x 840,
-     the error one line of plain red text under the actions */
   for (const [w, h] of [[960, 640], [1280, 840]]) {
     await s.safe('first-run', async () => {
       const page = await s.fresh({ q: 'firstrun=refused', settle: 300, ready: false, w, h });

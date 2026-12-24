@@ -1,4 +1,3 @@
-/* stale-goldens.mjs's core: which stories it notes, and which it leaves alone. `node --test tests/lab/stale-goldens.test.mjs` */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

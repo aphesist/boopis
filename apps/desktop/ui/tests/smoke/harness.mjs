@@ -1,4 +1,3 @@
-/* The smoke harness: results, a fresh page per section, and the helpers the walk-throughs share. */
 import { chromium, open, startServers } from '../lib.mjs';
 
 export { chromium };
@@ -10,13 +9,9 @@ export async function start() {
   const browser = await chromium.launch();
   return { srv, browser };
 }
-/** wait for the shell's own "booted" signal (`hx:ready` takes `is-booting` off the app root): a page measured before it shows the shell
-    half mounted, or none of it, and a key pressed then is lost */
 export const booted = (page) => page.waitForFunction(() => { const a = document.getElementById('hx-app'); return !!a && !a.classList.contains('is-booting'); }, null, { timeout: 20000 });
-/** one check: a section, a name, pass or fail, and what was seen */
 export const check = (sec, key, pass, detail) => { results.push({ sec, key, pass: !!pass, detail }); };
 
-/** a scenario with its own fresh page; a script error fails the scenario, never the run */
 export function scenario(env) {
   let page = null;
   const api = {
@@ -35,7 +30,6 @@ export function scenario(env) {
   return api;
 }
 
-/** where focus is, by region */
 export const WHERE = () => {
   const a = document.activeElement;
   if (!a || a === document.body) return { region: 'none' };
