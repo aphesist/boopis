@@ -270,3 +270,31 @@ def test_a_ship_from_inside_a_cell_does_not_ask_for_itself(tmp_path: Path) -> No
         decision = check(ToolCall("ship", EDIT, "s", "c", source=source), session)  # type: ignore[arg-type]
         assert not decision.asked_by_tool
         assert decision.directive() is not None
+
+
+@pytest.mark.parametrize("allow", [(), ("ship",)])
+@pytest.mark.parametrize("default", ["allow", "ask", "deny"])
+def test_a_change_the_ask_rules_name_is_asked_whatever_else_would_allow_or_refuse_it(
+    world: World, default: str, allow: tuple[str, ...]
+) -> None:
+    world.state.careful = "auto"
+    rules(world, ask=("ship(calc.py)",), allow=allow, default=default)
+    world.dispatch()
+    ship = world.ship()
+    form_cancel({"form_id": world.question()["form_id"]})
+    assert ship.done()["code"] == "ask_declined"
+    assert world.text == BEFORE
+
+
+@pytest.mark.parametrize("command", ["curl x", "/usr/bin/curl x"])
+@pytest.mark.parametrize("step", ["supervised", "auto_edits", "auto"])
+def test_a_command_in_a_workers_code_is_held_by_name_at_any_path(tmp_path: Path, step: str, command: str) -> None:
+    session = SessionPolicy(mode="governed", cwd=str(tmp_path), role="worker", careful=step, surface="session")
+    call = ToolCall("terminal", {"command": command}, "s", "c", source="kernel_sh")
+    denied = check(call, replace(session, deny=("terminal(curl *)",)))
+    assert (denied.kind, denied.reason) == ("block", "deny_rule")
+    asked = check(call, replace(session, ask=("terminal(curl *)",)))
+    assert (asked.kind, asked.asked_by_tool) == ("approve", False)
+    assert asked.directive() is not None
+    refused = check(call, replace(session, ask=("terminal(curl *)",), default="deny"))
+    assert refused.kind != "allow"

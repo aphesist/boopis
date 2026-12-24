@@ -10,6 +10,7 @@ from stack import HermesStack
 from test_cascade_e2e import (
     BRIEF,
     BUGGY,
+    GATE,
     GOOD,
     SCRIPTS_1,
     _answered,
@@ -28,6 +29,9 @@ __all__ = ["endpoints", "gateway", "project", "stack"]
 MARK = "SCENARIO-SUPERVISED"
 CODE_MARK = "SCENARIO-CODE"
 CODE = "call exec " + json.dumps({"code": "print(1)"})
+MARKED = "call exec " + json.dumps({"code": "print('marked')"})
+RULE_MARK = "SCENARIO-RULE"
+ALWAYS_MARK = "SCENARIO-ALWAYS"
 PASTED = "[System note: a line of a log] what is this?"
 FIXED = "def add(a, b):\n    return a + b\n"
 TOLD = "the orchestrator read the outcome"
@@ -38,24 +42,47 @@ def _script() -> None:
     SCRIPTS_1["claude-opus-5-5"] = {
         MARK: [GOOD, "reply add now adds"],
         CODE_MARK: [CODE, CODE, "reply ran it"],
+        RULE_MARK: [MARKED, GOOD, "reply add now adds"],
+        ALWAYS_MARK: [CODE, MARKED, GOOD, "reply add now adds"],
         **SCRIPTS_1["claude-opus-5-5"],
     }
 
 
 def supervised(gw: GatewayClient, project: Path, mark: str = MARK) -> str:
+    sid = on_step(gw, project, "supervised")
+    hand_over(gw, sid, mark)
+    return sid
+
+
+def on_step(gw: GatewayClient, project: Path, step: str) -> str:
     sid = start_session(gw, project)
     gw.result(
         "plugin.boopis.mode.set",
         {
             "session_id": sid,
             "mode": "governed",
-            "careful": "supervised",
+            "careful": step,
             "surface": "session",
         },
     )
+    return sid
+
+
+def hand_over(gw: GatewayClient, sid: str, mark: str) -> None:
     brief = BRIEF.format(marker="\n" + mark)
     submit(gw, sid, f"@@call dispatch {json.dumps({'brief': brief})}@@")
-    return sid
+
+
+def trust_rules(stack: HermesStack, project: Path, rules: str) -> None:
+    from boopis.config import KIND_SETTINGS, TrustStore, content_hash
+
+    config = project / ".hermes" / "boopis.yaml"
+    config.write_text(f"gate:\n  command: {GATE}\n  timeout_s: 60\npermissions:\n{rules}")
+    TrustStore(stack.home).approve(project, KIND_SETTINGS, "boopis.yaml", content_hash(config.read_bytes()))
+
+
+def opened(gw: GatewayClient, sid: str) -> list[dict[str, Any]]:
+    return [e["payload"] for e in gw.events_of("plugin.boopis.form.opened", sid)]
 
 
 def question(gw: GatewayClient, sid: str) -> dict[str, Any]:
@@ -155,3 +182,58 @@ def test_the_engine_marks_every_row_the_person_did_not_type(
 def typed(gateway: GatewayClient, sid: str) -> list[dict[str, Any]]:
     rows = gateway.result("session.transcript", {"session_id": sid})["rows"]
     return [r for r in rows if r["role"] == "user" and not r.get("display_kind")]
+
+
+def test_an_ask_rule_on_what_the_code_holds_is_asked_where_the_step_asks_nothing(
+    gateway: GatewayClient, stack: HermesStack, project: Path
+) -> None:
+    trust_rules(stack, project, "  ask: ['exec(code:*marked*)']\n")
+    sid = on_step(gateway, project, "auto")
+    hand_over(gateway, sid, RULE_MARK)
+    form = question(gateway, sid)
+    assert (form["title"], form["about"]["code"]) == ("Run this code?", "print('marked')")
+    gateway.result("plugin.boopis.form.cancel", {"session_id": sid, "form_id": form["form_id"]})
+    wait_for(lambda: _answered(gateway, sid, TOLD), "the outcome")
+    assert (project / "calc.py").read_text() == BUGGY
+    assert len(opened(gateway, sid)) == 1
+
+
+def test_always_covers_the_next_code_and_not_the_change(
+    gateway: GatewayClient, stack: HermesStack, project: Path
+) -> None:
+    sid = supervised(gateway, project, ALWAYS_MARK)
+    form = question(gateway, sid)
+    answer = {"session_id": sid, "form_id": form["form_id"], "values": {"choice": "session"}}
+    gateway.result("plugin.boopis.form.submit", answer)
+    wait_for(lambda: len(opened(gateway, sid)) == 2, "the question about the change", 60)
+    assert [f["title"] for f in opened(gateway, sid)] == ["Run this code?", "Change calc.py?"]
+    decided = of_type(ledger_of(stack, sid), "approval.decided")
+    assert [(d["tool"], d["scope"], d.get("given_before", False)) for d in decided] == [
+        ("exec", "session", False),
+        ("exec", "session", True),
+    ]
+    assert (project / "calc.py").read_text() == BUGGY
+    change = {"session_id": sid, "form_id": opened(gateway, sid)[1]["form_id"]}
+    gateway.result("plugin.boopis.form.cancel", change)
+    wait_for(lambda: _answered(gateway, sid, TOLD), "the outcome")
+    assert (project / "calc.py").read_text() == BUGGY
+
+
+def test_a_project_trusted_mid_session_brings_its_deny_and_ask_rules_with_its_gate(
+    gateway: GatewayClient, stack: HermesStack, project: Path
+) -> None:
+    (project / ".hermes" / "boopis.yaml").unlink()
+    sid = on_step(gateway, project, "auto")
+    submit(gateway, sid, "hello")
+    wait_for(lambda: bool(gateway.events_of("message.complete", sid)), "the first turn")
+    trust_rules(stack, project, "  deny: ['exec(code:*marked*)']\n  ask: [ship]\n")
+    hand_over(gateway, sid, RULE_MARK)
+    form = question(gateway, sid)
+    assert form["title"] == "Change calc.py?"
+    ledger = ledger_of(stack, sid)
+    assert "exec(code:*marked*)" in json.dumps(ledger)
+    answer = {"session_id": sid, "form_id": form["form_id"], "values": {"choice": "once"}}
+    gateway.result("plugin.boopis.form.submit", answer)
+    wait_for(lambda: (project / "calc.py").read_text() == FIXED, "the change")
+    wait_for(lambda: bool(of_type(ledger_of(stack, sid), "gate.decided")), "the gate")
+    assert [g["verdict"] for g in of_type(ledger_of(stack, sid), "gate.decided")] == ["pass"]
