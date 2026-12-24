@@ -19,7 +19,6 @@
 .ui-scroll--both { overflow: auto; }
 /* HAZARD: Chromium 121 and later drop ::-webkit-scrollbar on an element that sets scrollbar-width or scrollbar-color. */
 .ui-scroll--bare { scrollbar-width: none; }
-/* HAZARD: an engine can keep the column of a scrollbar that is display: none, so a hidden bar has no size either. */
 .ui-scroll--bare::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .ui-scroll--inset-end::-webkit-scrollbar-track { margin-block-end: var(--r-outer, 0px); }
 .ui-scroll--inset-both::-webkit-scrollbar-track { margin-block: var(--r-outer, 0px); }
