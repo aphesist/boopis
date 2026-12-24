@@ -611,7 +611,7 @@ mod tests {
             .append(true)
             .open(t.path().join("j").join(j.id()).join("state"))
             .unwrap();
-        f.write_all(b"restor").unwrap();
+        f.write_all(b"restoring").unwrap();
         assert_eq!(j.state().unwrap(), State::Applied);
     }
 
