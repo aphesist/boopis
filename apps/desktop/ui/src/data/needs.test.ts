@@ -1,5 +1,3 @@
-/* A session's Needs you from its waits (data/needs.ts), one case per kind, both directions: what blocks the turn is 'approval' and the
-   sidebar puts it under Needs you even while the session runs (sections.ts); the rest is 'question' and stays under Working while it runs. */
 import { describe, expect, it } from 'vitest';
 import { needsFrom } from './needs';
 import { createMockProvider } from './mock-provider';

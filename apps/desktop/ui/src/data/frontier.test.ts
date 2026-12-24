@@ -18,16 +18,16 @@ describe('the frontier list, read in the UI (the same file and examples as the p
   it('Fable, Carbon and Grok are heavy, and only a frontier model of a heavy family is', () => {
     expect(isHeavy('gemini', 'gemini-4-carbon')).toBe(true);
     expect(isHeavy('gemini', 'models/gemini-5-carbon-high')).toBe(true);
-    expect(isHeavy('gemini', 'gemini-4-neon')).toBe(false); // the owner: Neon is less costly than Opus, so it is not heavy
+    expect(isHeavy('gemini', 'gemini-4-neon')).toBe(false);
     expect(isHeavy('gemini', 'gemini-4-hydrogen')).toBe(false);
-    expect(isHeavy('gemini', 'gemini-3-carbon')).toBe(false); // below its floor
+    expect(isHeavy('gemini', 'gemini-3-carbon')).toBe(false);
     expect(isHeavy('claude-subscription-directsdk-experimental', 'fable')).toBe(true);
     expect(isHeavy('anthropic', 'claude-fable-5-2[1m]')).toBe(true);
     expect(isHeavy('xai', 'grok-4.7')).toBe(true);
     expect(isHeavy('xai', 'grok-4.6')).toBe(false);
     expect(isHeavy('anthropic', 'claude-opus-5-5')).toBe(false);
     expect(isHeavy('openai-codex', 'gpt-6.2-sol')).toBe(false);
-    expect(isHeavy('anthropic', 'fable')).toBe(false); // the alias is the subscription's only
+    expect(isHeavy('anthropic', 'fable')).toBe(false);
   });
 
   describe('custom endpoints and runtimes on this computer are never frontier (ADR-0039), judged before the name', () => {

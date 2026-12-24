@@ -1,12 +1,3 @@
-/* What a bot is doing, in words, from the name of the tool the engine says it is in. Pure: the room's presence line (a member's
-   `member_activity.tool`) and a bot's own chat (`tool.start`'s `name`) read a tool the same way.
-
-   The engine names a tool by its registry name: its own tools by a word ("read_file", "terminal"), a connected (MCP) server's tool
-   as `mcp__<server>__<tool>` (`tools/mcp_tool_schema.py` `mcp_prefixed_tool_name`, each part with every character outside
-   [A-Za-z0-9_] made "_"). A server is often named after its one tool ("fetch" serving "fetch"), so the two are said once: the
-   tool's words, after the server's when they add something ("github create issue"), alone when they start with it ("fetch",
-   "github search"). */
-
 export const NOTHING_WRITTEN = 'nothing written';
 
 const TOOL_WORDS: Readonly<Record<string, string>> = {
@@ -17,11 +8,9 @@ const TOOL_WORDS: Readonly<Record<string, string>> = {
   send_message: 'sending a message', text_to_speech: 'recording speech', cronjob: 'scheduling', ship: 'shipping its change'
 };
 
-/** the engine's prefix for a connected server's tool, and the boundary between the server and the tool */
 const MCP = /^mcp__(.+?)__(.+)$/;
 const words = (s: string): string[] => s.split(/[_\s-]+/).filter(Boolean);
 
-/** a connected server's tool, its name said once: "fetch" for fetch's fetch, "github search" for github's github_search */
 function serverTool(server: string, tool: string): string {
   const s = words(server), t = words(tool);
   if (!t.length) return s.join(' ');
@@ -29,7 +18,6 @@ function serverTool(server: string, tool: string): string {
   return [...s, ...t].join(' ');
 }
 
-/** the tool a bot is in, as the words the presence line says ("reading a file", "using fetch"); '' for no tool */
 export function toolWords(tool: string | null | undefined): string {
   const t = String(tool ?? '').trim();
   if (!t) return '';
@@ -40,26 +28,21 @@ export function toolWords(tool: string | null | undefined): string {
   return 'using ' + words(t.replace(/^mcp_/, '')).join(' ');
 }
 
-/* ───────── a turn's work, in one line (the thread's work line: boards 10, S20, S23) ───────── */
 const WORK: ReadonlyArray<readonly [verb: string, one: string, many: string, tools: readonly string[]]> = [
   ['read', 'file', 'files', ['read_file', 'skill_view', 'web_extract', 'vision_analyze']],
   ['searched', 'pattern', 'patterns', ['search_files', 'web_search', 'session_search']],
   ['changed', 'file', 'files', ['write_file', 'patch']],
   ['ran', 'command', 'commands', ['terminal', 'process', 'execute_code']]
 ];
-/** which kind of work a tool call is (`read`, `searched`, `changed`, `ran`), null for a tool there is no word for */
 export type WorkKind = 'read' | 'searched' | 'changed' | 'ran';
 export const workKind = (tool: string): WorkKind | null => (WORK.find((w) => w[3].includes(tool))?.[0] as WorkKind | undefined) ?? null;
-/** what a turn's steps did, counted by kind in the order they first happened: "Read 6 files, ran 2 commands". Tools it has no word for
-    are counted together ("3 other steps"); steps that are not tool calls at all (a provider that says its steps in words) are "8 steps".
-    `count` is how many steps the turn had when its list is not at hand. Pure. */
 export function workSummary(steps: ReadonlyArray<{ title: string; mono?: boolean | undefined; kind?: string | undefined; word?: string | undefined }>, count = steps.length): string {
   const order: number[] = [], n = new Map<number, number>();
   let other = 0, refused = 0, unwritten = 0;
   for (const s of steps) {
     if (s.word === NOTHING_WRITTEN) { unwritten++; continue; }
-    if (s.mono && s.kind === 'fail' && !s.word) continue;   /* a tool call that failed is the call already counted, not another step */
-    if (s.kind === 'refused') { refused++; continue; }   /* a call that never ran did no work: it is said apart (QA B1) */
+    if (s.mono && s.kind === 'fail' && !s.word) continue;
+    if (s.kind === 'refused') { refused++; continue; }
     const i = s.mono ? WORK.findIndex((w) => w[3].includes(s.title)) : -1;
     if (i < 0) { other++; continue; }
     if (!n.has(i)) order.push(i);
@@ -75,9 +58,6 @@ export function workSummary(steps: ReadonlyArray<{ title: string; mono?: boolean
   return line.charAt(0).toUpperCase() + line.slice(1);
 }
 
-/* ───────── a call that never ran (the plugin's `tool.refused`, QA B1) ───────── */
-/** why a call was refused, in one short line, by the policy's tag (plugins/boopis/policy) or the engine's block type. The model is told
-    the long reason; the row says this. An unknown tag says the engine's own first sentence when it is short, else only that it was refused. */
 const REFUSED: Readonly<Record<string, string>> = {
   governed: 'Only ship changes files here.', governed_role: 'Only ship changes files here.', ship_only: 'Only ship changes files here.',
   session_surface: 'Only ship changes files here.', protected_path: 'That path is protected.', deny_rule: 'A rule blocks it.',
@@ -97,8 +77,6 @@ export function refusalWords(reason: string | null | undefined, message?: string
   return first && first.length <= 60 && !first.includes(': ') ? first : 'Refused.';
 }
 
-/** a tool call's name on its row in a bot's chat, as board 11 writes it ("Read", "Terminal"): the engine's own tools by a word, any other
-    by what it is doing ("Using fetch") */
 const TITLES: Readonly<Record<string, string>> = {
   terminal: 'Terminal', process: 'Terminal', execute_code: 'Code', read_file: 'Read', search_files: 'Search', write_file: 'Write', patch: 'Edit',
   web_search: 'Search the web', web_extract: 'Read page', todo: 'Tasks', memory: 'Memory', session_search: 'Past sessions', delegate_task: 'Hand off',

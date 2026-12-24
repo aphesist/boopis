@@ -3,7 +3,6 @@ import { eventsOf, fixtures } from '../host/testing';
 import { LOG_MAX, NO_MODS, applyList, createModsModel, drawingOf, reduceMod } from './mods-model';
 import type { ModsEvent } from './types';
 
-/* the mod events a real plugin and a real hx worker emitted (plugins/boopis/tests/test_mods_frames.py), in the order they came */
 const RECORDED = fixtures.mods.filter((r) => r.dir === 'in' && r.frame['method'] === 'event')
   .map((r) => r.frame['params'] as { type: string; session_id: string; payload: Record<string, unknown> })
   .filter((e) => e.type.startsWith('plugin.boopis.mod.'))
@@ -74,7 +73,7 @@ describe('each event, on its own', () => {
     s = reduceMod(s, 'mod.render', { component: 'Pane', id: 'p', kind: 'tree', tree }, clock).state;
     s = reduceMod(s, 'mod.pane', { ...pane, title: 'Q', focus: true }, clock).state;
     expect(s.panes[0]).toMatchObject({ title: 'Q', opens: 2, focus: true });
-    expect(s.panes[0]?.drawing?.kind).toBe('tree');   // reopened: what it drew stays until it draws again
+    expect(s.panes[0]?.drawing?.kind).toBe('tree');
     expect(reduceMod(s, 'mod.pane', { action: 'close', plugin: 'm', id: 'p' }, clock).state.panes).toEqual([]);
   });
   it('a draw for a pane that is not open is ignored, not guessed at', () => {

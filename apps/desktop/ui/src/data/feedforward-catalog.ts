@@ -1,10 +1,7 @@
-/* The mock's reader (docs/specs/feedforward.md section 12): a catalogue of regular expressions answers `feedforward.read` in the page
-   build, the lab and the UI tests, as the plugin's reader model answers it in the live app. Never imported by the live provider. */
 import type { FeedforwardSource } from './provider';
 import type { DecisionKind, DecisionOption } from './types';
 import type { ReadMark, ReadRequest, ReadResult, ReadingOption } from './feedforward-types';
 
-/** the options of a path decision come from the path: this folder, the whole tree, with its tests */
 function pathOptions(t: string): DecisionOption[] {
   const p = t.split('/'), o: DecisionOption[] = [{ value: t, label: t, mono: true, desc: 'Only this folder' }];
   if (p.length > 1) o.push({ value: p[0] as string, label: p[0] as string, mono: true, desc: 'The whole ' + p[0] + ' tree' });
@@ -18,7 +15,6 @@ function guess(k: DecisionKind, text: string): string {
 }
 const option = (o: DecisionOption): ReadingOption => ({ value: o.value, label: o.label, desc: o.desc, ...(o.mono ? { mono: true } : {}) });
 
-/** the catalogue's marks for a text: each kind's words, in text order, none overlapping another */
 function catalogMarks(catalog: readonly DecisionKind[], text: string): ReadMark[] {
   const out: ReadMark[] = [];
   for (const k of catalog) {
@@ -33,7 +29,6 @@ function catalogMarks(catalog: readonly DecisionKind[], text: string): ReadMark[
   return out.sort((a, b) => a.at - b.at);
 }
 
-/** a reader over a catalogue: every read answers at once with the catalogue's marks, less what the person dropped */
 export function catalogSource(catalog: () => readonly DecisionKind[]): FeedforwardSource {
   return {
     read(req: ReadRequest): Promise<ReadResult> {

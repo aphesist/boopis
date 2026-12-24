@@ -1,4 +1,3 @@
-/* cron in plain words (pure, unit-tested) */
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
 export function cronWords(c: string | undefined): string {
@@ -23,8 +22,6 @@ export function cronWords(c: string | undefined): string {
 export const cronValid = (c: string | undefined): boolean => !/^not a/.test(cronWords(c));
 export const CRON_PRESETS: ReadonlyArray<readonly [string, string]> = [['', 'Only when asked'], ['0 * * * *', 'Hourly'], ['0 2 * * *', 'Every night'], ['0 9 * * 1-5', 'Weekday mornings']];
 
-/** A schedule as Hermes keeps it, in plain words. Hermes takes a cron expression, "every 2h", a delay ("30m": once, that
- *  long from now) or a timestamp; what is none of these is shown as it is, never guessed at. */
 export function scheduleWords(schedule: string | null | undefined): string {
   const t = (schedule ?? '').trim();
   if (!t) return 'only when asked';

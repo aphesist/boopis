@@ -1,7 +1,3 @@
-/* A line diff for showing a change before it is saved (pure, unit-tested). Lines come out as the config diff card reads
-   them: '+ added', '- removed', '  kept'; long runs of kept lines are cut to `context` lines each side and an ellipsis. */
-
-/** the longest-common-subsequence table is quadratic: past this many lines each side the diff says the file is replaced */
 const LIMIT = 2000;
 
 export interface DiffOpts { context?: number }
@@ -21,10 +17,8 @@ export function lineDiff(before: string, after: string, opts: DiffOpts = {}): st
   });
   return out.join('\n');
 }
-/** one line changed: the whole-value form for a single-line field (a role, a model) */
 export const valueDiff = (before: string, after: string): string => (before === after ? '' : (before ? '- ' + before + '\n' : '') + '+ ' + after);
 
-/** a text's lines; the empty text has none, and a trailing newline is not a line of its own */
 function split(text: string): string[] {
   if (!text) return [];
   const lines = text.split('\n');

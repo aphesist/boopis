@@ -40,12 +40,12 @@ describe('the "@" being typed', () => {
     expect(mentionQuery('(@gpt-6')).toEqual({ at: 1, query: 'gpt-6' });
   });
   it('is not one when what follows cannot start a name, so the text is left as typed', () => {
-    expect(mentionQuery('@@')).toBeNull();               /* the fake model's "@@reply ...@@" and any doubled "@" */
+    expect(mentionQuery('@@')).toBeNull();
     expect(mentionQuery('@@reply hello')).toBeNull();
     expect(mentionQuery('see you @ 5')).toBeNull();
     expect(mentionQuery('at @5pm')).toBeNull();
-    expect(mentionQuery('mail me@home')).toBeNull();      /* an address: the "@" does not start a word */
-    expect(mentionQuery('@opus fix')).toBeNull();         /* a space ends it: the name was typed, the message goes on */
+    expect(mentionQuery('mail me@home')).toBeNull();
+    expect(mentionQuery('@opus fix')).toBeNull();
   });
   it('names the first choice a name or a word of it starts with', () => {
     expect(bestMention('cl', CHOICES, called)?.model).toBe('haiku');
@@ -53,6 +53,6 @@ describe('the "@" being typed', () => {
     expect(bestMention('luna', CHOICES, called)?.model).toBe('gpt-6-luna');
     expect(bestMention('gpt-6', CHOICES, called)?.model).toBe('gpt-6');
     expect(bestMention('zz', CHOICES, called)).toBeNull();
-    expect(bestMention('', CHOICES, called)).toBeNull();  /* nothing typed after "@": Enter sends the message */
+    expect(bestMention('', CHOICES, called)).toBeNull();
   });
 });

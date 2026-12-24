@@ -1,9 +1,3 @@
-/* The mock store (ADR-0038): serves the fixture items of apps/shared/data/store.fixtures.json and the built-in sources through
-   `StoreProvider`, so the store's screens can be built and tested without the host. It plays the host's part for everything
-   a user can do (browse, search, review, install, update, roll back, remove, switch a source), and rejects with the same
-   `hx.store.*` codes the host will (a removed item, an unpinned one, a plan that changed). It stages nothing and fetches
-   nothing: the plans it makes for an item without a fixture plan are built from the item's own summary, and their hashes are
-   a mock's (not a sha256 of anything). The fixture items are invented (see the file's description), never catalogue entries. */
 import fixtureFile from '../../../../shared/data/store.fixtures.json';
 import sourcesFile from '../../../../shared/data/store-sources.json';
 import { store } from './store';
@@ -21,7 +15,6 @@ const FETCHED = '2026-11-21T09:30:00Z';
 const reject = (code: string, message: string): Promise<never> => Promise.reject<never>({ code, message } satisfies StoreError);
 const clone = <T>(v: T): T => structuredClone(v);
 
-/** a stand-in for a hash: 64 hex characters from the text (a mock's, not a sha256) */
 function mockHash(text: string): string {
   let a = 0x811c9dc5; let out = '';
   for (let r = 0; r < 8; r++) {
@@ -32,24 +25,15 @@ function mockHash(text: string): string {
 }
 
 export interface MockStoreOptions {
-  /** start with nothing installed */
   empty?: boolean;
   damaged?: boolean;
-  /** pretend the network is down: the cache is served, `offline` is set, refreshes reject with `hx.store.offline` */
   offline?: boolean;
-  /** more items, after the fixture's (the lab's long lists) */
   extraItems?: readonly StoreItem[];
-  /** the sources as the host reports them at start: every one read (`read`, the default), or none read yet (`unread`: a first
-      start, before the store has opened) */
   start?: 'read' | 'unread';
-  /** how a source answers a read, by id, as the host would: after `ms` (Infinity: it never answers, for a read in progress),
-      with the host's plain reason it could not be read (`error`), or with `items` */
   reads?: Readonly<Record<string, { ms?: number; error?: string; items?: number }>>;
-  /** what "now" is for the times the sources report (the lab passes the real clock, so "read just now" stays true) */
   now?: () => number;
 }
 
-/** the two built-in places that hold nothing until the user adds one, and the fetches a read does not reach (as the host says) */
 const NOT_READ = new Set(['compiled-in', 'github-api']);
 const refreshableOf = (s: StoreSource): boolean => !NOT_READ.has(s.fetch) && !(!s.user_added && (s.id === 'marketplace-url' || s.id === 'local'));
 
@@ -73,7 +57,6 @@ export function createMockStore(opts: MockStoreOptions = {}): StoreProvider {
   let nextStage = 0;
 
   const searched = (filter: StoreFilter | undefined): StoreItem[] => {
-    /* a source holds items once it was read: before its first read the host has no copy of it */
     const on = new Set(sources.get().filter((s) => s.enabled && s.refreshed_at).map((s) => s.id));
     const have = new Set(installed.get().map((r) => r.item_id));
     return items.filter((i) => on.has(i.source)
@@ -101,7 +84,6 @@ export function createMockStore(opts: MockStoreOptions = {}): StoreProvider {
     return score;
   };
 
-  /** the fixture's plan when the item has one, else one built from the item's summary */
   function planFor(item: StoreItem, scope: StoreScope): InstallPlan {
     const fixture = FX.plans.find((p) => p.item_id === item.id);
     if (fixture && JSON.stringify(fixture.scope) === JSON.stringify(scope)) return clone(fixture);
@@ -252,7 +234,6 @@ export function createMockStore(opts: MockStoreOptions = {}): StoreProvider {
       return sources.get();
     },
     reloadSources() {
-      /* the host's rule: a source is due when it was never read, failed last time, or is older than its period (an hour for the registry, six for the rest) */
       const t = opts.now ? opts.now() : Date.parse(FETCHED);
       const period = (s: StoreSource): number => (s.fetch === 'registry-api' ? 1 : 6) * 3600_000;
       sources.update((l) => l.map((s) => ({ ...s, stale: !!s.enabled && !!s.refreshable && (!!s.error || !s.refreshed_at || t - Date.parse(s.refreshed_at) > period(s)) })));

@@ -1,4 +1,3 @@
-/* The one place the app learns which provider it runs on. Modules call `data()`; `main.ts` calls `setProvider`. */
 import type { DataProvider } from './provider';
 
 let current: DataProvider | null = null;

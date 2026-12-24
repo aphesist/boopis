@@ -1,7 +1,3 @@
-/* The mock provider: serves mock-data.ts through the DataProvider interfaces, and plays the part of the backend
-   for everything a user can do (a reply streaming in, a run taking steps, an approval being decided). It reproduces
-   the v6 mock-up's timings so the approved behaviour is unchanged. It exists for development, the smoke tests and the
-   visual parity tests; the app never falls back to it when the live provider fails (STANDARDS section 1, rule 4). */
 import { hhmm, reduced } from '../core/dom';
 import { catalogSource } from './feedforward-catalog';
 import type {
@@ -19,20 +15,14 @@ import { createMockGroups, TURN_LIMIT_DEFAULT } from './mock-groups';
 import { createMockPlaces } from './mock-places'; import { createMockStore } from './mock-store';
 let nextId = 0;
 const mid = (p: string): string => p + (++nextId).toString(36);
-/** a timer that shortens under reduced motion, as the v6 bots module did */
 const later = (fn: () => void, ms: number): number => window.setTimeout(fn, reduced() ? Math.min(ms, 300) : ms);
 const BUSY = new Set(['working', 'thinking', 'speaking', 'compute']);
 
 export interface MockOptions {
-  /** run the live simulations (a ticking run, replies). Tests that need a still page turn it off. */
   simulate?: boolean;
-  /** names from `BOT_FIXTURES` to add (a bot with a long name), `none` for an empty roster, or `fresh` for a first install (no bots and
-      no session started: the first message starts one): tests and the e2e build only */
   fixtures?: readonly string[];
 }
 
-/** the mock's paths: the sample workspace's files (and their folders) exist, under any workspace it is asked about; nothing opens in
-    a page */
 function mockPaths(): PathsSource {
   const files = new Set(M.WORKSPACE_FILES);
   const folders = new Set([...files].flatMap((f) => f.split('/').slice(0, -1).map((_, i, a) => a.slice(0, i + 1).join('/'))));
@@ -50,7 +40,6 @@ function mockPaths(): PathsSource {
   };
 }
 
-/** the commands and skills the mock's "/" and "$" lists name (boards S31, S32) */
 const MOCK_SLASH = [
   { text: '/model', display: '/model', meta: 'switch the model for the next turn', kind: 'command' as const },
   { text: '/side', display: '/side', meta: 'ask on the side, outside this session', kind: 'command' as const },
@@ -63,7 +52,6 @@ const MOCK_SLASH = [
 export function createMockProvider(opts: MockOptions = {}): DataProvider {
   const simulate = opts.simulate !== false;
 
-  /* ───────── bots and their threads ───────── */
   const bots: Bot[] = M.seedBots();
   const threads: Record<string, ThreadMessage[]> = {};
   const seedThread = (id: string, list: ReturnType<typeof M.seedThreads>[string]): void => {
@@ -72,14 +60,12 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
       : { kind: 'text', id: mid('m'), who: m.who, t: m.t, text: m.text ?? '' });
   };
   for (const [id, list] of Object.entries(M.seedThreads())) seedThread(id, list);
-  /* `none` is the empty roster (a profile with no bots yet): the dock's "+" alone. A fixture that adds a bot still adds it. */
   if (opts.fixtures?.includes('none') || opts.fixtures?.includes('fresh')) bots.length = 0;
   for (const name of opts.fixtures ?? []) {
     const f = M.BOT_FIXTURES[name];
     if (f) { bots.push(M.fixtureBot(f.bot)); seedThread(f.bot.id, f.thread); }
   }
   const botsEv = emitter<BotsEvent>();
-  /** each bot's own cap on turns for a run from the command line (the host keeps it in the bot's configuration) */
   const turnLimits = new Map<string, number>();
   const archivedSeeds = M.ARCHIVED_SEEDS.map((a) => ({ id: 'archived--' + a.bot.id, name: 'archived--' + a.bot.id, was: a.bot.id, at: a.at, when: a.when, seed: a.bot }));
   const archivedBots = store<readonly ArchivedBot[]>(archivedSeeds.map(({ seed, ...row }) => ({ ...row, look: { shape: seed.shape, color: seed.color } })));
@@ -154,14 +140,13 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
     }, 1300);
   }
 
-  /* ───────── what waits on the user ───────── */
   const waits: Wait[] = [];
   const waitsEv = emitter<WaitsEvent>();
   const ninaAsk = threadOf('nina').find((m): m is ApprovalMessage => m.kind === 'approval');
   if (ninaAsk) waits.push({ id: 'approve-deploy', kind: 'approval', bot: 'nina', who: 'nina', title: ninaAsk.data.title, data: { from: 'nina', title: ninaAsk.data.title, quote: ninaAsk.data.quote ?? '', item: ninaAsk.data.item ?? [], meta: ninaAsk.data.meta ?? '' } });
   const s1Agent = M.S1_TURNS.find((t): t is AgentTurn => t.role === 'assistant' && !!t.blank);
   if (s1Agent?.blank) waits.push({ id: 'blank-alias', kind: 'blank', who: 'proration drift', title: 'keep prorate as a deprecated alias?', data: { model: s1Agent.model, question: s1Agent.blank.question, short: M.BLANK_DOCK_SHORT, options: M.BLANK_DOCK_OPTIONS } });
-  const waitOwner = new Map<string, string>(s1Agent?.blank ? [['blank-alias', 's1']] : []);   /* a row's Needs you comes from its own waits, by the live rule (data/needs.ts), so the mock cannot drift from it */
+  const waitOwner = new Map<string, string>(s1Agent?.blank ? [['blank-alias', 's1']] : []);
   function dropWait(id: string, outcome: string): void {
     const i = waits.findIndex((w) => w.id === id); if (i < 0) return;
     waits.splice(i, 1); const was = waitOwner.get(id); waitOwner.delete(id);
@@ -208,7 +193,6 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
       botsEv.emit({ type: 'message', botId, message: m, streaming: false });
       respond(botId);
     },
-    /* the sample bots all work in the sample workspace */
     workspace: () => M.ENVIRONMENT.cwd,
     stop(botId) {
       const run = runs.get(botId); if (!run) return false;
@@ -222,9 +206,8 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
       const b = botById(id); if (!b) return;
       if (patch.role !== undefined) b.role = patch.role;
       if (patch.cfg) b.cfg = { ...b.cfg, ...patch.cfg, channels: { ...b.cfg.channels, ...patch.cfg.channels }, approvals: { ...b.cfg.approvals, ...patch.cfg.approvals } } as BotConfig;
-      if (patch.look?.shape) b.shape = patch.look.shape;   /* a look is its shape and colour, never its eyes */
+      if (patch.look?.shape) b.shape = patch.look.shape;
       if (patch.look?.color) b.color = patch.look.color;
-      /* a boopis setting or a look is saved in the bot's own store, which a bot made outside boopis did not have: the mark goes */
       if ((patch.cfg && ['gov', 'cap', 'workspace', 'approvals'].some((k) => k in patch.cfg!)) || patch.look) delete b.madeOutside;
       announceBot(b);
     },
@@ -239,7 +222,6 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
       };
       bots.push(nb);
       botsEv.emit({ type: 'bot-created', bot: cloneBot(nb) });
-      /* idle and ungoverned, as a real profile is made (OWN_SETTINGS); it says nothing by itself: a new bot's greeting is the app's */
       return cloneBot(nb);
     },
     discard(id) {
@@ -250,7 +232,6 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
     archive(id) {
       const i = bots.findIndex((b) => b.id === id); if (i < 0) return;
       const [gone] = bots.splice(i, 1);
-      /* it waits under Archived, as a real profile renamed out of the way does, until it is restored */
       if (gone && !archivedSeeds.some((a) => a.was === id)) {
         archivedSeeds.unshift({ id: 'archived--' + id, name: 'archived--' + id, was: id, at: new Date().toISOString(), when: 'just now', seed: { id, name: gone.name, role: gone.role, shape: gone.shape, color: gone.color, state: 'idle' } });
         archivedBots.set(archivedSeeds.map(({ seed, ...row }) => ({ ...row, look: { shape: seed.shape, color: seed.color } })));
@@ -287,7 +268,6 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
     return lowerFirst(out || first.slice(0, 28));
   }
 
-  /* ───────── details ───────── */
   const used = (c: ContextUsage): number => c.parts.reduce((a, p) => a + p[1], 0);
   const withUsed = (c: ContextUsage): ContextUsage & { used: number } => ({ ...c, parts: c.parts.map((p) => [p[0], p[1]] as const), used: used(c) });
   const context = store(withUsed(M.CONTEXT));
@@ -306,15 +286,14 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
       return Promise.resolve(freed);
     },
     setGovernance(patch) { governance.update((g) => ({ ...g, ...patch })); return null; },
-    models: store(M.CATALOG.models), /* the preview's models as the ladder runs them: the catalogue lists the strongest first, the ladder starts with the cheapest */
-    choices: store(M.CATALOG.models.map((m, i, all) => ({ value: 'mock/' + m, provider: 'mock', model: m, providerName: 'Preview', tier: all.length - 1 - i, tierName: m.split(' ')[0] ?? m }))), follow() { /* the mock has one session's details */ }, notes: store({}), can: store({ compact: true, connectors: true, signIn: true }),
+    models: store(M.CATALOG.models),
+    choices: store(M.CATALOG.models.map((m, i, all) => ({ value: 'mock/' + m, provider: 'mock', model: m, providerName: 'Preview', tier: all.length - 1 - i, tierName: m.split(' ')[0] ?? m }))), follow() { }, notes: store({}), can: store({ compact: true, connectors: true, signIn: true }),
     setConnector(name, on) { connectors.update((l) => l.map((c) => (c.name === name ? { ...c, state: on ? 'on' : 'off' } : c))); },
     signIn(name) {
       return new Promise((resolve) => { setTimeout(() => { connectors.update((l) => l.map((c) => (c.name === name ? { ...c, state: 'on' } : c))); resolve(); }, 900); });
     }
   };
 
-  /* ───────── sessions ───────── */
   const sessionList = store<readonly SessionSummary[]>(M.SESSIONS.map((s) => withNeeds({ ...s }, waits, waitOwner)));
   const archived = store<readonly SessionSummary[]>([]);
   const convs = new Map<string, Turn[]>();
@@ -362,7 +341,6 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
     },
     send(id, text, meta) {
       sessions.stop(id);
-      /* the first message of a session starts the run the dock shows, named by its first line (the live provider's `onSent`) */
       if (run.get().title === '') run.set({ ...run.get(), title: text.split('\n')[0]?.trim().slice(0, 80) ?? '', model: meta.model, elapsed: 0, cost: 0, stopped: false });
       const turns = turnsOf(id), ev = evOf(id);
       const user: Turn = { id: mid('t'), role: 'user', at: hhmm(), text, ...(meta.attachments?.length ? { attachments: meta.attachments } : {}) };
@@ -422,7 +400,6 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
     }
   };
 
-  /* ───────── forms: the mock answers after a short delay (the live provider asks the plugin and the host); nothing is stored ───────── */
   const answer = (ms: number): Promise<void> => new Promise((ok) => { later(ok, ms); });
   const forms: FormsSource = {
     submit: () => answer(700), cancel: () => answer(50), signin: () => answer(1600),
@@ -435,7 +412,6 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
     cost: M.RUN_SEED.cost, cap: M.RUN_SEED.cap, ladder, current: M.GOVERNANCE.current, tokens: M.LEDGER.tokens, trips: M.LEDGER.trips,
     governed: M.GOVERNANCE.governed, network: M.RUN_SEED.network, stopped: false
   });
-  /* `fresh`: a first install has no run until a session is started (the live provider's run is blank the same way) */
   if (opts.fixtures?.includes('fresh')) run.set({ ...run.get(), title: '', model: '', step: 0, escalated: 0, elapsed: 0, cost: null, cap: null, tokens: '', trips: 0 });
   if (simulate) {
     let ticking = 0;
@@ -458,16 +434,14 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
   const schedStore = store(M.SCHEDULES.map((s) => ({ ...s })));
   const schedules: SchedulesSource = {
     list: schedStore,
-    runNow() { /* the mock has nothing to start */ },
+    runNow() { },
     setPaused(id, paused) { schedStore.update((l) => l.map((s) => (s.id === id ? { ...s, paused } : s))); }
   };
   const feedforward: FeedforwardSource = catalogSource(() => M.DECISIONS);
   const dictation: DictationSource = {
-    /* the page build hears nothing: it reports what a real source does (listening, the words so far, the finished stretch) with invented words */
     start(_o, onEvent) {
       onEvent({ kind: 'listening' });
       const timers = [window.setTimeout(() => onEvent({ kind: 'partial', text: 'and update' }), 1200), window.setTimeout(() => onEvent({ kind: 'final', text: 'and update the changelog' }), 2200)];
-      /* and a microphone's level about 30 times a second, a made-up voice for the page build's wave */
       let n = 0;
       const level = window.setInterval(() => { n++; onEvent({ kind: 'level', level: Math.round(Math.max(0, 200 * Math.sin(n / 3) * Math.sin(n / 11))) }); }, 33);
       return () => { timers.forEach((t) => clearTimeout(t)); clearInterval(level); };
@@ -480,15 +454,13 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
     paths: mockPaths()
   };
 
-  /* the mock has no mods: a session's mods are always empty, and a press goes nowhere */
   const noMods = createModsModel();
-  const mods: ModsSource = { ...noMods.source, press() { /* no mods */ }, input() { /* no mods */ }, select() { /* no mods */ }, props() { /* no mods */ } };
-  /* a council is the engine's (several models answer, one combines them): the page build has none, and says so */
+  const mods: ModsSource = { ...noMods.source, press() { }, input() { }, select() { }, props() { } };
   const council: CouncilSource = {
     can: () => ({ ok: false, reason: 'A council runs in the desktop app, on your models.' }),
     prepare: () => Promise.reject(new Error('A council needs the desktop app.')),
     arm: () => Promise.reject(new Error('A council needs the desktop app.')),
-    armed: () => null, disarm() { /* nothing is armed */ }, subscribe: () => () => undefined
+    armed: () => null, disarm() { }, subscribe: () => () => undefined
   };
   const groups = createMockGroups({ bots: () => bots, simulate, seed: !!opts.fixtures?.includes('groups'), paper: !!opts.fixtures?.includes('paper-past') });
   return { info: { live: false, preview: new Set(), unavailable: {} }, ready: Promise.resolve(), user: store(M.USER), sessions, details, bots: botsSource, groups, waits: waitsSource, forms, run: runSource, schedules, feedforward, dictation, files, council, mods, store: createMockStore(), ...(opts.fixtures?.includes('places') ? { places: createMockPlaces() } : {}) };

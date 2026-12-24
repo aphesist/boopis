@@ -1,5 +1,3 @@
-/* The mock provider's groups: rooms kept in memory, with replies written here. The live provider's are the engine's rooms
-   (`host/live/groups.ts`). `simulate: false` keeps the page still (tests and the lab): a message is added and nobody answers. */
 import type { ArchivedGroup, Bot, Group, GroupMember, GroupMessage } from './types';
 import type { GroupsEvent, GroupsSnapshot, GroupsSource } from './provider';
 import { emitter, feed, store } from './store';
@@ -8,14 +6,12 @@ const hhmm = (): string => { const d = new Date(); return String(d.getHours()).p
 let n = 0;
 const gid = (p: string): string => p + (++n).toString(36);
 
-/** the cap a group without its own has (`rooms/settings.rs`) */
 export const ROUND_LIMIT_DEFAULT = 10;
-/** the cap on turns a bot without its own has for `boopis run --bot` (the host's `bots/limit.rs`) */
 export const TURN_LIMIT_DEFAULT = 10;
 export const GROUP_NATURE = 'Write to everyone, or @name to ask one.';
 export const memberOf = (b: Pick<Bot, 'id' | 'name'>): GroupMember => ({ id: b.id, profile: b.id, handle: b.id, name: b.name });
 
-export interface MockGroupsOptions { bots: () => readonly Bot[]; simulate: boolean; seed: boolean; /** the second sample room: a team at work on an episode (markdown, mentions, paths, code, rounds) */ paper?: boolean }
+export interface MockGroupsOptions { bots: () => readonly Bot[]; simulate: boolean; seed: boolean; paper?: boolean }
 
 export function createMockGroups(o: MockGroupsOptions): GroupsSource {
   const ev = emitter<GroupsEvent>();
@@ -48,7 +44,6 @@ export function createMockGroups(o: MockGroupsOptions): GroupsSource {
     if (team.length === 6) {
       const g: Group = { id: 'room-paper', name: 'paper past', members: team.map(memberOf), working: [], busy: false, queued: [] };
       groups.push(g);
-      /* the sample room has a fixed clock, so what it draws does not change with the minute */
       threads[g.id] = PAPER_PAST.map((m, i) => ({ ...text(m.who, m.text, m.round, m.to), t: '09:' + String(2 + i).padStart(2, '0') }) as GroupMessage);
     }
   }
@@ -57,7 +52,6 @@ export function createMockGroups(o: MockGroupsOptions): GroupsSource {
     return /@(all|everyone)\b/i.test(t) || !hit.length ? [...g.members] : hit;
   };
 
-  /** the message into the room, and (when the page simulates) the members' replies; the next held message goes when they are done */
   function deliver(g: Group, t: string): void {
     post(g.id, text('you', t));
     if (!o.simulate) { ev.emit({ type: 'group', group: { ...g } }); return; }
@@ -158,8 +152,6 @@ export function createMockGroups(o: MockGroupsOptions): GroupsSource {
 }
 
 const EP = 'episodes/2026-11-22-cooking-pot/';
-/** the second sample room's thread (the chat research's "paper past" team): round 0 answers the user; later rounds are the bots
-    among themselves, each sent to the teammates its mentions name */
 const PAPER_PAST: ReadonlyArray<{ who: string; text: string; round?: number; to?: readonly string[] }> = [
   { who: 'you', text: 'Dry run for today: the medieval cooking pot. @kai you lead; nothing gets rendered or posted.' },
   { who: 'kai', round: 0, text: 'On it. I made `' + EP + '` with an empty `episode.json` and put three cards on the board.\n\n@nina research and script first: five beats, a source for every date. @moss waits for my fact-check before translating.' },

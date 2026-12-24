@@ -1,17 +1,10 @@
-/* What a session's mods draw, as a model: the `mod.*` events of the plugin (docs/PROTOCOL.md section 3, the shapes are
-   `apps/shared/data/mods.schema.json`) folded into one `ModSession` per session. Pure: no client, no DOM. The live provider
-   (`host/live/mods.ts`) feeds it from the gateway and adds the commands; the tests feed it recorded events.
-   Only what the plugin really sends is drawn. A site the app has no drawing for (the redraw sites of Claude Code's own
-   parts, the backdrop) is ignored and logged, never pretended. */
 import type { ModDrawing, ModLogLine, ModPane, ModPlaced, ModSession, ModTheme, ModTree, ModsEvent } from './types';
 import { emitter, store } from './store';
 import type { Store } from './store';
 import type { ModsSource } from './provider';
 
 export const NO_MODS: ModSession = { active: false, plugins: [], stopped: '', panes: [], band: null, status: [], log: [], placed: [], theme: null };
-/** the log keeps this many lines: a chatty mod cannot grow the page without end */
 export const LOG_MAX = 200;
-/** the sites that draw the band above the composer */
 const BAND_SITES: readonly string[] = ['AbovePrompt', 'AbovePromptList'];
 
 type Obj = Record<string, unknown>;
@@ -19,7 +12,6 @@ const obj = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : d);
 
 const isTree = (v: unknown): v is ModTree => !!v && typeof v === 'object' && typeof (v as ModTree).type === 'string';
-/** the drawing a `mod.render` payload carries */
 export function drawingOf(p: Obj): ModDrawing {
   const kind = p['kind'];
   if (kind === 'tree') return isTree(p['tree']) ? { kind: 'tree', tree: p['tree'] } : { kind: 'skipped', reason: 'the plugin sent a tree that is not an element' };
@@ -30,16 +22,13 @@ export function drawingOf(p: Obj): ModDrawing {
 type WithoutSession = ModsEvent extends infer E ? (E extends unknown ? Omit<E, 'sessionId'> : never) : never;
 export interface Reduced {
   state: ModSession;
-  /** a notice or a notification the event carried */
   event?: WithoutSession;
-  /** the event was ignored, and why (for the debug log) */
   ignored?: string;
 }
 export interface Clock { now: number; id: number }
 
 const same = (a: ModDrawing | null, b: ModDrawing | null): boolean => a === b || (!!a && !!b && a.kind === b.kind && (a.kind === 'tree' ? a.tree === (b as typeof a).tree : a.kind === 'skipped' ? a.reason === (b as typeof a).reason : true));
 
-/** one `mod.*` event folded into a session's state */
 export function reduceMod(s: ModSession, type: string, payload: unknown, clock: Clock): Reduced {
   const p = obj(payload);
   const base: ModSession = s.active ? s : { ...s, active: true };
@@ -62,7 +51,6 @@ export function reduceMod(s: ModSession, type: string, payload: unknown, clock: 
         return { state: { ...base, panes: base.panes.map((x) => (x === at ? { ...x, drawing } : x)) } };
       }
       if (BAND_SITES.includes(component)) {
-        /* the app has no drawing of its own for the band: "no mod drew it" is an empty band */
         const band = drawing.kind === 'default' ? null : { plugin: typeof p['plugin'] === 'string' ? p['plugin'] : null, drawing };
         if (band === null && base.band === null) return { state: s };
         return { state: { ...base, band } };
@@ -85,7 +73,6 @@ export function reduceMod(s: ModSession, type: string, payload: unknown, clock: 
     }
     case 'mod.log': {
       const level = p['level'];
-      /* debug lines go to the debug log: they are for whoever wrote the mod, not for the conversation */
       if (level === 'debug') return { state: s, ignored: 'a debug line: ' + str(p['text']) };
       const line: ModLogLine = { id: clock.id, plugin: str(p['plugin']), level: level === 'warn' ? 'warn' : 'info', text: str(p['text']), at: clock.now };
       return { state: { ...base, log: [...base.log, line].slice(-LOG_MAX) } };
@@ -104,7 +91,6 @@ export function reduceMod(s: ModSession, type: string, payload: unknown, clock: 
   }
 }
 
-/** one session's entry of `mod.list`: who is loaded, and whether the worker is gone. A stopped session draws nothing. */
 export function applyList(s: ModSession, entry: unknown): ModSession {
   const e = obj(entry);
   const plugins = (Array.isArray(e['plugins']) ? e['plugins'] : []).map((x) => str(obj(x)['name'])).filter(Boolean);
@@ -115,11 +101,8 @@ export function applyList(s: ModSession, entry: unknown): ModSession {
 }
 
 export interface ModsModel {
-  /** the read half of `ModsSource` */
   source: Pick<ModsSource, 'session' | 'events'>;
-  /** an event of one session */
   handle(sessionId: string, type: string, payload: unknown): Reduced;
-  /** `mod.list`'s entry for one session (or null when the plugin has no mods for it) */
   list(sessionId: string, entry: unknown): void;
   state(sessionId: string): ModSession;
 }

@@ -1,7 +1,3 @@
-/* The store's contract (ADR-0038): apps/shared/data/store.schema.json is the one description of the store's shapes. This test
-   validates the fixture items, the sources file and what the mock store returns against it, with a validator for exactly the
-   keywords the schema uses (it refuses a keyword it does not know, so the schema cannot grow past its tests). The Rust types
-   (src-tauri/src/store/types.rs) round-trip the same files. */
 import { describe, expect, it } from 'vitest';
 import schema from '../../../../shared/data/store.schema.json';
 import fixtures from '../../../../shared/data/store.fixtures.json';

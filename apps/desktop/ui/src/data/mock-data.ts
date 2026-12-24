@@ -1,7 +1,3 @@
-/* TODAY'S MOCK CONTENT: the v6 mock-up's data.js, plus the content that lived inside its modules (the steps, the
-   other sessions' histories, the diff, the bots' own data, the dock's last messages and schedules). Only
-   mock-provider.ts reads this file. It is test and development data (STANDARDS section 1 rule 4): the live provider
-   never falls back to it. */
 import { APPROVALS, SUGGESTIONS } from './bot-catalog';
 import type {
   ApprovalData, Bot, BotCatalog, BotConfig, Change, Connector, ContextUsage, DecisionKind, DiffFile, Environment, GovernanceState,
@@ -10,8 +6,7 @@ import type {
 
 export const USER: User = { name: 'you', initials: 'y' };
 
-/* ───────── bots: the 11 in the owner's Figma dock, in order ───────── */
-interface BotSeed { id: string; name: string; role: string; shape: string; color: string; state: string; attention?: string; /** boopis has no store for it: made with the `hermes` command */ outside?: boolean }
+interface BotSeed { id: string; name: string; role: string; shape: string; color: string; state: string; attention?: string; outside?: boolean }
 const BOT_SEEDS: readonly BotSeed[] = [
   { id: 'atlas',  name: 'atlas',  role: 'reviewer',          shape: 'circle',   color: '#efece6',   state: 'idle' },
   { id: 'nina',   name: 'nina',   role: 'deploys',           shape: 'triangle', color: '#f23b5a',   state: 'needs', attention: 'approval' },
@@ -28,7 +23,6 @@ const BOT_SEEDS: readonly BotSeed[] = [
 const ACTIVITY: Record<string, string> = { kai: 'drafting the changelog for 2.4', terra: 'planning migration 0042', vox: 'collecting merged PRs since 2.3', moss: 'rerunning invoice.test.ts, 7 of 20' };
 const SPENT: Record<string, string> = { nina: '0.02', kai: '0.11', moss: '0.24', terra: '0.07', vox: '0.05', atlas: '0.09' };
 const CRON_DEFAULT: Record<string, string> = { sol: '0 2 * * *', hex: '0 9 * * 1', nimbus: '*/30 * * * *', moss: '0 */4 * * *', kai: '0 18 * * 1-5', vox: '0 10 * * 5' };
-/** the last message of a bot that has no thread yet */
 const LAST: Record<string, { t: string; text: string }> = {
   kai: { t: '14:21', text: 'Changelog for 0.23 is drafted. Two entries need your wording before I post it.' },
   iris: { t: '13:55', text: 'Checked the pricing page at three widths. Two spacing issues, both in the plan table.' },
@@ -54,8 +48,6 @@ export const defaultConfig = (id: string): BotConfig => ({
   instructions: '', gov: id === 'noct' ? 'ungoverned' : 'governed', model: 'sonnet 5.5', cap: '',
   cron: CRON_DEFAULT[id] ?? '',
   channels: { app: true, slack: ['nina', 'noct', 'hex'].includes(id), telegram: id === 'noct', email: id === 'nimbus' },
-  /* a bot follows the owner's rules and adds nothing of its own (7a follow-ups), but for two that show the two kinds a bot can add:
-     nina asks before every deploy, nimbus may never message people itself (spending past the cap always asks: never_allow) */
   approvals: { deploys: id === 'nina' ? 'ask' : 'allow', push: 'allow', network: 'allow', spend: 'ask', people: id === 'nimbus' ? 'block' : 'allow', outside: 'allow', delete: 'allow', commands: 'allow' },
   workspace: ['hex', 'moss', 'terra'].includes(id) ? 'sandbox' : 'worktree'
 });
@@ -64,9 +56,6 @@ export const seedBots = (): Bot[] => BOT_SEEDS.map((b) => ({
   paused: false, activity: ACTIVITY[b.id] ?? '', spent: SPENT[b.id] ?? '0.00', last: LAST[b.id] ?? null, ideas: ideasFor(b.role), cfg: defaultConfig(b.id)
 }));
 
-/** Test fixtures, never in the default data: a bot with a long name and a long role, for the long-name rules (an
-    ellipsis where space is fixed, two lines in a header). The e2e build adds one with `?fixture=long`, a test adds it
-    with `createMockProvider({ fixtures: ['long'] })`. */
 type ThreadSeed = Array<{ who: string; t: string; text?: string; approval?: ApprovalData }>;
 export const BOT_FIXTURES: Readonly<Record<string, { bot: BotSeed; thread: ThreadSeed }>> = {
   long: {
@@ -77,7 +66,6 @@ export const BOT_FIXTURES: Readonly<Record<string, { bot: BotSeed; thread: Threa
       { who: 'cassiopeia-staging-deploy-guardian', t: '15:40', approval: { title: 'roll back staging', quote: 'invoices-api 2.14.0 → 2.13.4', item: ['staging · invoices-api', 'health check failed 2 of 2'], meta: 'expires in 9 min', actions: ['deny', 'hold to approve'] } }
     ]
   },
-  /* a profile made outside boopis (the "made outside boopis" mark), with a long enough name and role to check the mark's room */
   outside: {
     bot: { id: 'sage', name: 'sage', role: 'reads release notes', shape: 'drop', color: '#7fb68c', state: 'idle', outside: true },
     thread: []
@@ -89,8 +77,6 @@ export const fixtureBot = (seed: BotSeed): Bot => ({
   ...(seed.outside ? { madeOutside: true as const } : {})
 });
 
-/** Archived bots, so the Bots tab's "Archived" group and "Restore bot…" show without Hermes. `id` is the profile's name now
-    (`archived--<name>`), `when` as the lists say it. The second one's name is in use (nina is on the roster), so restoring it is refused. */
 export interface ArchivedSeed { bot: BotSeed; at: string; when: string }
 export const ARCHIVED_SEEDS: readonly ArchivedSeed[] = [
   { bot: { id: 'ledger', name: 'ledger', role: 'month-end close', shape: 'squircle', color: '#c4834a', state: 'idle' }, at: '2026-11-18T09:30:00+00:00', when: 'yesterday' },
@@ -101,7 +87,6 @@ export const NINA_APPROVAL: ApprovalData = {
   id: 'approve-deploy', title: 'deploy to staging', quote: 'billing/cents → staging, dry run first',
   item: ['staging · invoices-api', 'read-only on invoices · 1 migration'], meta: 'expires in 9 min · ~$0.02', actions: ['deny', 'hold to approve']
 };
-/** bot threads: the example conversation with nina (a teammate) and atlas */
 export const seedThreads = (): Record<string, ThreadSeed> => ({
   nina: [
     { who: 'nina', t: '14:08', text: 'Tests are green on billing/cents. I can deploy it to staging and compare against 200 real invoices.' },
@@ -112,7 +97,6 @@ export const seedThreads = (): Record<string, ThreadSeed> => ({
     { who: 'atlas', t: '14:02', text: 'Reviewed. One nit: invoice.ts:88 still divides before rounding. Fixed in 9f3c1a2; 142 tests pass.' }
   ]
 });
-/** the canned replies of a bot: one when it starts, one when it finishes */
 export const REPLY: Record<string, readonly [string, string]> = {
   atlas: ['I’ll read it line by line and flag anything that changes behaviour.', 'Review is up: two nits, nothing blocking. Notes are on the PR.'],
   nina: ['I’ll stage it first and compare before anything touches production.', 'Staged. Everything matches; production is waiting for your approval.'],
@@ -138,7 +122,6 @@ export const SCHEDULES: readonly Schedule[] = [
   { id: 'atlas-review', bot: 'atlas', what: 'review open pull requests', when: 'mondays at 09:00', next: 'monday', paused: false }
 ];
 
-/* ───────── sessions ───────── */
 export const SESSIONS: readonly SessionSummary[] = [
   { id: 's1', project: 'billing-api', title: 'proration drift in src/billing', when: 'now', running: false },
   { id: 's2', project: 'billing-api', title: 'webhook retries and idempotency', when: '2h' },
@@ -155,13 +138,11 @@ export const STEPS: readonly Step[] = [
   { title: 'Rounded once per invoice and added the property test', meta: ['sonnet 5.5'], time: '1:58' },
   { title: 'npm test', mono: true, meta: ['142 passed'], time: '0:04' }
 ];
-/** what answering the open question rewrites the sentence into, and the change it makes to the diff */
 export const BLANK_REWRITES: Record<string, { lead: string; tail: string; alias: string | null }> = {
   'as a deprecated alias': { lead: 'Keeping `prorate`', tail: 'that forwards to `prorateCents`.', alias: '+/** @deprecated use prorateCents */\n+export const prorate = prorateCents;' },
   'for one release': { lead: 'Keeping `prorate`', tail: ', then removing it. The changelog says so.', alias: '+/** @deprecated removed in the next minor */\n+export const prorate = prorateCents;' },
   'removed now': { lead: '`prorate` is', tail: '. The public API exports only `prorateCents`.', alias: null }
 };
-/** the dock's wording of the same question, mapped to the session's */
 export const BLANK_FROM_DOCK: Record<string, string> = { 'keep as deprecated alias': 'as a deprecated alias', 'keep for one release': 'for one release', 'remove it now': 'removed now' };
 export const BLANK_DOCK_OPTIONS: readonly string[] = ['keep as deprecated alias', 'keep for one release', 'remove it now'];
 export const BLANK_DOCK_SHORT = 'Keep prorate as a deprecated alias?';
@@ -212,7 +193,6 @@ export function diffFor(answer: string | null): DiffFile[] {
   ];
 }
 
-/* ───────── the details panel ───────── */
 export const CONTEXT: ContextUsage = { total: 200000, parts: [['system + tools', 9000], ['project memory', 4000], ['src/billing files', 41000], ['conversation', 22000]] };
 export const CONNECTORS: readonly Connector[] = [{ name: 'github', tools: 14, state: 'on' }, { name: 'postgres', tools: 6, state: 'on' }, { name: 'linear', tools: 9, state: 'sign in' }, { name: 'sentry', tools: 5, state: 'off' }];
 export const OUTPUT: readonly string[] = ['$ npm test -- billing', ' PASS  prorate.test.ts (5000 runs)', ' PASS  money.test.ts', ' FAIL  invoice.test.ts  › rounds per line item', '↩ rolled back invoice.ts', '$ npm test', ' Tests  142 passed', ' Time   4.18 s'];
@@ -224,10 +204,8 @@ export const GOVERNANCE: GovernanceState = {
   ladder: [['qwen3-coder', 'first try'], ['haiku 4.5', 'after 1 fail'], ['sonnet 5.5', 'after 2 fails'], ['opus 5.5', 'by request']]
 };
 export const LEDGER: LedgerStats = { tokens: '48.2k', cost: '$0.37', trips: 14, escalations: 1 };
-/** the run the dock shows (the current session's last turn) */
 export const RUN_SEED = { title: 'proration drift in src/billing', step: 6, escalated: 1, elapsed: 222, cost: 0.37, cap: 0.6, network: false };
 
-/* ───────── the composer's feedforward catalog (how the agent reads decision words) ───────── */
 export const DECISIONS: readonly DecisionKind[] = [
   { id: 'verb', pattern: '\\b(refactor|rewrite|fix|review|migrate)\\b', title: 'Read as', single: true, fallback: 'refactor',
     guess: [['review', 'review'], ['fix', 'fix'], ['rewrite', 'rewrite']],
@@ -258,9 +236,7 @@ export const DECISIONS: readonly DecisionKind[] = [
     ] }
 ];
 
-/** the paths the mock offers when you mention a file */
 export const FILE_PATHS: readonly string[] = ['src/billing/money.ts', 'src/billing/prorate.ts', 'src/billing/invoice.ts', 'src/billing/prorate.test.ts'];
-/** what the sample workspaces hold (the mock's paths resolve against these): the billing code, and the episode a group works on */
 export const WORKSPACE_FILES: readonly string[] = [...FILE_PATHS, 'CHANGELOG.md', 'migrations/0142_cents.sql',
   'episodes/2026-11-22-cooking-pot/episode.json', 'episodes/2026-11-22-cooking-pot/research.md', 'episodes/2026-11-22-cooking-pot/factcheck.md',
   'queue/pending.md', 'out/2026-11-22-cooking-pot/contact-sheets/beat-05-caldeirao-pt.png'];

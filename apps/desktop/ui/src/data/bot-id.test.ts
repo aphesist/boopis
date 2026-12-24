@@ -16,3 +16,11 @@ describe('a bot\'s id from its name (owner test 1, 14)', () => {
   });
   it('a duplicate takes the next number', () => { expect(numbered('nina', (n) => n === 'nina-2')).toBe('nina-3'); });
 });
+
+describe('a long name', () => {
+  it('is cut to what a folder takes, and never ends on the hyphen of the cut', () => {
+    const id = botIdBase('a'.repeat(31) + ' bot of mine');
+    expect(id).toBe('a'.repeat(31));
+    expect(botIdBase('b'.repeat(80))).toHaveLength(32);
+  });
+});

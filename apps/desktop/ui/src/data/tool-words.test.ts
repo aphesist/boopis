@@ -1,6 +1,5 @@
-/* What the presence line says a bot is doing, from the tool name the engine reports (the owner's "using fetch fetch", 0.1.9). */
 import { describe, expect, it } from 'vitest';
-import { toolWords } from './tool-words';
+import { refusalWords, toolWords, workSummary } from './tool-words';
 
 describe('the tool a bot is in, in words', () => {
   it('says a connected server’s tool once when the server is named after it (the engine reports mcp__fetch__fetch)', () => {
@@ -27,5 +26,21 @@ describe('the tool a bot is in, in words', () => {
   it('says nothing for no tool', () => {
     expect(toolWords(null)).toBe('');
     expect(toolWords('  ')).toBe('');
+  });
+});
+
+describe('the line for a turn\'s work', () => {
+  const call = (title: string, kind?: string): { title: string; mono: boolean; kind?: string } => ({ title, mono: true, ...(kind ? { kind } : {}) });
+  it('counts a call that failed once: its start was counted already', () => {
+    expect(workSummary([call('terminal'), call('terminal', 'fail')])).toBe(workSummary([call('terminal')]));
+  });
+  it('says a refused call apart: it did no work', () => {
+    const line = workSummary([call('terminal'), call('terminal', 'refused')]);
+    expect(line).toMatch(/^Ran 1 command\b/);
+    expect(line).toContain('1 call refused');
+  });
+  it('gives an unknown refusal in the sender\'s first sentence only when that is short', () => {
+    expect(refusalWords('new_tag', 'Blocked by the site policy. More about it.')).toBe('Blocked by the site policy.');
+    expect(refusalWords('new_tag', 'Blocked ' + 'by a very long account '.repeat(8) + 'of it.')).toBe('Refused.');
   });
 });
