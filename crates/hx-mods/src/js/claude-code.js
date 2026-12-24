@@ -1,5 +1,3 @@
-// The `claude-code` module a mod imports. For the spike it exports the element constructors the
-// example mods use. The real type declarations are not ours to copy (docs/MODS.md section 7).
 const BRAND = Symbol.for('hx.element');
 
 const isElement = (v) => v !== null && typeof v === 'object' && v[BRAND] === true;

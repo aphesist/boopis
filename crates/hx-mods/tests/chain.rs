@@ -1,6 +1,3 @@
-//! The event chain: tiers, middleware, frozen events, matchers, budgets, `.catch`.
-// Integration-test helpers are not `#[test]` functions, so clippy's allow-*-in-tests config does not
-// reach them. Failing loudly is exactly what test code should do.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
@@ -30,7 +27,6 @@ fn fast_budgets() -> RuntimeConfig {
     }
 }
 
-/// A plugin whose `probe` hook logs its own name and passes the event on.
 fn tracer(name: &str) -> String {
     format!(
         "export function register(on) {{ on('probe', async ($, e, next) => {{ await $.ui.log('{name}'); return next(e); }}); }}"
@@ -69,7 +65,6 @@ fn tiers_run_prepend_then_user_dependencies_first_then_append() {
         &[("register.js", &tracer("early"))],
     );
     let (mut rt, host) = runtime();
-    // Given in a scrambled order: tiers and dependencies decide, not the order of the list.
     rt.load_plugins(&[
         (&late, Tier::Append),
         (&user, Tier::User),
@@ -126,7 +121,6 @@ fn next_passes_a_changed_copy_and_the_original_stays_frozen() {
     let out = rt
         .dispatch("n", &json!({ "n": 1, "nested": { "x": 1 } }))
         .unwrap();
-    // `a` added one, `b` passed the event on with a bare `next()`, `c` saw both frozen deeply.
     assert_eq!(out.value, json!({ "n": 2, "frozen": true }));
 }
 
@@ -178,7 +172,6 @@ fn matchers_compare_values_arrays_and_regexes() {
         ask(&mut rt, json!({ "kind": "rx", "name": "tool.call" })),
         json!("regex+value")
     );
-    // Every key must match: the regex fails here, so the fallback answers.
     assert_eq!(
         ask(&mut rt, json!({ "kind": "rx", "name": "other" })),
         json!("fallback")
@@ -215,7 +208,6 @@ fn an_infinite_loop_is_interrupted_at_the_budget_and_skipped() {
             .iter()
             .any(|d| d.plugin == "spin" && d.message.contains("timed out"))
     );
-    // The isolate is fine afterwards, and the interrupted hook is skipped again, within budget.
     let again = rt.dispatch("s", &json!({})).unwrap();
     assert_eq!(again.value, json!("after"));
 }
@@ -233,7 +225,6 @@ fn a_hook_that_never_settles_is_skipped_without_waiting_for_the_budget() {
         "next",
         "export function register(on) { on('h', async () => 'after'); }",
     );
-    // The default 10 s budget: nothing can ever settle the promise, so the driver does not wait.
     let (mut rt, _) = runtime();
     rt.load_plugins(&[(&hang, Tier::User), (&next, Tier::User)])
         .unwrap();
@@ -298,7 +289,6 @@ fn catch_answers_for_a_throw_and_for_a_timeout() {
         v(&mut rt, "timeout"),
         json!({ "error": "timeout", "called": false })
     );
-    // A catch handler that calls `next` carries the chain on.
     assert_eq!(v(&mut rt, "continue"), json!("downstream"));
 }
 
@@ -450,8 +440,6 @@ fn the_default_budgets_are_the_documented_ones() {
 
 #[test]
 fn a_hooks_budget_does_not_run_while_it_waits_for_next() {
-    // `a` waits for `b`, which burns its whole 150 ms budget and is skipped. The wait is not
-    // charged to `a`: it still answers.
     let dir = tempdir().unwrap();
     let a = simple_plugin(
         dir.path(),
@@ -525,8 +513,6 @@ fn a_microtask_storm_is_interrupted_at_the_budget_and_the_isolate_survives() {
 
 #[test]
 fn a_hook_that_gets_ahead_of_its_event_with_a_never_resolving_next_is_still_bounded() {
-    // `next` is awaited but the downstream hook never settles: the downstream hook is the one
-    // blamed and skipped, then the awaiting hook gets the default answer.
     let dir = tempdir().unwrap();
     let a = simple_plugin(
         dir.path(),
@@ -547,4 +533,44 @@ fn a_hook_that_gets_ahead_of_its_event_with_a_never_resolving_next_is_still_boun
         json!({ "down": "none" })
     );
     assert!(t.elapsed() < Duration::from_secs(1));
+}
+
+struct Deaf;
+
+impl hx_mods::chain::HostSink for Deaf {
+    fn begin(
+        &self,
+        _: hx_mods::HostRequest,
+    ) -> hx_mods::chain::BoxFut<
+        hx_mods::chain::BoxFut<std::result::Result<serde_json::Value, hx_mods::HostError>>,
+    > {
+        let answer: hx_mods::chain::BoxFut<_> =
+            Box::pin(std::future::ready(Ok(serde_json::Value::Null)));
+        Box::pin(std::future::ready(answer))
+    }
+    fn diagnostic(&self, _: hx_mods::Diagnostic) {}
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_worker_that_sends_an_endless_frame_is_cut_off() {
+    use tokio::io::AsyncWriteExt;
+    let (ours, mut worker_end) = tokio::io::duplex(1 << 20);
+    let (reader, writer) = tokio::io::split(ours);
+    let worker = hx_mods::chain::ModWorker::attach(
+        reader,
+        writer,
+        ("m", 0, 1),
+        std::sync::Arc::new(Deaf),
+        Box::new(|| {}),
+        Box::new(|_| {}),
+    );
+    let chunk = vec![b'x'; 1 << 20];
+    for _ in 0..=hx_mods::chain::MAX_WORKER_FRAME >> 20 {
+        let _ = worker_end.write_all(&chunk).await;
+    }
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while worker.alive() && Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(!worker.alive());
 }

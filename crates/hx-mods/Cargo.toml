@@ -13,7 +13,6 @@ publish = false
 workspace = true
 
 [features]
-# The in-memory host that records `$` calls, for tests and the benchmark. Never enabled in the binary.
 dev-fixtures = []
 
 [dependencies]
@@ -31,9 +30,7 @@ tokio = { workspace = true, features = ["rt-multi-thread", "net", "sync", "time"
 getrandom = "0.3"
 url = "2"
 uuid.workspace = true
-# QuickJS. `loader` gives the module resolver and loader traits.
 rquickjs = { version = "0.14", default-features = false, features = ["std", "loader"] }
-# Parser and transformer for .ts, .tsx, .mts and .jsx. No regex parsing, no minifier.
 oxc = { version = "0.158", default-features = false, features = ["transformer", "codegen", "semantic", "ast_visit"] }
 
 [dev-dependencies]

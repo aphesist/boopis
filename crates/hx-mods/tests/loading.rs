@@ -1,8 +1,3 @@
-//! Loading a mod: manifests, `userConfig`, every module extension, TypeScript and JSX without a
-//! build step, relative imports, the `claude-code` module, and everything a mod may not import.
-
-// Integration-test helpers are not `#[test]` functions, so clippy's allow-*-in-tests config does not
-// reach them. Failing loudly is exactly what test code should do.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
@@ -18,8 +13,6 @@ fn load_err(plugin: &std::path::Path) -> Error {
     let (mut rt, _) = runtime();
     rt.load_plugin(plugin, Tier::User).unwrap_err()
 }
-
-// ---- manifests ----------------------------------------------------------------------------
 
 #[test]
 fn user_config_defaults_reach_register_as_options() {
@@ -168,13 +161,9 @@ fn one_plugin_can_name_several_modules() {
     let (mut rt, _) = runtime();
     let loaded = rt.load_plugin(&plugin, Tier::User).unwrap();
     assert_eq!((loaded.modules.len(), loaded.hooks), (2, 2));
-    // `a` registered first, so it answers first with the shared counter before `b` ever runs;
-    // the second dispatch shows both modules see one `shared` instance.
     assert_eq!(rt.dispatch("m", &json!({})).unwrap().value, json!(0));
     assert_eq!(rt.dispatch("m", &json!({})).unwrap().value, json!(1));
 }
-
-// ---- extensions, TypeScript, JSX --------------------------------------------------------------
 
 #[test]
 fn every_documented_module_extension_loads() {
@@ -205,7 +194,6 @@ fn every_documented_module_extension_loads() {
 fn other_extensions_are_refused() {
     let dir = tempdir().unwrap();
     let plugin = write_plugin(dir.path(), "p", "register.py", &[("register.py", "x = 1")]);
-    // A bundle holds module files only, so a `.py` entry is not even there to be compiled.
     assert!(matches!(
         load_err(&plugin),
         Error::Compile { .. } | Error::Read { .. }
@@ -288,12 +276,9 @@ export function register(on: any) {
     let t = tree(rt.render("Pane", None, &json!({})).unwrap());
     assert_eq!(text_of(&t), "a|1|frag|r|2|r|3|Go");
     assert_eq!(t["props"]["flexDirection"], "column");
-    // The fragment's children sit directly in the box; `key` is not a prop.
     assert_eq!(t["children"].as_array().unwrap().len(), 5);
     assert_eq!(t["children"][1]["props"], json!({ "dimColor": true }));
 }
-
-// ---- imports ----------------------------------------------------------------------------------
 
 #[test]
 fn relative_imports_resolve_across_directories_indexes_and_ts_habits() {
@@ -433,7 +418,7 @@ fn nothing_but_relative_files_and_claude_code_can_be_imported() {
         "file:///etc/passwd",
         "/etc/passwd",
         "claude-code/other",
-        "0:register.js", // the runtime's own module names are not importable by a mod
+        "0:register.js",
     ];
     for spec in specs {
         let dir = tempdir().unwrap();
@@ -509,7 +494,6 @@ fn a_symlink_that_leaves_the_plugin_is_refused() {
     );
     std::os::unix::fs::symlink(dir.path().join("outside.js"), plugin.join("link.js")).unwrap();
     assert!(matches!(load_err(&plugin), Error::Import { .. }));
-    // A symlinked directory too, and a symlink as the module `hooks.json` names.
     std::os::unix::fs::symlink(dir.path(), plugin.join("up")).unwrap();
     let via_dir = write_plugin(
         dir.path(),
@@ -561,7 +545,6 @@ fn a_load_failure_leaves_the_isolate_usable_for_the_next_mod() {
     assert!(rt.load_plugin(&bad, Tier::User).is_err());
     rt.load_plugin(&good, Tier::User).unwrap();
     assert_eq!(rt.dispatch("x", &json!({})).unwrap().value, json!("fine"));
-    // And a tree still renders: nothing about the failed load is left half-registered.
     assert!(matches!(
         rt.render("Pane", None, &json!({})).unwrap(),
         Render::Default { .. }

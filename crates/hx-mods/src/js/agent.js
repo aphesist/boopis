@@ -1,15 +1,3 @@
-// One mod's side of the runtime, in the mod's own context: its `$`, its hooks, handlers, timers,
-// state atoms, `console`, and the serialisation of element trees. Nothing here is shared with
-// another mod: each mod runs in a worker of its own, and the event chain runs in `hx`, so the two
-// talk in JSON messages that cross the worker's channel.
-//
-// The bootstrap captures every primitive it needs in the closure below, then freezes the
-// intrinsics before any mod code is evaluated, so a mod cannot patch `JSON.stringify`, `Promise`,
-// `Object.keys` or a prototype to change what this file does later. The plugin name attached to
-// each host call is set by Rust, in the native function itself, and is not something this file or
-// the mod can change.
-//
-// Natives: `host(call, argsJson)`, `send(json)`, `diag(level, message)`.
 (function (native, info) {
   'use strict';
 
@@ -35,19 +23,19 @@
   let tokenSeq = 0;
   let callSeq = 0;
 
-  const handlers = new Map(); // id -> { fn, site }
-  const siteHandlers = new Map(); // site -> Set of ids
-  const staged = new Map(); // token -> { site, recs }
-  const foreign = new Set(); // handler ids of other mods that were handed to us in a tree
+  const handlers = new Map();
+  const siteHandlers = new Map();
+  const staged = new Map();
+  const foreign = new Set();
   const atoms = new Map();
-  const sites = new Map(); // site -> { component, id, reads: Set, run }
+  const sites = new Map();
   const timers = new Map();
-  const hooks = new Map(); // hook id -> { event, matcher, fn, catchFn }
-  const frames = new Map(); // frame id -> { controller, e, thrown }
-  const nexts = new Map(); // call id -> { resolve }
-  const pendingCalls = new Map(); // host call id -> { resolve, reject }
+  const hooks = new Map();
+  const frames = new Map();
+  const nexts = new Map();
+  const pendingCalls = new Map();
   let currentSite = null;
-  let currentFrame = null; // the frame whose slice is running: host calls made now are charged to it
+  let currentFrame = null;
   let registerFn = null;
 
   const message = (x) => (x && typeof x === 'object' && 'message' in x ? S(x.message) : S(x));
@@ -64,7 +52,6 @@
     return freeze(v);
   }
 
-  // ---- matchers ---------------------------------------------------------------------------
   function matchValue(want, got) {
     if (want instanceof RegExp) {
       want.lastIndex = 0;
@@ -79,7 +66,6 @@
     return true;
   }
 
-  // ---- host calls: every one is a promise ------------------------------------------------------
   function hostCall(call, args) {
     return new Promise((resolve, reject) => {
       let r;
@@ -189,7 +175,6 @@
       },
       http: { fetch: (url, init) => hostCall('http.fetch', { url, ...(init || {}) }) },
       session: { messages: (opts) => hostCall('session.messages', opts || {}) },
-      // Not in boopis yet: the call goes to the plugin, which refuses it by name and records it.
       process: unsupported('process'),
       mcp: unsupported('mcp'),
       model: unsupported('model'),
@@ -206,7 +191,6 @@
   const plugin = { name: info.name, tier: info.tier, options: info.options };
   const dollar = makeDollar(plugin);
 
-  // ---- console: the mod's log line -----------------------------------------------------------
   const show = (v) => {
     if (typeof v === 'string') return v;
     if (v instanceof Error) return v.name + ': ' + v.message;
@@ -219,7 +203,6 @@
   }
   consoleObj.debug = (...args) => { fireAndForget('ui.log', { text: line(args), to: 'debug' }); };
 
-  // ---- registration ---------------------------------------------------------------------------
   function on(event, a, b) {
     const fn = typeof a === 'function' ? a : b;
     const matcher = typeof a === 'function' ? undefined : a;
@@ -239,7 +222,6 @@
     return handle;
   }
 
-  // ---- values between contexts ---------------------------------------------------------------
   function element(type, props, children) {
     return freeze({ [ELEMENT]: true, type, props: freeze(props), children: freeze(children) });
   }
@@ -263,8 +245,6 @@
     return deepFreeze(v);
   }
 
-  // Element trees leave as JSON with functions replaced by handler ids. Handlers are staged under
-  // a token and installed only when Rust has validated the tree and says `commit`.
   function serialize(root, site) {
     const recs = [];
     let count = 0;
@@ -291,7 +271,6 @@
           props[k] = { $handler: id };
         } else if (v !== undefined) {
           if (v !== null && typeof v === 'object' && '$handler' in v) {
-            // Only a handler of another mod that was handed to us in a tree may pass through.
             if (!foreign.has(v.$handler)) throw new TypeError('a prop may not carry a $handler key');
           }
           props[k] = v;
@@ -305,7 +284,6 @@
     return { tree, token };
   }
 
-  // The answer of a hook as JSON text, plus the token of a tree it drew.
   function encode(v, site) {
     if (v === undefined) return { value: undefined };
     if (isElement(v)) {
@@ -341,11 +319,9 @@
     return next;
   }
 
-  // ---- running a hook, a handler, a timer or `register` ------------------------------------------
   function invoke(inv) {
     const frame = { controller: new AbortController(), cause: undefined };
     frames.set(inv.frame, frame);
-    // Hook code always starts in a job, as it would anywhere else, never on the caller's stack.
     Promise.resolve().then(() => run(inv, frame));
   }
 
@@ -400,7 +376,6 @@
       try {
         out = encode(value, inv.site);
       } catch (x) {
-        // A tree that cannot be serialised is an invalid drawing, not a throwing hook.
         if (!isElement(value)) throw x;
         out = { value: stringify({ $invalid: message(x) }) };
       }
@@ -412,7 +387,6 @@
 
   function commit(m) {
     if (!m.ok) {
-      // A tree that was refused keeps the handlers of the last good one; only what was staged goes.
       for (const token of m.tokens) staged.delete(token);
       return;
     }
@@ -428,7 +402,6 @@
   }
 
   const api = {
-    // Rust gives the module's `register` export after evaluating it.
     load(register) { registerFn = register; },
     receive(json) {
       const m = parse(json);
@@ -449,8 +422,6 @@
         default: native.diag('warn', 'agent: unknown message ' + S(m.k));
       }
     },
-    // The host's answer to a call that was pending. Returns the frame that made the call ('' when none), so the
-    // worker charges the time the answer wakes up to that frame's budget.
     complete(callId, replyJson) {
       const p = pendingCalls.get(callId);
       pendingCalls.delete(callId);
@@ -464,8 +435,6 @@
     },
   };
 
-  // ---- freeze the intrinsics, then publish `console` -----------------------------------------------
-  // `console` is part of what is frozen: it is ours, and a mod may call it but not replace its parts.
   O.defineProperty(g, 'console', { value: deepFreeze(consoleObj), writable: true, configurable: true, enumerable: false });
   hardenIntrinsics();
   return api;
@@ -474,9 +443,6 @@
     const seen = new Set();
     const roots = [];
     const add = (v) => { if (v !== null && (typeof v === 'object' || typeof v === 'function') && !seen.has(v)) { seen.add(v); roots.push(v); } };
-    // The "override mistake": once Object.prototype is frozen, `obj.toString = f` throws in strict code
-    // because an inherited data property is read-only. These few properties become accessors that
-    // define an own property on assignment, as SES does, so ordinary mods keep working.
     const REPAIR = ['constructor', 'toString', 'toJSON', 'valueOf', 'toLocaleString', 'name', 'message', 'stack', 'cause'];
     const repair = (obj) => {
       for (const k of REPAIR) {
@@ -499,7 +465,6 @@
       const d = O.getOwnPropertyDescriptor(g, name);
       if (d && 'value' in d) add(d.value);
     }
-    // Prototypes the globals do not name.
     add(O.getPrototypeOf(function* () {}));
     add(O.getPrototypeOf(async function () {}));
     add(O.getPrototypeOf(async function* () {}));
@@ -518,12 +483,10 @@
       }
       add(O.getPrototypeOf(v));
     }
-    // Do not freeze the global object itself, or the `$`-free module scope of a mod could not
-    // define globals; do freeze everything it can reach and would share.
     for (const v of roots) {
       if (v === g) continue;
       if (typeof v === 'function' || typeof v === 'object') repair(v);
     }
-    for (const v of roots) if (v !== g) { try { freeze(v); } catch { /* an exotic object that refuses */ } }
+    for (const v of roots) if (v !== g) { try { freeze(v); } catch { } }
   }
 })

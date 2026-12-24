@@ -1,17 +1,3 @@
-//! The event chain, across mods. Each mod runs in a worker of its own (`worker.rs`); the chain
-//! runs here, in the parent, and only decides who is asked, in what order and what happens when a
-//! hook passes, answers, throws or runs past its budget. No mod code runs in this process.
-//!
-//! The semantics are Claude Code's: tiers (`prepend`, user mods with dependencies first, `append`),
-//! `next`, `next.to`, `.catch`, frozen events. A hook is a *frame* sent to its mod's worker as an
-//! `invoke`; the worker answers with `settled`, and `next` calls arrive as `next` frames, which this
-//! module runs against the remaining hooks (in other workers) and answers with `next_done`. The
-//! budget of a hook is enforced by its worker, where the JavaScript runs, and a hook that overruns
-//! settles as `timeout` here.
-//!
-//! A worker that dies fails only its own frames: the hook is skipped, as if it had thrown, and the
-//! chain goes on without that mod's hooks until a new worker takes its place.
-
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
@@ -29,30 +15,19 @@ use crate::host::{HostError, HostRequest};
 use crate::tree::validate;
 use crate::types::{Answer, Budgets, Diagnostic, Render, RuntimeConfig, Tier, millis};
 
-/// A boxed future, as the chain's traits spell it.
 pub type BoxFut<T> = Pin<Box<dyn Future<Output = T> + Send + 'static>>;
 
-/// The longest frame read from a worker. A worker is semi-trusted: a memory-safety bug in the engine
-/// would make it hostile, so what it sends is bounded.
 pub const MAX_WORKER_FRAME: usize = 16 * 1024 * 1024;
 
-/// Where a worker's `$` calls and diagnostics go.
 pub trait HostSink: Send + Sync + 'static {
-    /// Starts one `$` call. The outer future resolves once the request is queued (so a mod's call
-    /// reaches the host before the reply to the operation that made it); the inner one is the answer.
     fn begin(&self, request: HostRequest) -> BoxFut<BoxFut<std::result::Result<Json, HostError>>>;
-    /// A hook was skipped, a tree refused, a worker misbehaved.
     fn diagnostic(&self, diagnostic: Diagnostic);
 }
 
-/// A failure of a request to a worker: the worker's own error, or its absence.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorkerError {
-    /// A stable code (`hx.mods.load_failed`, `hx.mods.worker_failed`, ...).
     pub code: String,
-    /// What happened.
     pub message: String,
-    /// What the worker attached (a load failure carries the typed error), or `null`.
     pub detail: Json,
 }
 
@@ -68,18 +43,13 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// One hook a mod registered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hook {
-    /// The hook's id, `<mod>.k<n>`.
     pub id: String,
-    /// The event.
     pub event: String,
-    /// It has a `.catch` handler.
     pub has_catch: bool,
 }
 
-/// What a worker says about a frame in flight.
 #[derive(Debug)]
 enum FrameMsg {
     Next {
@@ -97,14 +67,9 @@ enum FrameMsg {
 
 type Waiting = oneshot::Sender<std::result::Result<Json, WorkerError>>;
 
-/// The parent's end of one mod's worker.
 pub struct ModWorker {
-    /// The mod's name. The worker is bound to it: every `$` call it makes is stamped with it here.
     pub name: String,
-    /// The mod's slot in the chain.
     pub idx: usize,
-    /// How many workers this mod has had; handler ids carry it, so a stale id never hits a new
-    /// worker's handler.
     pub generation: u32,
     tx: mpsc::UnboundedSender<String>,
     alive: AtomicBool,
@@ -139,12 +104,9 @@ async fn read_line<R: AsyncRead + Unpin>(reader: &mut BufReader<R>, max: usize) 
     String::from_utf8(buf).ok()
 }
 
-/// What to do when a worker's tick arrives: the chain runs `clock.tick`.
 type OnTick = Box<dyn Fn(String) + Send + Sync>;
 
 impl ModWorker {
-    /// Attaches to a worker's channel. Must be called inside a Tokio runtime: it starts the tasks
-    /// that read and write the channel. `kill` stops the worker's process (or thread).
     pub fn attach<R, W>(
         reader: R,
         writer: W,
@@ -195,19 +157,16 @@ impl ModWorker {
         worker
     }
 
-    /// Whether the worker's channel is open.
     #[must_use]
     pub fn alive(&self) -> bool {
         self.alive.load(Ordering::SeqCst)
     }
 
-    /// The hooks the mod has registered.
     #[must_use]
     pub fn hooks(&self) -> Vec<Hook> {
         lock(&self.hooks).clone()
     }
 
-    /// Stops the worker.
     pub fn kill(&self) {
         (self.kill)();
     }
@@ -250,8 +209,6 @@ impl ModWorker {
                 call: frame["name"].as_str().unwrap_or_default().to_owned(),
                 args: frame.get("args").cloned().unwrap_or(Json::Null),
             };
-            // Queue the request before reading the next frame, so the host sees a mod's call before
-            // the reply to the operation that made it.
             let answer = self.sink.begin(request).await;
             let w = self.clone();
             tokio::spawn(async move {
@@ -318,10 +275,6 @@ impl ModWorker {
         }
     }
 
-    /// Sends an operation and waits for its reply.
-    ///
-    /// # Errors
-    /// The worker's own error, or `hx.mods.worker_failed` when it is gone or silent past `timeout`.
     pub async fn request(
         &self,
         mut frame: Json,
@@ -354,7 +307,6 @@ impl ModWorker {
         }
     }
 
-    /// Starts a hook in the worker. The receiver gets what the worker says about it.
     fn invoke(&self, frame: &str, m: &Json) -> Option<mpsc::UnboundedReceiver<FrameMsg>> {
         if !self.alive() {
             return None;
@@ -381,27 +333,18 @@ impl ModWorker {
     }
 }
 
-/// One mod's place in the chain. A slot outlives its workers: a restarted mod keeps its place.
 #[derive(Debug, Clone)]
 pub struct Slot {
-    /// The slot's index; handler ids start with it.
     pub idx: usize,
-    /// The mod.
     pub name: String,
-    /// Its tier.
     pub tier: Tier,
-    /// The budgets its hooks run under.
     pub budgets: Budgets,
-    /// The running worker, when there is one.
     pub worker: Option<Arc<ModWorker>>,
 }
 
-/// What a draw produced, and which mod drew it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RenderOutcome {
-    /// The drawing.
     pub render: Render,
-    /// The mod whose hook drew it (the first hook to answer), when one did.
     pub plugin: Option<String>,
 }
 
@@ -419,13 +362,8 @@ struct Entry {
 
 enum Bottom {
     Nothing,
-    /// `ui.render`: no mod drew it, so the app's own drawing stays.
     Render,
-    /// A handler of the mod that drew the tree (or set the timer). `value` reads the event's value.
-    Callback {
-        handler: String,
-        value: bool,
-    },
+    Callback { handler: String, value: bool },
 }
 
 struct Run {
@@ -461,7 +399,6 @@ enum Outcome {
     Failed { timeout: bool, error: String },
 }
 
-/// What one event produced.
 struct RunResult {
     value: Option<String>,
     site: Option<String>,
@@ -484,7 +421,6 @@ async fn last_down_value(mut rx: LastDown) -> Option<String> {
     }
 }
 
-/// The chain of one session: its mods' slots and the machinery that runs events through them.
 pub struct Chain {
     slots: Mutex<Vec<Slot>>,
     sink: Arc<dyn HostSink>,
@@ -495,7 +431,6 @@ pub struct Chain {
 }
 
 impl Chain {
-    /// An empty chain. Diagnostics and `$` calls go to `sink`.
     #[must_use]
     pub fn new(sink: Arc<dyn HostSink>, config: RuntimeConfig) -> Arc<Self> {
         Arc::new_cyclic(|me| Self {
@@ -508,13 +443,11 @@ impl Chain {
         })
     }
 
-    /// The configuration the chain runs under.
     #[must_use]
     pub fn config(&self) -> &RuntimeConfig {
         &self.config
     }
 
-    /// Reserves a place for a mod. Slots run in the order they are added within a tier.
     pub fn add_slot(&self, name: &str, tier: Tier, budgets: Budgets) -> usize {
         let mut slots = lock(&self.slots);
         let idx = slots.len();
@@ -528,14 +461,12 @@ impl Chain {
         idx
     }
 
-    /// Puts a worker in (or takes it out of) a slot.
     pub fn set_worker(&self, idx: usize, worker: Option<Arc<ModWorker>>) {
         if let Some(s) = lock(&self.slots).get_mut(idx) {
             s.worker = worker;
         }
     }
 
-    /// Frees a slot's worker and forgets the mod: it no longer takes part in any event.
     pub fn retire(&self, idx: usize) {
         if let Some(s) = lock(&self.slots).get_mut(idx) {
             s.worker = None;
@@ -543,19 +474,16 @@ impl Chain {
         }
     }
 
-    /// The slots, in order. Retired slots have an empty name.
     #[must_use]
     pub fn slots(&self) -> Vec<Slot> {
         lock(&self.slots).clone()
     }
 
-    /// The slot of a mod.
     #[must_use]
     pub fn slot_named(&self, name: &str) -> Option<Slot> {
         lock(&self.slots).iter().find(|s| s.name == name).cloned()
     }
 
-    /// A callback for [`ModWorker::attach`]: a worker's timer fired, so run `clock.tick`.
     #[must_use]
     pub fn tick_handler(&self) -> OnTick {
         let me = self.me.clone();
@@ -617,8 +545,6 @@ impl Chain {
             budgets.event
         }
     }
-
-    // ---- running an event ---------------------------------------------------------------------
 
     async fn run_event(
         self: &Arc<Self>,
@@ -785,8 +711,6 @@ impl Chain {
         }
     }
 
-    /// The hook failed: its downstream answer stands if it had called `next`, else the chain goes on
-    /// past it.
     async fn skip(self: &Arc<Self>, hf: &HookFrame) -> Option<String> {
         if hf.next_called {
             return match hf.last_down.clone() {
@@ -797,8 +721,6 @@ impl Chain {
         self.dispatch_from(&hf.run, hf.i + 1, hf.e.clone()).await
     }
 
-    /// Runs one hook (or its `.catch` handler) in its worker and waits for it to settle, running
-    /// the `next` calls it makes.
     async fn exec(self: &Arc<Self>, hf: &mut HookFrame, catch: Option<CatchCtx>) -> Outcome {
         let run = hf.run.clone();
         let entry = run.entries[hf.i].clone();
@@ -875,8 +797,7 @@ impl Chain {
         }
     }
 
-    /// `next(e)` from a hook: run everything below this frame and hand its answer back.
-    #[allow(clippy::too_many_arguments)] // one frame message, spelled out
+    #[allow(clippy::too_many_arguments)]
     fn on_next(
         self: &Arc<Self>,
         hf: &mut HookFrame,
@@ -889,7 +810,6 @@ impl Chain {
     ) {
         let worker = entry.worker.clone();
         let fid = fid.to_owned();
-        // A catch handler calling `next` after the hook already did gets the same downstream answer.
         if let Some(c) = catch
             && c.called
         {
@@ -921,12 +841,6 @@ impl Chain {
         });
     }
 
-    // ---- the API ------------------------------------------------------------------------------
-
-    /// Sends one event through the chain. `only` restricts it to one mod's hooks.
-    ///
-    /// # Errors
-    /// The answer could not be read as JSON.
     pub async fn dispatch(
         self: &Arc<Self>,
         event: &str,
@@ -950,10 +864,6 @@ impl Chain {
             .filter(|n| !n.is_empty())
     }
 
-    /// Asks the chain to draw `component` (with `id` for a pane) and validates the tree.
-    ///
-    /// # Errors
-    /// The answer could not be read as JSON.
     pub async fn render(
         self: &Arc<Self>,
         component: &str,
@@ -962,7 +872,6 @@ impl Chain {
     ) -> Result<RenderOutcome> {
         let mut payload = json!({ "component": component, "props": props, "surface": "desktop" });
         if let Some(id) = id {
-            // A site with no id has no `id` field, so a hook sees `undefined`, not `null`.
             payload["id"] = json!(id);
         }
         let r = self.run_event("ui.render", Some(&payload), None).await;
@@ -1029,8 +938,6 @@ impl Chain {
         Render::Skipped { reason }
     }
 
-    /// Tells every mod whether the tree it staged handlers for was accepted. A mod drops the old
-    /// handlers of the site on any commit, so a replaced tree's buttons stop working.
     fn commit(&self, site: &str, tokens: &[(usize, String)], ok: bool) {
         let workers: Vec<(usize, Arc<ModWorker>)> = lock(&self.slots)
             .iter()
@@ -1051,11 +958,6 @@ impl Chain {
         }
     }
 
-    /// Delivers `ui.press`, `ui.input` or `ui.select` for a handler id from a drawn tree. True when
-    /// a handler ran.
-    ///
-    /// # Errors
-    /// The answer could not be read as JSON.
     pub async fn callback(
         self: &Arc<Self>,
         event: &str,
@@ -1074,14 +976,12 @@ impl Chain {
             == Some(&Json::Bool(true)))
     }
 
-    /// Fires a `$.clock.every` timer: `clock.tick` through the chain, ending in the owner's callback.
     pub async fn tick(self: &Arc<Self>, timer: &str) {
         let _ = self
             .dispatch("clock.tick", &json!({ "id": timer }), None)
             .await;
     }
 
-    /// Asks every worker for its memory use and adds it up.
     pub async fn memory(&self) -> crate::types::Memory {
         let workers: Vec<Arc<ModWorker>> = lock(&self.slots)
             .iter()

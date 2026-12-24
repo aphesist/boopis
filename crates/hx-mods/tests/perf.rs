@@ -1,24 +1,3 @@
-//! The spike's budgets from `docs/MODS.md` section 5, measured:
-//!
-//! | What | Budget |
-//! |---|---|
-//! | isolate start plus loading the three example mods | 50 ms |
-//! | one no-op event through the chain | 1 ms |
-//!
-//! plus a `ui.render` of 1,000 elements and the memory a mod's isolate holds. Each mod runs in a
-//! worker of its own (here a thread of this process, through `ModRuntime`), and the chain runs in
-//! the parent, so an event crosses a channel to each worker whose hook it reaches: the per-event
-//! figures include those hops, and "isolate start" is a worker's start. The strict run is
-//! `#[ignore]` because wall-clock budgets depend on the machine and need an optimised build:
-//!
-//! ```text
-//! cargo test -p hx-mods --release --test perf -- --ignored --nocapture
-//! ```
-//!
-//! A lenient guard runs in the normal suite to catch an order-of-magnitude regression.
-
-// Integration-test helpers are not `#[test]` functions, so clippy's allow-*-in-tests config does not
-// reach them. Failing loudly is exactly what test code should do.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
@@ -78,7 +57,6 @@ fn new_runtime() -> ModRuntime {
     ModRuntime::new(Box::new(MemoryHost::new()), RuntimeConfig::default()).unwrap()
 }
 
-/// Isolate start, loading the three examples, and the two together.
 fn start_and_load(rounds: usize) -> (Stats, Stats, Stats) {
     let (mut start, mut load, mut total) = (Vec::new(), Vec::new(), Vec::new());
     for _ in 0..rounds {
@@ -91,7 +69,6 @@ fn start_and_load(rounds: usize) -> (Stats, Stats, Stats) {
     (stats(start), stats(load), stats(total))
 }
 
-/// A plugin whose `perf` hook passes the event on, so an event crosses `hooks` of them.
 fn pass_through_chain(root: &std::path::Path, hooks: usize) -> ModRuntime {
     let mut rt = new_runtime();
     for i in 0..hooks {
@@ -155,7 +132,6 @@ fn budgets_and_measurements() {
     println!("isolate start:               {start}");
     println!("load three example mods:     {load}");
     println!("start + load:                {total}");
-    // The cost of the transform alone, per file, for the TypeScript and JSX in the examples.
     for file in [
         "counter-pane/src/register.ts",
         "counter-pane/src/view.tsx",
@@ -228,7 +204,6 @@ fn budgets_and_measurements() {
         heavy.used / 1024
     );
 
-    // The budgets.
     assert!(
         total.median < Duration::from_millis(50),
         "start + load: {total}"
@@ -255,8 +230,6 @@ fn start_load_and_dispatch_stay_far_inside_their_budgets_even_in_a_debug_build()
 
 #[test]
 fn the_heap_does_not_grow_with_events_renders_presses_and_ticks() {
-    // Every kind of traffic, repeated: the kernel keeps handler, atom, site and timer tables, and
-    // none of them may grow with the number of events. A leak shows as the heap climbing.
     let dir = tempdir().unwrap();
     let mut rt = new_runtime();
     let pane = example("counter-pane");
@@ -269,7 +242,6 @@ fn the_heap_does_not_grow_with_events_renders_presses_and_ticks() {
     rt.load_plugin(&pass, Tier::User).unwrap();
     rt.dispatch("session.start", &json!({})).unwrap();
     let timer = {
-        // The clock id the pane registered: read it from the tick that works.
         (1..=3)
             .map(|n| format!("0.t{n}"))
             .find(|id| rt.tick(id).unwrap())
@@ -291,7 +263,7 @@ fn the_heap_does_not_grow_with_events_renders_presses_and_ticks() {
         }
     };
     for _ in 0..3 {
-        round(&mut rt); // warm up the allocator and the collector
+        round(&mut rt);
     }
     rt.collect_garbage();
     let warm = rt.memory().used;
@@ -301,7 +273,6 @@ fn the_heap_does_not_grow_with_events_renders_presses_and_ticks() {
     rt.collect_garbage();
     let after = rt.memory().used;
     println!("heap after warm-up {warm} B, after 2,000 more rounds {after} B");
-    // 2,000 more rounds of everything: allow slack for collector timing, nothing like growth per round.
     assert!(
         after < warm + 256 * 1024,
         "heap went from {warm} to {after} bytes over 2,000 rounds"

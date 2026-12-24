@@ -1,29 +1,3 @@
-//! The worker: one mod's [`Engine`] driven over a byte channel by a parent that holds the plugin's
-//! files, runs the event chain across mods and decides every `$` call. In production it is the
-//! `hx mods-worker` subcommand, one process per mod, started by `hx` inside `hx-sandbox` with no
-//! files, network or processes of its own; the channel is the one descriptor the parent passed it.
-//! Tests drive it over a socket pair in-process.
-//!
-//! Protocol `hx-mods-v2`, one JSON object per line, both ways:
-//!
-//! | Direction | Frame |
-//! |---|---|
-//! | parent to worker | `{"id": n, "op": "load", "bundle", "tier", "idx", "gen"}`, `{"id": n, "op": "memory" \| "plugins" \| "reach"}` |
-//! | parent to worker | `{"op": "invoke", "m": {frame, hook, kind, e, budget, event, tier, site, run, failure}}` (no reply: the hook's outcome comes as `ev` frames) |
-//! | parent to worker | `{"op": "next_done", "frame", "call", "value"}`, `{"op": "abort", "frame", "message"}`, `{"op": "commit", "site", "ok", "tokens"}` |
-//! | worker to parent | `{"re": n, "ok": value}` or `{"re": n, "err": {"code", "message"}}` |
-//! | worker to parent | `{"ev": "reg", "event", "hook"}`, `{"ev": "catch", "hook"}`: a hook was registered |
-//! | worker to parent | `{"ev": "settled", "frame", "status": "ok" \| "nomatch" \| "threw" \| "timeout", "value", "tok", "error"}` |
-//! | worker to parent | `{"ev": "next", "frame", "call", "e", "tier"}`: the hook called `next`; `next_done` answers |
-//! | worker to parent | `{"ev": "tick", "id"}`: a `clock.every` timer fired |
-//! | worker to parent | `{"call": cid, "name", "args"}`: a `$` call to decide; the parent stamps the mod's name itself |
-//! | parent to worker | `{"ret": cid, "ok": value}` or `{"ret": cid, "err": {"code", "message"}}` |
-//! | worker to parent | `{"diag": {"level", "plugin", "message"}}` |
-//!
-//! The worker is single-threaded for the mod. Frames run concurrently inside it: while a hook waits
-//! for the host's answer to a `$` call, the next request from the parent runs. A reader thread only
-//! moves frames off the channel, so a frame is never half-read.
-
 use std::cell::RefCell;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::rc::Rc;
@@ -35,7 +9,6 @@ use serde_json::{Value, json};
 use crate::engine::Engine;
 use crate::{Error, RuntimeConfig};
 
-/// The longest frame the worker accepts from the parent.
 const MAX_FRAME_BYTES: usize = 64 * 1024 * 1024;
 
 type Out = Rc<RefCell<Box<dyn Write>>>;
@@ -62,8 +35,6 @@ fn unix_connect() -> String {
     "not applicable".to_owned()
 }
 
-/// What this process can reach, tried for real. The sandbox is what makes every line `denied`;
-/// a line that is `allowed` is a finding, reported as it is.
 #[must_use]
 pub fn reach() -> Value {
     fn outcome<T, E: std::fmt::Display>(r: Result<T, E>) -> String {
@@ -95,7 +66,6 @@ pub fn reach() -> Value {
     })
 }
 
-/// Reads frames until the end of input, forwarding them to `tx`.
 fn read_frames<R: Read>(reader: R, tx: &mpsc::Sender<Value>) {
     let mut reader = BufReader::new(reader);
     let mut line = String::new();
@@ -117,10 +87,6 @@ fn read_frames<R: Read>(reader: R, tx: &mpsc::Sender<Value>) {
     }
 }
 
-/// Serves the protocol until the parent closes the channel.
-///
-/// # Errors
-/// The runtime could not start, or the engine cannot go on (the reason is the error).
 pub fn serve<R, W>(reader: R, writer: W, config: RuntimeConfig) -> Result<(), Error>
 where
     R: Read + Send + 'static,

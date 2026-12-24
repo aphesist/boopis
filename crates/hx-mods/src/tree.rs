@@ -1,24 +1,12 @@
-//! The documented limits of an element tree, checked on the JSON the isolate produced.
-//!
-//! A tree that fails is skipped: the site keeps its own drawing and the mod gets a log line,
-//! as in Claude Code. Rust is the authority; the isolate only stops runaway trees early.
-
 use serde_json::Value;
 
-/// The limits from `docs/research/mods.md` section 2.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TreeLimits {
-    /// Characters drawn, summed over text children and the text props.
     pub max_chars: usize,
-    /// Elements in the tree.
     pub max_elements: usize,
-    /// Nesting depth; the root is depth 1.
     pub max_depth: usize,
-    /// `Code.language`, `Code.path`, each `Select` value and `Client.module`.
     pub max_value_chars: usize,
-    /// `Link.href`.
     pub max_href_chars: usize,
-    /// An `Svg` document.
     pub max_svg_chars: usize,
 }
 
@@ -35,46 +23,32 @@ impl Default for TreeLimits {
     }
 }
 
-/// What a valid tree measured.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TreeStats {
-    /// Elements.
     pub elements: usize,
-    /// Characters drawn.
     pub chars: usize,
-    /// Deepest nesting.
     pub depth: usize,
 }
 
-/// Why a tree was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum TreeError {
-    /// More elements than the limit.
     #[error("the tree has more than {0} elements")]
     TooManyElements(usize),
-    /// Nested deeper than the limit.
     #[error("the tree is nested deeper than {0}")]
     TooDeep(usize),
-    /// More characters than the limit.
     #[error("the tree draws more than {0} characters")]
     TooManyChars(usize),
-    /// A prop longer than its cap.
     #[error("`{element}.{prop}` is longer than {limit} characters")]
     PropTooLong {
-        /// The element type.
         element: String,
-        /// The prop name.
         prop: String,
-        /// Its cap.
         limit: usize,
     },
-    /// Not an element: no `type`, or a child that is neither text nor an element.
     #[error("malformed tree: {0}")]
     Malformed(String),
 }
 
-/// Props whose string value is drawn as text.
 const TEXT_PROPS: [&str; 6] = ["text", "source", "label", "placeholder", "value", "title"];
 
 fn chars(s: &str) -> usize {
@@ -117,10 +91,6 @@ fn check_prop(
     }
 }
 
-/// Checks `tree` against `limits`.
-///
-/// # Errors
-/// The first limit it breaks. The walk is iterative, so a hostile tree cannot overflow the stack.
 pub fn validate(tree: &Value, limits: &TreeLimits) -> Result<TreeStats, TreeError> {
     let mut stats = TreeStats {
         elements: 0,

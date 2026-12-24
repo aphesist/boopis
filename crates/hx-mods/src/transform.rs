@@ -1,9 +1,3 @@
-//! TypeScript and JSX without a build step, and the import checks that go with it.
-//!
-//! Every module of a mod passes through [`prepare`]: it is parsed with `oxc`, refused if it uses
-//! `import()`, and, when it is TypeScript or JSX, type-stripped and JSX-transformed to plain
-//! JavaScript. JSX uses the automatic runtime from `claude-code`, so `<Box/>` needs no import.
-
 use std::path::Path;
 
 use oxc::allocator::Allocator;
@@ -17,11 +11,8 @@ use oxc::transformer::{JsxRuntime, TransformOptions, Transformer};
 
 use crate::error::{Error, Result};
 
-/// The extensions a mod module may have, as the docs list them. All of them are read as ES modules:
-/// `register` is an export, so a `.cjs` or `.cts` file is not `CommonJS` here.
 pub const MODULE_EXTENSIONS: [&str; 8] = ["js", "mjs", "cjs", "jsx", "ts", "mts", "cts", "tsx"];
 
-/// What the module's JSX imports its runtime from.
 pub const JSX_IMPORT_SOURCE: &str = "claude-code";
 
 struct DynamicImports(bool);
@@ -39,16 +30,7 @@ fn compile_error(path: &str, message: impl Into<String>) -> Error {
     }
 }
 
-/// Turns one module's source into JavaScript the isolate can evaluate.
-///
-/// `path` is the plugin-relative path; its extension decides the language.
-///
-/// # Errors
-/// [`Error::Compile`] for a syntax error or an extension that is not a mod module, and
-/// [`Error::DynamicImport`] when the module uses `import()`.
 pub fn prepare(path: &str, source: &str) -> Result<String> {
-    // The loader runs inside the engine's C callbacks, where an unwinding panic aborts the whole
-    // process. A parser or transformer bug on a hostile file must be a compile error, not that.
     std::panic::catch_unwind(|| prepare_unguarded(path, source)).unwrap_or_else(|panic| {
         let why = panic
             .downcast_ref::<String>()
@@ -91,7 +73,6 @@ fn prepare_unguarded(path: &str, source: &str) -> Result<String> {
     if !(source_type.is_typescript() || source_type.is_jsx()) {
         return Ok(source.to_owned());
     }
-    // `enum` needs the constant evaluation: without it the transformer panics.
     let built = SemanticBuilder::new().with_enum_eval(true).build(&program);
     let mut options = TransformOptions::default();
     options.jsx.runtime = JsxRuntime::Automatic;

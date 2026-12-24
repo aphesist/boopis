@@ -1,40 +1,20 @@
-//! The `mods.*` methods of `hx-v1`: what the plugin asks of `hx` to run a session's mods, and the
-//! one request `hx` sends back (`mods.call`) for every `$` call a mod makes.
-//!
-//! Wire types ignore unknown fields. The schema is generated from these types
-//! (`cargo test -p hx -- --ignored bless_schema`).
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// `mods.capabilities`.
 pub const METHOD_CAPABILITIES: &str = "mods.capabilities";
-/// `mods.load`.
 pub const METHOD_LOAD: &str = "mods.load";
-/// `mods.unload`.
 pub const METHOD_UNLOAD: &str = "mods.unload";
-/// `mods.list`.
 pub const METHOD_LIST: &str = "mods.list";
-/// `mods.dispatch`.
 pub const METHOD_DISPATCH: &str = "mods.dispatch";
-/// `mods.render`.
 pub const METHOD_RENDER: &str = "mods.render";
-/// `mods.press`.
 pub const METHOD_PRESS: &str = "mods.press";
-/// `mods.input`.
 pub const METHOD_INPUT: &str = "mods.input";
-/// `mods.select`.
 pub const METHOD_SELECT: &str = "mods.select";
-/// `mods.reach`.
 pub const METHOD_REACH: &str = "mods.reach";
-/// `mods.analyze`.
 pub const METHOD_ANALYZE: &str = "mods.analyze";
-/// `mods.call`: sent by `hx` to the plugin, once per `$` call.
 pub const METHOD_CALL: &str = "mods.call";
-/// `mods.diagnostic`: a notification from `hx` to the plugin.
 pub const METHOD_DIAGNOSTIC: &str = "mods.diagnostic";
-/// `mods.exited`: a notification from `hx` to the plugin when a session's worker is gone.
 pub const METHOD_EXITED: &str = "mods.exited";
 
 /// Result of `mods.capabilities`: whether mods can run here at all, and why not.
@@ -379,7 +359,6 @@ pub struct WorkerFailedData {
     pub stderr: String,
 }
 
-/// Adds the `mods.*` methods and error data types to the `hx-v1` schema.
 pub fn add_schema(b: &mut hx_proto::schema::SchemaBuilder) {
     b.method_without_params::<ModsCapabilities>(METHOD_CAPABILITIES);
     b.method::<LoadParams, LoadResult>(METHOD_LOAD);

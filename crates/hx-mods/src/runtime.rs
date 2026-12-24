@@ -1,15 +1,3 @@
-//! An in-process runtime, for tests, the benchmark and embedders that do not need a sandbox: the
-//! same chain (`chain.rs`) and the same worker (`worker.rs`) that `hx` runs, with each mod's worker
-//! in a thread of this process instead of a sandboxed process.
-//!
-//! **`hx` never uses this.** The product runs every mod in its own sandboxed process
-//! (`crates/hx/src/mods.rs`); a thread shares the process's authority and cannot be killed, so this
-//! type is for code that trusts its mods (a test, a measurement). It keeps the blocking,
-//! one-call-at-a-time shape the tests were written against.
-//!
-//! The host (`HostCalls`) is served from one thread of its own, so a host that is not thread-safe
-//! (a test double) needs no locking: it is called from that thread only.
-
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::mpsc;
@@ -28,8 +16,6 @@ pub use crate::types::{Answer, Diagnostic, LoadedPlugin, Memory, Render, Runtime
 
 type Reply = oneshot::Sender<std::result::Result<Json, HostError>>;
 
-/// What the host thread is told: a call to perform, or a barrier to acknowledge once everything queued
-/// before it has been handed to the host.
 enum HostMsg {
     Call(HostRequest, Reply),
     Barrier(mpsc::Sender<()>),
@@ -39,7 +25,6 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Serves `$` calls from one thread, with the `HostCalls` the embedder gave.
 struct LocalSink {
     calls: Mutex<mpsc::Sender<HostMsg>>,
     diagnostics: Arc<Mutex<Vec<Diagnostic>>>,
@@ -79,7 +64,6 @@ impl HostSink for LocalSink {
     }
 }
 
-/// Runs the host: a call is answered at once or stays pending, and `wait` delivers the pending ones.
 fn serve_host(mut host: Box<dyn HostCalls>, rx: &mpsc::Receiver<HostMsg>) {
     let mut pending: HashMap<CallId, Reply> = HashMap::new();
     let mut next: CallId = 0;
@@ -131,7 +115,6 @@ fn serve_host(mut host: Box<dyn HostCalls>, rx: &mpsc::Receiver<HostMsg>) {
     }
 }
 
-/// The runtime: a chain, and one worker thread per mod.
 pub struct ModRuntime {
     rt: tokio::runtime::Runtime,
     chain: Arc<Chain>,
@@ -150,10 +133,6 @@ fn worker_error(e: &WorkerError) -> Error {
 }
 
 impl ModRuntime {
-    /// Starts a runtime with no mods.
-    ///
-    /// # Errors
-    /// [`Error::Script`] if the runtime's threads cannot start.
     pub fn new(host: Box<dyn HostCalls>, config: RuntimeConfig) -> Result<Self> {
         let rt = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
@@ -181,9 +160,6 @@ impl ModRuntime {
         })
     }
 
-    /// Waits until every `$` call the workers made so far has reached the host. A call is queued
-    /// before the reply to the operation that made it, so after an operation this makes the host's
-    /// record complete (fire-and-forget calls such as `ui.invalidate` included).
     fn sync_host(&self) {
         let (done, wait) = mpsc::channel();
         if self.host.send(HostMsg::Barrier(done)).is_ok() {
@@ -191,41 +167,24 @@ impl ModRuntime {
         }
     }
 
-    /// Loads one plugin from a directory.
-    ///
-    /// # Errors
-    /// Anything [`Error`] describes. A failed load leaves nothing behind.
     pub fn load_plugin(&mut self, dir: &Path, tier: Tier) -> Result<LoadedPlugin> {
         let bundle = Bundle::read(dir)?;
         self.load_bundle(bundle, tier)
     }
 
-    /// Loads one plugin from sources already read.
-    ///
-    /// # Errors
-    /// As [`Self::load_plugin`].
     pub fn load_bundle(&mut self, bundle: Bundle, tier: Tier) -> Result<LoadedPlugin> {
         Ok(self.load_set(vec![(bundle, tier)])?.remove(0))
     }
 
-    /// Loads several plugins in dependency order, each into its tier.
-    ///
-    /// # Errors
-    /// [`Error::DependencyCycle`] or the first plugin that fails to load.
     pub fn load_plugins(&mut self, plugins: &[(&Path, Tier)]) -> Result<Vec<LoadedPlugin>> {
         let mut set = Vec::with_capacity(plugins.len());
         for (dir, tier) in plugins {
-            // Opening the directory first keeps the error a missing directory has always had.
             drop(PluginDir::open(dir)?);
             set.push((Bundle::read(dir)?, *tier));
         }
         self.load_set(set)
     }
 
-    /// Loads several bundles in dependency order, each into its tier.
-    ///
-    /// # Errors
-    /// As [`Self::load_plugins`].
     pub fn load_bundles(&mut self, bundles: Vec<(Bundle, Tier)>) -> Result<Vec<LoadedPlugin>> {
         self.load_set(bundles)
     }
@@ -330,17 +289,11 @@ impl ModRuntime {
         ))
     }
 
-    /// The plugins loaded now, in load order.
     #[must_use]
     pub fn plugins(&self) -> Vec<LoadedPlugin> {
         self.loaded.clone()
     }
 
-    /// Unloads a plugin: its hooks leave the chain, its timers stop, and its worker is stopped with
-    /// everything in it. Unloading a name that is not loaded is `Ok(false)`.
-    ///
-    /// # Errors
-    /// Never, today; the signature keeps the shape callers were written against.
     pub fn unload_plugin(&mut self, name: &str) -> Result<bool> {
         let Some(slot) = self.chain.slot_named(name) else {
             return Ok(false);
@@ -353,28 +306,16 @@ impl ModRuntime {
         Ok(true)
     }
 
-    /// Sends one event through the chain and returns the answer.
-    ///
-    /// # Errors
-    /// The answer could not be read as JSON.
     pub fn dispatch(&mut self, event: &str, payload: &Json) -> Result<Answer> {
         let answer = self.rt.block_on(self.chain.dispatch(event, payload, None));
         self.sync_host();
         answer
     }
 
-    /// Asks the chain to draw `component` (with `id` for a pane) and validates the tree.
-    ///
-    /// # Errors
-    /// The answer could not be read as JSON.
     pub fn render(&mut self, component: &str, id: Option<&str>, props: &Json) -> Result<Render> {
         Ok(self.render_attributed(component, id, props)?.0)
     }
 
-    /// Like [`Self::render`], and also names the mod that drew the tree.
-    ///
-    /// # Errors
-    /// The answer could not be read as JSON.
     pub fn render_attributed(
         &mut self,
         component: &str,
@@ -386,10 +327,6 @@ impl ModRuntime {
         Ok((r.render, r.plugin))
     }
 
-    /// Delivers `ui.press` for a handler id from a drawn tree. True when a handler ran.
-    ///
-    /// # Errors
-    /// The answer could not be read as JSON.
     pub fn press(&mut self, handler: &str) -> Result<bool> {
         let ran = self
             .rt
@@ -398,10 +335,6 @@ impl ModRuntime {
         ran
     }
 
-    /// Delivers `ui.input` (`onInput`, `onSubmit`) with the text. True when a handler ran.
-    ///
-    /// # Errors
-    /// The answer could not be read as JSON.
     pub fn input(&mut self, handler: &str, value: &str) -> Result<bool> {
         let ran = self
             .rt
@@ -410,10 +343,6 @@ impl ModRuntime {
         ran
     }
 
-    /// Delivers `ui.select` (`onSelect`) with the chosen value. True when a handler ran.
-    ///
-    /// # Errors
-    /// The answer could not be read as JSON.
     pub fn select(&mut self, handler: &str, value: &str) -> Result<bool> {
         let ran = self
             .rt
@@ -422,10 +351,6 @@ impl ModRuntime {
         ran
     }
 
-    /// Fires a `$.clock.every` timer by id, as its worker would when it came due.
-    ///
-    /// # Errors
-    /// The answer could not be read as JSON.
     pub fn tick(&mut self, timer: &str) -> Result<bool> {
         Ok(self
             .dispatch("clock.tick", &json!({ "id": timer }))?
@@ -434,32 +359,23 @@ impl ModRuntime {
             == Some(&Json::Bool(true)))
     }
 
-    /// Delivers `command.run` for a command a mod registered.
-    ///
-    /// # Errors
-    /// The answer could not be read as JSON.
     pub fn run_command(&mut self, name: &str, args: &str) -> Result<Answer> {
         self.dispatch("command.run", &json!({ "name": name, "args": args }))
     }
 
-    /// Takes the diagnostics recorded since the last call.
     pub fn take_diagnostics(&mut self) -> Vec<Diagnostic> {
         std::mem::take(&mut *lock(&self.diagnostics))
     }
 
-    /// Runs every worker's cycle collector. Measuring memory after it separates a leak from garbage
-    /// the collector has not got to yet. (`memory` does it itself.)
     pub fn collect_garbage(&mut self) {
         let _ = self.memory();
     }
 
-    /// The engines' memory use, summed over every mod's own heap.
     #[must_use]
     pub fn memory(&self) -> Memory {
         self.rt.block_on(self.chain.memory())
     }
 
-    /// The chain, for tests that drive it directly.
     #[must_use]
     pub fn chain(&self) -> &Arc<Chain> {
         &self.chain

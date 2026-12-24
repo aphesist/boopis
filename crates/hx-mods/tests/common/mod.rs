@@ -1,5 +1,4 @@
-//! Helpers shared by the integration tests.
-#![allow(dead_code)] // each test binary uses a different part
+#![allow(dead_code)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::fs;
@@ -9,7 +8,6 @@ use hx_mods::fixtures::MemoryHost;
 use hx_mods::{ModRuntime, Render, RuntimeConfig};
 use serde_json::Value;
 
-/// A runtime on an in-memory host, and the handle on what the host recorded.
 pub fn runtime() -> (ModRuntime, MemoryHost) {
     runtime_with(RuntimeConfig::default())
 }
@@ -20,14 +18,12 @@ pub fn runtime_with(config: RuntimeConfig) -> (ModRuntime, MemoryHost) {
     (rt, host)
 }
 
-/// One of the example mods under `tests/mods/`.
 pub fn example(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/mods")
         .join(name)
 }
 
-/// Writes a plugin: manifests plus `files` (path, content). `entry` is the module `hooks.json` names.
 pub fn write_plugin(root: &Path, name: &str, entry: &str, files: &[(&str, &str)]) -> PathBuf {
     write_plugin_with(root, name, &[], entry, files)
 }
@@ -64,7 +60,6 @@ pub fn write_plugin_with(
     dir
 }
 
-/// Writes a plugin from raw manifest texts, for the tests that need an unusual one.
 pub fn write_raw(
     root: &Path,
     name: &str,
@@ -87,12 +82,10 @@ pub fn write_raw(
     dir
 }
 
-/// A single-module plugin whose `register.js` is `source`.
 pub fn simple_plugin(root: &Path, name: &str, source: &str) -> PathBuf {
     write_plugin(root, name, "register.js", &[("register.js", source)])
 }
 
-/// The text of a tree, depth first, joined with `|`.
 pub fn text_of(tree: &Value) -> String {
     fn walk(node: &Value, out: &mut Vec<String>) {
         for c in node["children"].as_array().into_iter().flatten() {
@@ -114,7 +107,6 @@ pub fn tree(r: Render) -> Value {
     }
 }
 
-/// The handler id on the first element of type `kind` that has the prop `prop`.
 pub fn handler(tree: &Value, kind: &str, prop: &str) -> String {
     let mut stack = vec![tree];
     while let Some(n) = stack.pop() {

@@ -1,15 +1,9 @@
-// The standard web APIs a mod may rely on, installed once per isolate before the kernel.
-// QuickJS is plain ECMAScript: it has none of these, so each one is written here on top of a
-// few native helpers (`native.urlParse`, `native.digest`, `native.randomHex`). Anything not
-// installed here does not exist in the isolate: no `fetch`, no timers, no `console`, no `process`.
 (function (native, g) {
   'use strict';
 
   const define = (name, value) =>
     Object.defineProperty(g, name, { value, writable: true, configurable: true, enumerable: false });
 
-  // QuickJS-NG registers its DOMException class once per runtime, so only the first context in a
-  // runtime gets the global. Every mod has a context of its own, so the class is written here.
   if (typeof g.DOMException === 'undefined') {
     const CODES = { IndexSizeError: 1, HierarchyRequestError: 3, WrongDocumentError: 4, InvalidCharacterError: 5, NotFoundError: 8, NotSupportedError: 9, InvalidStateError: 11, SyntaxError: 12, InvalidModificationError: 13, NamespaceError: 14, InvalidAccessError: 15, TypeMismatchError: 17, SecurityError: 18, NetworkError: 19, AbortError: 20, URLMismatchError: 21, QuotaExceededError: 22, TimeoutError: 23, InvalidNodeTypeError: 24, DataCloneError: 25 };
     class DOMException extends Error {
@@ -29,7 +23,6 @@
     Promise.resolve().then(fn);
   });
 
-  // ---- TextEncoder / TextDecoder (UTF-8 only) -------------------------------------------
   class TextEncoder {
     get encoding() { return 'utf-8'; }
     encode(input = '') {
@@ -83,7 +76,6 @@
   define('TextEncoder', TextEncoder);
   define('TextDecoder', TextDecoder);
 
-  // ---- AbortController / AbortSignal ------------------------------------------------------
   class AbortSignal {
     #listeners = [];
     aborted = false;
@@ -109,7 +101,6 @@
   define('AbortSignal', AbortSignal);
   define('AbortController', AbortController);
 
-  // ---- URL / URLSearchParams ----------------------------------------------------------------
   const formEncode = (s) =>
     encodeURIComponent(s).replace(/%20/g, '+').replace(/[!'()~]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
   const formDecode = (s) => {
@@ -185,7 +176,6 @@
   define('URLSearchParams', URLSearchParams);
   define('URL', URL);
 
-  // ---- crypto: getRandomValues, randomUUID, subtle.digest ----------------------------------
   const toHex = (bytes) => { let s = ''; for (const b of bytes) s += (b < 16 ? '0' : '') + b.toString(16); return s; };
   const fromHex = (h) => { const out = new Uint8Array(h.length / 2); for (let i = 0; i < out.length; i++) out[i] = parseInt(h.substr(i * 2, 2), 16); return out; };
   const randomBytes = (n) => fromHex(native.randomHex(n));

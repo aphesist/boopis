@@ -1,8 +1,3 @@
-//! The `$` API the spike implements, the element trees a mod draws, and the round trip from a
-//! tree back to the mod's handlers.
-
-// Integration-test helpers are not `#[test]` functions, so clippy's allow-*-in-tests config does not
-// reach them. Failing loudly is exactly what test code should do.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
@@ -13,7 +8,6 @@ use hx_mods::{HostCalls, HostRequest, ModRuntime, Render, RuntimeConfig, Tier};
 use serde_json::{Value, json};
 use tempfile::tempdir;
 
-/// Loads one JavaScript mod from `source` into a fresh runtime.
 fn with_mod(source: &str) -> (ModRuntime, MemoryHost, tempfile::TempDir) {
     let dir = tempdir().unwrap();
     let plugin = simple_plugin(dir.path(), "mod", source);
@@ -25,8 +19,6 @@ fn with_mod(source: &str) -> (ModRuntime, MemoryHost, tempfile::TempDir) {
 fn render(rt: &mut ModRuntime, component: &str, id: Option<&str>) -> Render {
     rt.render(component, id, &json!({})).unwrap()
 }
-
-// ---- `$.ui` and `$.plugin` ----------------------------------------------------------------------
 
 #[test]
 fn every_ui_call_leaves_the_isolate_as_one_host_request_with_the_callers_name() {
@@ -118,7 +110,6 @@ fn dollar_is_frozen_and_a_mod_cannot_name_another_plugin_in_a_call() {
     assert_eq!(host.calls()[0].plugin, "mod");
 }
 
-/// A host that panics on every call: the panic must come back as an error, not abort the process.
 struct Panicky;
 impl HostCalls for Panicky {
     fn call(&mut self, _: hx_mods::CallId, _: &HostRequest) -> hx_mods::HostReply {
@@ -146,8 +137,6 @@ fn a_panicking_host_becomes_an_error_in_the_hook() {
         "the isolate is still usable"
     );
 }
-
-// ---- `$.state` ----------------------------------------------------------------------------------
 
 const TWO_SITES: &str = "
 import { Text } from 'claude-code';
@@ -200,7 +189,6 @@ fn updating_an_atom_redraws_exactly_the_sites_that_read_it() {
         [json!({ "target": "ui.render", "component": "AbovePrompt" })]
     );
 
-    // A redraw that stops reading the atom drops the subscription: no more invalidations.
     rt.render("AbovePrompt", None, &json!({ "useB": false }))
         .unwrap();
     host.clear();
@@ -257,8 +245,6 @@ fn an_atom_handle_from_another_plugin_is_rejected() {
     );
 }
 
-// ---- `$.clock` ----------------------------------------------------------------------------------
-
 #[test]
 fn clock_every_registers_with_the_host_ticks_on_demand_and_stops() {
     let (mut rt, host, _dir) = with_mod(
@@ -280,7 +266,6 @@ fn clock_every_registers_with_the_host_ticks_on_demand_and_stops() {
     assert!(rt.tick(id).unwrap());
     assert_eq!(rt.dispatch("read", &json!({})).unwrap().value, json!(2));
     rt.dispatch("stop", &json!({})).unwrap();
-    // Cancelled once, however many times `stop` is called, and a late tick does nothing.
     assert_eq!(host.calls_to("clock.cancel").len(), 1);
     assert!(!rt.tick(id).unwrap());
     assert_eq!(rt.dispatch("read", &json!({})).unwrap().value, json!(2));
@@ -304,8 +289,6 @@ fn a_tick_handler_that_throws_is_skipped_and_logged() {
     );
 }
 
-// ---- `$.command` ------------------------------------------------------------------------------
-
 #[test]
 fn command_register_goes_to_the_host_and_command_run_reaches_the_matching_hook() {
     let (mut rt, host, _dir) = with_mod(
@@ -325,8 +308,6 @@ fn command_register_goes_to_the_host_and_command_run_reaches_the_matching_hook()
     );
     assert!(!rt.run_command("other", "").unwrap().answered);
 }
-
-// ---- element trees --------------------------------------------------------------------------
 
 #[test]
 fn box_text_button_markdown_input_and_select_serialize_with_handlers_as_ids() {
@@ -354,7 +335,6 @@ fn box_text_button_markdown_input_and_select_serialize_with_handlers_as_ids() {
         json!({ "flexDirection": "column", "padding": 1, "borderStyle": "round" })
     );
     let kids = t["children"].as_array().unwrap();
-    // Numbers become text, null/false/undefined vanish, and nested arrays flatten.
     assert_eq!(
         kids[0],
         json!({ "type": "Text", "props": { "color": "success", "bold": true }, "children": ["a", "2", "x", "y"] })
@@ -376,9 +356,7 @@ fn box_text_button_markdown_input_and_select_serialize_with_handlers_as_ids() {
         kids[4]["props"]["options"],
         json!([{ "label": "One", "value": "1" }])
     );
-    // An `undefined` prop is dropped, so the wire JSON has no `null` stand-ins.
     assert_eq!(kids[5]["props"], json!({ "size": 12 }));
-    // Handler ids are distinct, and no function survives into the JSON.
     assert!(!t.to_string().contains("function"));
 }
 
@@ -537,8 +515,6 @@ fn a_prop_cannot_smuggle_a_handler_id_and_a_cycle_does_not_hang_or_crash() {
     }
 }
 
-// ---- the documented limits, through the whole pipeline ------------------------------------------
-
 const BUILDERS: &str = "
 import { Box, Text, Markdown, Button } from 'claude-code';
 const nest = (depth) => { let t = Text('leaf'); for (let i = 1; i < depth; i++) t = Box(t); return t; };
@@ -625,7 +601,6 @@ fn a_skipped_tree_keeps_the_handlers_of_the_last_good_one() {
         rt.press(&h).unwrap(),
         "the visible tree is still the good one"
     );
-    // A newer good tree replaces them.
     let newer = tree(draw(&mut rt, "button", 0));
     assert!(!rt.press(&h).unwrap());
     assert!(rt.press(&handler(&newer, "Button", "onPress")).unwrap());

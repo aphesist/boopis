@@ -1,4 +1,3 @@
-//! Asynchronous host calls, `console`, bundles, unloading and timers.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
@@ -15,7 +14,6 @@ use hx_mods::{
 use serde_json::{Value, json};
 use tempfile::tempdir;
 
-/// A host whose `ui.ask` is pending and answers `delay` later; everything else is immediate.
 #[derive(Clone, Default)]
 struct Slow {
     calls: Arc<Mutex<Vec<HostRequest>>>,
@@ -61,8 +59,6 @@ fn a_pending_call_is_awaited_and_the_hook_budget_does_not_run_meanwhile() {
         delay: Duration::from_millis(400),
         ..Slow::default()
     };
-    // The hook's budget is 100 ms and the host takes 400 ms: waiting for the host is not the
-    // hook's time, so it is not skipped.
     let config = RuntimeConfig {
         budgets: Budgets {
             event: Duration::from_millis(100),
@@ -171,8 +167,6 @@ fn console_writes_to_the_mods_log_line_and_debug_goes_to_debug() {
 
 #[test]
 fn ordinary_assignments_survive_frozen_intrinsics() {
-    // The "override mistake": with the prototypes frozen, `this.name = ...` in an error subclass and
-    // `obj.toString = ...` must still work.
     let dir = tempdir().unwrap();
     let plugin = simple_plugin(
         dir.path(),
@@ -234,7 +228,6 @@ fn a_bundle_loads_like_a_directory_and_cannot_import_what_it_does_not_hold() {
     assert!(bundle.files.contains_key("lib/greet.ts"));
     assert!(bundle.files.contains_key(".claude-plugin/plugin.json"));
     assert!(!bundle.files.contains_key("notes.txt"));
-    // The directory is gone: the runtime has only the bundle.
     std::fs::remove_dir_all(&plugin).unwrap();
     let (mut rt, _h) = runtime();
     rt.load_bundle(bundle, Tier::User).unwrap();
@@ -292,7 +285,6 @@ fn unloading_a_mod_removes_its_hooks_timers_and_context() {
     );
     assert!(rt.unload_plugin("gone").unwrap());
     assert!(!rt.unload_plugin("gone").unwrap());
-    // Its timer stopped with it: no more ticks arrive.
     std::thread::sleep(Duration::from_millis(100));
     let seen = host.calls_to("ui.status").len();
     std::thread::sleep(Duration::from_millis(200));
@@ -302,11 +294,9 @@ fn unloading_a_mod_removes_its_hooks_timers_and_context() {
         json!({ "keep": true })
     );
     assert_eq!(rt.plugins().len(), 1);
-    // The name is free again.
     rt.load_plugin(&gone, Tier::User).unwrap();
 }
 
-/// Polls until `cond` holds, for at most five seconds.
 fn wait_for(cond: impl Fn() -> bool) {
     let end = Instant::now() + Duration::from_secs(5);
     while !cond() {
@@ -337,7 +327,6 @@ fn a_worker_keeps_time_for_clock_every_and_a_tick_runs_through_the_chain() {
     rt.load_plugin(&plugin, Tier::User).unwrap();
     rt.dispatch("session.start", &json!({})).unwrap();
     wait_for(|| host.calls_to("ui.status").len() >= 2 && !host.calls_to("clock.cancel").is_empty());
-    // The second tick cancelled it: no third one arrives.
     std::thread::sleep(Duration::from_millis(150));
     let statuses: Vec<_> = host
         .calls_to("ui.status")

@@ -1,12 +1,3 @@
-//! What a mod says it does, read from its code without running it: the hooks it registers and the
-//! `$` calls it makes. The install prompt shows this before the user consents.
-//!
-//! The analysis runs on the transformed module (TypeScript and JSX already compiled to plain
-//! JavaScript, as the runtime loads it) and is an aid to the reader, not a limit on the mod: a
-//! mod that passes `$` to a function or indexes it with a variable cannot be listed completely,
-//! and the result says so (`dynamic`). What a mod may actually do is decided call by call by the
-//! plugin's policy, whatever this list says.
-
 use std::collections::BTreeSet;
 
 use oxc::allocator::Allocator;
@@ -23,28 +14,20 @@ use crate::error::Result;
 use crate::files::Bundle;
 use crate::transform::{self, MODULE_EXTENSIONS};
 
-/// What one module does.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModuleAnalysis {
-    /// The plugin-relative path.
     pub path: String,
-    /// The events it registers hooks for, in source order, repeats kept.
     pub hooks: Vec<String>,
-    /// The `$` members it uses, as written (`ui.open`, `fs.read`), sorted and unique.
     pub calls: Vec<String>,
-    /// True when `$` escapes or is indexed with a computed key, so `calls` may be incomplete.
     pub dynamic: bool,
 }
 
-/// What a whole plugin says it does.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Analysis {
-    /// Every module file with a hook or a `$` use.
     pub modules: Vec<ModuleAnalysis>,
 }
 
 impl Analysis {
-    /// The distinct `$` namespaces used (`ui`, `fs`, ...), sorted.
     #[must_use]
     pub fn namespaces(&self) -> Vec<String> {
         let set: BTreeSet<String> = self
@@ -56,7 +39,6 @@ impl Analysis {
         set.into_iter().collect()
     }
 
-    /// The distinct events hooks are registered for, sorted.
     #[must_use]
     pub fn events(&self) -> Vec<String> {
         let set: BTreeSet<String> = self
@@ -67,15 +49,12 @@ impl Analysis {
         set.into_iter().collect()
     }
 
-    /// True when any module could not be listed completely.
     #[must_use]
     pub fn dynamic(&self) -> bool {
         self.modules.iter().any(|m| m.dynamic)
     }
 }
 
-/// The names of the registration function (`on`, or `register`'s first parameter) and the `$`
-/// parameters of hook functions.
 #[derive(Default)]
 struct Names {
     on: BTreeSet<String>,
@@ -148,7 +127,6 @@ fn hook_event<'b>(call: &'b CallExpression<'_>, names: &Names) -> Option<&'b str
     }
 }
 
-/// Finds the `$` parameter of each function passed to a registration call.
 struct FindDollar<'n>(&'n mut Names);
 
 impl<'a> Visit<'a> for FindDollar<'_> {
@@ -182,7 +160,6 @@ struct Scan<'n> {
 }
 
 impl Scan<'_> {
-    /// `$.a.b` as `["a", "b"]` when the chain is rooted at a `$` name; marks the root as used.
     fn chain(&mut self, e: &Expression<'_>) -> Option<Vec<String>> {
         match e {
             Expression::Identifier(i) if self.names.dollar.contains(i.name.as_str()) => {
@@ -226,7 +203,6 @@ impl<'a> Visit<'a> for Scan<'_> {
 
     fn visit_identifier_reference(&mut self, id: &IdentifierReference<'a>) {
         if self.names.dollar.contains(id.name.as_str()) && !self.consumed.contains(&id.span.start) {
-            // `$` itself, as a value: passed on, stored, destructured.
             self.out.dynamic = true;
         }
     }
@@ -251,7 +227,6 @@ fn analyze_module(path: &str, source: &str) -> Result<ModuleAnalysis> {
         consumed: BTreeSet::new(),
     };
     scan.visit_program(&parsed.program);
-    // `$.ui` alone is the prefix of `$.ui.open`: keep only the longest chain of each.
     let all: BTreeSet<String> = scan.chains.iter().cloned().collect();
     scan.out.calls = all
         .iter()
@@ -264,10 +239,6 @@ fn analyze_module(path: &str, source: &str) -> Result<ModuleAnalysis> {
     Ok(scan.out)
 }
 
-/// Analyses every module file in the bundle.
-///
-/// # Errors
-/// [`crate::Error::Compile`] for a file that does not parse or transform.
 pub fn analyze(bundle: &Bundle) -> Result<Analysis> {
     let mut modules = Vec::new();
     for (path, text) in &bundle.files {

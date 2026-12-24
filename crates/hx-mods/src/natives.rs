@@ -1,6 +1,3 @@
-//! The few Rust functions the isolate may call. They are handed to the bootstrap scripts as an
-//! argument and never stored in a global, so a mod cannot reach them.
-
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
@@ -14,34 +11,24 @@ use sha2::{Digest, Sha256, Sha384, Sha512};
 use crate::host::{CallId, HostRequest};
 use crate::types::Diagnostic;
 
-/// A `$` call the parent has not answered yet.
 pub struct Pending {
-    /// When the worker gives up on the parent.
     pub deadline: Instant,
-    /// The request, kept so a `clock.every` can be registered when it succeeds.
     pub request: HostRequest,
 }
 
-/// A `clock.every` the worker keeps time for.
 pub struct Timer {
-    /// Its id (`<mod>.t<n>`), what a tick names.
     pub id: String,
-    /// The interval.
     pub every: Duration,
-    /// When it fires next.
     pub due: Instant,
 }
 
-/// Sends one `$` call to the parent. False when the channel is closed.
 pub type SendCall = Rc<dyn Fn(CallId, &HostRequest) -> bool>;
 
-/// State the natives of the mod's context share with the engine.
 #[derive(Clone)]
 pub struct NativeState {
     pub send_call: SendCall,
     pub deadline: Rc<Cell<Option<Instant>>>,
     pub diagnostics: Rc<RefCell<Vec<Diagnostic>>>,
-    /// Messages the mod's agent sent up, as JSON text, oldest first.
     pub queue: Rc<RefCell<VecDeque<String>>>,
     pub pending: Rc<RefCell<HashMap<CallId, Pending>>>,
     pub timers: Rc<RefCell<Vec<Timer>>>,
@@ -50,7 +37,6 @@ pub struct NativeState {
     pub min_timer: Duration,
 }
 
-/// What the web API polyfills need: URL parsing, digests, randomness.
 pub fn web_natives<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<Object<'js>> {
     let o = Object::new(ctx.clone())?;
     o.set(
@@ -76,7 +62,6 @@ pub fn web_natives<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<Object<'js>> {
     Ok(o)
 }
 
-/// Registers or cancels a timer when the call that asked for it succeeded.
 pub fn after_reply(state: &NativeState, request: &HostRequest, ok: bool) {
     if !ok {
         return;
@@ -105,9 +90,6 @@ pub fn after_reply(state: &NativeState, request: &HostRequest, ok: bool) {
     }
 }
 
-/// Starts one call: it goes to the parent as a frame, and the mod's promise stays pending until the
-/// answer arrives. Every call is asynchronous, so the mod's agent only ever sees a pending id or an
-/// error.
 fn host_start(state: &NativeState, request: &HostRequest) -> Value {
     let id = state.next_call.get() + 1;
     state.next_call.set(id);
@@ -124,8 +106,6 @@ fn host_start(state: &NativeState, request: &HostRequest) -> Value {
     json!({ "pending": id })
 }
 
-/// What a mod's agent needs. The plugin name is fixed here, in Rust, and the parent does not trust
-/// it either: the worker is bound to one mod, and the parent stamps that name itself.
 pub fn agent_natives<'js>(
     ctx: &Ctx<'js>,
     state: &NativeState,
@@ -205,7 +185,6 @@ fn url_parse(href: &str, base: &str) -> String {
     .to_string()
 }
 
-/// Hex in, hex out. Empty for an algorithm this isolate does not have.
 fn digest(algorithm: &str, hex_in: &str) -> String {
     let Ok(bytes) = hex::decode(hex_in) else {
         return String::new();

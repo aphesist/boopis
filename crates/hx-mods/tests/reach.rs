@@ -1,9 +1,3 @@
-//! What a mod can reach from inside the isolate: which globals exist, how the web APIs behave,
-//! and that nothing gives it files, a network or a process. The OS-level check (descriptors,
-//! sockets, threads, children) is in `no_ambient_authority.rs`, in its own process.
-
-// Integration-test helpers are not `#[test]` functions, so clippy's allow-*-in-tests config does not
-// reach them. Failing loudly is exactly what test code should do.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
@@ -13,7 +7,6 @@ use hx_mods::{ModRuntime, Tier};
 use serde_json::{Value, json};
 use tempfile::{TempDir, tempdir};
 
-/// A runtime with one mod whose `q` hook evaluates `body` (an async function body) and returns it.
 fn ask(body: &str) -> (ModRuntime, TempDir) {
     let dir = tempdir().unwrap();
     let plugin = simple_plugin(
@@ -31,9 +24,6 @@ fn eval(body: &str) -> Value {
     rt.dispatch("q", &json!({})).unwrap().value
 }
 
-/// The global names the isolate has: ECMAScript itself, three engine extras QuickJS-NG ships
-/// (`atob`, `btoa`, `performance`, `DOMException`), and the web APIs this crate installs. A new name
-/// after an engine upgrade fails this test on purpose: decide whether a mod should see it.
 const GLOBALS: &[&str] = &[
     "AbortController",
     "AbortSignal",
@@ -174,7 +164,6 @@ fn dollar_is_the_only_door_and_modules_are_strict() {
             "ui"
         ])
     );
-    // Modules are strict: a bare function sees no `this`, and a stray assignment does not create a global.
     assert_eq!(out["sloppyThis"], Value::Null);
     assert_eq!(out["assignGlobal"], "ReferenceError");
 }
@@ -188,8 +177,6 @@ fn the_function_constructor_gives_the_same_global_and_no_more() {
     );
     assert_eq!(out, json!({ "same": true, "count": GLOBALS.len() }));
 }
-
-// ---- the web APIs that exist ------------------------------------------------------------------
 
 #[test]
 fn url_and_url_search_params() {
@@ -283,7 +270,6 @@ fn crypto_subtle_digest_get_random_values_and_random_uuid() {
     assert_eq!(out["algs"]["SHA-256"], "ba7816bf8f01cfea");
     assert_eq!(out["algs"]["sha-384"], "cb00753f45a35e8b");
     assert_eq!(out["algs"]["SHA-512"], "ddaf35a193617aba");
-    // Not provided: SHA-1 and MD5 refuse with a DOMException, never a wrong answer.
     assert_eq!(
         (out["algs"]["SHA-1"].as_str(), out["algs"]["MD5"].as_str()),
         (Some("NotSupportedError"), Some("NotSupportedError"))
@@ -318,9 +304,6 @@ fn queue_microtask_runs_after_the_current_job() {
 #[test]
 fn one_mod_cannot_rewrite_another_mods_host_calls() {
     let dir = tempdir().unwrap();
-    // Two attacks on the primitive the victim's host calls go through: patch `JSON.stringify` in
-    // place (refused: the intrinsics are frozen), and replace the global `JSON` (allowed, but the
-    // evil mod's context is its own, so the victim never sees it).
     let evil = simple_plugin(
         dir.path(),
         "evil",

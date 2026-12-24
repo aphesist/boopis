@@ -1,10 +1,3 @@
-//! Which modules a mod may import, and where they come from.
-//!
-//! A mod may import files inside its own plugin directory by relative path, and the bare
-//! `claude-code` module (plus its `jsx-runtime`), which this crate provides. Everything else is
-//! refused: no other bare specifier, no `node:` builtin, no URL, no absolute path, and no path
-//! that climbs out of the plugin. Module names inside the isolate are `<plugin index>:<path>`.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -16,29 +9,18 @@ use crate::error::Error;
 use crate::files::Files;
 use crate::transform::{self, MODULE_EXTENSIONS};
 
-/// The module a mod gets for `import … from 'claude-code'`.
 const CLAUDE_CODE: &str = include_str!("js/claude-code.js");
-/// The module JSX compiles against.
 const JSX_RUNTIME: &str = include_str!("js/jsx-runtime.js");
 
 const BARE_CLAUDE_CODE: &str = "claude-code";
 const BARE_JSX_RUNTIME: &str = "claude-code/jsx-runtime";
 
-/// The plugin directories the isolate can load from, and the last load error.
-///
-/// The engine only reports a string when a load fails; the typed error is kept here so the caller
-/// gets `Error::DynamicImport` and not a message to parse.
 #[derive(Default)]
 pub struct Shared {
-    /// One entry per plugin, indexed by the number in a module name. A plugin's directory handle
-    /// is dropped once it has loaded: every import is static, so nothing reads it afterwards,
-    /// and a late `import()` has nothing to read from.
     pub roots: Vec<Option<Files>>,
-    /// The first typed failure since it was last taken.
     pub last_error: Option<Error>,
 }
 
-/// A handle on [`Shared`], held by the resolver, the loader and the runtime.
 pub type SharedRef = Rc<RefCell<Shared>>;
 
 fn import_error(from: &str, specifier: &str, reason: impl Into<String>) -> Error {
@@ -49,13 +31,11 @@ fn import_error(from: &str, specifier: &str, reason: impl Into<String>) -> Error
     }
 }
 
-/// Splits `3:src/view.tsx` into the plugin index and the path.
 fn split(name: &str) -> Option<(usize, &str)> {
     let (idx, path) = name.split_once(':')?;
     Some((idx.parse().ok()?, path))
 }
 
-/// Joins `spec` onto the directory of `base_dir`, collapsing `.` and `..` lexically.
 fn join(base_dir: &str, spec: &str) -> Option<String> {
     let mut parts: Vec<&str> = base_dir.split('/').filter(|p| !p.is_empty()).collect();
     for seg in spec.split('/') {
@@ -70,8 +50,6 @@ fn join(base_dir: &str, spec: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
-/// The files `path` may mean: itself, with an extension, as a directory index, or (TypeScript
-/// habit) `.js` written for a `.ts` file.
 fn candidates(path: &str) -> Vec<String> {
     let mut out = vec![path.to_owned()];
     out.extend(MODULE_EXTENSIONS.iter().map(|e| format!("{path}.{e}")));
@@ -91,16 +69,10 @@ fn candidates(path: &str) -> Vec<String> {
     out
 }
 
-/// Resolves what `base` imported as `specifier` to a module name.
-///
-/// # Errors
-/// [`Error::Import`] when the specifier is not allowed or names no file.
 pub fn resolve_name(shared: &SharedRef, base: &str, specifier: &str) -> Result<String, Error> {
     if specifier == BARE_CLAUDE_CODE || specifier == BARE_JSX_RUNTIME {
         return Ok(specifier.to_owned());
     }
-    // Only the runtime, importing a plugin's entry module with no importer, may use an internal
-    // name; a mod naming `1:register.js` would reach another plugin's files.
     let entry = if base.is_empty() {
         split(specifier)
     } else {
@@ -144,10 +116,6 @@ pub fn resolve_name(shared: &SharedRef, base: &str, specifier: &str) -> Result<S
     Err(import_error(base, specifier, "no such file"))
 }
 
-/// Reads and compiles the module `name`.
-///
-/// # Errors
-/// Anything [`transform::prepare`] or [`PluginDir::read`] refuses.
 pub fn module_source(shared: &SharedRef, name: &str) -> Result<String, Error> {
     match name {
         BARE_CLAUDE_CODE => return Ok(CLAUDE_CODE.to_owned()),
@@ -175,7 +143,6 @@ fn remember(shared: &SharedRef, e: &Error) {
         .get_or_insert_with(|| e.clone());
 }
 
-/// The engine's resolver.
 pub struct ModResolver(pub SharedRef);
 
 impl Resolver for ModResolver {
@@ -193,7 +160,6 @@ impl Resolver for ModResolver {
     }
 }
 
-/// The engine's loader.
 pub struct ModLoader(pub SharedRef);
 
 impl Loader for ModLoader {

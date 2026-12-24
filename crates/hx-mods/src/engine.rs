@@ -1,19 +1,3 @@
-//! The engine: one `QuickJS` runtime, one mod, and the loop that drives it with budgets. It is the
-//! worker's half of the runtime; the event chain, which crosses mods, is `chain.rs` and runs in the
-//! parent.
-//!
-//! A worker holds exactly one mod, so everything the heap limit, the interrupt budget and a crash
-//! can touch is that mod's. The engine is single-threaded and not `Send`: the worker's loop owns it
-//! and feeds it frames.
-//!
-//! **Budgets.** A hook is a *frame*. The engine does not know which frame the JavaScript is
-//! running, so it charges time by cause: a slice of work is started for one frame (its invocation,
-//! the answer to its `next`, the answer to a `$` call it made) and the time the slice takes is that
-//! frame's. A frame waiting for `next` or for the host is not charged, so its budget does not run,
-//! and a frame that overruns is interrupted by the engine and reported to the parent as timed
-//! out. Frames of one mod run concurrently: a mod waiting on `$.ui.ask` in one hook can still run
-//! another.
-
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
@@ -34,7 +18,6 @@ use crate::types::{Diagnostic, LoadedPlugin, Memory, RuntimeConfig, Tier, millis
 const WEBAPI_JS: &str = include_str!("js/webapi.js");
 const AGENT_JS: &str = include_str!("js/agent.js");
 
-/// Sends one frame to the parent. False when the channel is closed.
 pub type Out = Rc<dyn Fn(&Json) -> bool>;
 
 enum JobsEnd {
@@ -43,14 +26,10 @@ enum JobsEnd {
     TooLong,
 }
 
-/// What the engine knows about a frame in flight.
 struct FrameState {
     budget: Duration,
-    /// Time charged so far.
     used: Duration,
-    /// `next` calls the parent has not answered.
     awaiting_next: u32,
-    /// The frame is the engine's own (`register`), not the parent's.
     local: bool,
 }
 
@@ -67,11 +46,9 @@ struct LoadState {
     loaded: Vec<String>,
     hooks: usize,
     current: Option<(String, String)>,
-    /// How the register frame in flight ended, waiting for the loop to act on it.
     ready: Option<std::result::Result<(), String>>,
 }
 
-/// One mod in one runtime.
 pub struct Engine {
     modctx: Option<ModCtx>,
     shared: SharedRef,
@@ -84,7 +61,6 @@ pub struct Engine {
     local_seq: u64,
     stop: Option<String>,
     name: String,
-    /// Last, so it drops after the mod's context and the handles into it.
     rt: Runtime,
 }
 
@@ -117,7 +93,6 @@ fn err_json(code: &str, message: impl Into<String>) -> Json {
     json!({ "code": code, "message": message.into() })
 }
 
-/// The error code a runtime failure travels under.
 #[must_use]
 pub fn error_code(e: &Error) -> &'static str {
     match e {
@@ -128,7 +103,6 @@ pub fn error_code(e: &Error) -> &'static str {
     }
 }
 
-/// The answer to a `$` call: `ok` or `err` in a frame from the parent.
 pub fn ret_result(frame: &Json) -> std::result::Result<Json, HostError> {
     match frame.get("err") {
         Some(e) => Err(HostError {
@@ -143,10 +117,6 @@ pub fn ret_result(frame: &Json) -> std::result::Result<Json, HostError> {
 }
 
 impl Engine {
-    /// Starts a runtime with no mod. `out` sends frames to the parent.
-    ///
-    /// # Errors
-    /// [`Error::Script`] if the engine cannot start.
     pub fn new(out: Out, config: RuntimeConfig) -> Result<Self> {
         let rt = Runtime::new().map_err(script)?;
         rt.set_memory_limit(config.memory_limit);
@@ -189,14 +159,11 @@ impl Engine {
         })
     }
 
-    /// Why the worker should end now, when it should: a load failed, or the engine cannot go on.
     #[must_use]
     pub fn stopped(&self) -> Option<&str> {
         self.stop.as_deref()
     }
 
-    /// Sends the diagnostics recorded so far to the parent. Called before a frame's outcome is sent,
-    /// so what a hook said about itself arrives before the answer.
     fn flush_diagnostics(&self) {
         let list: Vec<Diagnostic> = std::mem::take(&mut *self.state.diagnostics.borrow_mut());
         for d in list {
@@ -206,7 +173,6 @@ impl Engine {
         }
     }
 
-    /// How long the loop may sleep: until the next timer or the oldest `$` call's deadline.
     #[must_use]
     pub fn next_wakeup(&self) -> Duration {
         let now = Instant::now();
@@ -235,9 +201,6 @@ impl Engine {
         (self.out)(&frame);
     }
 
-    // ---- frames from the parent ---------------------------------------------------------------
-
-    /// Handles one frame from the parent: an operation, or the answer to a `$` call.
     pub fn handle(&mut self, frame: &Json) {
         if let Some(cid) = frame.get("ret").and_then(Json::as_u64) {
             self.complete_call(cid, ret_result(frame));
@@ -291,8 +254,6 @@ impl Engine {
         self.flush_diagnostics();
     }
 
-    /// Runs what is due: timers fire (the parent runs `clock.tick` through the chain), and a `$`
-    /// call the parent never answered is failed.
     pub fn on_wakeup(&mut self) {
         let now = Instant::now();
         let due: Vec<String> = {
@@ -330,7 +291,6 @@ impl Engine {
         self.flush_diagnostics();
     }
 
-    /// The engine's memory use.
     #[must_use]
     pub fn memory(&self) -> Memory {
         let m = self.rt.memory_usage();
@@ -372,8 +332,6 @@ impl Engine {
         );
         self.slice(Some(fid));
     }
-
-    // ---- loading ------------------------------------------------------------------------------
 
     fn op_load(&mut self, id: u64, frame: &Json) {
         if self.modctx.is_some() || self.loading.is_some() {
@@ -419,14 +377,12 @@ impl Engine {
 
     fn fail_load(&mut self, id: u64, e: &Error) {
         let mut why = err_json(error_code(e), e.to_string());
-        // The typed error travels with it, so the parent can give the same error back.
         why["error"] = serde_json::to_value(e).unwrap_or(Json::Null);
         self.reply(id, Err(why));
         self.loading = None;
         self.stop = Some(format!("the mod failed to load: {e}"));
     }
 
-    /// A fresh context for the mod: the web APIs, the agent, intrinsics frozen.
     fn new_mod_context(
         &self,
         idx: u64,
@@ -460,7 +416,6 @@ impl Engine {
         Ok(ModCtx { ctx, agent })
     }
 
-    /// Imports the next module and starts its `register`, or finishes the load.
     fn advance_load(&mut self) {
         let Some(load) = self.loading.as_mut() else {
             return;
@@ -527,7 +482,6 @@ impl Engine {
         Ok((fid, path))
     }
 
-    /// Acts on how the register frame in flight ended.
     fn continue_load(&mut self) {
         let Some(load) = self.loading.as_mut() else {
             return;
@@ -542,7 +496,6 @@ impl Engine {
                     load.loaded.push(path);
                 }
                 self.advance_load();
-                // A module that registers nothing asynchronous finishes inside `advance_load`'s slice.
                 self.continue_load();
             }
             Err(reason) => {
@@ -569,7 +522,6 @@ impl Engine {
         self.loaded = Some(loaded);
     }
 
-    /// Hands the module's `register` export to the mod's agent.
     fn give_register(&self, namespace: &Persistent<Object<'static>>, path: &str) -> Result<()> {
         let m = self
             .modctx
@@ -599,7 +551,6 @@ impl Engine {
         })
     }
 
-    /// Imports a module of the plugin, in its context, and returns its namespace.
     fn import(&mut self, name: &str) -> Result<Persistent<Object<'static>>> {
         self.shared.borrow_mut().last_error = None;
         self.state
@@ -688,10 +639,6 @@ impl Engine {
             })
     }
 
-    // ---- driving ------------------------------------------------------------------------------
-
-    /// Calls a method of the mod's agent with one string. Nothing to call is not an error: the mod
-    /// may not be loaded yet.
     fn agent_receive(&self, text: &str) {
         let _ = self.call_agent("receive", text);
     }
@@ -712,7 +659,6 @@ impl Engine {
         })
     }
 
-    /// Reports a diagnostic about this mod.
     fn warn(&self, message: String) {
         self.state.diagnostics.borrow_mut().push(Diagnostic {
             level: "warn".into(),
@@ -721,8 +667,6 @@ impl Engine {
         });
     }
 
-    /// Handles the messages the agent sent up: which hooks it registered, which frames settled or
-    /// want the chain's `next`.
     fn drain(&mut self) {
         loop {
             let next = self.state.queue.borrow_mut().pop_front();
@@ -759,7 +703,6 @@ impl Engine {
         let Some(fid) = m["frame"].as_str() else {
             return;
         };
-        // A frame the engine already gave up on (timed out) may still settle later: ignored.
         let Some(f) = self.frames.remove(fid) else {
             return;
         };
@@ -779,8 +722,6 @@ impl Engine {
         (self.out)(&frame);
     }
 
-    /// Runs the engine's jobs until they are exhausted, handling the agent's messages between
-    /// them.
     fn pump(&mut self, hard: Instant) -> JobsEnd {
         loop {
             self.drain();
@@ -796,7 +737,6 @@ impl Engine {
                     }
                 }
                 Err(job) => {
-                    // The exception must be taken to clear it. The interrupt handler raises it.
                     job.0.with(|c| drop(c.catch()));
                     return JobsEnd::Interrupted;
                 }
@@ -811,8 +751,6 @@ impl Engine {
             })
     }
 
-    /// Runs the work a cause started (`attr` is the frame it belongs to), charging the time it
-    /// takes to that frame. A frame that overruns is interrupted and reported as timed out.
     fn slice(&mut self, attr: Option<&str>) {
         let mut attr = attr.map(str::to_owned);
         for _ in 0..1000 {
@@ -847,7 +785,6 @@ impl Engine {
         self.stop = Some("too many hooks timed out in one slice".to_owned());
     }
 
-    /// Gives up on a frame that ran past its budget: the parent skips the hook.
     fn fail_frame(&mut self, fid: &str) {
         let Some(f) = self.frames.remove(fid) else {
             return;
@@ -865,8 +802,6 @@ impl Engine {
         self.agent_receive(&json!({ "k": "abort", "frame": fid, "message": why }).to_string());
     }
 
-    /// When nothing can make progress (no `$` call pending, no `next` outstanding), every frame
-    /// still open will never settle: it is blamed, as a hook that overran.
     fn fail_stalled(&mut self) {
         if self.frames.is_empty()
             || !self.state.pending.borrow().is_empty()
@@ -880,7 +815,6 @@ impl Engine {
         }
     }
 
-    /// Delivers the parent's answer to a `$` call, and runs what it wakes up.
     fn complete_call(&mut self, id: CallId, result: std::result::Result<Json, HostError>) {
         let Some(p) = self.state.pending.borrow_mut().remove(&id) else {
             return;

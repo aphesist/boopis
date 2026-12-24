@@ -1,7 +1,3 @@
-//! `.claude-plugin/plugin.json` and `hooks/hooks.json`, and the order plugins load in.
-//!
-//! Wire types ignore unknown fields: a mod may carry any key Claude Code adds later.
-
 use std::collections::{BTreeMap, HashMap};
 
 use serde::Deserialize;
@@ -28,18 +24,12 @@ struct HooksJson {
     modules: Option<Vec<String>>,
 }
 
-/// What the runtime needs to know about a mod before it loads.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Manifest {
-    /// The plugin name.
     pub name: String,
-    /// The version, when the manifest has one.
     pub version: Option<String>,
-    /// The `userConfig` defaults: what `register(on, options)` receives as `options`.
     pub options: Map<String, Value>,
-    /// The plugins this one depends on, by name.
     pub dependencies: Vec<String>,
-    /// The module paths from `hooks/hooks.json`, as written (`./register.js`).
     pub modules: Vec<String>,
 }
 
@@ -51,11 +41,6 @@ fn parse<T: for<'de> Deserialize<'de>>(dir: &Files, file: &str) -> Result<T> {
     })
 }
 
-/// Reads both manifests of the plugin in `dir`.
-///
-/// # Errors
-/// [`Error::Manifest`] for bad JSON or a missing name, [`Error::NotAMod`] when `hooks.json` has
-/// no `modules` key (the plugin has settings hooks only).
 pub fn read(dir: &Files) -> Result<Manifest> {
     let plugin: PluginJson = parse(dir, PLUGIN_JSON)?;
     let name = plugin
@@ -98,20 +83,11 @@ pub fn read(dir: &Files) -> Result<Manifest> {
 }
 
 impl Manifest {
-    /// Reads both manifests of the plugin whose files are `files`.
-    ///
-    /// # Errors
-    /// As the module-level `read`: [`Error::Manifest`], [`Error::NotAMod`] or a read error.
     pub fn read(files: &Files) -> Result<Self> {
         read(files)
     }
 }
 
-/// Orders `plugins` so every plugin comes after the ones it depends on. Dependencies that are not
-/// in the list are installed elsewhere and ignored. Otherwise the given order is kept.
-///
-/// # Errors
-/// [`Error::DependencyCycle`] when the dependencies form a cycle.
 pub fn load_order(plugins: &[(String, Vec<String>)]) -> Result<Vec<usize>> {
     #[derive(Clone, Copy, PartialEq)]
     enum Mark {

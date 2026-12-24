@@ -1,7 +1,3 @@
-//! Reading a plugin's files. Every read goes through a `cap_std` `Dir` on the plugin directory
-//! and `hx_txn::paths`, so a path or a symlink that leaves the plugin is refused by the same code
-//! that guards the workspace.
-
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::Path;
@@ -12,10 +8,8 @@ use hx_txn::paths::{Kind, RelPath, resolve};
 
 use crate::error::{Error, Result};
 
-/// The largest file a mod may load: manifests and modules alike.
 pub const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
 
-/// An opened plugin directory.
 pub struct PluginDir {
     dir: Dir,
 }
@@ -28,30 +22,18 @@ fn read_err(path: &str, message: &impl ToString) -> Error {
 }
 
 impl PluginDir {
-    /// Opens the plugin directory.
-    ///
-    /// # Errors
-    /// [`Error::Read`] when it does not exist or is not a directory.
     pub fn open(path: &Path) -> Result<Self> {
         let dir = Dir::open_ambient_dir(path, ambient_authority())
             .map_err(|e| read_err(&path.display().to_string(), &e))?;
         Ok(Self { dir })
     }
 
-    /// The canonical plugin-relative path of the regular file `rel` names, when there is one.
-    ///
-    /// # Errors
-    /// [`Error::Read`] for a path that is absolute, has `..`, or leaves the plugin through a symlink.
     pub fn file(&self, rel: &str) -> Result<Option<String>> {
         let parsed = RelPath::parse(rel).map_err(|e| read_err(rel, &e))?;
         let resolved = resolve(&self.dir, &parsed, true).map_err(|e| read_err(rel, &e))?;
         Ok((resolved.exists() && resolved.kind == Some(Kind::File)).then(|| resolved.to_wire()))
     }
 
-    /// Reads a file as UTF-8, up to [`MAX_FILE_BYTES`].
-    ///
-    /// # Errors
-    /// [`Error::Read`] when it is missing, too large, not UTF-8, or outside the plugin.
     pub fn read(&self, rel: &str) -> Result<String> {
         let canonical = self
             .file(rel)?
@@ -75,27 +57,15 @@ impl PluginDir {
     }
 }
 
-/// The most files and bytes a [`Bundle`] may hold: a plugin's own sources, not a dependency tree.
 pub const MAX_BUNDLE_FILES: usize = 512;
-/// See [`MAX_BUNDLE_FILES`].
 pub const MAX_BUNDLE_BYTES: usize = 16 * 1024 * 1024;
 
-/// A plugin's sources as data: the two manifests and every file with a module extension, read by
-/// the parent through [`PluginDir`] (so `cap_std` and `hx_txn::paths` guard every read) and handed
-/// to a worker that cannot read the plugin directory itself.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Bundle {
-    /// Plugin-relative canonical path to its text.
     pub files: BTreeMap<String, String>,
 }
 
 impl Bundle {
-    /// Reads the plugin at `path`: both manifests, and every module-extension file below it that
-    /// resolves inside the plugin (a symlink out is skipped, never followed). Dot-directories and
-    /// `node_modules` are not read.
-    ///
-    /// # Errors
-    /// [`Error::Read`] for an unreadable manifest, or a plugin over the bundle limits.
     pub fn read(path: &Path) -> Result<Self> {
         let dir = PluginDir::open(path)?;
         let mut files = BTreeMap::new();
@@ -147,11 +117,9 @@ impl Bundle {
                 } else if crate::transform::MODULE_EXTENSIONS
                     .iter()
                     .any(|e| name.ends_with(&format!(".{e}")))
+                    && dir.file(&rel).is_ok()
                 {
-                    // A symlink or a path that leaves the plugin is refused by `file`: skip it.
-                    if dir.file(&rel).is_ok() {
-                        add(&rel, &mut files)?;
-                    }
+                    add(&rel, &mut files)?;
                 }
             }
         }
@@ -159,20 +127,12 @@ impl Bundle {
     }
 }
 
-/// Where a plugin's files come from: the disk (library use and tests) or a [`Bundle`] (a sandboxed
-/// worker).
 pub enum Files {
-    /// A plugin directory, read through `cap_std`.
     Disk(PluginDir),
-    /// Sources already read by the parent.
     Memory(Bundle),
 }
 
 impl Files {
-    /// See [`PluginDir::file`].
-    ///
-    /// # Errors
-    /// As [`PluginDir::file`]; a bundle only refuses a path that is not relative and plain.
     pub fn file(&self, rel: &str) -> Result<Option<String>> {
         match self {
             Self::Disk(d) => d.file(rel),
@@ -184,10 +144,6 @@ impl Files {
         }
     }
 
-    /// See [`PluginDir::read`].
-    ///
-    /// # Errors
-    /// As [`PluginDir::read`].
     pub fn read(&self, rel: &str) -> Result<String> {
         match self {
             Self::Disk(d) => d.read(rel),

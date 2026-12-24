@@ -1,4 +1,3 @@
-// The automatic JSX runtime: `<Box gap={1}>…</Box>` compiles to `jsx(Box, { gap: 1, children })`.
 import { Fragment } from 'claude-code';
 
 export { Fragment };
