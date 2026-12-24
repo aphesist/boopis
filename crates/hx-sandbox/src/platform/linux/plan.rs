@@ -105,6 +105,45 @@ fn plan_fs(probe: &Probe, policy: &ResolvedPolicy) -> Result<(Option<u32>, Dimen
     Ok((landlock_abi, fs))
 }
 
+type NetworkPlan = (DimensionReport, Option<SocketMode>, Option<NsAccess>);
+
+fn plan_loopback(probe: &Probe, policy: &ResolvedPolicy) -> Result<NetworkPlan> {
+    let how = match probe.netns {
+        NsAccess::None => {
+            let why = "no network namespace can be created here (needs CAP_SYS_ADMIN or unprivileged user namespaces)";
+            if !policy.degraded.network {
+                return Err(Error::unavailable(Dimension::Network, why));
+            }
+            let (report, mode) = degrade_network(why, "loopback", probe.seccomp_enforces);
+            return Ok((report, mode, None));
+        }
+        NsAccess::Direct => "direct unshare(CLONE_NEWNET)",
+        NsAccess::ViaUserns => "unprivileged user namespace",
+    };
+    if probe.seccomp_enforces {
+        let report = DimensionReport::enforced(
+            &["netns", "seccomp"],
+            format!(
+                "a private network namespace ({how}) with only a loopback interface; other socket families are denied by seccomp"
+            ),
+        );
+        Ok((report, Some(SocketMode::Loopback), Some(probe.netns)))
+    } else if policy.degraded.network {
+        let report = DimensionReport::degraded(
+            &["netns"],
+            format!(
+                "a private network namespace ({how}) with only a loopback interface; other socket families are NOT denied (no seccomp)"
+            ),
+        );
+        Ok((report, None, Some(probe.netns)))
+    } else {
+        Err(Error::unavailable(
+            Dimension::Network,
+            "loopback needs seccomp to deny the socket families a network namespace does not cover, and seccomp-bpf is not available or a probe could not install it",
+        ))
+    }
+}
+
 pub(super) fn make(probe: &Probe, policy: &ResolvedPolicy) -> Result<Plan> {
     let (landlock_abi, fs) = plan_fs(probe, policy)?;
 
@@ -135,32 +174,7 @@ pub(super) fn make(probe: &Probe, policy: &ResolvedPolicy) -> Result<Plan> {
                 Err(e) => return Err(e),
             }
         }
-        NetworkPolicy::Loopback => {
-            if probe.netns == NsAccess::None {
-                let why = "no network namespace can be created here (needs CAP_SYS_ADMIN or unprivileged user namespaces)";
-                if policy.degraded.network {
-                    let (report, mode) = degrade_network(why, "loopback", seccomp_ok);
-                    (report, mode, None)
-                } else {
-                    return Err(Error::unavailable(Dimension::Network, why));
-                }
-            } else {
-                let how = match probe.netns {
-                    NsAccess::Direct => "direct unshare(CLONE_NEWNET)",
-                    _ => "unprivileged user namespace",
-                };
-                (
-                    DimensionReport::enforced(
-                        &["netns", "seccomp"],
-                        format!(
-                            "a private network namespace ({how}) with only a loopback interface; other socket families are denied by seccomp"
-                        ),
-                    ),
-                    seccomp_ok.then_some(SocketMode::Loopback),
-                    Some(probe.netns),
-                )
-            }
-        }
+        NetworkPolicy::Loopback => plan_loopback(probe, policy)?,
         NetworkPolicy::Allowlist(hosts) => {
             let why = "no OS mechanism here filters by host name; that needs an egress proxy outside hx-sandbox";
             if policy.degraded.network {

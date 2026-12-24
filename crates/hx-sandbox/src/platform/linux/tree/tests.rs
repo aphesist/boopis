@@ -8,7 +8,7 @@ use super::*;
 use crate::error::{Dimension, Error};
 use crate::platform::unix::TreeKiller;
 use crate::platform::{Child, Launch, LaunchSpec, StdinMode};
-use crate::policy::SandboxPolicy;
+use crate::policy::{NetworkPolicy, SandboxPolicy};
 use crate::report::{ExitOutcome, Status};
 
 #[test]
@@ -362,4 +362,52 @@ fn a_sweep_ends_only_the_cgroups_whose_creator_is_gone() {
     assert!(gone.join("cgroup.kill").exists());
     assert!(!alive.join("cgroup.kill").exists());
     assert!(!foreign.join("cgroup.kill").exists());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_loopback_report_names_seccomp_only_when_the_child_runs_under_it() {
+    let host = probe::get();
+    if host.netns == NsAccess::None || !host.seccomp_enforces {
+        eprintln!("SKIPPED: no network namespace or no seccomp here");
+        return;
+    }
+    for seccomp in [true, false] {
+        let probe = Probe {
+            seccomp_enforces: seccomp,
+            ..host.clone()
+        };
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = std::fs::canonicalize(tmp.path()).unwrap();
+        let mut policy = policy(&dir).with_ro([PathBuf::from("/usr"), PathBuf::from("/proc")]);
+        policy.network = NetworkPolicy::Loopback;
+        let prepared = prepare_with(&probe, &policy.resolve().unwrap()).unwrap();
+        let network = prepared.enforcement().network.clone();
+        let out = dir.join("status");
+        let args = [
+            "-c".to_owned(),
+            format!("cat /proc/self/status > {}", out.display()),
+        ];
+        let launch = prepared
+            .spawn(LaunchSpec {
+                program: Path::new("/bin/sh"),
+                args: &args,
+                stdin: StdinMode::Null,
+                inherit: None,
+            })
+            .unwrap();
+        let Launch::Started(mut child) = launch else {
+            panic!("the shell did not start: {launch:?}");
+        };
+        assert_eq!(child.wait().await.unwrap(), ExitOutcome::Exited { code: 0 });
+        let status = std::fs::read_to_string(&out).unwrap();
+        let filtered = status
+            .lines()
+            .any(|l| l.split_whitespace().eq(["Seccomp:", "2"]));
+        assert_eq!(filtered, seccomp, "{status}");
+        assert_eq!(
+            network.mechanisms.contains(&"seccomp".to_owned()),
+            filtered,
+            "{network:?}"
+        );
+    }
 }

@@ -252,3 +252,28 @@ fn a_host_with_nothing_but_the_process_group_refuses_unless_degraded() {
     assert_eq!(plan.tree, TreeMethod::GroupOnly);
     assert!(plan.pidns.is_none());
 }
+
+#[test]
+fn loopback_without_seccomp_is_unavailable_unless_degraded_and_never_names_it() {
+    let pr = probe(Ok(7), true, false, NsAccess::Direct);
+    let err = make(&pr, &policy(NetworkPolicy::Loopback, Degraded::default())).unwrap_err();
+    assert!(
+        matches!(
+            err,
+            Error::Unavailable {
+                dimension: Dimension::Network,
+                ..
+            }
+        ),
+        "{err}"
+    );
+    let degraded = Degraded {
+        network: true,
+        ..Degraded::default()
+    };
+    let p = make(&pr, &policy(NetworkPolicy::Loopback, degraded)).unwrap();
+    assert_eq!(p.network.status, Status::Degraded);
+    assert_eq!(p.network.mechanisms, ["netns"]);
+    assert_eq!(p.netns, Some(NsAccess::Direct));
+    assert_eq!(p.socket_mode, None);
+}

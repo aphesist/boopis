@@ -370,6 +370,10 @@ pub(crate) fn capabilities() -> Capabilities {
         )
     };
     let loopback = match p.netns {
+        NsAccess::Direct | NsAccess::ViaUserns if !p.seccomp_enforces => Capability::no(
+            Some("netns"),
+            "a network namespace works, but a forked probe could not install the seccomp filter that denies the other socket families",
+        ),
         NsAccess::Direct => {
             Capability::yes("netns", "unshare(CLONE_NEWNET) works (CAP_SYS_ADMIN held)")
         }
