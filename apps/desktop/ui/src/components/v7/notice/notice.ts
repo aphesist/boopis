@@ -1,18 +1,14 @@
-/* Notice: its view (typed props to markup) and its contract. Its look is notice.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { button } from '../button/button';
 import { esc, glyph, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── Notice (12): one line about the app, up to two actions; above the composer, in a page, floating; four tones ── */
 export const NOTICE_PLACES = ['composer', 'page', 'floating'] as const;
 export const NOTICE_TONES = ['neutral', 'owe', 'accent', 'red'] as const;
 export interface NoticeOpts {
   text: string; place?: U<typeof NOTICE_PLACES[number]>; tone?: U<typeof NOTICE_TONES[number]>; icon?: U<string>;
-  /** the words that lead the line, in --text (S17: "Approaching the weekly limit", then ", 81% used, resets Wed 09:00") */ title?: U<string>;
+  title?: U<string>;
   actions?: U<readonly { label: string; primary?: boolean; ghost?: boolean; value?: string; inert?: string }[]>; dismiss?: U<boolean>; attrs?: U<Attrs>;
-  /** floating: how many more wait behind this one, a quiet "+N" in mono before its actions (one at a time: the app's notices and a mod's) */
   more?: U<number>;
 }
 export function notice(o: NoticeOpts): string {
@@ -24,7 +20,6 @@ export function notice(o: NoticeOpts): string {
     (o.dismiss ? '<button class="k7-reset k7-ib" data-kit="IconButton" data-variant="ghost" data-dismiss type="button" aria-label="Dismiss" data-tip="Dismiss">' + glyph('close') + '</button>' : '') + '</div>';
 }
 
-/** what Notice promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<NoticeOpts>({
   name: 'Notice',
   folder: 'notice',

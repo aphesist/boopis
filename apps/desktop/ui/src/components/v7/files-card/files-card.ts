@@ -1,5 +1,3 @@
-/* FilesCard: its view (typed props to markup) and its contract. Its look is files-card.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { button } from '../button/button';
 import { statusWord } from '../status-word/status-word';
 import type { StatusTone } from '../status-word/status-word';
@@ -8,16 +6,11 @@ import type { Attrs, U } from '../util';
 import { well } from '../well/well';
 import { defineContract } from '../contract';
 
-/* ── FilesCard (10): a turn's changed files (board S23, kit.css `.files-card`): "2 changed files" with the turn's +/−, an action at the
-   head's end (Open diff), then a row per file: its glyph, its path in mono, its own +/− at the end. A long list folds (`fold`) ── */
-export interface FileRow { path: string; add?: number; del?: number; /** what happens to it, in words, in place of its +/− (a rewind's dry run: "put back", 6e) */ word?: string }
+export interface FileRow { path: string; add?: number; del?: number; word?: string }
 export interface FilesCardOpts {
-  files: readonly FileRow[]; /** a long list folds under its head: open or closed */ fold?: U<boolean>; open?: U<boolean>; /** the head's action ("Open diff"); its button carries `data-files` */ action?: U<string>; actionAttrs?: U<Attrs>; attrs?: U<Attrs>;
-  /** board S38 (sessiontab2.js `s18` c): the same card says how a check on the change went (the gate): in its head the check's glyph and
-      name and the verdict as a StatusWord in its tone, at the end the one way on ("Fix and retry"); under it what the check printed, in
-      a Well in the verdict's colour, and one note. The files the check ran on follow where there are any */
-  check?: U<{ icon?: U<string>; title: string; word: string; tone?: U<StatusTone>; output?: U<string>; note?: U<string>; /** the check runs again: its word shimmers (6e, a failed turn retrying) */ live?: U<boolean> }>;
-  /** the head's words in place of "N changed files" (a rewind's sheet: "4 files"); the turn's +/− then are not said */ title?: U<string>;
+  files: readonly FileRow[]; fold?: U<boolean>; open?: U<boolean>; action?: U<string>; actionAttrs?: U<Attrs>; attrs?: U<Attrs>;
+  check?: U<{ icon?: U<string>; title: string; word: string; tone?: U<StatusTone>; output?: U<string>; note?: U<string>; live?: U<boolean> }>;
+  title?: U<string>;
 }
 export function filesCard(o: FilesCardOpts): string {
   if (o.check) {
@@ -40,7 +33,6 @@ export function filesCard(o: FilesCardOpts): string {
     '<ul class="k7-files__list" id="' + id + '">' + o.files.map((f) => '<li class="k7-files__row k7-text"' + partAttrs('FileRow') + '>' + glyph('file') + '<span class="k7-ell k7-mono">' + esc(f.path) + '</span>' + (f.word != null ? '<span class="k7-files__word">' + esc(f.word) + '</span>' : counts(f.add ?? 0, f.del ?? 0)) + '</li>').join('') + '</ul></div>';
 }
 
-/** what FilesCard promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<FilesCardOpts>({
   name: 'FilesCard',
   folder: 'files-card',

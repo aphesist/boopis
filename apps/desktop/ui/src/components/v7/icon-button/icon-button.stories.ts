@@ -1,4 +1,3 @@
-/* IconButton (21.2 row 22; LAB-v7: 36, 28 tinted, ghost; hover, pressed, focus). */
 import { kit } from '@boopis/ui';
 import { forced, line, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

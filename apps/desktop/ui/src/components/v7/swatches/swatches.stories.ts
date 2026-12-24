@@ -1,4 +1,3 @@
-/* Swatches (6d): colours as a row of circles; shown, or one to choose (a radio group). */
 import { kit } from '@boopis/ui';
 import { line, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

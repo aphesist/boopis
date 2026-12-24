@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-/* ToolRow: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup and states. Scene: its
-   behaviour in jsdom, keys and clicks to events and ARIA.
-  Cases moved from kit-6e.test.ts and thread.test.ts keep their words. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { kit } from '../index';
 import { contract } from './tool-row';
@@ -21,12 +18,12 @@ describe('story: ToolRow', () => {
     expect(waiting.querySelector('.k7-tool__head .k7-word')?.textContent).toBe('Waiting for you');
     expect(waiting.querySelector('.k7-files__counts')?.textContent).toBe('+12−3');
     expect([...waiting.querySelectorAll('.k7-ask[data-variant="attached"] .k7-chip__label')].map((x) => x.textContent)).toEqual(['Deny', 'Hold to allow once']);
-    expect(waiting.querySelector('.k7-ask__head')).toBeNull();   /* attached: the answers alone, the row's head says the rest */
+    expect(waiting.querySelector('.k7-ask__head')).toBeNull();
     const done = put(kit.toolRow({ kind: 'edit', state: 'done', tool: 'dock.css', word: 'Denied 09:44', note: 'Keep the transform' }));
     expect(done.querySelector('.k7-word')?.textContent).toBe('Denied 09:44');
     expect(done.querySelector('.k7-tool__note')?.textContent).toBe('“Keep the transform”');
     expect(done.querySelector('.k7-chip')).toBeNull();
-    expect(done.querySelector('.k7-tool__head')?.tagName).toBe('DIV');   /* nothing to open: the head is not a control */
+    expect(done.querySelector('.k7-tool__head')?.tagName).toBe('DIV');
   });
 });
 

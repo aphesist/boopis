@@ -1,10 +1,7 @@
-/* Chip: its view (typed props to markup) and its contract. Its look is chip.css, its stories and tests stand beside it, its behaviour is behaviour.ts
-   (docs/kit/RULES.md). */
 import { attrs, esc, glyph, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── Chip (28): answer (in an AskCard), filter, mode ── */
 export const CHIP_VARIANTS = ['answer', 'filter', 'mode'] as const;
 export type ChipVariant = typeof CHIP_VARIANTS[number];
 export interface ChipOpts { label: string; variant?: U<ChipVariant>; chosen?: U<boolean>; icon?: U<string>; leadHTML?: U<string>; hold?: U<boolean>; value?: U<string>; attrs?: U<Attrs> }
@@ -14,7 +11,6 @@ export function chip(o: ChipOpts): string {
     (o.hold ? '<span class="k7-btn__sweep" aria-hidden="true"></span>' : '') + (o.leadHTML ?? glyph(o.icon)) + '<span class="k7-chip__label">' + esc(o.label) + '</span></button>';
 }
 
-/** what Chip promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<ChipOpts>({
   name: 'Chip',
   folder: 'chip',

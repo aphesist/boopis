@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-/* Rail: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup and states. Scene: its
-   behaviour in jsdom, keys and clicks to events and ARIA.
-  Cases moved from thread.test.ts keep their words. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { kit } from '../index';
 import { contract } from './rail';
@@ -30,14 +27,12 @@ describe('story: Rail', () => {
     const one = tri(1);
     expect(one.hasAttribute('data-one')).toBe(true);
     expect(at(one)).toEqual([{ x: 0, y: 0 }]);
-    /* the standard rail's cluster orb is 15 (0.42 of 36), its box 37.5: an orb on the middle starts at 18.75 - 7.5 */
     const three = tri(3), mid = 15 * 1.25 - 15 / 2, pts = at(three);
     expect(three.hasAttribute('data-one')).toBe(false);
     expect(pts).toHaveLength(3);
-    expect(pts[0]!.y).toBeLessThan(pts[1]!.y);   /* the first at the top */
+    expect(pts[0]!.y).toBeLessThan(pts[1]!.y);
     expect(pts[1]!.y).toBeCloseTo(pts[2]!.y, 1);
-    expect(pts[1]!.y - pts[0]!.y).toBeCloseTo(15 * 0.62 * 1.5, 1);   /* on a circle of 0.62 of an orb */
-    /* the orbs' own box is on the box's middle, both ways (owner test 1, 12), not the circle's centre */
+    expect(pts[1]!.y - pts[0]!.y).toBeCloseTo(15 * 0.62 * 1.5, 1);
     const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
     expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(mid, 1);
     expect((Math.min(...ys) + Math.max(...ys)) / 2).toBeCloseTo(mid, 1);

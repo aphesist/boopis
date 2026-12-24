@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* CommandPalette: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup and states. Scene: its
-   behaviour in jsdom, keys and clicks to events and ARIA. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { kit } from '../index';
 import { contract } from './command-palette';
@@ -74,5 +72,11 @@ describe('scene: CommandPalette', () => {
     const input = p.querySelector('#p-input') as HTMLInputElement;
     key(input, 'ArrowDown');
     expect(input.getAttribute('aria-activedescendant')).toBe('p-1');
+    expect(list.querySelector('[aria-selected="true"]')?.id, 'the row drawn now, not the one it replaced').toBe('p-1');
+  });
+  it('a press on a row leaves the focus in the field, where the person types', () => {
+    const p = put(kit.commandPalette(EX)), press = new PointerEvent('pointerdown', { bubbles: true, cancelable: true });
+    (p.querySelector('#p-2') as HTMLElement).dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
   });
 });

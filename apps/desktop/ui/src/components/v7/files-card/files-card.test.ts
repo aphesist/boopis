@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-/* FilesCard: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup and states. Scene: its
-   behaviour in jsdom, keys and clicks to events and ARIA.
-  Cases moved from kit-6e.test.ts and thread.test.ts keep their words. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { kit } from '../index';
 import { contract } from './files-card';
@@ -42,7 +39,7 @@ describe('story: FilesCard, how a check on the change went (board S38)', () => {
     expect(c.querySelector('[data-kit="Well"] pre')?.textContent).toBe('FAIL centred.test.ts\n  expected 720 to be 744');
     expect([...c.querySelectorAll('.k7-files__row')].map((r) => r.textContent)).toEqual(['modules/dock/dock.css']);
     expect(c.querySelector('.k7-files__note')?.textContent).toBe('Nothing was kept: every file is back as it was.');
-    expect(c.querySelector('.k7-files__counts')).toBeNull();   /* a check counts no lines */
+    expect(c.querySelector('.k7-files__counts')).toBeNull();
   });
   it('with nothing printed and no action it is the head and the note alone', () => {
     const c = put(kit.filesCard({ files: [], check: { title: 'Gate', word: 'failed', tone: 'red', note: 'Nothing was kept.' } }));

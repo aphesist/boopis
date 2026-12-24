@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* Button: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup and states. Scene: its
-   behaviour in jsdom, keys and clicks to events and ARIA. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -74,7 +72,6 @@ describe('scene: Button', () => {
     holdIt(); expect(n, 'a new label: held again').toBe(2);
     morph(box, card('Hold to try again')); kit.wire(box);
     holdIt(); expect(n, 'the same label drawn again: held again').toBe(3);
-    /* Enter twice, after a redraw, says its own words and puts them back */
     morph(box, card('Hold to try again')); kit.wire(box);
     chip.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     expect(chip.textContent).toContain('Press again to confirm');
@@ -119,7 +116,6 @@ describe('story: Button, the rule (docs/kit/RULES.md section 8)', () => {
   });
 });
 
-/** markup into the page, not wired by the kit: the test wires it itself */
 const bare = (html: string): HTMLElement => { const t = document.createElement('template'); t.innerHTML = html; const el = t.content.firstElementChild as HTMLElement; document.body.replaceChildren(el); return el; };
 describe('scene: Button, Actions', () => {
   it('stacks when the row overflows, and goes back to a row when there is room', () => {
@@ -129,7 +125,7 @@ describe('scene: Button, Actions', () => {
     const host = g.parentElement as HTMLElement;
     Object.defineProperty(host, 'clientWidth', { get: () => 200, configurable: true });
     g.getBoundingClientRect = () => ({ width: natural }) as DOMRect;
-    vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { ro.push(cb); } observe(): void { /* the test calls it */ } });
+    vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { ro.push(cb); } observe(): void { } });
     wireActions(g);
     expect(g.hasAttribute('data-stack')).toBe(true);
     natural = 150; ro[0]?.();

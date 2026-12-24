@@ -1,4 +1,3 @@
-/* TimeSeparator (21.2 row 38). */
 import { kit } from '@boopis/ui';
 import { fill, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

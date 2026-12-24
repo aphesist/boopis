@@ -1,5 +1,3 @@
-/* ModView (2b, derived: no board draws a mod; the lead's decisions for conflict 32): what a mod draws, in the kit's parts, on each surface
-   it stands on: a tab of the Pane, a ToolRow in the thread, the band in the strip over the composer. Progress is the kit's ticks. */
 import { kit } from '@boopis/ui';
 import { fill, frames, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

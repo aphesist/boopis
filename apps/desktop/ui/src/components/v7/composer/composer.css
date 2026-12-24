@@ -1,6 +1,3 @@
-/* Composer's look (DESIGN-SYSTEM.md v7; the approved renders' kit.css). Tokens only; kit-v7.css imports it in the kit's cascade order. */
-
-/* ── Composer (39): a 44 pill (radius 22 as it grows), --bg-3, --composer-line, --shadow-composer; + left; mic then voice/send ── */
 .k7-composer { display: flex; flex-direction: column; width: 100%; min-width: 0; min-height: 0; container: k7-composer / inline-size; }
 .k7-composer__box {
   --sq-bg: var(--bg-3); --sq-line: var(--composer-line); --sq-shadow: var(--shadow-composer);
@@ -10,8 +7,6 @@
 }
 .k7-composer__box[data-sq-on]:not(#sq) { box-shadow: var(--sq-shadow); }
 .k7-composer__box > .k7-ib { flex: none; }
-/* Stop (owner, 25 November): there only while a turn runs, at the start of the right cluster; the tinted 28 circle of "+" and the mic with a
-   filled rounded square in --text. It fades and grows in and out over --dur-1 (at once under reduced motion); nothing else moves */
 .k7-composer__stop { display: none; opacity: 0; transform: scale(.9); transition: opacity var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out), display var(--dur-1) allow-discrete; }
 .k7-composer[data-running] .k7-composer__stop { display: inline-grid; opacity: 1; transform: none; }
 @starting-style { .k7-composer[data-running] .k7-composer__stop { opacity: 0; transform: scale(.9); } }
@@ -23,34 +18,24 @@
 }
 .k7-composer__text:empty::before { content: attr(data-placeholder); display: block; color: var(--text-quiet); pointer-events: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .k7-composer__box:focus-within { --sq-line: var(--line-field); }
-/* listening (the mic on): the box's line as when it has the focus. A file dragged over it: the line in the focus colour. No board draws
-   either: both are the composer's own focus answer, nothing new */
 .k7-composer[data-listening] .k7-composer__box { --sq-line: var(--line-field); }
 .k7-composer[data-drop] .k7-composer__box { --sq-line: var(--focus); }
-/* the dock's own: one line on the notch's black, quiet (the owner, 29 November: "darker colors, simpler design"). An ink field with a hairline,
-   no shadow, the controls of 28 concentric in its 40 (6 all round, room for their focus ring), its words starting past the round end; its words and placeholder in
-   the black ground's text colours (--text-quiet on #000 is 5:1) */
 .k7-composer[data-kind="dock"] .k7-composer__box { --sq-bg: var(--bg-2); --sq-line: var(--line-strong); --sq-shadow: none; align-items: center; min-height: calc(var(--ctl-s) + 2 * var(--gap-s)); padding: var(--gap-s) var(--gap-s) var(--gap-s) calc(var(--ctl-s) / 2 + var(--gap-s) + var(--sp-1)); gap: var(--sp-1); border-radius: var(--r-pill); }
 .k7-composer[data-kind="dock"] .k7-composer__box:focus-within { --sq-line: var(--line-field); }
 .k7-composer[data-kind="dock"] .k7-composer__text { min-height: var(--ctl-s); max-height: var(--ctl-s); padding: var(--sp-1) 0; font-size: var(--fs-s); line-height: var(--lh-s); white-space: pre; overflow: hidden; }
 .k7-composer[data-kind="notch"] .k7-composer__box { min-height: var(--ctl); padding: var(--gap-s); gap: var(--gap-s); border-radius: var(--r-bubble); }
 .k7-composer[data-kind="notch"] .k7-composer__box > .k7-ib { width: var(--notch-ctl); height: var(--notch-ctl); }
 .k7-composer[data-kind="notch"] .k7-composer__text { min-height: var(--notch-ctl); padding-block: var(--gap-hair); }
-/* the line under it (kit.css `.composer-under`): 12 --text-dim, 8 under the pill and 12 in from its sides, its items 12 apart, the cost
-   at the end; an item is a 16 glyph (or the model's 12 mark) and its words, 4 apart (5 after a mark); an empty line takes no space */
 .k7-composer__line { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3) 0; font-size: var(--fs-xs); line-height: var(--lh-m); color: var(--text-dim); min-width: 0; white-space: nowrap; }
 .k7-composer__item { display: inline-flex; align-items: center; gap: var(--sp-1); flex: none; font-size: var(--fs-xs); line-height: var(--lh-m); color: var(--text-dim); white-space: nowrap; border-radius: var(--r-xs); }
 .k7-composer__item[data-model] { gap: var(--pad-kbd); }
 .k7-composer__item > svg { flex: none; color: currentColor; }
 @media (hover: hover) and (pointer: fine) { .k7-composer__item:hover { color: var(--text); } }
-.k7-composer__end { display: inline-flex; align-items: center; gap: var(--gap-s); flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: var(--fs-xs); color: var(--text-dim); }   /* where the line runs out of room its end gives way, inside the composer */
+.k7-composer__end { display: inline-flex; align-items: center; gap: var(--gap-s); flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: var(--fs-xs); color: var(--text-dim); }
 .k7-composer__end.k7-mono { display: block; text-overflow: ellipsis; }
 .k7-composer__end > .k7-mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 span.k7-composer__item { cursor: default; }
-/* a narrow composer leaves out what folds first (S05 B: the branch and the context); the quick menu still lists them */
 @container k7-composer (max-width: 600px) { .k7-composer__line > [data-fold] { display: none; } }
-/* the same in a window under 900 wide, whatever room the composer has (decided with S05: "under 900 px the branch and the context fold
-   into the quick menu first"): the quick menu then says what they hold */
 @media (max-width: 899px) { .k7-composer__line > [data-fold] { display: none; } }
 .k7-composer__line > .k7-composer__item { min-width: 0; }
 .k7-composer__item > span:not(.k7-ticks) { overflow: hidden; text-overflow: ellipsis; }
@@ -59,14 +44,11 @@ span.k7-composer__item { cursor: default; }
 .k7-composer__hint[data-icon] { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; }
 .k7-composer__hint[data-icon] > svg { flex: none; }
 .k7-composer + .k7-queue, .k7-queue + .k7-composer { margin-top: var(--sp-2); }
-/* ── listening (owner test 1, 16): the line is × / the wave and the words / ✓, over the box at its height, corners and width; the
-   rest of the box stays where it is under it (nothing reflows). Both ends fade under strips of the box's ground (no mask, R5) ── */
 .k7-composer__box { position: relative; }
 .k7-composer__listen { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--composer-pad, var(--sp-2)); border-radius: inherit;
   opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--dur-2) var(--ease-out), visibility 0s linear var(--dur-2); }
 .k7-composer[data-listening] .k7-composer__listen { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--dur-2) var(--ease-out), visibility 0s; }
 .k7-composer[data-listening] .k7-composer__listen { -webkit-app-region: no-drag; }
-/* the box's own parts step out while the row is over them (no second surface: the row paints nothing, R-colour-4) */
 .k7-composer__box > :not(.k7-composer__listen) { transition: opacity var(--dur-2) var(--ease-out); }
 .k7-composer[data-listening] .k7-composer__box > :not(.k7-composer__listen) { opacity: 0; pointer-events: none; }
 .k7-composer__wavebox { position: relative; flex: 1 1 auto; min-width: 0; align-self: stretch; }
@@ -75,8 +57,7 @@ span.k7-composer__item { cursor: default; }
 .k7-composer__wavebox::after { right: 0; background: linear-gradient(to left, var(--sq-bg), transparent); }
 .k7-composer__wave { position: absolute; inset: var(--sp-2) 0; width: 100%; height: calc(100% - 2 * var(--sp-2)); color: color-mix(in srgb, var(--text) 55%, transparent); }
 .k7-composer__heard { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--sp-1); overflow: hidden; white-space: nowrap; font-size: var(--fs-m); line-height: var(--lh-m); color: var(--text); }
-.k7-composer__heard[data-overflow] { justify-content: flex-end; }   /* a long line keeps its newest words in sight; older ones slide out under the left strip */
-/* with words over it the wave steps back, so the words read (it keeps moving under them) */
+.k7-composer__heard[data-overflow] { justify-content: flex-end; }
 .k7-composer__wave { transition: opacity var(--dur-2) var(--ease-out); }
 .k7-composer__wavebox:has(> .k7-composer__heard > *) > .k7-composer__wave { opacity: .3; }
 .k7-composer__word { flex: none; }

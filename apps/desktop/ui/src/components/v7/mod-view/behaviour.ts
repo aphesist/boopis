@@ -1,7 +1,3 @@
-/* ModView's behaviour: what the person does to a mod's drawing comes back as `ui:mod {type, id, value}` on its root, by the handler id the
-   view wrote (a Button's `data-mv-press`, a Field's `data-mv-input` and `data-mv-submit`, a SelectorItem's `data-mv-select`); a mod's hotkey
-   works while focus is inside it; a literal colour is painted against the surface the view stands on, and again when the theme changes.
-   `modViewUpdate` draws a new tree in place and keeps the focus and the caret in the control that is still there. */
 import { isMac } from '../../../core/dom';
 import { on as onBus } from '../../../core/bus';
 import { emit } from '../events';
@@ -13,16 +9,13 @@ import { modView, normKey } from './mod-view';
 import { validateTree } from './tree';
 
 type Opener = (anchor: HTMLElement, o: MenuOpts & { place?: 'above' | 'below'; align?: 'start' | 'end' | 'center'; onSelect?: (value: string) => void }) => HTMLElement | null;
-/* the kit's floating Menu (index.ts `openMenu`), handed in by the barrel so this folder does not import it back */
 let openMenu: Opener | null = null;
 export function setModMenu(fn: Opener): void { openMenu = fn; }
 
 const surfaceOf = (root: HTMLElement): Surface => { const s = root.dataset['surface']; return s === 'row' || s === 'band' ? s : 'pane'; };
-/* the views on the page, painted again when the theme changes (a surface or a token moved) */
 const LIVE = new Set<HTMLElement>();
 onBus('hx:theme', () => { for (const r of LIVE) { if (!r.isConnected) { LIVE.delete(r); continue; } paintLiterals(r, surfaceOf(r)); } });
 
-/** does a key event match a spec such as 'mod+r'? `mod` is the platform's command key */
 export function matchesKey(e: KeyboardEvent, spec: string): boolean {
   const parts = normKey(spec).split('+'), key = parts.pop() ?? '';
   const want = { mod: parts.includes('mod'), shift: parts.includes('shift'), alt: parts.includes('alt') };
@@ -72,8 +65,6 @@ export function wireModView(root: HTMLElement): void {
   });
 }
 
-/** draws a new tree in place: the root stays (and its listeners), focus and the caret survive when the same control is still there.
-    False, and the old drawing kept, when the tree is refused */
 export function modViewUpdate(root: HTMLElement, tree: unknown): boolean {
   if (!validateTree(tree).ok) return false;
   const a = document.activeElement as (HTMLInputElement & HTMLTextAreaElement) | null;
@@ -88,7 +79,7 @@ export function modViewUpdate(root: HTMLElement, tree: unknown): boolean {
     const n = root.querySelector<HTMLInputElement>('[data-mv-key="' + CSS.escape(key) + '"]');
     if (n) {
       n.focus({ preventScroll: true });
-      if (sel && n.setSelectionRange) { try { n.setSelectionRange(sel[0], sel[1]); } catch { /* not a text field */ } }
+      if (sel && n.setSelectionRange) { try { n.setSelectionRange(sel[0], sel[1]); } catch { } }
     }
   }
   return true;

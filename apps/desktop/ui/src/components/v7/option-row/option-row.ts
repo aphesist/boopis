@@ -1,22 +1,15 @@
-/* OptionRow: its view (typed props to markup) and its contract. Its look is option-row.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { kbd } from '../kbd/kbd';
 import { esc, glyph, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── OptionRow (20): a two-line radio row (a permission step, an import pick, who answers next): the name, and what it means on a second
-   line that is never cut (board S19) ── */
 export interface OptionRowOpts {
   label: string; meaning: string; chosen?: U<boolean>; value?: U<string>; ticks?: U<{ of: number; on: number }>;
-  /** what leads the name on its line (a model's mark, a glyph), and the keys that choose it, at the line's end */
   leadHTML?: U<string>; icon?: U<string>; keys?: U<string>;
-  /** a choice that cannot be made now: it stays in its place, and its second line says why (`meaning` carries the reason) */
   disabled?: U<boolean>; attrs?: U<Attrs>;
-  /** one of several that can all be chosen: a check box in place of the ring (6d, derived: a form's "choose any") */ check?: U<boolean>;
-  /** `question` (the first run's questions, boards O-P03, O-S02, O-S03: ob3's `.optrow`): the lead in a column of its own between the ring
-      and the words, the second line small */ variant?: U<'question'>;
-  /** a quiet word after the name ("recommended") */ tag?: U<string>;
+  check?: U<boolean>;
+  variant?: U<'question'>;
+  tag?: U<string>;
 }
 export function optionRow(o: OptionRowOpts): string {
   const aside = o.variant === 'question', lead = o.leadHTML ?? (o.icon ? glyph(o.icon) : '');
@@ -28,7 +21,6 @@ export function optionRow(o: OptionRowOpts): string {
     (o.keys ? '<span class="k7-grow"></span>' + kbd({ keys: o.keys }) : '') + '</span><span class="k7-orow__meaning" data-wrap-ok>' + esc(o.meaning) + '</span></span></button>';
 }
 
-/** what OptionRow promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<OptionRowOpts>({
   name: 'OptionRow',
   folder: 'option-row',

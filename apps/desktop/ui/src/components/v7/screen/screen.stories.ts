@@ -1,5 +1,3 @@
-/* Screen (owner, 11 Dec 2026): a bot's computer screen in the three places it sits, a card's Block, a details row and the full view, each
-   state with its corners nested in what holds it. The picture is an invented desktop (lab/computer-fixtures.ts). */
 import { kit } from '@boopis/ui';
 import type { ScreenOpts } from '@boopis/ui';
 import { line, frames, stage } from '../../../lab/story';
@@ -8,9 +6,7 @@ import { DESKTOP } from '../../../lab/computer-fixtures';
 
 const IRIS = { id: 'iris', name: 'iris', shape: 'flower', color: '#3b82f6' };
 const scr = (o: Partial<ScreenOpts>): string => kit.html.screen({ shows: 'live', src: DESKTOP, label: 'iris\'s computer', bot: IRIS, ...o });
-/* in a Block, as an AskCard holds it */
 const inBlock = (o: Partial<ScreenOpts>): string => kit.html.block({ body: scr(o) }).replace('<div class="k7-block"', '<div class="k7-block" style="width: calc(var(--ctl) * 8)"');
-/* in a details row, as the pane's Computer card holds it */
 const inRow = (o: Partial<ScreenOpts>, title: string, sub: string): string =>
   '<div style="width: calc(var(--ctl) * 8)">' + kit.html.card({ variant: 'pane', rows: [{ label: title, sub, control: scr({ ...o, fit: 'thumb' }) }] }) + '</div>';
 async function held(root: HTMLElement, ...html: string[]): Promise<void> {

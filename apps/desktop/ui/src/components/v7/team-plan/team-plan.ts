@@ -1,22 +1,16 @@
-/* TeamPlan: its view (typed props to markup) and its contract. Its look is team-plan.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { esc, glyph, kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── TeamPlan (6e, derived from O-B06's team-plan block): what a proposed change to the team does, one row per action led by its
-   mark (+ added, ~ changed, − removed), what it is about and what changes; the plan's problems as error lines, its notes quiet, and
-   a quiet note where an action cannot be undone. It is what an AskCard asks about (`fields`), here and in the first run's O-B06 ── */
 export type PlanMark = '+' | '~' | '-' | '−';
-/** where an apply is with an action (ADR-0069): the Disclosure steps' glyphs at the row's end */
 export type PlanRowState = 'pending' | 'making' | 'made' | 'failed' | 'skipped';
 export interface PlanAction {
-  mark: PlanMark | string; target: string; what?: U<string>; /** what leads the target (a bot's 16 orb) */ leadHTML?: U<string>;
-  state?: U<PlanRowState>; /** how long it took, once made ("0:12") */ time?: U<string>; /** why it failed or was skipped: said in place of `what` */ reason?: U<string>;
+  mark: PlanMark | string; target: string; what?: U<string>; leadHTML?: U<string>;
+  state?: U<PlanRowState>; time?: U<string>; reason?: U<string>;
 }
 export interface TeamPlanOpts {
   actions: readonly PlanAction[]; problems?: U<readonly string[]>; notes?: U<readonly string[]>;
-  /** an action that cannot be undone (disbanding a room), said in one quiet line */ permanent?: U<string>; attrs?: U<Attrs>;
+  permanent?: U<string>; attrs?: U<Attrs>;
 }
 const PLAN_MARK: Readonly<Record<string, readonly [glyph: string, tone: string, said: string]>> = { '+': ['+', 'add', 'adds'], '~': ['~', 'change', 'changes'], '-': ['−', 'del', 'removes'], '−': ['−', 'del', 'removes'], '=': ['', 'kept', 'keeps'] };
 const ROW_SAID: Readonly<Record<PlanRowState, string>> = { pending: 'waiting', making: 'making', made: 'made', failed: 'failed', skipped: 'skipped' };
@@ -36,7 +30,6 @@ export function teamPlan(o: TeamPlanOpts): string {
     (o.permanent ? '<p class="k7-plan__note k7-text" data-permanent>' + esc(o.permanent) + '</p>' : '') + '</div>';
 }
 
-/** what TeamPlan promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<TeamPlanOpts>({
   name: 'TeamPlan',
   folder: 'team-plan',

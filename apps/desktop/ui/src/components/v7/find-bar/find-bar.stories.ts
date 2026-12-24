@@ -1,5 +1,3 @@
-/* FindBar (6e, derived: find in a conversation, mod+F): the search Field, "3 of 12" or "No matches" in quiet words, previous and next,
-   esc. In a thread, the matches washed in the find token and the one the bar is on stronger (the CSS highlight `k7-find`). */
 import { kit } from '@boopis/ui';
 import { fill, forced, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

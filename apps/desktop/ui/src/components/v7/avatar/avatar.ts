@@ -1,5 +1,3 @@
-/* Avatar: its view (typed props to markup) and its contract. Its look is avatar.css, its stories and tests stand beside it, its behaviour is behaviour.ts
-   (docs/kit/RULES.md). */
 import type { BotLike } from '../../bot-state';
 import { markHTML } from '../../model-mark';
 import type { ModelRef } from '../../model-mark';
@@ -10,18 +8,16 @@ import { attrs, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── Avatar (35): orb (16 to 64), brand tile (22, the model's mark), stack (overlap a third), logomark (S41 A) ── */
 export const AVATAR_VARIANTS = ['orb', 'brand', 'stack', 'logomark'] as const;
 export type AvatarVariant = typeof AVATAR_VARIANTS[number];
-/** the eye states the logomark wears (the logo's own): asleep, thinking (up and aside), working (the grid eyes), doubting, glad (O-X01), or listening (O04: you type) */
 const LOGO_STATES: readonly string[] = ['sleeping', 'thinking', 'compute', 'skeptic', 'happy', 'listening'];
 export const ORB_SIZES = [16, 20, 24, 28, 36, 40, 64, 96] as const;
 export interface AvatarOpts {
   variant?: U<AvatarVariant>; bot?: U<BotLike>; size?: U<number>; state?: U<string>; still?: U<boolean>; live?: U<boolean>; flag?: U<boolean>;
   members?: U<readonly BotLike[]>; model?: U<ModelRef>; label?: U<string>;
-  /** on a rest surface (the dock, the Bots sidebar, the rail): idle is the still rest pose (ORBS.md section 23) */ rest?: U<boolean>;
-  /** the boopis bot: drawn in the theme's ink, its eyes the ground (section 10) */ ink?: U<boolean>; attrs?: U<Attrs>;
-  /** a stack: the token of the surface it sits on (the orbs' eyes are cut to it), how many places it has ("+N" the last), and members it cannot draw */ surface?: U<string>; max?: U<number>; extra?: U<number>;
+  rest?: U<boolean>;
+  ink?: U<boolean>; attrs?: U<Attrs>;
+  surface?: U<string>; max?: U<number>; extra?: U<number>;
 }
 export function avatar(o: AvatarOpts): string {
   const v = o.variant ?? 'orb';
@@ -33,17 +29,12 @@ export function avatar(o: AvatarOpts): string {
   const orb = orbHtml(o.bot ?? { id: 'boopis', name: 'boopis' }, { size, state: o.state, still: o.still, live: o.live, flag: o.flag, rest: o.rest });
   return '<span class="k7-avatar"' + a({ 'data-size': size }) + '>' + (o.ink ? inkOrb(orb) : orb) + '</span>';
 }
-/** members as the boards stack them (kit.js `stack`): each at rest, two thirds of an orb apart in whole pixels, the first underneath;
-    `surface` is the token of what they sit on (their eyes are cut to it), `rest` the rest pose of a rest surface (the sidebar's rows) */
 export function kitStack(members: readonly BotLike[], size: number, o: { surface?: string; rest?: boolean; label?: string; max?: number; extra?: number; state?: string } = {}): string {
   return stack({ members: members.map((m) => ({ ...m, state: o.state ?? 'idle', attention: null })), size, still: !o.rest && !o.state, tip: false, step: Math.round((size * 2) / 3), orb: { mode: 'fixed', ...(o.state ? { live: true } : {}), ...(o.rest ? { rest: true } : {}), ...(o.surface ? { surface: o.surface } : {}) }, ...(o.label ? { label: o.label } : {}), ...(o.max ? { max: o.max } : {}), ...(o.extra ? { extra: o.extra } : {}) });
 }
-/** a bot's colour as text in each theme (theme.ts botText), for the CSS to pick */
 export const botColours = (hex: string): string => '--bot-dark:' + botText(hex, 'dark') + ';--bot-light:' + botText(hex, 'light');
-/** the boopis bot (section 10): the squircle in --text-strong, light ink on dark, dark on light, light on the dock; its eyes the ground */
-export const inkOrb = (orb: string): string => orb.replace(/ color="[^"]*"/, ' color="var(--text-strong)" data-ink').replace(/ shape="[^"]*"/, ' shape="squircle"');   /* its eyes stay cut to its surface, as every orb's (orb.ts `surface`) */
+export const inkOrb = (orb: string): string => orb.replace(/ color="[^"]*"/, ' color="var(--text-strong)" data-ink').replace(/ shape="[^"]*"/, ' shape="squircle"');
 
-/** what Avatar promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<AvatarOpts>({
   name: 'Avatar',
   folder: 'avatar',

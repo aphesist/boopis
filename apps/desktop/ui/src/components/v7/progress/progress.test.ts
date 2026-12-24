@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* Progress: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup and ARIA, the value clamped.
-   Scene: the setter patching in place, and the indeterminate run playing only while the bar is seen. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,7 +11,6 @@ const fillOf = (el: HTMLElement): string => el.querySelector<HTMLElement>('.k7-p
 const aria = (el: HTMLElement): Array<string | null> => ['aria-valuenow', 'aria-valuemin', 'aria-valuemax', 'aria-busy'].map((k) => barOf(el).getAttribute(k));
 const CSS = readFileSync(join(__dirname, 'progress.css'), 'utf8');
 
-/* jsdom has no IntersectionObserver: this one records what it watches, and a test says when a bar is seen */
 class FakeIO {
   static last: FakeIO | null = null;
   watched = new Set<Element>();
@@ -56,7 +53,7 @@ describe('story: Progress', () => {
     const el = put(kit.progress({ labelledBy: 'dl-head', value: 0.1, caption: '<b>10%</b>' }));
     expect([barOf(el).getAttribute('aria-labelledby'), barOf(el).hasAttribute('aria-label')]).toEqual(['dl-head', false]);
     const cap = el.querySelector<HTMLElement>('[data-kit-part="Caption"]');
-    expect([cap?.textContent, cap?.children.length]).toEqual(['<b>10%</b>', 0]);   /* caption is text, escaped */
+    expect([cap?.textContent, cap?.children.length]).toEqual(['<b>10%</b>', 0]);
     expect(barOf(el).getAttribute('aria-describedby')).toBe(cap?.id);
     expect(cap?.id).toMatch(/^k7-pg-cap-/);
     const trusted = put(kit.progress({ label: 'x', value: 0.1, captionHTML: '<b>10%</b>' }));
@@ -78,7 +75,7 @@ describe('scene: Progress', () => {
     kit.setProgress(el, { read: 30, total: 40 });
     expect(barOf(el)).toBe(bar);
     expect([fillOf(el), ...aria(el)]).toEqual(['0.75', '75', '0', '100', null]);
-    kit.setProgress(bar, 3);   /* any node inside it will do */
+    kit.setProgress(bar, 3);
     expect(fillOf(el)).toBe('1');
   });
   it('goes indeterminate and back', () => {
@@ -116,15 +113,15 @@ describe('scene: Progress', () => {
     const el = put(kit.progress({ label: 'x' }));
     const io = FakeIO.last as FakeIO;
     expect(io.watched.has(el)).toBe(true);
-    expect(el.hasAttribute('data-run')).toBe(false);   /* nothing runs before the bar is known to be on screen */
+    expect(el.hasAttribute('data-run')).toBe(false);
     io.see(el, true);
     expect(el.hasAttribute('data-run')).toBe(true);
-    io.see(el, false);   /* display: none, the hidden attribute, scrolled away or removed */
+    io.see(el, false);
     expect(el.hasAttribute('data-run')).toBe(false);
     io.see(el, true);
     kit.setProgress(el, 0.5);
     expect([el.hasAttribute('data-run'), io.watched.has(el)]).toEqual([false, false]);
-    io.see(el, true);   /* a late report for a bar that now has a value starts nothing */
+    io.see(el, true);
     expect(el.hasAttribute('data-run')).toBe(false);
   });
   it('a bar with a value is never watched, and every loop in its look waits for data-run', () => {

@@ -1,44 +1,25 @@
-/* ScrollFrame: its view (typed props to markup) and its contract. Its look is scroll-frame.css, its behaviour behaviour.ts, the
-   blur-or-strip check look.ts (docs/kit/RULES.md). */
 import { cls, kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* One way for a scroller to fade its cut edges (owner Q-1, 4 Dec; PLAN R5): overlay edges in the scroller's grid cell, shown
-   while content lies beyond, never a mask on the scroller. The look is a strip, or a soft blur where it draws (look.ts). */
-
-/** the ground an edge fades into: the surface the scroller sits on */
 export const FRAME_GROUNDS = ['room', 'pane', 'float', 'dock', 'side', 'well'] as const;
 export type FrameGround = (typeof FRAME_GROUNDS)[number];
 export const FRAME_LOOKS = ['auto', 'strip', 'blur'] as const;
 export type FrameLook = (typeof FRAME_LOOKS)[number];
 
 export interface ScrollFrameOpts {
-  /** the scroller's content (trusted markup) */
   body?: U<string>;
-  /** the surface under the edges: room (a chat's ground), pane (Settings, the Store, a panel), float (a menu, the palette), dock, side (the sidebar and the rail), well */
   ground?: U<FrameGround>;
-  /** a CSS length kept clear at the foot (a composer zone): the bottom edge sits above it, and it stays solid ground. Set on the edges, so a length that animates restyles them and never the scroller's content */
   foot?: U<string>;
-  /** a selector, inside the scroller, of a sticky header: the top edge sits under it */
   sticky?: U<string>;
-  /** a CSS length between the scroller's top and where the sticky header sticks (the scroller's own top padding) */
   stickyInset?: U<string>;
-  /** auto (the default) takes what the engine draws; strip or blur force one (the lab's stories) */
   look?: U<FrameLook>;
-  /** the scroller keeps its gutter while its content changes length (`.ui-scroll--stable`) */
   stable?: U<boolean>;
-  /** the scroller ends at a curved corner: its track stops short of the curve (`.ui-scroll--inset-*`) */
   inset?: U<'end' | 'both'>;
-  /** a scroller that holds only text needs a tab stop and a name so the keyboard can scroll it */
   label?: U<string>;
-  /** the scroller shows no bar (a rail), so its edges run the full width */
   bare?: U<boolean>;
-  /** extra classes on the frame (its place in the caller's layout) */
   class?: U<string>;
-  /** attributes on the frame itself: a surface that is the frame (the dock's panel) keeps its own handles here */
   frameAttrs?: U<Attrs>;
-  /** attributes on the scroller: the app's handles (an id, data-*); `class` adds to its classes */
   attrs?: U<Attrs>;
 }
 
@@ -57,10 +38,8 @@ export function scrollFrame(o: ScrollFrameOpts = {}): string {
     '<div class="k7-sframe__edges"' + partAttrs('Edges', { 'aria-hidden': 'true', style: o.foot ? '--sframe-foot:' + o.foot : null }) + '>' + edge('top') + edge('bottom') + '<div class="k7-sframe__foot"></div></div>' +
     '</div>';
 }
-/** the scroller of a frame (where a screen puts its content and reads its position) */
 export const frameScroller = (frame: Element): HTMLElement | null => frame.querySelector<HTMLElement>(':scope > .k7-sframe__scroller');
 
-/** what ScrollFrame promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<ScrollFrameOpts>({
   name: 'ScrollFrame',
   folder: 'scroll-frame',

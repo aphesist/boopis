@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* dialogPresence (L-dialogs-1, R4): card and ::backdrop enter together by @starting-style (or from the closed look where an engine has
-   none), leave by the same transition, and close() runs only once the exit has ended; a dialog opened again on its way out turns back. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,7 +14,6 @@ async function load(starts: boolean): Promise<void> {
 }
 beforeEach(() => {
   fakeFrames();
-  /* jsdom's dialog has no top layer: showModal and close only set and clear `open` and fire close */
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value(this: HTMLDialogElement) { this.setAttribute('open', ''); } });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value(this: HTMLDialogElement, v?: string) { if (v !== undefined) this.returnValue = v; this.removeAttribute('open'); this.dispatchEvent(new Event('close')); } });
 });

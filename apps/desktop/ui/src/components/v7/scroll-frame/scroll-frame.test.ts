@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* ScrollFrame at the kit's two unit levels: props to markup, then the mirrored flags, the look check and a sticky header's height.
-   Placement is the lab's to see, in a browser. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -55,17 +53,15 @@ describe('story: ScrollFrame', () => {
   });
 });
 
-/* the scroller's geometry by hand: jsdom has no layout */
 function geo(el: HTMLElement, g: { scrollTop: number; scrollHeight: number; clientHeight: number }): void {
   for (const [k, v] of Object.entries(g)) Object.defineProperty(el, k, { configurable: true, value: v });
 }
 
-/* a ResizeObserver that records what it watches and lets a test report a size */
 function fakeRO(): { seen: Element[]; gone: Element[]; size(t: Element, h: number): void } {
   const out = { seen: [] as Element[], gone: [] as Element[], cb: null as ResizeObserverCallback | null, size(t: Element, h: number): void {
     out.cb?.([{ target: t, borderBoxSize: [{ blockSize: h, inlineSize: 300 }], contentRect: { height: h } } as unknown as ResizeObserverEntry], {} as ResizeObserver);
   } };
-  vi.stubGlobal('ResizeObserver', class { constructor(c: ResizeObserverCallback) { out.cb = c; } observe(t: Element): void { out.seen.push(t); } unobserve(t: Element): void { out.gone.push(t); } disconnect(): void { /* none */ } });
+  vi.stubGlobal('ResizeObserver', class { constructor(c: ResizeObserverCallback) { out.cb = c; } observe(t: Element): void { out.seen.push(t); } unobserve(t: Element): void { out.gone.push(t); } disconnect(): void { } });
   return out;
 }
 const settle = (): Promise<void> => new Promise((r) => { setTimeout(r, 0); });
@@ -93,7 +89,7 @@ describe('scene: ScrollFrame', () => {
   it('the top edge sits under a sticky header: its height from the observer\'s own sizes', () => {
     const seen: Array<[Element, ResizeObserverOptions | undefined]> = [];
     let cb: ResizeObserverCallback = () => undefined;
-    vi.stubGlobal('ResizeObserver', class { constructor(c: ResizeObserverCallback) { cb = c; } observe(t: Element, o?: ResizeObserverOptions): void { seen.push([t, o]); } unobserve(): void { /* none */ } disconnect(): void { /* none */ } });
+    vi.stubGlobal('ResizeObserver', class { constructor(c: ResizeObserverCallback) { cb = c; } observe(t: Element, o?: ResizeObserverOptions): void { seen.push([t, o]); } unobserve(): void { } disconnect(): void { } });
     const f = put(kit.scrollFrame({ sticky: '.head', body: '<div class="head">Shortcuts</div><p>x</p>' }));
     const head = f.querySelector('.head') as Element;
     expect(seen).toEqual([[head, { box: 'border-box' }]]);
@@ -120,7 +116,7 @@ describe('scene: ScrollFrame', () => {
     const next = document.createElement('div'); next.className = 'head';
     old.replaceWith(next); await settle();
     expect([ro.seen, ro.gone]).toEqual([[old, next], [old]]);
-    ro.size(old, 99);   /* a late size of the old header changes nothing */
+    ro.size(old, 99);
     expect(f.style.getPropertyValue('--sframe-top')).toBe('40px');
     ro.size(next, 52);
     expect(f.style.getPropertyValue('--sframe-top')).toBe('52px');
@@ -130,11 +126,10 @@ describe('scene: ScrollFrame', () => {
   it('the header\'s inset (the scroller\'s top padding, as the dock panel has) is added to the top edge\'s offset', () => {
     const f = put(kit.scrollFrame({ sticky: '.head', stickyInset: 'var(--sp-2)', foot: '40px' }));
     expect([f.style.getPropertyValue('--sframe-inset'), (f.querySelector('.k7-sframe__edges') as HTMLElement).style.getPropertyValue('--sframe-foot')]).toEqual(['var(--sp-2)', '40px']);
-    expect(put(kit.scrollFrame({ stickyInset: '8px' })).hasAttribute('style')).toBe(false);   /* no header, no inset */
+    expect(put(kit.scrollFrame({ stickyInset: '8px' })).hasAttribute('style')).toBe(false);
   });
 });
 
-/* an engine described by what the check reads */
 const env = (accepts: boolean, composites: boolean | null): LookEnv => ({
   CSS: { supports: (p: string) => accepts && /backdrop-filter$/.test(p) },
   matchMedia: composites === null ? undefined : (q: string) => ({ matches: q === '(-webkit-transform-3d)' && composites })

@@ -1,5 +1,3 @@
-/* Orbit (MOTION-SPEC 4.5): the loader while a bot's computer connects. A loop cannot rest in a still, so each state is held a third of a
-   turn in; under reduced motion (the lab's stills) the dots breathe in place. */
 import { kit } from '@boopis/ui';
 import { line, frames, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';
@@ -9,7 +7,6 @@ async function held(root: HTMLElement, ...html: string[]): Promise<void> {
   await frames(3);
   for (const a of root.getAnimations({ subtree: true })) { a.pause(); a.currentTime = Number(a.effect?.getTiming().duration ?? 0) / 3; }
 }
-/* the reduced-motion breath is a loop by design (R10: calm, never frozen) */
 const ALLOW = { allow: { sweep: { reason: 'the loader breathes under reduced motion by design (R10)', el: 'k7-orbit__mark' } } } as const;
 
 export default {

@@ -1,7 +1,5 @@
-/* Segmented: its behaviour, moved as it was from wire.ts; wire.ts wires it on every Segmented once (docs/kit/RULES.md). State lives in ARIA and data attributes. */
 import { emit } from '../events';
 
-/** Segmented: one of a few; arrows move and choose (radio) or move and choose the tab (tabs) */
 export function wireSegmented(seg: HTMLElement): void {
   const items = (): HTMLButtonElement[] => [...seg.querySelectorAll<HTMLButtonElement>('.k7-seg__item')];
   const choose = (b: HTMLButtonElement, focus: boolean): void => {

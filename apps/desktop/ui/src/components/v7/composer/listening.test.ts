@@ -5,11 +5,11 @@ describe('the listening wave: a level to a bar (owner test 1, 16)', () => {
   it('silence is a dot, full scale the whole height, by loudness in decibels', () => {
     expect(barHeight(0, 24)).toBe(2);
     expect(barHeight(1000, 24)).toBe(24);
-    expect(barHeight(1, 24)).toBe(2);            /* -60 dBFS: still a dot */
-    const quiet = barHeight(10, 24), speech = barHeight(100, 24);   /* -40 and -20 dBFS */
+    expect(barHeight(1, 24)).toBe(2);
+    const quiet = barHeight(10, 24), speech = barHeight(100, 24);
     expect(quiet).toBeGreaterThan(2);
     expect(speech).toBeGreaterThan(quiet);
-    expect(barHeight(2000, 24)).toBe(24);        /* clamped */
+    expect(barHeight(2000, 24)).toBe(24);
   });
 });
 

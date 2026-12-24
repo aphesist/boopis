@@ -1,21 +1,17 @@
-/* Segmented: its view (typed props to markup) and its contract. Its look is segmented.css, its stories and tests stand beside it, its behaviour is behaviour.ts
-   (docs/kit/RULES.md). */
 import { attrs, esc, glyph, kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── Segmented (23): inline, page head (scope), tab bar ── */
 export const SEGMENTED_VARIANTS = ['inline', 'head', 'tabs'] as const;
 export type SegmentedVariant = typeof SEGMENTED_VARIANTS[number];
-export interface SegItem { value: string; label: string; controls?: U<string>; /** the attention dot (amber, R-tab-3 in v7's 15.2): something on that side needs you */ dot?: U<boolean>; id?: U<string>; tip?: U<string>; keys?: U<string>; /** upright: the item's glyph (its label is its name and its tip) */ icon?: U<string> }
+export interface SegItem { value: string; label: string; controls?: U<string>; dot?: U<boolean>; id?: U<string>; tip?: U<string>; keys?: U<string>; icon?: U<string> }
 export interface SegmentedOpts {
   items: readonly SegItem[]; value: string; label: string; variant?: U<SegmentedVariant>; attrs?: U<Attrs>;
-  /** the switch stood on its end (the collapsed rail's Sessions over Bots; owner, 25 November): its items 28 circles with their glyphs in the track */ upright?: U<boolean>;
+  upright?: U<boolean>;
 }
 export function segmented(o: SegmentedOpts): string {
   const tabs = o.variant === 'tabs';
   const i = Math.max(0, o.items.findIndex((it) => it.value === o.value));
-  /* the track is a grid of equal columns (R-seg-1); one thumb slides between them over --dur-slide */
   return '<div class="k7-seg"' + kitAttrs('Segmented') + attrs({ role: tabs ? 'tablist' : 'radiogroup', 'aria-label': o.label, 'aria-orientation': o.upright ? 'vertical' : null, 'data-variant': o.variant ?? 'inline', 'data-upright': o.upright ? '' : null, style: '--n:' + o.items.length + ';--i:' + i, ...(o.attrs ?? {}) }) + '>' +
     '<span class="k7-seg__thumb"' + partAttrs('SegmentedThumb', { 'aria-hidden': 'true' }) + '></span>' +
     o.items.map((it) => {
@@ -28,7 +24,6 @@ export function segmented(o: SegmentedOpts): string {
     }).join('') + '</div>';
 }
 
-/** what Segmented promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<SegmentedOpts>({
   name: 'Segmented',
   folder: 'segmented',

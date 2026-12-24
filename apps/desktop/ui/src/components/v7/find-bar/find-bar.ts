@@ -1,14 +1,9 @@
-/* FindBar: its view (typed props to markup) and its contract. Its look is find-bar.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { iconButton } from '../icon-button/icon-button';
 import { attrs, esc, glyph, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── FindBar (6e, derived: find in a conversation): a small floating bar at the conversation's top right: the kit's search Field, how
-   many matched ("3 of 12", or "No matches" in quiet words), previous and next, and esc that closes it. What it finds and marks is the
-   app's (`ui:find` {query, dir} on the bar; `ui:find-close`) ── */
-export interface FindBarOpts { id: string; label?: U<string>; value?: U<string>; /** "3 of 12"; '' says nothing; "No matches" is quiet */ count?: U<string>; attrs?: U<Attrs> }
+export interface FindBarOpts { id: string; label?: U<string>; value?: U<string>; count?: U<string>; attrs?: U<Attrs> }
 export function findBar(o: FindBarOpts): string {
   const none = o.count === 'No matches';
   return '<div class="k7-find"' + kitAttrs('FindBar', { role: 'search', 'aria-label': o.label ?? 'Find in this conversation', 'data-sq': '', 'data-sq-mode': 'surface', ...(o.attrs ?? {}) }) + '>' +
@@ -19,7 +14,6 @@ export function findBar(o: FindBarOpts): string {
     iconButton({ icon: 'close', label: 'Close find', tip: 'Close', variant: 'ghost', keys: 'esc', attrs: { 'data-find': 'close' } }) + '</div>';
 }
 
-/** what FindBar promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<FindBarOpts>({
   name: 'FindBar',
   folder: 'find-bar',

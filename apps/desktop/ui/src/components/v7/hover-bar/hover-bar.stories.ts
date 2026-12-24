@@ -1,5 +1,3 @@
-/* HoverBar (board 11's `.hoverbar`: copy, more): what a turn offers while the pointer or the focus is on it, beside its last bubble on
-   that bubble's middle. One part for every thread: a bot's message, a room's member (in the gutter), a session's answer. */
 import { kit } from '@boopis/ui';
 import type { HoverAction } from '@boopis/ui';
 import { fill, stage } from '../../../lab/story';
@@ -10,7 +8,6 @@ import { UNBROKEN } from '../../../lab/kit-fixtures';
 const thread = (...n: HTMLElement[]): HTMLElement => { const t = document.createElement('div'); t.className = 'k7-thread'; t.setAttribute('data-kit-part', 'Thread'); t.append(...n); return t; };
 const ACTS: HoverAction[] = [{ value: 'copy', icon: 'copy', label: 'Copy kai’s message', tip: 'Copy', keys: 'C' }, { value: 'more', icon: 'more', label: 'More for kai’s message', tip: 'More', menu: true }];
 const ROOM: HoverAction[] = [ACTS[0] as HoverAction, { value: 'reply', icon: 'at', label: 'Reply to kai', tip: 'Reply' }, { value: 'open', icon: 'bots', label: 'Open kai’s chat', tip: 'Open chat' }];
-/** a bubble with its bar beside it, shown (`data-shown`) or as it rests until the turn is hovered */
 const turn = (bubble: HTMLElement, o: { shown?: boolean; actions?: HoverAction[] } = {}): HTMLElement => {
   const t = thread(bubble);
   const b = bubble.matches('[data-kit~="Bubble"]') ? bubble : bubble.querySelector<HTMLElement>('[data-kit~="Bubble"]') as HTMLElement;

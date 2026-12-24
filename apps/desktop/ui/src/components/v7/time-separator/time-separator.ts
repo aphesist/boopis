@@ -1,16 +1,12 @@
-/* TimeSeparator: its view (typed props to markup) and its contract. Its look is time-separator.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { esc, kitAttrs } from '../util';
 import type { U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── TimeSeparator (38): only after a gap; "NEW" in the accent ── */
 export interface TimeSeparatorOpts { text: string; unread?: U<boolean> }
 export function timeSeparator(o: TimeSeparatorOpts): string {
   return '<div class="k7-time"' + kitAttrs('TimeSeparator', { role: 'separator', 'aria-label': o.text, 'data-unread': o.unread ? '' : null }) + '><span>' + esc(o.text) + '</span></div>';
 }
 
-/** what TimeSeparator promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<TimeSeparatorOpts>({
   name: 'TimeSeparator',
   folder: 'time-separator',

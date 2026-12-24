@@ -1,5 +1,3 @@
-/* CommandPalette (derived, no board: S31's rows, P2's search): mod+K over sessions, bots and commands; a typed query with its word marked;
-   nothing matching; many rows; long words; a row hovered; the field focused. The app's own palette is `shell/palette`. */
 import { kit } from '@boopis/ui';
 import type { CommandPaletteGroup } from '@boopis/ui';
 import { fill, forced, stage } from '../../../lab/story';

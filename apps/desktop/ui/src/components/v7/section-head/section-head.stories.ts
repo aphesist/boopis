@@ -1,4 +1,3 @@
-/* SectionHead (21.2 row 18; LAB-v7: plain, with count, with disclosure; collapsed). */
 import { kit, labMark } from '@boopis/ui';
 import { fill, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

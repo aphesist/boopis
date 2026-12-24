@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* SetupPage: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup and states. It has no
-   behaviour of its own (its buttons are the kit's Buttons; the screen listens for their presses). */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';

@@ -1,4 +1,3 @@
-/* WindowChrome (21.2 row 1; LAB-v7: rail A, compact B; title idle, title running; search hint, search pill; rest, hover, focus). */
 import { kit } from '@boopis/ui';
 import { fill, forced, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

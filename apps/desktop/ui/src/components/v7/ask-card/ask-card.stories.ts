@@ -1,5 +1,3 @@
-/* AskCard (21.2 row 9; LAB-v7: standalone (bot approval), attached, question, choices, lapsed blank; asked, needs you, answered
-   (collapsed), lapsed, hold-to-allow in progress). */
 import { kit } from '@boopis/ui';
 import { fill, forced, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

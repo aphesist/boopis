@@ -1,26 +1,3 @@
-/* ModView: its view (typed props to markup) and its contract. Its look is mod-view.css, its behaviour behaviour.ts, its stories and tests
-   stand beside it (docs/kit/RULES.md).
-
-   What a Claude Code mod draws (docs/MODS.md section 2): its element tree, drawn with the kit's own parts, so a mod looks native. One view
-   for every place a mod draws into (2b, the lead's decisions for conflict 32): a tab of the Pane after its fixed tabs, the band in the
-   held or queued strip's slot over the composer, a ToolRow in the thread. The tree is data (tree.ts); handlers never run here. A handler
-   prop is an id; what the person does comes back as `ui:mod {type, id, value}` on the root (behaviour.ts), and the app sends it to the
-   plugin. The view checks the tree (tree.ts `validateTree`) and draws nothing for one it refuses; the app asks first (`kit.modViewCheck`)
-   and keeps its own drawing with the reason.
-
-   Mapping, onto the kit:
-     Box      a flex row (or column) on the spacing scale: a terminal cell is a step (1 --sp-2, 2 --sp-3, 3 --sp-4, 4 --sp-5, more --sp-6).
-              A border is the hairline; backgroundColor draws a surface token. A Box with `progress` (0 to 100) or role 'progressbar' is
-              ModProgress: the kit's ticks (the composer line's look), filled in proportion, or one tick travelling when nothing is known.
-     Text     the type scale (xs 11, s 12, m 13, l 14); `mono` the mono face, `tabular` tabular figures.
-     Button   the kit's Button at 28 (primary, ghost, tint as a surface's own; role danger is the danger Button), or a tinted IconButton with no label.
-              A `hotkey` that collides with the app's keys is dropped, never stolen; one that does not works while focus is inside.
-     Input    the kit's Field (multiline from two rows), with a primary Button at 28 when it has a submit label.
-     Select   the kit's SelectorItem (field), opening the kit's Menu.
-     Markdown the kit's markdown, at the mod's size.
-     Code     the kit's Well (its path over it, a line gutter from `startLine`, wrapped when asked); a diff is the kit's DiffView.
-     Link     https only, the kit's InlineChip (cite); anything else is plain text that says so.
-     Svg      sanitised (svg.ts), its colours through the same map as Text. */
 import { iconNames } from '../../icons';
 import { markdownHTML } from '../../markdown';
 import { actions, button } from '../button/button';
@@ -42,9 +19,9 @@ import type { ModChild, ModElement } from './tree';
 
 export const MOD_SURFACES = ['pane', 'row', 'band'] as const;
 export interface ModViewOpts {
-  /** the mod's element tree, as it came from the plugin */ tree: unknown;
-  /** where it stands: a tab of the Pane (`pane`, the default), a ToolRow in the thread (`row`), the band over the composer (`band`) */ surface?: U<Surface>;
-  /** its name as a group, for a screen reader ("Tests, test-runner mod") */ label?: U<string>;
+  tree: unknown;
+  surface?: U<Surface>;
+  label?: U<string>;
   attrs?: U<Attrs>;
 }
 type Props = Readonly<Record<string, unknown>>;
@@ -52,21 +29,17 @@ const num = (v: unknown): number => +(v as number) || 0;
 const str = (v: unknown): string => (v == null ? '' : String(v));
 const kidsOf = (n: ModElement): ModChild[] => (n.children == null ? [] : Array.isArray(n.children) ? [...n.children as readonly ModChild[]] : [n.children as ModChild]);
 
-/* terminal cells to the spacing scale */
 const STEP = ['0', 'var(--sp-2)', 'var(--sp-3)', 'var(--sp-4)', 'var(--sp-5)', 'var(--sp-6)'] as const;
 const sp = (n: unknown): string => STEP[Math.max(0, Math.min(STEP.length - 1, Math.round(num(n))))] ?? '0';
-/** a width or height counted in cells: one cell is 8px */
 const cell = (n: unknown): string => 'calc(' + num(n) + ' * var(--sp-2))';
 const size = (v: unknown): string | null => (typeof v === 'number' ? cell(v) : /^\d+(\.\d+)?%$/.test(String(v)) ? String(v) : null);
 const SIZE_VAR: Readonly<Record<string, string>> = { xs: '--fs-2xs', s: '--fs-xs', m: '--fs-s', l: '--fs-m', xl: '--fs-l', small: '--fs-xs', large: '--fs-m', '2xs': '--fs-2xs' };
 const weight = (w: unknown, bold: unknown): number | null => (bold ? 600 : w == null ? null : typeof w === 'number' ? (w >= 600 ? 600 : w >= 500 ? 500 : 400) : w === 'bold' ? 600 : w === 'medium' ? 500 : 400);
 const FLEX: Readonly<Record<string, string>> = { start: 'flex-start', end: 'flex-end', 'flex-start': 'flex-start', 'flex-end': 'flex-end', center: 'center', stretch: 'stretch', baseline: 'baseline', 'space-between': 'space-between', 'space-around': 'space-around' };
-/** keys the app owns: a mod's hotkey that collides is dropped, never stolen (MODS section 2) */
 export const RESERVED: readonly string[] = ['mod+k', 'mod+b', 'mod+shift+b', 'mod+i', 'mod+.', 'mod+,', 'mod+[', 'mod+]', 'mod+shift+o', 'mod+enter', 'enter', 'esc', 'escape', 'tab', 'alt+1', 'alt+2', 'alt+v', 'alt+a', 'mod+g', 'x', 'c', 'g', '[', ']', '/'];
 export const normKey = (k: string): string => String(k).toLowerCase().replace(/ctrl|cmd|meta/g, 'mod');
 export const hotkeyOk = (k: unknown): k is string => typeof k === 'string' && k !== '' && !RESERVED.includes(normKey(k));
 
-/** what a node writes as its colours and its own style: the style attribute, and the literals the behaviour paints */
 class Paint {
   style: string[] = []; lits: string[] = [];
   set(prop: string, value: string): void { this.style.push(prop + ':' + value); }
@@ -92,7 +65,6 @@ function build(node: ModChild, path: string): string {
   }
 }
 
-/* ModProgress: the kit's ticks, filled in proportion; one tick travelling when nothing is known (F18: dots, never a bar) */
 function buildProgress(p: Props): string {
   const n = Math.max(3, Math.min(20, Math.round(num(p['dots'])) || 10)), known = p['progress'] != null && isFinite(+(p['progress'] as number));
   const pct = known ? Math.max(0, Math.min(100, num(p['progress']))) : null, on = pct == null ? 0 : Math.round(pct / 100 * n);
@@ -133,8 +105,8 @@ function buildBox(p: Props, kids: readonly ModChild[], path: string): string {
     const name = str(p['backgroundColor']);
     const surf = SURFACE[name], tint = TINT[name], mark = MARK[name];
     if (surf) paint.set('background', 'var(' + surf + ')');
-    else if (/^diff/.test(name) && tint) paint.set('background', 'color-mix(in srgb, var(' + tint + ') 12%, transparent)');   /* a diff background is a tint, as the session draws it */
-    else if (mark) paint.set('background', 'var(' + mark + ')');   /* any other name is a solid mark: a bar, a swatch */
+    else if (/^diff/.test(name) && tint) paint.set('background', 'color-mix(in srgb, var(' + tint + ') 12%, transparent)');
+    else if (mark) paint.set('background', 'var(' + mark + ')');
     else if (isLiteral(name)) paint.colour('background', name, 'mark');
     else paint.set('background', 'var(--hover)');
     filled = true;
@@ -142,7 +114,6 @@ function buildBox(p: Props, kids: readonly ModChild[], path: string): string {
   if (p['overflow'] === 'hidden') paint.set('overflow', 'hidden');
   const lab = str(p['aria-label']) || str(p['label']);
   return '<div class="k7-mv__box"' + attrs({ 'data-border': border ? '' : null, 'data-filled': filled ? '' : null, role: lab ? 'group' : null, 'aria-label': lab || null, ...paint.attrs() }) + '>' +
-    /* a box of nothing but labelled Buttons is the kit's Actions group: one height and one width (RULES.md section 8) */
     (kids.length > 1 && kids.every((c) => typeof c === 'object' && c !== null && (c as ModElement).type === 'Button' && !!((c as ModElement).props?.['label'] != null || textOf(kidsOf(c as ModElement))))
       ? actions({ buttonsHTML: kids.map((c, i) => build(c, path + '.' + i)).join(''), column: dir === 'column' || dir === 'column-reverse' })
       : kids.map((c, i) => build(c, path + '.' + i)).join('')) + '</div>';
@@ -168,12 +139,12 @@ function buildText(node: ModElement, path: string): string {
 function buildButton(p: Props, kids: readonly ModChild[], path: string): string {
   const label = p['label'] != null ? str(p['label']) : textOf(kids);
   const danger = p['role'] === 'danger' || p['role'] === 'destructive';
-  const variant = danger ? 'danger' : p['variant'] === 'primary' ? 'primary' : (p['plain'] || p['variant'] === 'plain' || p['variant'] === 'ghost') ? 'ghost' : 'tint';   /* the kit's button inside a surface */
+  const variant = danger ? 'danger' : p['variant'] === 'primary' ? 'primary' : (p['plain'] || p['variant'] === 'plain' || p['variant'] === 'ghost') ? 'ghost' : 'tint';
   const key = hotkeyOk(p['hotkey']) ? p['hotkey'] : null;
   const icon = typeof p['icon'] === 'string' && iconNames.includes(p['icon']) ? p['icon'] : null;
   const id = handlerId(p['onPress']);
   const a: Attrs = { 'data-mv-key': path, 'data-mv-press': id, 'data-mv-hotkey': key, 'aria-pressed': p['pressed'] == null ? null : String(!!p['pressed']), 'aria-keyshortcuts': key };
-  if (!label) return iconButton({ icon: icon ?? 'plus', label: str(p['aria-label']) || 'Button', variant: 'tinted', disabled: !!p['disabled'], ...(key ? { keys: key } : {}), attrs: a });   /* a button with no label is a square, named by its aria-label */
+  if (!label) return iconButton({ icon: icon ?? 'plus', label: str(p['aria-label']) || 'Button', variant: 'tinted', disabled: !!p['disabled'], ...(key ? { keys: key } : {}), attrs: a });
   return button({ label, variant, size: 28, disabled: !!p['disabled'], ...(icon ? { icon } : {}), ...(key ? { keys: key, tip: label } : {}), attrs: { ...a, 'aria-label': p['aria-label'] ? str(p['aria-label']) : null } });
 }
 
@@ -225,13 +196,11 @@ function buildSvg(p: Props): string {
   return '<div class="k7-mv__svg"' + attrs({ role: 'img', 'aria-label': str(p['label']) || str(p['aria-label']) || 'Graphic', style: h && /^[\w.%() *+-]+$/.test(h) ? 'max-height:' + h : null }) + '>' + svg + '</div>';
 }
 
-/** draws a mod's tree; nothing for a tree that fails validation (`kit.modViewCheck` says why) */
 export function modView(o: ModViewOpts): string {
   if (!validateTree(o.tree).ok) return '';
   return '<div class="k7-mv"' + kitAttrs('ModView', { 'data-surface': o.surface ?? 'pane', role: o.label ? 'group' : null, 'aria-label': o.label, ...(o.attrs ?? {}) }) + '>' + build(o.tree as ModElement, '0') + '</div>';
 }
 
-/** what ModView promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<ModViewOpts>({
   name: 'ModView',
   folder: 'mod-view',

@@ -1,4 +1,3 @@
-/* DiffView (21.2 row 15; LAB-v7: stacked, split; with a comment; rest, comment focused). */
 import { kit } from '@boopis/ui';
 import { fill, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';
@@ -17,7 +16,6 @@ export default {
     typical: stage(['typical'], ({ root }) => { fill(root, kit.diffView({ path: 'src/billing.ts', lines: LINES })); }, { width: 640 }),
     comment: stage(['variant'], ({ root }) => { fill(root, kit.diffView({ path: 'src/billing.ts', lines: LINES, comment: { at: 3, who: 'kai', bot: KAI, text: 'Round once, at the end: this drifts on 31-day months.' } })); }, { width: 640 }),
     'comment focused': stage(['focus'], async ({ root, wait }) => { const d = kit.diffView({ path: 'src/billing.ts', lines: LINES, focusComment: true, comment: { at: 3, who: 'You', text: 'Why not floor?' } }); fill(root, d); (d.querySelector('.k7-diff__text') as HTMLElement).focus(); await wait(50); }, { width: 640 }),
-    /* a file of the tools' Diff (board S24): its head folds it */
     'folds: open': stage(['variant', 'open', 'owner'], ({ root }) => { fill(root, kit.diffView({ path: 'modules/dock/dock.css', lines: LINES, add: 12, del: 3, fold: true, open: true })); }, { width: 496 }),
     'folds: closed': stage(['variant'], ({ root }) => { fill(root, kit.diffView({ path: 'modules/dock/engine.ts', lines: LINES, add: 2, del: 2, fold: true })); }, { width: 496 }),
     'folds: the head hovered and focused': stage(['hover', 'focus'], ({ root }) => { fill(root, kit.diffView({ path: 'modules/dock/engine.ts', lines: LINES, fold: true })); }, { width: 496, force: [{ sel: '.k7-diff__head', state: 'focus' }] }),

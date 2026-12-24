@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* Drawer: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its markup and its closed look. Scene: it slides by translate
-   and never changes width, its body is built on the first open, its partner moves in lockstep, and it is hidden only once closed. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,7 +17,6 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.unstubAllGlobals(); document.body.replaceChildren(); });
 
-/* a drawer of the details pane's width beside a column, in one container */
 function scene(o: { body?: string } = {}): { d: HTMLElement; col: HTMLElement } {
   const box = document.createElement('div'), col = document.createElement('div');
   const d = kit.drawer({ label: 'Details', ...o });
@@ -39,7 +36,7 @@ describe('story: Drawer', () => {
   });
   it('is one width whatever its state, waits outside its edge when closed, hidden by visibility and never display: none (L-shell-3, R4)', () => {
     expect(CSS).toMatch(/width: var\(--drawer-w, var\(--right-w\)\)/);
-    expect(CSS.match(/width:/g)?.length).toBe(2);   /* its own, and the run-past's */
+    expect(CSS.match(/width:/g)?.length).toBe(2);
     expect(CSS).toMatch(/\.k7-drawer::after \{[^}]*inset-inline-start: 100%; width: var\(--drawer-run\); background: inherit; pointer-events: none; \}/);
     expect(CSS).toContain('.k7-drawer:dir(rtl) { --drawer-out: -100%; }');
     expect(CSS).toContain('.k7-drawer[data-drawer="closed"] { visibility: hidden; }');
@@ -57,9 +54,8 @@ describe('scene: Drawer', () => {
     expect(build).toHaveBeenCalledTimes(1);
     expect(d.querySelectorAll('p').length).toBe(2);
     expect(d.dataset['drawer']).toBe('opening');
-    expect([col.style.translate, d.hasAttribute('inert')]).toEqual([String(-W / 2) + 'px', false]);   /* its rest is the end */
+    expect([col.style.translate, d.hasAttribute('inert')]).toEqual([String(-W / 2) + 'px', false]);
     const [a] = animsOf(d), [b] = animsOf(col);
-    /* both are added on top of their rests (the panel's own is 0 while opening; the column's its end): what shows is rest + motion */
     expect([a?.options.composite, b?.options.composite]).toEqual(['add', 'add']);
     expect([tr(a, 0), tr(a, -1)]).toEqual(['100%', '0%']);
     expect([tr(b, 0), tr(b, -1)]).toEqual([String(W / 2) + 'px', '0px']);
@@ -91,7 +87,6 @@ describe('scene: Drawer', () => {
     await frames(1);
     expect([d.dataset['drawer'], col.style.translate, d.hasAttribute('inert')]).toEqual(['closing', '', true]);
     const a = animsOf(d)[1], b = animsOf(col)[1];
-    /* the panel's rest is now outside its edge (100%): it shows from 0 to there; the column's rest is its own place */
     expect([tr(a, 0), tr(a, -1), tr(b, 0), tr(b, -1)]).toEqual(['-100%', '0%', String(-W) + 'px', '0px']);
     a?.finish(); b?.finish();
     await expect(shut).resolves.toBe(true);
@@ -108,9 +103,9 @@ describe('scene: Drawer', () => {
     await expect(open).resolves.toBe(false);
     await frames(1);
     const b = animsOf(d)[1], c = animsOf(col)[1];
-    const p0 = 100 + parseFloat(tr(b, 0)), p1 = 100 + parseFloat(tr(b, 1));   /* seen: its closing rest (100%) plus the motion */
+    const p0 = 100 + parseFloat(tr(b, 0)), p1 = 100 + parseFloat(tr(b, 1));
     expect(p0).toBeGreaterThan(0); expect(p0).toBeLessThan(100);
-    expect(p1).toBeLessThan(p0);   /* still coming in for a moment: its velocity was handed on */
+    expect(p1).toBeLessThan(p0);
     expect(parseFloat(tr(c, 0))).toBeCloseTo(-W / 2 * (1 - p0 / 100), 6);
     b?.finish(); c?.finish();
     await expect(shut).resolves.toBe(true);

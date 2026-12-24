@@ -1,5 +1,3 @@
-/* Mark (21.2 row 31, section 17; LAB-v7: feedforward, blank opened, filled, waiting, lapsed, info label; shown, hover, open,
-   chosen, owed). Shown at rest only for feedforward and blanks; an info label only on hover or focus. */
 import { kit } from '@boopis/ui';
 import { put, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

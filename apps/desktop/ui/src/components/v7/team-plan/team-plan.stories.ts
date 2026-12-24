@@ -1,6 +1,3 @@
-/* TeamPlan (6e, derived from O-B06's team-plan block): what a proposed change to the team does, one row per action led by its mark
-   (+ added, ~ changed, − removed); problems as error lines; notes quiet; a permanent action's quiet note. It is what an AskCard asks
-   about (a bot's proposed change in its thread; the first run's O-B06 at step 8). */
 import { kit } from '@boopis/ui';
 import { fill, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

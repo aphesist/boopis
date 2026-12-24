@@ -1,20 +1,12 @@
-/* Drawer: its view (typed props to markup) and its contract. Its look is drawer.css, its motion behaviour.ts (setDrawer), its stories
-   and tests stand beside it (docs/kit/RULES.md). */
 import { kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── Drawer (L-shell-3, MOTION-SPEC 2.1): a panel of one fixed width at an edge of its container that slides in and out by translate
-   and never changes width; hidden by visibility when closed, its body built when first opened, its push partners moved in lockstep ── */
 export const DRAWER_SIDES = ['end', 'start'] as const;
 export interface DrawerOpts {
-  /** its accessible name (what the panel holds: "Details") */
   label: string;
-  /** what it holds, as kit markup; left out, it is built when first opened (setDrawer's `build`) */
   body?: U<string>;
-  /** the edge it stands at: `end` (the default, right) or `start` */
   side?: U<typeof DRAWER_SIDES[number]>;
-  /** drawn open at rest */
   open?: U<boolean>;
   attrs?: U<Attrs>;
 }
@@ -24,7 +16,6 @@ export function drawer(o: DrawerOpts): string {
   }) + '><div class="k7-drawer__body"' + partAttrs('Body') + '>' + (o.body ?? '') + '</div></aside>';
 }
 
-/** what Drawer promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<DrawerOpts>({
   name: 'Drawer',
   folder: 'drawer',

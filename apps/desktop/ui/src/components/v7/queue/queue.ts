@@ -1,23 +1,17 @@
-/* Queue: its view (typed props to markup) and its contract. Its look is queue.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { button } from '../button/button';
 import { iconButton } from '../icon-button/icon-button';
 import { esc, glyph, kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── Queue (11): messages waiting to be sent, above the composer; list (the engine's numbered queue), held (one row); mod (2b, the lead's
-   decision for conflict 32: a mod's band shares this slot): a row per mod, its glyph and name, what it draws, and its fold ── */
-/** a mod's row in the band: its name, what it draws (a ModView, as kit markup), and whether it is open */
 export interface QueueMod { name: string; html: string; open?: U<boolean>; label?: U<string> }
 export interface QueueOpts {
-  variant?: U<'list' | 'held' | 'mod'>; /** mod: a row per mod */ mods?: U<readonly QueueMod[]>; items?: U<readonly string[]>; held?: U<string>; editing?: U<number>; attrs?: U<Attrs>;
-  /** held: the message can be taken back into the composer: the list rows' own Edit, named by this (what it brings back) */ edit?: U<string>;
-  /** held: what Send now does, said in its tip before it is pressed ("Send now stops those turns.") */ sendTip?: U<string>;
+  variant?: U<'list' | 'held' | 'mod'>; mods?: U<readonly QueueMod[]>; items?: U<readonly string[]>; held?: U<string>; editing?: U<number>; attrs?: U<Attrs>;
+  edit?: U<string>;
+  sendTip?: U<string>;
 }
 export function queue(o: QueueOpts): string {
   const v = o.variant ?? 'list';
-  /* held (board K02, kit.css `.queue-held`): the clock, the one line, Send now; the buttons carry `data-queue` ("now", "edit") */
   const rows = v === 'mod'
     ? (o.mods ?? []).map((m) => '<div class="k7-queue__row"' + partAttrs('QueueRow', { role: 'listitem', 'data-row': m.name, 'data-open': m.open ? '' : null, 'aria-label': m.label ?? m.name + ' mod' }) + '>' +
       '<span class="k7-queue__who" data-tip="' + esc(m.name) + ' mod">' + glyph('mod') + '<span class="k7-ell">' + esc(m.name) + '</span></span><div class="k7-queue__body">' + m.html + '</div>' +
@@ -31,7 +25,6 @@ export function queue(o: QueueOpts): string {
   return '<div class="k7-queue"' + kitAttrs('Queue', { role: 'list', 'aria-label': v === 'held' ? 'Held message' : v === 'mod' ? 'Mods' : 'Queued messages', 'data-variant': v, 'data-sq': '', 'data-sq-mode': 'frame', ...(o.attrs ?? {}) }) + '>' + rows + '</div>';
 }
 
-/** what Queue promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<QueueOpts>({
   name: 'Queue',
   folder: 'queue',

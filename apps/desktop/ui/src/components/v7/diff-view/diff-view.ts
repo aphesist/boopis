@@ -1,20 +1,15 @@
-/* DiffView: its view (typed props to markup) and its contract. Its look is diff-view.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import type { BotLike } from '../../bot-state';
 import { orbHtml } from '../../orb';
 import { attrs, esc, glyph, idFrom, kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── DiffView (15): stacked, split; with an inline comment. One grid: a 36 line-number gutter, a 16 sign column, the code ── */
 export interface DiffLine { n?: number | null; sign?: '+' | '-' | ' '; text: string }
 export interface DiffComment { at: number; who: string; text: string; bot?: BotLike }
 export interface DiffViewOpts {
   path: string; lines: readonly DiffLine[]; variant?: U<'stacked' | 'split'>; comment?: U<DiffComment>; focusComment?: U<boolean>; attrs?: U<Attrs>;
-  /** a file of the tools' Diff (board S24, sessiontab.js `diffView`): its head folds it (a chevron leads the path, turned down while it is
-      open); `add` and `del` are the file's own counts where the lines shown are not the whole of it */
   fold?: U<boolean>; open?: U<boolean>; add?: U<number>; del?: U<number>;
-  /** `group`: the body is a named group, not a landmark (a diff inside a form, which can stand twice on a page: the thread and the dock) */ body?: U<'region' | 'group'>;
+  body?: U<'region' | 'group'>;
 }
 export function diffView(o: DiffViewOpts): string {
   const v = o.variant ?? 'stacked';
@@ -33,7 +28,6 @@ export function diffView(o: DiffViewOpts): string {
     (v === 'split' ? '<div class="k7-diff__body"' + attrs({ id: o.fold ? id : null }) + '>' : '<div class="k7-diff__body ui-scroll ui-scroll--x" tabindex="0"' + attrs({ role: o.body ?? 'region', 'aria-label': o.path, id: o.fold ? id : null }) + '>') + body + '</div></div>';
 }
 
-/** what DiffView promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<DiffViewOpts>({
   name: 'DiffView',
   folder: 'diff-view',

@@ -1,20 +1,13 @@
-/* SelectedMark: its view (typed props to markup) and its contract. Its look is selected-mark.css, its behaviour behaviour.ts, its stories
-   and tests stand beside it (docs/kit/RULES.md). */
 import { kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── SelectedMark (Q-10): a chosen item's mark, in place of accent rings copied per picker. contour (D, bot looks): a neutral ring round
-   the face's own outline; tile (A, elsewhere): one grey tile per group that slides to the chosen item ── */
 export const SELECTED_MARK_VARIANTS = ['contour', 'tile'] as const;
 export type SelectedMarkVariant = typeof SELECTED_MARK_VARIANTS[number];
 export interface SelectedMarkOpts {
   variant: SelectedMarkVariant;
-  /** contour: what it marks, as trusted kit markup, any face (an orb, an SVG, a canvas, a colour dot); a tile marks no face */
   face?: U<string>;
-  /** the face is a circle (a colour swatch): the ring is an outline on its round box, with no filter */
   round?: U<boolean>;
-  /** marked on its own; otherwise it is marked while an item around it is chosen (aria-checked, aria-selected, aria-pressed, data-selected) */
   on?: U<boolean>;
   attrs?: U<Attrs>;
 }
@@ -23,7 +16,6 @@ export function selectedMark(o: SelectedMarkOpts): string {
   return '<span class="k7-selmark"' + kitAttrs('SelectedMark', { 'data-variant': o.variant, 'data-round': o.round ? '' : null, 'data-on': o.on ? '' : null, 'aria-hidden': tile ? 'true' : null, ...(o.attrs ?? {}) }) + '>' + (tile ? '<i class="k7-selmark__piece"></i>'.repeat(3) : o.face ?? '') + '</span>';
 }
 
-/** what SelectedMark promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<SelectedMarkOpts>({
   name: 'SelectedMark',
   folder: 'selected-mark',

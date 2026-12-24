@@ -1,4 +1,3 @@
-/* SelectorItem (21.2 row 24; LAB-v7: line, launch, field; with a mark, with ticks; hover, open). */
 import { kit } from '@boopis/ui';
 import { forced, line, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

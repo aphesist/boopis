@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The contracts (contract.ts) against the code: every component of the kit declares one beside its view, and what a contract says is
-   true of the code. The docs (pnpm kit:docs) are written from these contracts, so this test keeps them honest. */
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -11,10 +9,8 @@ import { UI_EVENTS } from './events';
 
 const HERE = __dirname;
 const UI = join(HERE, '..', '..', '..');
-/* theme/ is a foundation (the accent and a bot's colours at run time), not a component: it has no contract */
 const FOUNDATIONS = ['theme'];
 const views = import.meta.glob<{ contract?: Contract }>(['./*/*.ts', '!./*/*.test.ts', '!./*/*.stories.ts', '!./*/behaviour.ts', '!./*/editing.ts', '!./*/notify.ts'], { eager: true });
-/* a component's view is <folder>/<folder>.ts */
 const CONTRACTS: Contract[] = Object.entries(views).filter(([p]) => { const m = /^\.\/([^/]+)\/([^/]+)\.ts$/.exec(p); return !!m && m[1] === m[2] && !FOUNDATIONS.includes(m[1] as string); }).map(([p, m]) => {
   if (!m.contract) throw new Error(p + ' exports no contract');
   return m.contract;

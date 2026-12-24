@@ -1,5 +1,3 @@
-/* Pane (21.2 row 3; LAB-v7: details (bot: Activity, Library; session), tools (Diff, Files, Terminal, PR, Side chat); open, overlay under
-   900, resized). */
 import { kit } from '@boopis/ui';
 import { line, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';
@@ -16,19 +14,16 @@ export default {
   id: 'kit/pane', title: 'Pane', area: 'shell', kind: 'component', covers: ['kit.pane'],
   states: {
     typical: stage(['typical', 'variant'], ({ root }) => { line(root, details()); }, { width: 380 }),
-    /* board S40: a session's details: its name with its overflow, the folder and the branch, Session and Use */
     session: stage(['variant', 'owner'], ({ root }) => { line(root, sessionPane()); }, { width: 380 }),
     'session, no overflow, a long name': stage(['long'], ({ root }) => { line(root, kit.pane({ variant: 'session', title: 'Reconcile the invoices_v2 backfill against the ledger before the quarterly close', folder: 'billing-api-with-a-long-folder-name', branch: 'w41/reconcile-the-invoices-backfill-against-the-ledger', body: '<h3 class="k7-pane__sec">Environment</h3>' + kit.html.card({ variant: 'pane', rows: [{ label: 'Folder', value: '/home/someone/code/a-project/apps/billing-api', mono: true }, { label: 'Harness', value: 'boopis engine v0.23.2 (pinned)', mono: true }] }) + '<p class="k7-pane__note">Not available in this version of boopis’s engine: compact, fork.</p>' })); }, { width: 380 }),
     'session, shared with a mod\'s pane (the strip)': stage(['variant'], ({ root }) => { line(root, kit.pane({ variant: 'session', title: 'Fix the dock\'s half paint', folder: 'boopis', branch: 'w32/dock-paint', more: true, strip: { label: 'Session details and mod panes', value: 'details', items: [{ value: 'details', label: 'Details' }, { value: 'tests', label: 'Tests' }, { value: 'usage', label: 'Token usage' }] }, body: '' })); }, { width: 380 }),
     'session: a selector hovered, the overflow focused': stage(['hover', 'focus'], ({ root }) => { line(root, sessionPane()); }, { width: 380, force: [{ sel: '.k7-sel', state: 'hover' }, { sel: '[data-pane-more]', state: 'focus' }] }),
-    /* board S24's Diff, shown alone: no strip of tabs until a second tool exists; what it holds is said where the tabs would stand */
     'tools: one tool alone': stage(['variant', 'owner'], ({ root }) => { line(root, kit.pane({ variant: 'tools', tabs: false, label: 'Diff', summary: '2 files<span class="k7-files__counts k7-mono"><span data-tone="add">+14</span><span data-tone="del">−5</span></span>', body: kit.html.diffView({ path: 'src/billing.ts', lines: LINES, fold: true, open: true }) })); }, { width: 560 }),
     tools: stage(['variant'], ({ root }) => { line(root, kit.pane({ variant: 'tools', tab: 'diff', body: kit.html.diffView({ path: 'src/billing.ts', lines: LINES }) })); }, { width: 560 }),
     'tools terminal with side chat': stage(['variant'], ({ root }) => { line(root, kit.pane({ variant: 'tools', tab: 'terminal', sideChat: true, body: kit.html.well({ kind: 'terminal', path: '~/code/boopis', branch: 'fix/billing', text: '$ pnpm test\n  1268 passed' }) })); }, { width: 560 }),
     overlay: stage(['variant'], ({ root }) => { line(root, kit.pane({ title: 'kai', bot: KAI, overlay: true, body: '' })); }, { width: 380 }),
     long: stage(['long'], ({ root }) => { line(root, kit.pane({ title: 'cassiopeia-staging-deploy-guardian', body: kit.html.card({ variant: 'pane', rows: [{ label: 'Workspace', value: '/home/someone/code/a-project/apps', mono: true }] }) })); }, { width: 380 }),
 
-    /* a room's details (no board draws one: it follows a bot's): the members' stack, the name, no Activity | Library, then the room's cards */
     'a room': stage(['variant'], ({ root }) => {
       line(root, kit.pane({ members: TEAM.slice(0, 3), title: 'release crew', label: 'release crew, details', body:
         '<h3 class="k7-pane__sec">Members</h3>' + kit.html.card({ variant: 'pane', rows: TEAM.slice(0, 3).map((b) => ({ label: b.name, action: 'opens its chat' })) }) +

@@ -1,15 +1,11 @@
-/* Disclosure: its view (typed props to markup) and its contract. Its look is disclosure.css, its stories and tests stand beside it, its behaviour is behaviour.ts
-   (docs/kit/RULES.md). */
 import { statusWord } from '../status-word/status-word';
 import { attrs, esc, glyph, idFrom, kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── Disclosure (36): steps ("Read 6 files"), work log ("Worked for 59s: ..."): the boards' `.worklog` (kit.css): a chevron that turns down
-   when it opens, then the summary ── */
 export interface StepOpts {
-  text: string; /** `log`: a line of a work log (board S10), led by its kind's glyph (`icon`) in the words' own colour */ state?: U<'done' | 'now' | 'todo' | 'failed' | 'log'>; icon?: U<string>; time?: U<string>;
-  /** what became of it, after its words (the kit's StatusWord, red): "failed" */ word?: U<string>;
+  text: string; state?: U<'done' | 'now' | 'todo' | 'failed' | 'log'>; icon?: U<string>; time?: U<string>;
+  word?: U<string>;
 }
 export function steps(items: readonly StepOpts[], id?: string): string {
   return '<ol class="k7-steps"' + partAttrs('Steps', { id }) + '>' + items.map((s) => '<li class="k7-step" data-state="' + (s.state ?? 'done') + '">' +
@@ -18,7 +14,7 @@ export function steps(items: readonly StepOpts[], id?: string): string {
 }
 export interface DisclosureOpts {
   summary: string; variant?: U<'steps' | 'worklog'>; open?: U<boolean>; steps?: U<readonly StepOpts[]>; attrs?: U<Attrs>;
-  /** what follows its steps when it is open, as markup: a work log's output (a Well), what a list of parts can do (a Button) */ after?: U<string>;
+  after?: U<string>;
 }
 export function disclosure(o: DisclosureOpts): string {
   const id = idFrom('k7-dc', o.summary);
@@ -27,7 +23,6 @@ export function disclosure(o: DisclosureOpts): string {
     '<div class="k7-disc__body" id="' + id + '">' + (o.steps?.length || !o.after ? steps(o.steps ?? []) : '') + (o.after ? '<div class="k7-disc__after">' + o.after + '</div>' : '') + '</div></div>';
 }
 
-/** what Disclosure promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<DisclosureOpts>({
   name: 'Disclosure',
   folder: 'disclosure',

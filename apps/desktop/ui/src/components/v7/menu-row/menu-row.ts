@@ -1,14 +1,11 @@
-/* MenuRow: its view (typed props to markup) and its contract. Its look is menu-row.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { kbd } from '../kbd/kbd';
 import { esc, glyph, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── MenuRow (19): glyph + name, name + description, with kbd, danger; a check in a quick menu ── */
 export interface MenuRowOpts {
   label: string; desc?: U<string>; icon?: U<string>; leadHTML?: U<string>; keys?: U<string>; danger?: U<boolean>;
-  /** a quick menu's row: a check when on */ checked?: U<boolean>; disabled?: U<boolean>; value?: U<string>; role?: U<string>; attrs?: U<Attrs>;
+  checked?: U<boolean>; disabled?: U<boolean>; value?: U<string>; role?: U<string>; attrs?: U<Attrs>;
 }
 export function menuRow(o: MenuRowOpts): string {
   const role = o.role ?? (o.checked == null ? 'menuitem' : 'menuitemcheckbox');
@@ -16,13 +13,11 @@ export function menuRow(o: MenuRowOpts): string {
     type: 'button', role, tabindex: '-1', 'aria-checked': o.checked == null ? null : String(o.checked), 'aria-disabled': o.disabled ? 'true' : null,
     'data-danger': o.danger ? '' : null, 'data-value': o.value ?? o.label, ...(o.attrs ?? {})
   }) + '>' +
-    /* a choice with its own lead (a colour, 7a's Accent): the lead first, its check at the row's end; else the check leads */
     (o.checked != null && o.leadHTML ? o.leadHTML : o.checked != null ? '<span class="k7-mrow__check" aria-hidden="true">' + (o.checked ? glyph('check') : '') + '</span>' : (o.leadHTML ?? glyph(o.icon))) +
     '<span class="k7-mrow__name">' + esc(o.label) + '</span>' + (o.desc ? '<span class="k7-mrow__desc">' + esc(o.desc) + '</span>' : '<span class="k7-grow"></span>') +
     (o.keys ? kbd({ keys: o.keys }) : '') + (o.checked != null && o.leadHTML ? '<span class="k7-mrow__check" aria-hidden="true">' + (o.checked ? glyph('check') : '') + '</span>' : '') + '</button>';
 }
 
-/** what MenuRow promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<MenuRowOpts>({
   name: 'MenuRow',
   folder: 'menu-row',

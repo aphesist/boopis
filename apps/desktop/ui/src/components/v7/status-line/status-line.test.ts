@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* StatusLine: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup and states. Scene: its
-   behaviour in jsdom, keys and clicks to events and ARIA. */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -9,7 +7,6 @@ import { contract } from './status-line';
 
 const V7 = join(__dirname, '..'), UI = join(V7, '..', '..', '..');
 const sheet = (...p: string[]): string => readFileSync(join(...p), 'utf8');
-/* a block `@media <query> { … }` by its braces: `keep` puts its rules in the sheet unconditionally, otherwise it is dropped */
 function media(css: string, query: string, keep: boolean): string {
   for (let at = css.indexOf('@media ' + query); at >= 0; at = css.indexOf('@media ' + query)) {
     const open = css.indexOf('{', at);
@@ -19,13 +16,10 @@ function media(css: string, query: string, keep: boolean): string {
   }
   return css;
 }
-/* the effect off, on an engine in full motion: every mask and clip declaration gone, every @supports branch gone, the motion block's
-   rules applied and the reduced-motion ones not. What is left is what an engine that draws none of the effect shows */
 const effectOff = (css: string): string => media(media(css.replace(/@supports[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, ''), '(prefers-reduced-motion: reduce)', false), '(prefers-reduced-motion: no-preference)', true)
   .replace(/(?:-webkit-)?(?:mask(?:-[a-z]+)?|background-clip|text-fill-color)\s*:[^;}]*;?/g, '');
 const KIT_CSS = ['status-line/status-line.css', 'tool-row/tool-row.css', 'orbit/orbit.css', 'status-word/status-word.css', 'chip/chip.css'];
 const ALPHA = (c: string): number => { const m = /rgba?\(([^)]*)\)/.exec(c); const v = m?.[1]?.split(/[ ,/]+/).filter(Boolean) ?? []; return v.length > 3 ? Number(v[3]) : m ? 1 : 0; };
-/* every stylesheet the app loads, for the scan below */
 const cssFiles = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((d) => d.isDirectory() ? cssFiles(join(dir, d.name)) : d.name.endsWith('.css') ? [join(dir, d.name)] : []);
 
 const put = <T extends HTMLElement>(n: T): T => { document.body.replaceChildren(n); return n; };

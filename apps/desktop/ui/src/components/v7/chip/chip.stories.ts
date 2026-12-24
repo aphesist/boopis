@@ -1,4 +1,3 @@
-/* Chip (21.2 row 28; LAB-v7: answer, filter, mode; chosen, hover, focus). */
 import { kit } from '@boopis/ui';
 import { forced, line, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

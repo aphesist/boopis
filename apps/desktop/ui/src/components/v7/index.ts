@@ -1,8 +1,3 @@
-/* The v7 kit (DESIGN-SYSTEM.md v7 section 21): every component once, `kit.<name>(opts)` an element already wired and
-   `kit.html.<name>(opts)` its markup as a string. Its stylesheet is kit-v7.css; it draws on a v7 root (`data-ui="v7"`,
-   `kit.applyTheme`). Each component's root carries `data-kit="<Name>"`. Each component is a folder (<name>/: its view and contract,
-   behaviour.ts, its CSS, its stories and tests; docs/kit/RULES.md); this file is the barrel the app reaches them through, and the
-   one place that composes several of them (a floating Menu or Notice, the composer's dictation and mentions). */
 import { frag } from '../../core/dom';
 import { slabPath } from '../squircle-path';
 import { layer } from '../layer';
@@ -13,7 +8,6 @@ import { applyTheme, botFill, deriveAccent } from './theme/theme';
 import { flip } from './flip';
 import { presence } from './presence';
 import { rearrange } from './rearrange';
-/* the components, in the kit's order (contract.ts LAYERS): controls, inline, rows, blocks, surfaces, the thread, the composer, the dock */
 import { actions, button, BUTTON_SIZES, BUTTON_VARIANTS, setBusy } from './button/button';
 import { wireHold } from './button/behaviour';
 import { iconButton, ICON_BUTTON_VARIANTS } from './icon-button/icon-button';
@@ -113,7 +107,6 @@ type Html = typeof html;
 type Factories = { [K in keyof Html]: (o: Parameters<Html[K]>[0]) => HTMLElement };
 const factories = Object.fromEntries(Object.entries(html).map(([k, fn]) => [k, (o: unknown) => wire(frag((fn as (x: unknown) => string)(o)))])) as Factories;
 
-/** the variants each component offers, for the lab's stories */
 export const kitVariants = {
   button: { variant: BUTTON_VARIANTS, size: BUTTON_SIZES },
   iconButton: { variant: ICON_BUTTON_VARIANTS },
@@ -144,8 +137,6 @@ export const kitVariants = {
   scrollFrame: { ground: FRAME_GROUNDS, look: FRAME_LOOKS }
 } as const;
 
-/** a Menu opened against an anchor: one open at a time, placed by place.ts, Esc or an outside press closes it and focus returns
-    (layer.ts); choosing a row fires ui:select {value} on the menu (cancelable) and closes it, a quick menu's check toggles in place */
 function openMenu(anchor: HTMLElement, o: MenuOpts & { place?: 'above' | 'below'; align?: 'start' | 'end' | 'center'; onSelect?: (value: string) => void; onClose?: () => void; focus?: boolean }): HTMLElement | null {
   const node = wire(frag(menu({ ...o, frame: true, attrs: { ...(o.attrs ?? {}), 'data-floating': '' } })));
   if (!layer.open(anchor, node, { place: o.place, align: o.align, onClose: o.onClose })) return null;
@@ -162,8 +153,6 @@ function openMenu(anchor: HTMLElement, o: MenuOpts & { place?: 'above' | 'below'
   tipCutRows(node);
   return node;
 }
-/** a row whose second words are cut where the row ends (a MenuRow's description, an OptionRow's meaning) says them whole in its tooltip:
-    nothing a menu says is lost to its width. A row that has a tooltip of its own keeps it */
 function tipCutRows(menu: HTMLElement): void {
   for (const d of menu.querySelectorAll<HTMLElement>('.k7-mrow__desc, .k7-orow__meaning')) {
     const row = d.closest<HTMLElement>('[data-kit~="MenuRow"], [data-kit~="OptionRow"]');
@@ -171,10 +160,7 @@ function tipCutRows(menu: HTMLElement): void {
   }
 }
 
-/** a Notice opened against an anchor: what a control that cannot act yet needs, in one line, with the one action that gets there (the
-    voice circle with no voice model: "Set up voice"). It is the Menu's layer: one open at a time, Esc or an outside press closes it and
-    focus returns to the anchor. The action closes it and calls `onAction` */
-function openNotice(anchor: HTMLElement, o: Pick<NoticeOpts, 'text' | 'title' | 'icon' | 'tone'> & { /** the one way on; without it the Notice only says */ action?: string; label?: string; place?: 'above' | 'below'; align?: 'start' | 'end' | 'center'; onAction?: () => void }): HTMLElement | null {
+function openNotice(anchor: HTMLElement, o: Pick<NoticeOpts, 'text' | 'title' | 'icon' | 'tone'> & { action?: string; label?: string; place?: 'above' | 'below'; align?: 'start' | 'end' | 'center'; onAction?: () => void }): HTMLElement | null {
   const node = wire(frag(notice({ text: o.text, title: o.title, icon: o.icon, tone: o.tone, place: 'floating', actions: o.action ? [{ label: o.action, value: 'act' }] : [], dismiss: true, attrs: { role: o.action ? 'dialog' : 'status', 'aria-label': o.label ?? o.title ?? o.text, 'data-floating': '' } })));
   if (!layer.open(anchor, node, { place: o.place ?? 'above', align: o.align ?? 'end' })) return null;
   node.addEventListener('click', (e) => {
@@ -182,12 +168,9 @@ function openNotice(anchor: HTMLElement, o: Pick<NoticeOpts, 'text' | 'title' | 
     if (t.closest('[data-dismiss]')) { layer.close(); return; }
     if (t.closest('[data-value="act"]')) { layer.close(false); o.onAction?.(); }
   });
-  node.querySelector<HTMLElement>('[data-value="act"]')?.focus({ preventScroll: true });   /* a Notice with nothing to do only says (a status): the focus stays where it was */
+  node.querySelector<HTMLElement>('[data-value="act"]')?.focus({ preventScroll: true });
   return node;
 }
-/** tell a composer what its dictation is doing, as the source reports it (composer/editing.ts `DictationState`): the composer draws preparing,
-    listening and the words arriving itself; an error switches its mic off and opens a Notice at the mic that says why in the
-    source's own plain words, with "Try again" (it switches the mic on again) unless the source says trying again cannot help */
 function composerDictation(c: HTMLElement, ev: DictationState): void {
   micSay(c, ev);
   if (ev.kind !== 'error') return;
@@ -195,8 +178,6 @@ function composerDictation(c: HTMLElement, ev: DictationState): void {
   if (mic) openNotice(mic, { icon: 'mic', title: ev.reason, text: '', ...(ev.retry === false ? {} : { action: 'Try again', onAction: () => { composerDictate(c, true); } }) });
 }
 
-/** "@" in a composer names one of `src`'s entries, chosen from the kit's Menu over it (composer/behaviour.ts composerMentions) */
-/** the "@" list is placed against the composer's box, which is no control: the layer's aria-expanded does not belong on it (the list names itself) */
 function unsaid(box: HTMLElement): void {
   if (box.dataset['unsaid'] != null) return;
   box.dataset['unsaid'] = '';
@@ -207,30 +188,20 @@ const mentions = (c: HTMLElement, src: KitMentions): void => {
 };
 
 setModMenu(openMenu);
-/** a mod's tree checked against the limits before it is drawn: ok, or why it is refused (the app keeps its own drawing and says so) */
 const modViewCheck = (tree: unknown): { ok: true } | { ok: false; reason: string } => { const v = validateTree(tree); return v.ok ? { ok: true } : v; };
 
 export const kit = {
   html, ...factories, fitField, setBusy, composerInsert: composerType, composerInsertChip, composerChips, composerMarks, composerRunning, composerSet, composerUndo, composerDropping, composerDictation, composerDictate, hoverBeside, hoverActions: actionsMenu, mentions, frameScroller, edgeLook, applyEdgeLook, section, dockGeometry: DOCK_GEOMETRY,
-  /** the Dock's parts as markup, for the app's live dock, which keeps its orbs connected and writes each part in place */
   dockParts: { slab: slabPath, slabFor, orb: dockOrb, cap: dockCap, ask: dockAsk, more: dockMore, panel: dockPanel, log: dockLog, shape: notchShape, fit: fitRow, cardHeight, openHeight, place: placeDock, labels: dockLabels, forgetWidths, fontsIn, measureIn, preloadFonts, slotRoomLeft }, wire, wireHold, wireMenu, markReveal, openMenu, openNotice, closeMenu: () => layer.close(), applyTheme, deriveAccent, botFill, notify, notifyText, notifyQueued, notifyDismiss, notifyReset, keyNames, variants: kitVariants, on, emit,
-  /** the wrong-entry shake (L-motion-13): a failed submit shakes each wrong field's red-edged part, every time */
   shake,
-  /** slide a group's SelectedMark tile to an item chosen from code (one marked from code is placed at once otherwise) */
   syncSelectedMark,
-  /** move a drawn Progress to a value (0..1, { read, total }, or null for unknown) in place, with the words under it if given */
   setProgress, progressValue,
-  /** spring elements from their old boxes to their new ones around a layout change (R3), velocity kept on a retarget */
   flip,
-  /** show or put away an element: in from scale .97 and opacity 0, hidden only once its exit ends (R4), velocity kept on a reversal */
   presence,
   rearrange,
   motionInUse, setMotionFacts,
-  /** open or close a Drawer: it slides by translate and its push partners move with it, in lockstep */
   setDrawer,
-  /** a native <dialog>'s card and backdrop in together (@starting-style) and out together before close() (L-dialogs-1) */
   dialogPresence: { open: openDialog, close: closeDialog }, openOver, keepTab, topDialog,
-  /** a mod's drawing (ModView): its tree checked, drawn again in place, its element constructors and limits, its graphics' sanitiser */
   modViewCheck, modViewUpdate, modH, modLimits: MOD_LIMITS, sanitizeSvg
 };
 export type Kit = typeof kit;

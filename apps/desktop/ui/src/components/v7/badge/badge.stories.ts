@@ -1,4 +1,3 @@
-/* Badge (21.2 row 33; LAB-v7: neutral, amber). */
 import { kit } from '@boopis/ui';
 import { line, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

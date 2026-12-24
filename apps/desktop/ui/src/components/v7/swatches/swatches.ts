@@ -1,15 +1,10 @@
-/* Swatches: its view (typed props to markup) and its contract. Its look is swatches.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { esc, kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 import { selectedMark } from '../selected-mark/selected-mark';
 
-/* ── Swatches (6d): colours as a row of circles, each named; `choose` makes it one choice (a radio
-   group, the chosen face marked by SelectedMark's contour, Q-10 D), else it only shows them ── */
 export interface SwatchItem {
   label: string; hex: string; value?: U<string>;
-  /** what the circle shows in place of the colour (a bot's shape: its still orb at 28 in the bot's colour, the look editor 2a), as trusted kit markup */
   face?: U<string>;
 }
 export interface SwatchesOpts { label: string; items: readonly SwatchItem[]; choose?: U<boolean>; value?: U<string>; attrs?: U<Attrs> }
@@ -25,7 +20,6 @@ export function swatches(o: SwatchesOpts): string {
   }).join('') + '</div>';
 }
 
-/** what Swatches promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<SwatchesOpts>({
   name: 'Swatches',
   folder: 'swatches',

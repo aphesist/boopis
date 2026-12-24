@@ -1,5 +1,3 @@
-/* Screen: its view (typed props to markup) and its contract. Its look is screen.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { esc, glyph, kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import type { BotLike } from '../../bot-state';
@@ -7,7 +5,6 @@ import { defineContract } from '../contract';
 import { avatar } from '../avatar/avatar';
 import { orbit } from '../orbit/orbit';
 
-/* ── Screen: a bot's computer screen, its corners concentric with what holds it (owner, 11 Dec 2026) ── */
 export const SCREEN_SHOWS = ['live', 'connecting', 'asleep', 'off'] as const;
 export type ScreenShows = (typeof SCREEN_SHOWS)[number];
 export const SCREEN_FITS = ['card', 'thumb', 'view'] as const;
@@ -26,7 +23,6 @@ export function screen(o: ScreenOpts): string {
   return '<div class="k7-screen"' + kitAttrs('Screen', { role: 'img', 'aria-label': o.label, 'data-shows': o.shows, 'data-fit': fit, 'data-sq': '', 'data-sq-mode': 'frame', ...(o.attrs ?? {}) }) + '>' + face + '</div>';
 }
 
-/** what Screen promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<ScreenOpts>({
   name: 'Screen',
   folder: 'screen',

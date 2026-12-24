@@ -1,16 +1,12 @@
-/* Badge: its view (typed props to markup) and its contract. Its look is badge.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { esc, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── Badge (33): a count or a short status at the end of a row; neutral, amber ── */
 export interface BadgeOpts { text: string; tone?: U<'neutral' | 'owe'>; label?: U<string>; attrs?: U<Attrs> }
 export function badge(o: BadgeOpts): string {
   return '<span class="k7-cap k7-badge"' + kitAttrs('Badge', { 'data-tone': o.tone ?? 'neutral', 'aria-label': o.label, ...(o.attrs ?? {}) }) + '>' + esc(o.text) + '</span>';
 }
 
-/** what Badge promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<BadgeOpts>({
   name: 'Badge',
   folder: 'badge',

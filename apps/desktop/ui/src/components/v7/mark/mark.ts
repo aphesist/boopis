@@ -1,5 +1,3 @@
-/* Mark: its view (typed props to markup) and its contract. Its look is mark.css, its stories and tests stand beside it, its behaviour is behaviour.ts
-   (docs/kit/RULES.md). */
 import { markHTML } from '../../model-mark';
 import type { ModelRef } from '../../model-mark';
 import { inlineChip } from '../inline-chip/inline-chip';
@@ -7,17 +5,14 @@ import { attrs, esc, glyph, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── Mark (31): feedforward, blank (opened, filled, waiting, lapsed), info label (17.1) ── */
 export const MARK_STATES = ['shown', 'hover', 'open', 'chosen', 'waiting', 'guess'] as const;
 export type MarkState = typeof MARK_STATES[number];
 export const MARK_KINDS = ['feedforward', 'blank', 'info'] as const;
 export type MarkKind = typeof MARK_KINDS[number];
 export interface MarkOpts {
   text: string; kind?: U<MarkKind>; state?: U<MarkState>; isNew?: U<boolean>;
-  /** a blank: waiting (the dashed gap of at least 7 characters with the countdown and "waiting for you"), filled (the person's words, solid
-      accent), lapsed (the bot's guess with "(my guess)") */
   blank?: U<'waiting' | 'opened' | 'filled' | 'lapsed'>; countdown?: U<string>;
-  /** an info label's explanation, opened in a popover */ explain?: U<string>; attrs?: U<Attrs>;
+  explain?: U<string>; attrs?: U<Attrs>;
 }
 export function mark(o: MarkOpts): string {
   const kind = o.kind ?? 'feedforward';
@@ -35,16 +30,12 @@ export function mark(o: MarkOpts): string {
   }
   return '<span class="k7-mark"' + kitAttrs('Mark', { 'data-mark-kind': 'feedforward', 'data-mark': o.state, 'data-mark-new': o.isNew ? '' : null, tabindex: '0', role: 'button', 'aria-haspopup': 'menu', ...(o.attrs ?? {}) }) + '>' + esc(o.text) + '</span>';
 }
-/* ── MarkStack (6e, derived from 6d's askers): several models as their marks overlapped a third, at most three, then the rail's "+N"
-   chip clear of them (owner, 25 November); its name says them all, or, with no name, the words beside it do (a turn's foot: "council
-   of 3") and it is hidden from readers (6f) ── */
 export function markStack(models: readonly ModelRef[], size = 12, label?: string): string {
   const shown = models.slice(0, 3), more = models.length - shown.length;
   return '<span class="k7-marks"' + kitAttrs('MarkStack', { role: label ? 'img' : null, 'aria-label': label ?? null, 'aria-hidden': label ? null : 'true', style: '--s:' + size + 'px' }) + '>' + shown.map((m) => '<span class="k7-marks__one">' + markHTML(m, { size, label: false }) + '</span>').join('') +
     (more ? '<span class="k7-ask__more" aria-hidden="true" data-more="+' + more + '"></span>' : '') + '</span>';
 }
 
-/** what Mark promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<MarkOpts>({
   name: 'Mark',
   folder: 'mark',

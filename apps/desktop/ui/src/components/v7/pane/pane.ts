@@ -1,5 +1,3 @@
-/* Pane: its view (typed props to markup) and its contract. Its look is pane.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import type { BotLike } from '../../bot-state';
 import { scrollClass } from '../../scroll';
 import { orbHtml } from '../../orb';
@@ -13,28 +11,15 @@ import { esc, glyph, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── Pane (3): details (356: a bot's, a room's, a session's) or tools (520, resizable: Diff, Files, Terminal, PR, + Side chat); open,
-   closed, overlay under 900 ── */
 export interface PaneOpts {
   variant?: U<'details' | 'tools' | 'session' | 'sheet'>; open?: U<boolean>; overlay?: U<boolean>; title?: U<string>; bot?: U<BotLike>; tab?: U<string>; sideChat?: U<boolean>;
   body?: U<string>; label?: U<string>; attrs?: U<Attrs>;
-  /** the body is a ScrollFrame's scroller (edges top and bottom); not yet the bot panes' and the bot sheet's, which wait for the feature track (L-scroll-13) */ frame?: U<boolean>;
-  /** details of a room: its members' stack (at 32, the orbs still) heads the pane in place of one orb, and there is no Activity |
-      Library (a room has no library); no board draws a room's details (an owner question): it follows a bot's */
+  frame?: U<boolean>;
   members?: U<readonly BotLike[]>;
-  /** `session` (board S40): the session's name with its overflow at the end (`more`: the menu's button, drawn only where the menu holds
-      something), and under it where it works: the folder and the branch, in mono */
   folder?: U<string>; branch?: U<string>; more?: U<boolean>;
-  /** `tools`: false draws the one tool there is alone, with no strip of tabs (S24's Diff until a second tab exists); `summary` (markup)
-      then stands where the tabs would, before the close button */
   tabs?: U<boolean>; summary?: U<string>;
-  /** `tools` (2b, the lead's decision for conflict 32): which of the four fixed tabs this screen has (all four unless said; a tab whose
-      feature does not exist yet is not drawn), and the tabs after them (a mod's pane, named by its title, its mod in the tip) */
   fixed?: U<readonly ('diff' | 'files' | 'terminal' | 'pr')[]>; extra?: U<readonly SegItem[]>;
-  /** `details` and `session`: what else shares the pane, as tabs over its head (a mod's pane beside the session's details) */
   strip?: U<{ label: string; items: readonly SegItem[]; value: string }>;
-  /** `sheet` (a bot's settings, 2a: no board draws it, the nearest drawn state is S40's head): its actions at the foot, as kit Buttons'
-      markup (Archive, Delete…, Done); the head holds the title and the close (`data-pane-close`, `closeLabel`, `closeKeys`) */
   foot?: U<string>; closeLabel?: U<string>; closeKeys?: U<string>;
 }
 export function pane(o: PaneOpts): string {
@@ -50,7 +35,6 @@ export function pane(o: PaneOpts): string {
   }
   const strip = o.strip ? '<div class="k7-pane__tabs">' + segmented({ label: o.strip.label, items: o.strip.items, value: o.strip.value, variant: 'tabs' }) + '</div>' : '';
   if (v === 'sheet') {
-    /* a settings sheet: the title at the start and the close at the end, a scrolling body, the actions at the foot */
     return '<aside class="k7-pane"' + a + '><div class="k7-pane__head"><div class="k7-pane__title"><h2 class="k7-pane__name">' + esc(o.title ?? '') + '</h2>' +
       iconButton({ icon: 'close', label: o.closeLabel ?? 'Close', variant: 'tinted', ...(o.closeKeys ? { keys: o.closeKeys } : {}), attrs: { 'data-pane-close': '' } }) + '</div></div>' +
       (o.frame ? framed : '<div class="k7-pane__body ' + scrollClass() + '">' + (o.body ?? '') + '</div>') + (o.foot ? '<div class="k7-pane__foot">' + actions({ buttonsHTML: o.foot }) + '</div>' : '') + '</aside>';
@@ -65,10 +49,9 @@ export function pane(o: PaneOpts): string {
     return '<aside class="k7-pane"' + a + '>' + strip + '<div class="k7-pane__head">' + kitStack(o.members, 32, { max: 6, surface: '--bg-pane' }) + '<h2 class="k7-pane__name">' + esc(o.title ?? '') + '</h2></div>' + body;
   }
   return '<aside class="k7-pane"' + a + '>' + strip + '<div class="k7-pane__head">' + (o.bot ? orbHtml({ ...o.bot, state: 'idle', attention: null }, { size: 64, live: true, motion: 'lively', mode: 'fixed', surface: '--bg-pane' }) : '') + '<h2 class="k7-pane__name">' + esc(o.title ?? '') + '</h2>' +
-    segmented({ label: 'Details', items: [{ value: 'activity', label: 'Activity' }, { value: 'library', label: 'Library' }], value: o.tab ?? 'activity' }) + '</div>' + body;   /* no "More" in its corner: board 11 draws none there (the chrome's controls float over the pane's top) */
+    segmented({ label: 'Details', items: [{ value: 'activity', label: 'Activity' }, { value: 'library', label: 'Library' }], value: o.tab ?? 'activity' }) + '</div>' + body;
 }
 
-/** what Pane promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<PaneOpts>({
   name: 'Pane',
   folder: 'pane',

@@ -1,39 +1,23 @@
-/* SetupPage's look (onboarding round 3: ob3.css, onboarding.css .ob-page, ob2.css; kit.css). Tokens only; kit-v7.css imports it in the
-   kit's cascade order. */
-
-/* ── SetupPage: the whole window on the frame's ground; one centre line for the mark, the heading, the lede and what the step shows ── */
 .k7-setup { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; background: var(--bg-2); color: var(--text); overflow: hidden; }
 .k7-setup__mark { position: absolute; top: var(--setup-mark-y); left: 50%; translate: -50% 0; }
 .k7-setup__title { margin: var(--setup-head-y) 0 0; font-size: var(--fs-3xl); line-height: var(--lh-3xl); font-weight: 400; color: var(--text-strong); white-space: nowrap; }
 .k7-setup__detail { margin: var(--sp-2) 0 0; text-align: center; font-size: var(--fs-s); line-height: var(--lh-s); color: var(--text-dim); font-variant-numeric: tabular-nums; }
 .k7-setup__lede { margin: var(--sp-2) 0 0; width: var(--setup-lede-w); max-width: calc(100% - 2 * var(--sp-5)); text-align: center; font-size: var(--fs-l); line-height: var(--lh-l); color: var(--text-dim); text-wrap: balance; }
-/* a Notice over the card (O-P03e: 20 under the lede, 8 closer to the card) */
 .k7-setup__notice { width: var(--setup-card-w); max-width: calc(100% - 2 * var(--sp-5)); margin: calc(var(--sp-5) - var(--sp-1)) 0 calc(0px - var(--sp-2)); }
-/* what went wrong with what the person just did (QA G4; owner test 2: plain red text, no box): one centred line under the actions, out of the
-   flow, so the card and the buttons stay where they were. The actions are 2 buttons at most where it shows, 12 apart. In a short window,
-   where the actions follow the body, it follows them */
 .k7-setup__alert { position: absolute; top: calc(var(--setup-acts-y) + 2 * var(--ctl) + 2 * var(--sp-3)); left: 50%; translate: -50% 0; margin: 0; width: var(--setup-card-w); max-width: calc(100% - 2 * var(--sp-5)); text-align: center; text-wrap: balance; overflow-wrap: anywhere; font-size: var(--fs-s); line-height: var(--lh-s); color: var(--red-text); }
-/* the hero's scene: the logomark at 96, centred in its stage */
 .k7-setup__scene { position: relative; display: grid; place-items: center; width: var(--setup-scene-w); max-width: 100%; height: var(--setup-scene-h); margin-top: var(--setup-gap); flex: none; }
 .k7-setup__hero { display: grid; place-items: center; width: var(--setup-hero-w); height: var(--setup-hero-h); }
 .k7-setup__hero .k7-logomark { --ns-logo: var(--setup-hero-logo); }
-/* what the step shows: a card 520 wide, 28 under the lede; a scene (Try it) its own 300 */
 .k7-setup__body { width: var(--setup-card-w); max-width: calc(100% - 2 * var(--sp-5)); margin-top: var(--setup-gap); }
-/* a long list (every way to connect) scrolls in its place, clear of the actions at 640; 4 of room keeps its rings and shadows whole */
 .k7-setup:not([data-scene]) .k7-setup__body { box-sizing: content-box; max-height: var(--setup-scene-h); overflow-y: auto; overscroll-behavior: contain; padding: var(--sp-1); margin-top: calc(var(--setup-gap) - var(--sp-1)); }
 .k7-setup[data-scene] .k7-setup__body { position: relative; width: var(--setup-scene-w); height: var(--setup-scene-h); }
-/* the actions at 640 from the window's top, stacked, 288 wide; a status line in their place */
 .k7-setup__acts { position: absolute; top: var(--setup-acts-y); left: 50%; translate: -50% 0; display: flex; flex-direction: column; gap: var(--sp-3); width: max-content; min-width: var(--setup-acts-w); max-width: calc(100% - 2 * var(--sp-5)); }
 .k7-setup__acts > [data-kit~="Button"] { width: 100%; }
 .k7-setup__status { min-height: var(--ctl); display: flex; flex-direction: column; justify-content: center; gap: var(--sp-2); text-align: center; font-size: var(--fs-l); line-height: var(--lh-l); color: var(--text-dim); }
-/* board O-P01b: the words at the lede's size, the figure beside them, quieter */
 .k7-setup__line { margin: 0; display: flex; justify-content: center; align-items: baseline; gap: var(--sp-2); }
-/* where nothing measures, the words are a system StatusLine at the line's own size: the shimmer reads as work, not as a caption */
 .k7-setup__line > .k7-status { font-size: inherit; line-height: inherit; }
 .k7-setup__figure { font-size: var(--fs-s); line-height: var(--lh-s); font-variant-numeric: tabular-nums; }
 .k7-setup__status > .k7-progress { width: var(--setup-acts-w); max-width: 100%; align-self: center; }
-/* a wait (L-onboard-1): the mark works beside the bar, a bob per breath (ob2-speaker.js `bob`: up on the out ease, down on the spring, a
-   landing squash); under reduced motion it stands, and the bar breathes for it */
 .k7-setup[data-working] [data-kit-part~="SetupMark"] .k7-logomark { transform-origin: 50% 100%; animation: k7-setup-bob var(--dur-breathe) var(--ease-out) infinite; }
 @keyframes k7-setup-bob {
   0% { transform: none; animation-timing-function: var(--ease-out); }
@@ -46,44 +30,32 @@
 .k7-setup__skip { position: absolute; left: var(--setup-skip-x); bottom: var(--setup-skip-y); }
 .k7-setup__wc { position: absolute; right: var(--sp-3); top: var(--chrome-y); display: inline-flex; gap: var(--gap-hair); -webkit-app-region: no-drag; }
 .k7-setup__wc > .k7-ib { width: var(--wc-w); height: var(--wc-h); }
-/* flow (2c): the page holds a body of any length; no scroll box of its own: the page scrolls, the actions follow the body 28 under it,
-   the way out stays at the window's foot */
 .k7-setup[data-flow] { overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(var(--sp-6) + var(--sp-5)); box-sizing: border-box; }
 .k7-setup[data-flow] .k7-setup__body { max-height: none; overflow: visible; }
 .k7-setup[data-flow] .k7-setup__acts { position: static; translate: none; margin-top: var(--setup-gap); flex: none; }
 .k7-setup[data-flow] .k7-setup__alert { position: static; translate: none; margin-top: var(--sp-3); }
 .k7-setup[data-flow] .k7-setup__skip { position: fixed; }
-/* a short window: the actions follow what the step shows instead of standing at 640 */
 @media (max-height: 760px), (max-width: 639px) {
   .k7-setup { overflow-y: auto; padding-bottom: var(--sp-5); }
   .k7-setup__title { margin-top: calc(var(--setup-head-y) / 2); }
   .k7-setup__mark { top: calc(var(--setup-head-y) / 2 - var(--setup-head-y) + var(--setup-mark-y)); }
   .k7-setup__title { white-space: normal; text-align: center; }
-  /* the page scrolls, not the body: a body squeezed under the actions would become a scroll box of its own, and a line that comes in under the actions
-     (QA G4) would shrink it, moving what is above */
   .k7-setup:not([data-scene]) .k7-setup__body { flex-shrink: 0; }
   .k7-setup__acts { position: static; translate: none; margin-top: var(--sp-5); max-width: calc(100% - 2 * var(--sp-5)); }
   .k7-setup__alert { position: static; translate: none; margin-top: var(--sp-3); }
   .k7-setup__skip { position: static; margin-top: var(--sp-3); }
 }
-/* a window under 900 tall holds the flow page with no scroll: the way out stays at the window's foot, the column leaves it room, so it takes none
-   under the actions; under 760 the page's parts and the actions sit closer, the actions side by side */
 @media (max-height: 900px) and (min-width: 640px) {
   .k7-setup[data-flow] { padding-bottom: var(--sp-4); }
 }
 @media (max-height: 760px) and (min-width: 640px) {
   .k7-setup[data-flow] .k7-setup__body { margin-top: calc(var(--sp-4) - var(--sp-1)); }
-  .k7-setup[data-flow] .k7-setup__acts { margin-top: var(--sp-4); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--sp-2); }   /* equal widths, each as wide as the longest label needs */
+  .k7-setup[data-flow] .k7-setup__acts { margin-top: var(--sp-4); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--sp-2); }
   .k7-setup[data-flow] .k7-setup__alert { margin-top: var(--sp-2); }
   .k7-setup[data-flow] .k7-setup__skip { margin-top: 0; }
 }
 @media (max-width: 639px) { .k7-setup[data-flow] .k7-setup__skip { position: static; } }
 
-/* ── the entrance (owner test 1; the lead's decision where the boards are silent, onboarding's motion: 8 up on the sharp ease, beats
-   --stagger apart and a little more). hello, once per launch: the ground is there; the mark arrives (a fade and a scale from .92), then
-   opens its eyes (behaviour.ts); the heading rises 8 and fades in, then the lede, then the actions; the way out and the glyphs last.
-   All of it within about 0.7 s. step: a later step's quieter rise, its parts in reading order one beat apart, the way out and the
-   glyphs standing. Reduced motion: nothing travels or scales, every part one plain short fade together. ── */
 .k7-setup[data-enter="hello"] [data-kit-part~="SetupMark"] { animation: k7-setup-arrive var(--dur-3) var(--ease-sharp) both; }
 .k7-setup[data-enter="hello"] .k7-setup__title { animation: k7-setup-rise var(--dur-3) var(--ease-sharp) both; animation-delay: calc(var(--stagger) * 4); }
 .k7-setup[data-enter="hello"] .k7-setup__lede { animation: k7-setup-rise var(--dur-3) var(--ease-sharp) both; animation-delay: calc(var(--stagger) * 5.5); }
@@ -96,7 +68,6 @@
 .k7-setup[data-enter="step"] .k7-setup__scene,
 .k7-setup[data-enter="step"] .k7-setup__body { animation: k7-setup-rise var(--dur-2) var(--ease-sharp) both; animation-delay: calc(var(--stagger) * 2); }
 .k7-setup[data-enter="step"] .k7-setup__acts { animation: k7-setup-rise var(--dur-2) var(--ease-sharp) both; animation-delay: calc(var(--stagger) * 3); }
-/* the step that is left: a ghost over the new one, fading out (the app draws it; nothing else lets it be pressed or read) */
 .k7-setup.k7-setup--out { z-index: 1; pointer-events: none; animation: k7-setup-out var(--dur-1) var(--ease-out) both; }
 @keyframes k7-setup-out { to { opacity: 0; } }
 @keyframes k7-setup-arrive { from { opacity: 0; transform: scale(.92); } }
@@ -109,8 +80,6 @@
     animation: k7-setup-fade var(--dur-dip) var(--ease-out) both; animation-delay: 0s;
   }
 }
-/* travel (O-M6a): the one speaker is moved by the app, so its mark never fades; the parts rise as it lands (the old page's 120 and the
-   640 travel, less their own 200). Reduced motion: the app dips the mark, and the parts fade at once as above */
 @media (prefers-reduced-motion: no-preference) {
   .k7-setup[data-travel] { --setup-wait: calc(var(--dur-1) + var(--dur-travel) - var(--dur-2)); }
   .k7-setup[data-travel][data-enter="step"] .k7-setup__title { animation-delay: var(--setup-wait); }

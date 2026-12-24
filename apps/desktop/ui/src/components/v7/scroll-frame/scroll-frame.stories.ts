@@ -1,4 +1,3 @@
-/* ScrollFrame: both looks side by side, each edge alone, the composer zone, a sticky header and every ground (owner Q-1, 4 Dec). */
 import { kit } from '@boopis/ui';
 import type { FrameGround, FrameLook, ScrollFrameOpts } from '@boopis/ui';
 import { frames, line, stage } from '../../../lab/story';
@@ -9,7 +8,6 @@ const LINE = 'The helpers in src/billing now take and return cents, the rounding
 const text = (n: number, extra = ''): string => Array.from({ length: n }, (_, i) => '<p style="margin:0 0 10px;overflow-wrap:anywhere">' + (i + 1) + '. ' + LINE + extra + '</p>').join('');
 type Where = 'start' | 'middle' | 'end';
 
-/** a frame of a fixed size, scrolled to `where` once its flags are written */
 async function framed(root: HTMLElement, o: ScrollFrameOpts & { where?: Where; h?: number; w?: number }): Promise<HTMLElement> {
   const f = kit.scrollFrame({ body: text(14), label: 'Notes', ...o });
   f.style.height = (o.h ?? 260) + 'px'; f.style.width = (o.w ?? 320) + 'px';

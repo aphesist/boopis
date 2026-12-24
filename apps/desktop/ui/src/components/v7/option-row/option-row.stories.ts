@@ -1,4 +1,3 @@
-/* OptionRow (21.2 row 20; LAB-v7: permission step, import pick; chosen, hover, focus). */
 import { kit } from '@boopis/ui';
 import { line, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

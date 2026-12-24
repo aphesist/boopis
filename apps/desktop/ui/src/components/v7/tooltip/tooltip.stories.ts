@@ -1,10 +1,8 @@
-/* Tooltip (21.2 row 29; LAB-v7: name, name + keys; shown). */
 import { kit } from '@boopis/ui';
 import { line, stage } from '../../../lab/story';
 import { TEAM_SIX } from '../../../lab/kit-fixtures';
 import type { Story } from '../../../lab/types';
 
-/* a bot's hover preview: iris's mark, name and last words beside its rail tile, as the app's one tooltip draws them */
 const IRIS = TEAM_SIX.find((b) => b.id === 'iris') ?? TEAM_SIX[0];
 const LONG = 'The plan table only shows when signed in, so I opened the staging sign-in page on my computer and I am waiting for you to take over before I check the three widths again.';
 const preview = (text: string) => stage(['tooltip'], async ({ root, wait, tooltip }) => {

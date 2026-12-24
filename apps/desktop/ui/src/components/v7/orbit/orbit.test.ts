@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* Orbit: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup and states. Scene: what a screen
-   reader meets. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { kit } from '../index';
 import { contract } from './orbit';

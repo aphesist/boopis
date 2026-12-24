@@ -1,5 +1,3 @@
-/* Dialog (21.2 row 4; LAB-v7: large (Settings), form: commit, import, new bot, confirm (danger); enter, scrim, close focus, error in a field;
-   in a native dialog, card and backdrop moving as one: kit.dialogPresence, L-dialogs-1). */
 import { kit } from '@boopis/ui';
 import { fill, forced, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';
@@ -8,7 +6,6 @@ const NAV = [{ label: 'General', icon: 'gear', current: true }, { label: 'Models
 const form = stage(['typical', 'variant'], ({ root }) => {
   fill(root, kit.dialog({ title: 'Commit', body: kit.html.field({ id: 'c-msg', label: 'Message', kind: 'multiline', value: 'Round invoices once, at the end' }), actions: [{ label: 'Cancel', variant: 'ghost' }, { label: 'Commit', variant: 'split' }] }));
 }, { width: 640 });
-/* a native dialog holding the kit's form Dialog: card and backdrop in together, out together before close() */
 async function dialogged(root: HTMLElement, body: string, close = false): Promise<void> {
   const d = document.createElement('dialog');
   d.style.cssText = 'padding:0;border:0;background:transparent;color:var(--text)';

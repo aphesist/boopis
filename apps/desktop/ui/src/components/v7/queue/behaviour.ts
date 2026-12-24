@@ -1,5 +1,3 @@
-/* Queue's behaviour: a mod's band (variant mod) opens and closes a row with its fold. The fold says so (`ui:fold {open, row}`,
-   cancelable); unless a listener keeps it as it was, the row and its button change in place. */
 import { emit } from '../events';
 
 export function wireQueue(el: HTMLElement): void {

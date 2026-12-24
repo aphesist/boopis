@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-/* TeamPlan: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup and states. Scene: its
-   behaviour in jsdom, keys and clicks to events and ARIA.
-  Cases moved from kit-6e.test.ts keep their words. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { kit } from '../index';
 import { contract } from './team-plan';

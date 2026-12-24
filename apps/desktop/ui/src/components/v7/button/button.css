@@ -1,13 +1,9 @@
-/* Button's look (DESIGN-SYSTEM.md v7; the approved renders' kit.css). Tokens only; kit-v7.css imports it in the kit's cascade order. */
-
-/* ── Button (21) ── */
 .k7-btn {
   position: relative; isolation: isolate; overflow: hidden;
   display: inline-flex; align-items: center; justify-content: center; gap: var(--gap-s); flex: none;
-  height: var(--ctl); padding: 0 var(--pad-btn); border-radius: var(--r-pill); min-width: max-content;   /* never below its label plus its padding, in any flex or grid (RULES.md section 8) */
-  font-size: var(--fs-m); line-height: 1; letter-spacing: var(--track); color: var(--text); white-space: nowrap;   /* kit.css `.btn`: line-height 1 */
+  height: var(--ctl); padding: 0 var(--pad-btn); border-radius: var(--r-pill); min-width: max-content;
+  font-size: var(--fs-m); line-height: 1; letter-spacing: var(--track); color: var(--text); white-space: nowrap;
   background: var(--bg-3); box-shadow: inset 0 0 0 var(--hl) var(--line);
-  /* the press is .96 over 120 ms for a pointer, a key and a touch alike (owner Q-9 A2, 4 Dec), so hover no longer decides it */
   transition: background-color var(--dur-out) var(--ease-out), color var(--dur-out) var(--ease-out), transform var(--dur-1) var(--ease-sharp);
 }
 .k7-btn[data-size="32"] { height: var(--ctl-card); padding: 0 var(--pad-btn-card); }
@@ -24,18 +20,13 @@
   .k7-btn[data-variant="danger"]:not(:disabled, [aria-disabled="true"]):hover { background: var(--red); }
 }
 .k7-btn:not(:disabled, [aria-disabled="true"]):active { transform: scale(.96); }
-/* a control set into a container's corner, or the anchor of an open menu, presses in colour only: a scale would break its equal
-   insets (R-corner-10) or move the menu off its anchor (R-float-1). An owner question: 9.2 says every press scales */
 :is(.k7-block, .k7-notice, .k7-sys, .k7-composer, .k7-queue, [data-kit~="Dock"], .k7-menu__foot) :is(.k7-btn, .k7-chip, .k7-ib):active, :is(.k7-btn, .k7-chip, .k7-ib, .k7-sel)[aria-expanded="true"]:active { transform: none; }
-/* disabled: a 13% ink fill with 30% text (R-state-6, Grok) */
 .k7-btn:disabled { background: var(--selected-off); color: var(--icon-off); box-shadow: none; cursor: default; }
 .k7-btn__label { position: relative; }
 .k7-btn > .k7-ic { position: relative; }
-/* the split button: the primary and its menu half, one pill */
 .k7-split { display: inline-flex; flex: none; gap: var(--gap-hair); }
 .k7-split > .k7-split__main { border-radius: var(--r-pill) 0 0 var(--r-pill); }
 .k7-split > .k7-split__menu { border-radius: 0 var(--r-pill) var(--r-pill) 0; padding: 0 var(--pad-btn-s); }
-/* hold to confirm (owner decision: 1 s, --dur-hold): the fill sweeps from the start; released early it drains */
 .k7-btn__sweep { position: absolute; inset: 0; z-index: 0; pointer-events: none; background: currentColor; opacity: var(--hold-a);
   transform-origin: 0 50%; transform: scaleX(var(--hold, 0)); transition: transform var(--dur-1) var(--ease-out); }
 [data-holding] > .k7-btn__sweep { transform: scaleX(1); transition: transform var(--dur-hold) linear; }
@@ -54,8 +45,6 @@
 @keyframes k7-btn-spin { to { transform: rotate(1turn); } }
 @keyframes k7-btn-breathe { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .k7-btn[data-busy] > .k7-btn__label::before { animation: k7-btn-breathe var(--dur-breathe) var(--ease-io) infinite; } }
-/* Actions (RULES.md section 8): the buttons that stand together are equal columns, each as wide as the longest label needs (a Button never
-   shrinks below its label and padding, so the tracks cannot squeeze one); too narrow for the row, behaviour.ts stacks them at one width */
 .k7-acts { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-items: center; justify-items: stretch; gap: var(--sp-2); max-width: 100%; min-width: 0; }
 .k7-acts:is([data-stack], [data-column]) { grid-auto-flow: row; grid-auto-columns: auto; }
 .k7-acts > .k7-split { display: flex; }

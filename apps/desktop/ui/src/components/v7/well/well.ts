@@ -1,19 +1,15 @@
-/* Well: its view (typed props to markup) and its contract. Its look is well.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { scrollClass } from '../../scroll';
 import { scrollFrame } from '../scroll-frame/scroll-frame';
 import { attrs, cls, esc, glyph, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── Well (16): mono text on the deepest surface; code (in a Block or a bubble), terminal (path and branch in its head) ── */
 export interface WellOpts { kind?: U<'code' | 'terminal' | 'thread'>; text: string; path?: U<string>; branch?: U<string>; label?: U<string>; attrs?: U<Attrs>;
-  /** `thread` (6e, derived): a compact thread in the Well, as kit markup (a handed-off task's transcript); `text` is then unused */ html?: U<string>;
-  /** code (2b, derived: a mod's Code): a gutter of line numbers from this one */ start?: U<number>; /** code: long lines wrap instead of scrolling */ wrap?: U<boolean> }
+  html?: U<string>;
+  start?: U<number>; wrap?: U<boolean> }
 export function well(o: WellOpts): string {
   const k = o.kind ?? 'code';
   if (k === 'thread') return '<div class="k7-well"' + kitAttrs('Well', { 'data-kind': k, 'data-sq': '', 'data-sq-mode': 'frame', ...(o.attrs ?? {}) }) + '>' + scrollFrame({ ground: 'well', class: 'k7-well__frame', body: o.html, attrs: { class: 'k7-well__thread', tabindex: '0', role: 'region', 'aria-label': o.label ?? 'Transcript' } }) + '</div>';
-  /* a terminal's head: its glyph, the folder and the branch; code's (2b): the file's path alone */
   const head = k === 'terminal' ? '<div class="k7-well__head">' + glyph('terminal') + '<span class="k7-mono k7-ell">' + esc(o.path ?? '') + '</span>' + (o.branch ? '<span class="k7-mono k7-dim">' + esc(o.branch) + '</span>' : '') + '</div>'
     : o.path ? '<div class="k7-well__head"><span class="k7-mono k7-ell">' + esc(o.path) + '</span></div>' : '';
   const lines = k === 'terminal'
@@ -24,7 +20,6 @@ export function well(o: WellOpts): string {
     '<pre class="' + cls('k7-well__pre', scrollClass({ axis: 'x' })) + '" tabindex="0" role="region"' + attrs({ 'aria-label': o.label ?? (k === 'terminal' ? 'Terminal' : 'Code') }) + '>' + lines + '</pre></div>';
 }
 
-/** what Well promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<WellOpts>({
   name: 'Well',
   folder: 'well',

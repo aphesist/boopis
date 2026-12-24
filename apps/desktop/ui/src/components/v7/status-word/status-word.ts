@@ -1,10 +1,7 @@
-/* StatusWord: its view (typed props to markup) and its contract. Its look is status-word.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { attrs, esc, kitAttrs, shimmer } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── StatusWord (32): neutral, amber (needs you), red (failed), ok; with a dot, with a pulse ── */
 export const STATUS_TONES = ['neutral', 'owe', 'red', 'ok'] as const;
 export type StatusTone = typeof STATUS_TONES[number];
 export interface StatusWordOpts { text: string; tone?: U<StatusTone>; dot?: U<boolean>; pulse?: U<boolean>; live?: U<boolean>; attrs?: U<Attrs> }
@@ -13,7 +10,6 @@ export function statusWord(o: StatusWordOpts): string {
     (o.dot || o.pulse ? '<span class="k7-dot"' + attrs({ 'data-pulse': o.pulse ? '' : null, 'data-live': o.pulse ? '' : null, 'aria-hidden': 'true' }) + '></span>' : '') + (o.live ? shimmer(esc(o.text), '') : esc(o.text)) + '</span>';
 }
 
-/** what StatusWord promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<StatusWordOpts>({
   name: 'StatusWord',
   folder: 'status-word',

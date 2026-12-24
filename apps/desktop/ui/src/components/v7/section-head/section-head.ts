@@ -1,21 +1,17 @@
-/* SectionHead: its view (typed props to markup) and its contract. Its look is section-head.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { iconButton } from '../icon-button/icon-button';
 import { esc, glyph, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── SectionHead (18): with count, with disclosure; collapsed ── */
 export interface SectionHeadOpts {
   title: string; count?: U<string>; disclosure?: U<boolean>; collapsed?: U<boolean>; value?: U<string>;
-  /** what leads the title (2c: a lab's mark), trusted kit markup */ leadHTML?: U<string>;
-  /** a note about the section, behind an info button after the title (2c: a lab's terms); its tooltip wraps */ info?: U<string>;
-  /** its heading level (3 by default; 2 under a page's h1, as the first run's parts) */ level?: U<2 | 3>;
-  /** a head that names what follows (2c: a lab in Settings › Models): its title at a row title's size, medium, its lead 18 */ strong?: U<boolean>;
+  leadHTML?: U<string>;
+  info?: U<string>;
+  level?: U<2 | 3>;
+  strong?: U<boolean>;
   attrs?: U<Attrs>;
 }
 export function sectionHead(o: SectionHeadOpts): string {
-  /* a folding head (the inbox's Settled): the chevron at its end, pointing right while it is folded, down when open */
   const h = o.level === 2 ? 'h2' : 'h3';
   const inner = (o.leadHTML ? '<span class="k7-shead__lead">' + o.leadHTML + '</span>' : '') + '<span class="k7-shead__title">' + esc(o.title) + '</span>' +
     (o.info && !o.disclosure ? iconButton({ icon: 'info', label: o.info, variant: 'ghost', attrs: { 'data-tip-wrap': '', 'data-kit-part': 'SectionInfo' } }) : '') + (o.count ? '<span class="k7-shead__count k7-mono">' + esc(o.count) + '</span>' : '') +
@@ -25,7 +21,6 @@ export function sectionHead(o: SectionHeadOpts): string {
     : '<' + h + ' class="k7-shead"' + kitAttrs('SectionHead', { 'data-strong': o.strong ? '' : null, ...(o.attrs ?? {}) }) + '>' + inner + '</' + h + '>';
 }
 
-/** what SectionHead promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<SectionHeadOpts>({
   name: 'SectionHead',
   folder: 'section-head',

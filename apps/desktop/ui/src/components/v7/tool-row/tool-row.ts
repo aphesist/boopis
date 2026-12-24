@@ -1,5 +1,3 @@
-/* ToolRow: its view (typed props to markup) and its contract. Its look is tool-row.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { markHTML } from '../../model-mark';
 import type { ModelRef } from '../../model-mark';
 import { askCard } from '../ask-card/ask-card';
@@ -13,29 +11,23 @@ import type { Attrs, U } from '../util';
 import { well } from '../well/well';
 import { defineContract } from '../contract';
 
-/* ── ToolRow (8): one tool call; edit, command, read, search; running (shimmer), done, failed (red word), waiting (an attached AskCard).
-   A session's (boards S09 and S20, kit.css `.toolrow`): the answering model's 14 mark, the tool's glyph, what it is called on in mono, an
-   edit's +/−, and at the end what became of it ("Waiting for you" in amber, "Allowed once 09:43", "Declined 09:44"); while it waits its
-   answers sit under the head, at the Block's end; a decline's feedback is quoted under it ── */
 export const TOOL_KINDS = ['edit', 'command', 'read', 'search'] as const;
 export type ToolKind = typeof TOOL_KINDS[number];
 export const TOOL_STATES = ['running', 'done', 'failed', 'waiting'] as const;
 export type ToolState = typeof TOOL_STATES[number];
 const TOOL_GLYPH: Record<ToolKind, string> = { edit: 'pen', command: 'terminal', read: 'file', search: 'search' };
 export interface ToolRowOpts {
-  /** `bot`: a bot's tool call as boards 11 and 17 draw it (botscreens.js `.tool`): a glyph (`icon`: the task's, or the terminal's), the tool's name, what it was called on, a chevron */ variant?: U<'session' | 'bot'>; icon?: U<string>;
+  variant?: U<'session' | 'bot'>; icon?: U<string>;
   kind?: U<ToolKind>; state?: U<ToolState>; tool: string; target?: U<string>; model?: U<ModelRef>; open?: U<boolean>;
   command?: U<string>; steps?: U<readonly StepOpts[]>; ask?: U<AskCardOpts>; attrs?: U<Attrs>;
-  /** an edit's lines added and removed */ add?: U<number>; del?: U<number>; /** what became of it, at the head's end ("Allowed once 09:43") */ word?: U<string>; /** the feedback a decline was sent with, quoted under the head */ note?: U<string>;
-  /** why it failed or was refused, one quiet line under the head (not quoted: it is the app's, not the person's) */ why?: U<string>;
-  /* ── 6e, derived (a council's members, the tasks handed to other models) ── */
-  /** the word's tone ("done" ok, "no answer" amber, "error" red) */ wordTone?: U<StatusTone>;
-  /** why, said in the word's Tooltip (a member that failed): the word takes the focus so the keyboard reaches it */ wordTip?: U<string>;
-  /** a control at the head's end, after the word, as kit markup (a running task's ghost Stop); only on a head that is not itself a control */ end?: U<string>;
-  /** what stands under the head, as kit markup (a Disclosure over a task's transcript) */ after?: U<string>;
-  /** a row of a Block (a council's member): no frame of its own, its head on the corner concentric with the Block's */ row?: U<boolean>;
-  /** the name is words, not a command or a path (a model's name: a council's member, a task handed to another model): the regular face,
-      as model names are everywhere else; a tool's name stays mono as boards S20, S23 and 17 draw it (6f, the lead) */ text?: U<boolean>;
+  add?: U<number>; del?: U<number>; word?: U<string>; note?: U<string>;
+  why?: U<string>;
+  wordTone?: U<StatusTone>;
+  wordTip?: U<string>;
+  end?: U<string>;
+  after?: U<string>;
+  row?: U<boolean>;
+  text?: U<boolean>;
 }
 export function toolRow(o: ToolRowOpts): string {
   const k = o.kind ?? 'command', st = o.state ?? 'done';
@@ -52,7 +44,6 @@ export function toolRow(o: ToolRowOpts): string {
   const tip = o.wordTip ? { 'data-tip': o.wordTip, tabindex: '0', 'aria-description': o.wordTip } : {};
   const word = st === 'failed' && !o.word ? statusWord({ text: 'failed', tone: 'red', attrs: tip }) : st === 'waiting' ? statusWord({ text: 'Waiting for you', tone: 'owe' }) : o.word ? statusWord({ text: o.word, tone: o.wordTone ?? (st === 'failed' ? 'red' : 'neutral'), attrs: tip }) : '';
   const hasBody = !!(o.command || o.steps);
-  /* a session's row leads with its tool's glyph; `icon` names another, and '' none (a council's member is its model's mark alone) */
   const lead = o.icon === '' ? '' : glyph(o.icon ?? TOOL_GLYPH[k], 'k7-tool__ic');
   const inner = (o.model ? '<span class="k7-head__mark">' + markHTML(o.model, { size: 14, label: false }) + '</span>' : '') + lead +
     (st === 'running' ? shimmer(esc(o.tool), 'k7-tool__name', { 'data-face': o.text ? 'text' : null }, 'b') : '<b class="k7-tool__name"' + (o.text ? ' data-face="text"' : '') + '>' + esc(o.tool) + '</b>') +
@@ -66,7 +57,6 @@ export function toolRow(o: ToolRowOpts): string {
     (o.note ? '<p class="k7-tool__note k7-text">“' + esc(o.note) + '”</p>' : '') + (o.why ? '<p class="k7-tool__why k7-text">' + esc(o.why) + '</p>' : '') + (o.after ? '<div class="k7-tool__after">' + o.after + '</div>' : '') + (st === 'waiting' && o.ask ? askCard({ ...o.ask, variant: 'attached' }) : '') + '</div>';
 }
 
-/** what ToolRow promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<ToolRowOpts>({
   name: 'ToolRow',
   folder: 'tool-row',

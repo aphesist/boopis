@@ -1,4 +1,3 @@
-/* Card (21.2 row 6; LAB-v7: settings, pane card, danger zone; collapsed, open). */
 import { kit } from '@boopis/ui';
 import { fill, forced, stage } from '../../../lab/story';
 import type { State, Story } from '../../../lab/types';

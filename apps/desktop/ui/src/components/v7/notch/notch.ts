@@ -1,13 +1,9 @@
-/* Notch: its view (typed props to markup) and its contract. Its look is notch.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { slabPath } from '../../squircle-path';
 import { composer } from '../composer/composer';
 import { kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── Notch (42): the notch's own surface. The notch spec is not in this repository (an owner question); what the kit can draw from
-   section 8.2: the slab's black shape (--r-slab 30, flush to the top), its composer on a 12 inset, radius 18 = 30 - 12 ── */
 export interface NotchOpts { width?: U<number>; placeholder?: U<string>; attrs?: U<Attrs> }
 export function notch(o: NotchOpts = {}): string {
   const w = o.width ?? 420, h = 60, F = 30;
@@ -17,7 +13,6 @@ export function notch(o: NotchOpts = {}): string {
     '<div class="k7-notch__in" data-theme="dark">' + composer({ kind: 'notch', ...(o.placeholder ? { placeholder: o.placeholder } : {}) }) + '</div></div>';
 }
 
-/** what Notch promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<NotchOpts>({
   name: 'Notch',
   folder: 'notch',

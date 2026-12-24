@@ -1,21 +1,3 @@
-/* The Composer's own editing, the same in every composer (a session, a bot's chat, a room, the dock's card): wireComposer (behaviour.ts) wires it on each.
-
-   Undo     The text is drawn again under the person (a mention becomes its chip, the words it is read by are marked, a file is set in
-            as a chip), which the browser's own undo cannot follow. So the composer keeps its own: mod+Z, shift+mod+Z (ctrl+Y off the
-            Mac) and the edit menu's Undo and Redo travel through what the text was, chips and all, the caret where it stood. The
-            letters of a word and a run of deletions gather by the second; a space, a paste, a pick, a chip set in or taken out are
-            one step each.
-   Chips    A chip is one unit: Backspace after it, or Delete before it, takes the whole chip out, in every engine.
-   Paste    Text is pasted as plain words at the caret. A pasted file is not text: it is handed on as `ui:files`.
-   Files    A file dragged over the composer shows that it can be dropped (`data-drop`: the box's line in the focus colour, nothing
-            new), and a dropped one is handed on as `ui:files` {files, via}. What a file becomes is the app's (a chip, as "+" makes).
-            Where the host reports drags itself (the desktop app: the page gets no drop), the app says so with `composerDropping`.
-   Talk     The mic dictates: a press or alt+V switches it on and off; held 400 ms or more, it listens while held and stops on
-            release. Esc stops it. `ui:dictate` {on, mode} (cancelable) says so; the audio is the host's. While it listens the mic is
-            named "Stop listening" and the placeholder says who listens (`data-hears`). What the dictation then does is told to
-            the composer as its source reports it (`composerDictation`): the speech model being fetched, once, with its progress
-            in the placeholder; listening; the words arriving in the text; an error, which switches the mic off. In a build with
-            no dictation (`data-mic-off`) a press, a hold or alt+V starts nothing and `ui:dictate-unavailable` says so. */
 import { wireListening } from './listening';
 import { caretUnits, isChip, keepCaret, placeCaret, TEXT } from './caret';
 import { isMac } from '../../../core/dom';
@@ -23,7 +5,6 @@ import { emit } from '../events';
 import { announce } from '../../announce';
 
 const textOf = (c: HTMLElement): HTMLElement | null => (c.matches(TEXT) ? c : c.querySelector<HTMLElement>(TEXT));
-/** what the text says, however it is drawn: its words, and a chip that carries no words (a file that rides with the message) by its mark */
 function said(t: HTMLElement): string {
   let out = '';
   const walk = (p: Node): void => {
@@ -37,26 +18,22 @@ function said(t: HTMLElement): string {
   return out;
 }
 
-/* ───────── undo ───────── */
 interface Snap { html: string; caret: number; said: string }
 interface History { past: Snap[]; future: Snap[]; kind: string; at: number }
 const HIST = new WeakMap<HTMLElement, History>();
 const KEEP = 100, GATHER_MS = 1000;
 const hist = (t: HTMLElement): History => { let h = HIST.get(t); if (!h) HIST.set(t, (h = { past: [], future: [], kind: '', at: 0 })); return h; };
 const snap = (t: HTMLElement): Snap => { const c = caretUnits(t); return { html: t.innerHTML, caret: c < 0 ? Number.MAX_SAFE_INTEGER : c, said: said(t) }; };
-/** keep the text as it is now, before an edit: `type` and `delete` gather with the same kind within a second; `edit` is a step of its own */
 export function composerRemember(c: HTMLElement, kind: 'type' | 'delete' | 'edit' = 'edit'): void {
   const t = textOf(c); if (!t) return;
   const h = hist(t), now = Date.now();
   if (kind !== 'edit' && kind === h.kind && now - h.at < GATHER_MS) { h.at = now; return; }
   const s = snap(t), last = h.past[h.past.length - 1];
   h.kind = kind; h.at = now; h.future.length = 0;
-  if (last && last.said === s.said) return;   /* nothing changed since the last one kept */
+  if (last && last.said === s.said) return;
   h.past.push(s);
   if (h.past.length > KEEP) h.past.shift();
 }
-/** the text as it was (`back`), or as it was before the last undo: drawn at once with its chips, the caret where it stood, and said
-    as an input. False when there is nothing to go to */
 export function composerUndo(c: HTMLElement, back = true): boolean {
   const t = textOf(c); if (!t) return false;
   const h = hist(t), from = back ? h.past : h.future, to = back ? h.future : h.past, now = snap(t);
@@ -64,15 +41,12 @@ export function composerUndo(c: HTMLElement, back = true): boolean {
   while (s && s.said === now.said) s = from.pop();
   if (!s) return false;
   to.push(now); h.kind = '';
-  t.innerHTML = s.html;   /* written in place: a chip's orb is painted where it is made */
+  t.innerHTML = s.html;
   placeCaret(t, s.caret);
   t.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: back ? 'historyUndo' : 'historyRedo' }));
   return true;
 }
-/** forget what the text was (a message was sent: its words do not come back with undo) */
 export function composerForget(c: HTMLElement): void { const t = textOf(c); if (t) HIST.delete(t); }
-/** set a composer's text from outside (your last message brought back, a held message taken back): one step the undo keeps, the caret at
-    the end, said as an input so the chips and the marks follow */
 export function composerSet(c: HTMLElement, text: string): void {
   const t = textOf(c); if (!t) return;
   composerRemember(t, 'edit');
@@ -81,8 +55,6 @@ export function composerSet(c: HTMLElement, text: string): void {
   t.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-/* ───────── typed edits made by the composer itself ───────── */
-/** `text` at the caret as if typed, in place of what is selected (at the end when the caret is elsewhere): one step for the undo */
 export function composerType(c: HTMLElement, text: string): void {
   const t = textOf(c); if (!t) return;
   composerRemember(t, 'edit');
@@ -95,7 +67,6 @@ export function composerType(c: HTMLElement, text: string): void {
   reveal(t);
   t.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
 }
-/** a tall draft keeps its caret in sight after text arrives at it */
 function reveal(t: HTMLElement): void {
   const sel = typeof getSelection === 'function' ? getSelection() : null;
   const r = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
@@ -103,7 +74,6 @@ function reveal(t: HTMLElement): void {
   const c = r.getBoundingClientRect(), box = t.getBoundingClientRect();
   if (c.bottom > box.bottom) t.scrollTop += c.bottom - box.bottom; else if (c.top < box.top && c.height) t.scrollTop -= box.top - c.top;
 }
-/** the chip that ends at the caret (`before`) or starts at it (`after`), when nothing is selected */
 function chipBeside(t: HTMLElement, side: 'before' | 'after'): HTMLElement | null {
   const sel = typeof getSelection === 'function' ? getSelection() : null;
   if (!sel || !sel.rangeCount || !sel.isCollapsed || !sel.anchorNode || !t.contains(sel.anchorNode)) return null;
@@ -116,7 +86,6 @@ function chipBeside(t: HTMLElement, side: 'before' | 'after'): HTMLElement | nul
     if (n === t) return null;
   }
   return next(n, side, t);
-  /** what stands beside `from` in the text's own order, past empty runs and out of a mark */
   function next(from: Node, dir: 'before' | 'after', root: HTMLElement): HTMLElement | null {
     let at: Node | null = from;
     while (at && at !== root) {
@@ -130,56 +99,34 @@ function chipBeside(t: HTMLElement, side: 'before' | 'after'): HTMLElement | nul
   }
 }
 
-/* ───────── the mic ───────── */
-/** what a dictation says of itself while the mic is on, as its source reports it (the provider's `DictationEvent` is this shape):
-    `preparing` the speech model is being fetched, once (bytes done of the total); `listening` it hears; `partial` the words so far
-    of what is being said (each replaces the last); `final` a finished stretch, written into the text; `error` it could not go on,
-    in plain words (`retry: false` where trying again cannot help) */
 export type DictationState =
   | { kind: 'preparing'; done: number; total: number }
   | { kind: 'listening' }
-  /** how loud the microphone is now, 0 to 1000 (the host's RMS of its last 20 ms frames, about 30 a second): the listening wave */
   | { kind: 'level'; level: number }
   | { kind: 'partial'; text: string }
   | { kind: 'final'; text: string }
   | { kind: 'error'; reason: string; retry?: boolean };
-/** the phase the composer shows while its mic is on (`data-dictation`) */
 export type DictationPhase = 'preparing' | 'listening' | 'transcribing';
 interface Mic { say(ev: DictationState): void; turn(on: boolean): void }
 const MICS = new WeakMap<HTMLElement, Mic>();
 const micOf = (c: HTMLElement): Mic | undefined => { const root = c.matches('.k7-composer') ? c : c.querySelector<HTMLElement>('.k7-composer'); return root ? MICS.get(root) : undefined; };
-/** tell the composer what its dictation is doing (the app hands on what the source reports). The composer draws it with what it has:
-    the placeholder says "Getting the speech model 12 of 57 MB" and then who listens, the words arrive in the text where the caret
-    stood, and an error switches the mic off (what says why, and offers to try again, is `kit.composerDictation`'s Notice at the mic).
-    When the mic is switched off while words are still being heard, the composer goes on taking that dictation's events until its
-    last words arrive (one `final`), an error does, or the source has said nothing for about 3 s, and then lets go: what was said
-    right before the release is kept. Otherwise events that arrive while the mic is off are dropped */
 export function composerDictation(c: HTMLElement, ev: DictationState): void { micOf(c)?.say(ev); }
-/** switch a composer's mic on or off, as a press does ("Try again" after an error) */
 export function composerDictate(c: HTMLElement, on: boolean): void { micOf(c)?.turn(on); }
-/** megabytes as a download's progress says them: whole numbers, at least 1 of something that has started */
 const mb = (bytes: number): number => Math.max(bytes > 0 ? 1 : 0, Math.round(bytes / 1048576));
 export const preparingWords = (done: number, total: number): string => 'Getting the speech model' + (total > 0 ? ' ' + mb(Math.min(done, total)) + ' of ' + mb(total) + ' MB' : '');
 
 const HOLD_TALK = 400;
-/** how long a dictation that was switched off may stay silent before the composer stops waiting for its last words */
 const LAST_WORDS = 3000;
 function wireMic(c: HTMLElement, t: HTMLElement, mic: HTMLButtonElement): void {
   const rest = { label: mic.getAttribute('aria-label') ?? 'Dictate', ph: null as string | null };
-  /* the listening row (owner test 1, 16): the wave and the words heard so far; the text as it was before this dictation, for × */
   const listen = wireListening(c);
   let before: string | null = null, saidDone = '', saidNow = '';
   let pressAt = 0, pressStarted = false, keyAt = 0;
-  /* what the dictation is doing while the mic is on, the words of a download, and the stretch of text being heard */
   let phase: DictationPhase = 'listening', prep = '', hearing: Text | null = null, shown = '';
-  /* after the mic is switched off: the wait for the last words of the stretch that was being spoken (`tail`); a press that ended such
-     a wait takes no words until its own dictation has said it listens (`fresh`), so the other's late words do not land in it; and
-     the moment a press is starting its dictation (`starting`), whose first report can come before the mic shows on */
   let tail: ReturnType<typeof setTimeout> | null = null, fresh = false, starting = false;
   const on = (): boolean => mic.getAttribute('aria-pressed') === 'true';
   const who = (): string => { const w = c.getAttribute('data-hears'); return w ? w + ' is listening' : 'Listening'; };
   const words = (): string => (phase === 'preparing' ? prep : who());
-  /* the look of listening follows the mic's own state, whoever changed it (the app switches it off when its composer is drawn again) */
   const paint = (): void => {
     const v = on();
     if (!v && tail === null) { phase = 'listening'; prep = ''; hearing = null; }
@@ -193,10 +140,8 @@ function wireMic(c: HTMLElement, t: HTMLElement, mic: HTMLButtonElement): void {
     if (v) { if (rest.ph === null) rest.ph = t.getAttribute('data-placeholder') ?? ''; shown = words(); t.setAttribute('data-placeholder', shown); }
     else if (rest.ph !== null) { if (t.getAttribute('data-placeholder') === shown) t.setAttribute('data-placeholder', rest.ph); rest.ph = null; }
   };
-  /* this build has no dictation (`data-mic-off`): the mic never switches on, and the app is asked to say so (ui:dictate-unavailable) */
   const off = (): boolean => c.hasAttribute('data-mic-off');
   const sayOff = (): void => { emit(c, 'ui:dictate-unavailable', {}); };
-  /** stop waiting for a switched-off dictation's last words: what stands of them stays in the text, as words that were said */
   const letGo = (): void => {
     if (tail === null) return;
     clearTimeout(tail); tail = null;
@@ -207,23 +152,19 @@ function wireMic(c: HTMLElement, t: HTMLElement, mic: HTMLButtonElement): void {
   const set = (v: boolean, mode: 'toggle' | 'hold' = 'toggle'): void => {
     if (v === on()) return;
     if (v && off()) return;
-    if (v) { fresh = tail !== null; letGo(); }   /* a new press lets go of the last dictation: its events do not mix with this one's */
+    if (v) { fresh = tail !== null; letGo(); }
     starting = v;
     const go = emit(c, 'ui:dictate', { on: v, mode: v ? mode : null }, true);
     starting = false;
     if (!go) return;
-    if (!v && phase !== 'preparing') { phase = 'transcribing'; wait(); }   /* it was listening: the last words said are still to come */
+    if (!v && phase !== 'preparing') { phase = 'transcribing'; wait(); }
     mic.setAttribute('aria-pressed', String(v));
     paint();
     announce(v ? who() : 'Stopped listening');
   };
-  /** the words being heard, written where the caret stands (at the end of the text when it is elsewhere; after a space where the
-      words before have none); each partial replaces the last, the final one stays and the composer's own input handling follows it (a partial does not wake it: the text would be
-      drawn again under the words still arriving) */
   const hear = (text: string, done: boolean): void => {
     const sel = typeof getSelection === 'function' ? getSelection() : null;
     const inText = !!sel && sel.rangeCount > 0 && t.contains(sel.anchorNode);
-    /* last words that arrive after the mic is off move the caret only if it still stands at the end of the words they replace */
     const stood = !!hearing && hearing.isConnected, atEnd = stood && !!sel && sel.isCollapsed && sel.anchorNode === hearing && sel.anchorOffset === hearing?.length;
     if (!hearing || !hearing.isConnected) {
       composerRemember(t, 'edit');
@@ -231,7 +172,7 @@ function wireMic(c: HTMLElement, t: HTMLElement, mic: HTMLButtonElement): void {
       if (inText && sel) { const r = sel.getRangeAt(0); r.deleteContents(); r.insertNode(hearing); } else t.append(hearing);
       const before = hearing.previousSibling?.textContent ?? '';
       hearing.data = before && !/\s$/.test(before) ? ' ' : '';
-      hearing.splitText(hearing.length);   /* the space stays; what follows it is the stretch that is replaced */
+      hearing.splitText(hearing.length);
       hearing = hearing.nextSibling as Text;
     }
     const follow = inText && !!sel && (on() || !stood || atEnd);
@@ -239,7 +180,7 @@ function wireMic(c: HTMLElement, t: HTMLElement, mic: HTMLButtonElement): void {
     if (follow && sel) sel.collapse(hearing, hearing.length);
     if (done) {
       const after = hearing.nextSibling?.textContent ?? '';
-      if (after && !/^\s/.test(after)) { hearing.data += ' '; if (follow && sel) sel.collapse(hearing, hearing.length); }   /* said in the middle of a text: a space before what follows */
+      if (after && !/^\s/.test(after)) { hearing.data += ' '; if (follow && sel) sel.collapse(hearing, hearing.length); }
       hearing = null; t.normalize(); t.dispatchEvent(new Event('input', { bubbles: true }));
     }
   };
@@ -249,9 +190,9 @@ function wireMic(c: HTMLElement, t: HTMLElement, mic: HTMLButtonElement): void {
       if (starting) { if (ev.kind === 'listening' || ev.kind === 'preparing') fresh = false; return; }
       if (!on()) {
         if (tail === null || ev.kind === 'level') return;
-        if (ev.kind === 'final') { if (!hearing || hearing.isConnected) hear(ev.text, true); hearing = null; letGo(); }   /* not where the person erased the words meanwhile */
+        if (ev.kind === 'final') { if (!hearing || hearing.isConnected) hear(ev.text, true); hearing = null; letGo(); }
         else if (ev.kind === 'error') { letGo(); announce(ev.reason); }
-        else wait();   /* the source is still there: its last words are on their way */
+        else wait();
         return;
       }
       if (fresh) { if (ev.kind === 'partial' || ev.kind === 'final') return; fresh = false; }
@@ -271,9 +212,9 @@ function wireMic(c: HTMLElement, t: HTMLElement, mic: HTMLButtonElement): void {
   new MutationObserver(paint).observe(mic, { attributes: true, attributeFilter: ['aria-pressed'] });
   mic.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    e.preventDefault();   /* the text keeps the focus: you can talk and type */
-    try { mic.setPointerCapture?.(e.pointerId); } catch { /* a pointer that is already gone */ }
-    if (off()) return;   /* the click that follows says so, once, however long the press was held */
+    e.preventDefault();
+    try { mic.setPointerCapture?.(e.pointerId); } catch { }
+    if (off()) return;
     pressAt = Date.now(); pressStarted = !on();
     if (pressStarted) set(true, 'hold');
   });
@@ -281,13 +222,11 @@ function wireMic(c: HTMLElement, t: HTMLElement, mic: HTMLButtonElement): void {
     if (!pressAt) return;
     const held = Date.now() - pressAt >= HOLD_TALK;
     pressAt = 0;
-    if (!pressStarted || held) set(false);   /* a press on a mic that was on switches it off; a hold ends with the hold */
+    if (!pressStarted || held) set(false);
   };
   mic.addEventListener('pointerup', release);
   mic.addEventListener('pointercancel', release);
-  /* Enter or Space on the focused mic, and a press the app makes for the person: the switch */
   mic.addEventListener('click', (e) => { if (off()) { if (on()) set(false); else sayOff(); return; } if (e.detail === 0) set(!on()); });
-  /** × (and Esc): stop and drop what this dictation wrote; its late words are not taken */
   const cancel = (): void => {
     const was = before;
     set(false);
@@ -297,11 +236,10 @@ function wireMic(c: HTMLElement, t: HTMLElement, mic: HTMLButtonElement): void {
     paint();
   };
   for (const b of c.querySelectorAll<HTMLElement>('[data-listen]')) {
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); });   /* the text keeps the focus */
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); });
     b.addEventListener('click', () => { if (b.dataset['listen'] === 'cancel') cancel(); else set(false); });
   }
   c.addEventListener('keydown', (e) => {
-    /* while it listens Esc is ×, Enter is ✓ (it keeps the words and sends nothing) */
     if (e.key === 'Escape' && on()) { e.preventDefault(); e.stopPropagation(); cancel(); return; }
     if (e.key === 'Enter' && !e.shiftKey && on()) { e.preventDefault(); e.stopPropagation(); set(false); return; }
     if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.code !== 'KeyV') return;
@@ -321,9 +259,6 @@ function wireMic(c: HTMLElement, t: HTMLElement, mic: HTMLButtonElement): void {
   paint();
 }
 
-/* ───────── files ───────── */
-/** say that a file is being dragged over this composer, or no longer is (the desktop app's host reports drags; the page's own are seen
-    by the composer itself) */
 export function composerDropping(c: HTMLElement, on: boolean): void {
   const root = c.matches('.k7-composer') ? c : c.querySelector<HTMLElement>('.k7-composer');
   if (root && root.hasAttribute('data-drop') !== on) root.toggleAttribute('data-drop', on);
@@ -349,7 +284,6 @@ function wireFiles(c: HTMLElement, t: HTMLElement): void {
   });
 }
 
-/** wire a composer's editing (wireComposer calls it once per composer) */
 export function wireComposerEditing(c: HTMLElement): void {
   const t = textOf(c); if (!t) return;
   t.addEventListener('beforeinput', (e) => {

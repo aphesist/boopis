@@ -1,12 +1,6 @@
-/* Menu: its behaviour; wire.ts wires it on every Menu once (docs/kit/RULES.md). State lives in ARIA and data attributes. The full keyboard
-   of a list (step 2a: the v6 select and its listbox went, and the kit's Menu took their keys): the arrows move between the rows, Home and
-   End go to the ends, PageUp and PageDown move a page of rows; typed letters jump to the next row whose name starts with them (a word
-   typed quickly, "qw", finds "qwen3-coder"; the same letter again goes on to the next one that starts with it); Enter and Space choose (a
-   row is a button). Esc and Tab close a floating Menu (layer.ts), and the focus goes back to what opened it. */
 const TYPE_MS = 700;
 const PAGE = 8;
 
-/** Menu (drawn in place or floating) */
 export function wireMenu(m: HTMLElement): void {
   let typed = '', timer = 0;
   m.addEventListener('keydown', (e) => {
@@ -19,7 +13,6 @@ export function wireMenu(m: HTMLElement): void {
     if (e.key.length === 1 && /\S/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
       const k = e.key.toLowerCase();
       window.clearTimeout(timer); timer = window.setTimeout(() => { typed = ''; }, TYPE_MS);
-      /* one letter again goes on to the next row with it; a word typed quickly matches from the row it started at */
       const again = typed.length > 0 && [...typed].every((c) => c === k);
       typed = again ? k : typed + k;
       const nameOf = (x: HTMLElement): string => (x.querySelector('.k7-mrow__name, .k7-orow__label')?.textContent ?? x.textContent ?? '').trim().toLowerCase();

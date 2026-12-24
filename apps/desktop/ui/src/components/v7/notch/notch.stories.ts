@@ -1,5 +1,3 @@
-/* Notch (21.2 row 42). The notch spec (notch-design/notch-spec.md) is not in this repository: this draws what section 8.2 fixes, the
-   slab's shape with its composer on a 12 inset (an owner question in the kit's report). */
 import { kit } from '@boopis/ui';
 import { line, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

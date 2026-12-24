@@ -1,6 +1,3 @@
-/* Swatches: its behaviour (docs/kit/RULES.md). A Swatches that chooses is one radio group: a press or the arrows, Home and End choose,
-   with one tab stop on the chosen circle. The choice is ui:change {value}, cancelable: a listener that calls preventDefault() keeps the
-   choice as it was. State lives in aria-checked and tabindex. */
 import { emit } from '../events';
 
 export function wireSwatches(g: HTMLElement): void {

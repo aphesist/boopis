@@ -1,4 +1,3 @@
-/* Switch (21.2 row 25; LAB-v7: on, off, focus, disabled). */
 import { kit } from '@boopis/ui';
 import { forced, line, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

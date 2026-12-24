@@ -1,30 +1,24 @@
-/* Field: its view (typed props to markup) and its contract. Its look is field.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { button } from '../button/button';
 import { kbd } from '../kbd/kbd';
 import { attrs, cls, esc, glyph, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── Field (26): text, search (a pill), multi-line ── */
 export const FIELD_KINDS = ['text', 'search', 'multiline'] as const;
 export type FieldKind = typeof FIELD_KINDS[number];
-export interface FieldOpts { id: string; kind?: U<FieldKind>; label?: U<string>; optional?: U<boolean>; value?: U<string>; placeholder?: U<string>; error?: U<string>; disabled?: U<boolean>; keys?: U<string>; mono?: U<boolean>; rows?: U<number>; /** the accessible name where no label shows */ ariaLabel?: U<string>; attrs?: U<Attrs>;
-  /** a secret (a key, a token): typed unseen, with Show and Hide at the box's end (6d, derived: a form's credential) */ secret?: U<boolean>;
-  /** what the field is for, in one quiet line under it (6d, derived: a form field's description) */ hint?: U<string>;
-  /** a Field whose control is another kit part (OptionRows, a Segmented, a SelectorItem, a Switch, Swatches), as markup: the Field keeps its
-      label (named `<id>-label`, for the control's aria-labelledby), its hint and its error line (6d) */ control?: U<string>;
-  /** the label and the control on one line (a Switch) */ inline?: U<boolean>;
-  /** a SelectorItem `control` drawn as the field's box, full width with its chevron at the end, so it lines up with the fields over it
-      (owner test 1, 14: New bot's Model) */ boxed?: U<boolean>;
-  /** a single-line field's kind of text, for the platform's keyboard and checks */ inputType?: U<'email' | 'url'> }
+export interface FieldOpts { id: string; kind?: U<FieldKind>; label?: U<string>; optional?: U<boolean>; value?: U<string>; placeholder?: U<string>; error?: U<string>; disabled?: U<boolean>; keys?: U<string>; mono?: U<boolean>; rows?: U<number>; ariaLabel?: U<string>; attrs?: U<Attrs>;
+  secret?: U<boolean>;
+  hint?: U<string>;
+  control?: U<string>;
+  inline?: U<boolean>;
+  boxed?: U<boolean>;
+  inputType?: U<'email' | 'url'> }
 export function field(o: FieldOpts): string {
   const k = o.kind ?? 'text', err = o.error ? o.id + '-err' : null, hint = o.hint ? o.id + '-hint' : null;
   const common = attrs({ id: o.id, placeholder: o.placeholder, disabled: !!o.disabled, 'aria-invalid': o.error ? 'true' : null, 'aria-describedby': [hint, err].filter(Boolean).join(' ') || null, 'aria-label': o.label ? null : o.ariaLabel ?? o.placeholder, ...(o.secret ? { autocomplete: 'off', spellcheck: 'false', autocapitalize: 'off' } : {}), ...(o.attrs ?? {}) });
   const control = k === 'multiline'
     ? '<textarea class="' + cls('k7-field__input', o.mono && 'k7-mono') + '" rows="' + (o.rows ?? 3) + '" style="--field-rows:' + Math.max(1, Math.floor(o.rows ?? 3)) + '"' + common + '>' + esc(o.value ?? '') + '</textarea>'
     : '<input class="' + cls('k7-field__input', (o.mono || o.secret) && 'k7-mono') + '" type="' + (o.secret ? 'password' : k === 'search' ? 'search' : o.inputType ?? 'text') + '"' + attrs({ value: o.value }) + common + '>';
-  /* a secret's Show and Hide: a ghost Button at the box's end, pressed while the secret shows */
   const reveal = o.secret ? button({ label: 'Show', variant: 'ghost', size: 28, attrs: { 'data-reveal': '', 'aria-pressed': 'false', 'aria-controls': o.id, 'aria-label': 'Show ' + (o.label ?? 'the secret').toLowerCase() } }) : '';
   const box = '<span class="k7-field__box"' + attrs({ 'data-kind': k, 'data-secret': o.secret ? '' : null }) + '>' + (k === 'search' ? glyph('search', 'k7-field__glyph') : '') + control + reveal + (o.keys ? kbd({ keys: o.keys, inPill: k === 'search' }) : '') + '</span>';
   const opt = o.optional ? ' <span class="k7-field__opt">optional</span>' : '';
@@ -35,7 +29,6 @@ export function field(o: FieldOpts): string {
     (o.inline ? '<span class="k7-field__line">' + label + (o.control ?? '') + '</span>' : label + (o.control ?? box)) + (o.hint ? '<p class="k7-field__hint" id="' + hint + '">' + esc(o.hint) + '</p>' : '') + (o.error ? '<p class="k7-field__error" id="' + err + '">' + esc(o.error) + '</p>' : '') + '</div>';
 }
 
-/** what Field promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<FieldOpts>({
   name: 'Field',
   folder: 'field',

@@ -1,4 +1,3 @@
-/* Composer, read only (a recording, the first run's Try it): its text cannot be edited, and every mark answers a press and the keyboard */
 import { describe, expect, it } from 'vitest';
 import { kit } from '@boopis/ui';
 

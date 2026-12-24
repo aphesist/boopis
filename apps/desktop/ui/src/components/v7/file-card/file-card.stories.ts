@@ -1,4 +1,3 @@
-/* FileCard (boards 11 and 17, botscreens.js `file`): one file a bot wrote or handed over, its name and one mono line. */
 import { kit } from '@boopis/ui';
 import type { State, Story } from '../../../lab/types';
 

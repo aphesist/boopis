@@ -1,5 +1,3 @@
-/* Bubble: its view (typed props to markup) and its contract. Its look is bubble.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import type { BotLike } from '../../bot-state';
 import { markHTML } from '../../model-mark';
 import type { ModelRef } from '../../model-mark';
@@ -9,14 +7,13 @@ import { esc, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── Bubble (14): user, agent, bot (derived fill in its own chat), with byline in a room, with the you wash ── */
 export const BUBBLE_KINDS = ['user', 'agent', 'bot'] as const;
 export interface BubbleOpts {
   kind?: U<typeof BUBBLE_KINDS[number]>; text?: U<string>; html?: U<string>;
-  /** a bot's own chat: your bubble in the bot's derived fill (18.1), from theme.ts botFill */ fill?: U<{ fill: string; text: string }>;
-  /** in a room: the bot's name (12, its colour) above its first bubble and its 20 px orb in the 30 px gutter at the foot */ byline?: U<{ bot: BotLike; colour: string }>;
-  /** a session's agent: the model's brand tile in the gutter of the last bubble of a run (S09) */ brand?: U<ModelRef>;
-  /** a session's agent bubble that is not the last of its run: in the gutter, without the tile */ gutter?: U<boolean>;
+  fill?: U<{ fill: string; text: string }>;
+  byline?: U<{ bot: BotLike; colour: string }>;
+  brand?: U<ModelRef>;
+  gutter?: U<boolean>;
   toYou?: U<boolean>; attrs?: U<Attrs>;
 }
 export function bubble(o: BubbleOpts): string {
@@ -34,7 +31,6 @@ export function bubble(o: BubbleOpts): string {
   return body;
 }
 
-/** what Bubble promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<BubbleOpts>({
   name: 'Bubble',
   folder: 'bubble',

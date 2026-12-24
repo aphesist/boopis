@@ -1,5 +1,3 @@
-/* Progress (L-code-18): a download or a wait as a thin Iris bar. A value fills it from the start edge; with none a segment runs along
-   it, and the whole track breathes under reduced motion (which the lab's stills use). */
 import { kit } from '@boopis/ui';
 import type { ProgressOpts } from '@boopis/ui';
 import { fill, frames, stage } from '../../../lab/story';
@@ -8,14 +6,12 @@ import type { Story } from '../../../lab/types';
 const LABEL = 'Downloading the model';
 const bar = (o: Pick<ProgressOpts, 'value' | 'caption'> & { label?: string }): string => kit.html.progress({ ...o, label: o.label ?? LABEL });
 const W = { width: 320 } as const;
-/* a looping run cannot rest in a still: it is held at its mid point, so every render draws the same frame */
 async function held(root: HTMLElement, ...html: string[]): Promise<void> {
   for (const h of html) fill(root, h);
   kit.wire(root);
   await frames(3);
   for (const a of root.getAnimations({ subtree: true })) { a.pause(); a.currentTime = Number(a.effect?.getTiming().duration ?? 0) / 2; }
 }
-/* the reduced-motion breath is a loop by design (R10: calm, never frozen) */
 const BREATH = { ...W, allow: { sweep: { reason: 'an unknown wait breathes under reduced motion by design (R10)', el: 'k7-progress__run' } } } as const;
 
 export default {
@@ -30,7 +26,6 @@ export default {
       fill(root, bar({ label: 'Downloading the local speech model for dictation', value: 0.38, caption: 'Downloading the local speech model for dictation, 1.2 of 3.1 GB' }));
       kit.wire(root);
     }, { width: 240 }),
-    /* reduced motion: an unknown wait breathes in place, and a value set from code steps to it */
     'reduced motion': stage(['variant'], async ({ root }) => {
       await held(root, bar({ value: null }), bar({ value: 0.2 }));
       const second = root.querySelectorAll<HTMLElement>('.k7-progress')[1];

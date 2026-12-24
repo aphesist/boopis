@@ -1,24 +1,15 @@
-/* Tooltip's look (DESIGN-SYSTEM.md v7; the approved renders' kit.css). Tokens only; kit-v7.css imports it in the kit's cascade order. */
-
-/* ── Tooltip (29): elevated, radius 6, padding 4 6, 12/16; enter 100 ms from scale(.98) ── */
 .k7-tip {
   display: inline-flex; align-items: center; gap: var(--gap-s); padding: var(--pad-tip-y) var(--pad-tip-x); border-radius: var(--r-tip);
   --sq-bg: var(--bg-3); --sq-line: var(--float-line); background: var(--sq-bg); box-shadow: inset 0 0 0 var(--hl) var(--float-line), var(--shadow-pop);
   font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text); white-space: nowrap; letter-spacing: var(--track);
 }
-/* the app's one tooltip (components/tooltip.ts places it): fixed, it never takes the pointer, it comes in from 3 px and scale(.98) */
 .k7-tip[data-floating] { position: fixed; z-index: var(--z-tooltip); pointer-events: none; opacity: 0; transform: translateY(var(--tip-dy, 0)) scale(.98);
   transition: opacity var(--dur-pop) var(--ease-sharp), transform var(--dur-pop) var(--ease-sharp); }
 .k7-tip[data-floating].is-in { opacity: 1; transform: none; }
-/* drawn by the corner engine as a surface (squircle.ts): its fill and line are the path's, its elevation stays */
 .k7-tip[data-sq-on] { box-shadow: var(--shadow-pop); }
-/* a state after the name, in mono: the control's "needs you" in red */
 .k7-tip__state { font-size: var(--fs-2xs); color: var(--text-dim); }
 .k7-tip__state[data-tone="attention"] { color: var(--red-text); }
-/* a note (2c): a sentence or two, wrapped at the pop's width, its lines at the tooltip's own size */
 .k7-tip[data-wrap] { display: block; width: max-content; max-width: var(--pop-w); white-space: normal; }
-/* a bot's preview (hover or focus on a bot after the tooltip's own delay): its mark, then its name over its last words, held to two lines with an
-   ellipsis, at the pop's width. It is the one tooltip: it never takes the pointer or the focus and leaves with it (components/tooltip.ts) */
 .k7-tip[data-preview] { display: flex; align-items: center; gap: var(--gap-row); width: max-content; max-width: var(--pop-w); padding: var(--sp-2) var(--sp-3); white-space: normal; }
 .k7-tip__mark { display: inline-flex; flex: none; line-height: 0; }
 .k7-tip__who { display: flex; flex-direction: column; min-width: 0; }

@@ -1,5 +1,3 @@
-/* Notice (21.2 row 12; LAB-v7: above the composer, in a page, floating; neutral, amber, accent, red; 0, 1, 2 actions; with x; long
-   text (truncate); enter, rest, dismiss focus). */
 import { kit } from '@boopis/ui';
 import { fill, forced, line, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';
@@ -16,7 +14,6 @@ export default {
     typical: tones,
     floating: stage(['variant'], ({ root }) => { line(root, kit.notice({ text: 'Copied the link', place: 'floating', actions: [{ label: 'Undo' }] })); }),
     enter: stage(['variant'], ({ root }) => { line(root, kit.notice({ text: 'Saved', place: 'floating', attrs: { 'data-enter': '' } })); }),
-    /* one at a time (2a): the one showing carries a quiet "+N" for those waiting; a mod's leads with its glyph and "name mod" */
     'floating, two more waiting (+2)': stage(['many'], ({ root }) => { line(root, kit.notice({ text: 'Archived nina', place: 'floating', more: 2, dismiss: true, actions: [{ label: 'Undo' }] })); }),
     'floating, a mod\'s notice': stage(['variant'], ({ root }) => { line(root, kit.notice({ text: ' 1 test failing in invoice.test.ts', title: 'test-runner mod', icon: 'mod', place: 'floating', more: 1, dismiss: true })); }),
     ...forced(stage(['typical'], ({ root }) => { fill(root, kit.notice({ text: 'Approaching the weekly limit', tone: 'owe', dismiss: true })); }, { width: 640 }), '[data-kit~="IconButton"]'),

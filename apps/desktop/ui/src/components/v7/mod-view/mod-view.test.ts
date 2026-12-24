@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* ModView (2b): the story (a tree in, the kit's parts and their states out) and the scene (what the person does comes back as `ui:mod`,
-   a hotkey, a literal colour painted against its surface and again when the theme changes, a new tree drawn in place). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emit as busEmit } from '../../../core/bus';
 import { kit } from '../index';
@@ -14,7 +12,6 @@ import type { ModElement } from './tree';
 import { sanitizeSvg } from './svg';
 
 const { Box, Text, Button, Input, Select, Markdown, Code, Link, Svg } = h;
-/* a dark theme, as the browser would resolve its tokens (jsdom has no cascade) */
 const THEME: Record<string, string> = { '--bg-pane': '#161616', '--bg-3': '#1f1f1f', '--text': '#f5f5f5', '--text-dim': '#b4b4b4', '--text-quiet': '#9a9a9a', '--brass': '#c8a66a', '--ok-text': '#00ba69', '--red-text': '#ff6463', '--warn-text': '#e28600', '--add': '#00ba69' };
 let theme = THEME;
 beforeEach(() => { theme = { ...THEME }; setTokenReader((t) => theme[t] ?? null); });
@@ -117,7 +114,7 @@ describe('story: ModView', () => {
 });
 
 describe('story: the sanitiser', () => {
-  const WEB = 'https:' + '//';   /* written in two parts, so the kit's article (which shows this file) carries no network address */
+  const WEB = 'https:' + '//';
   const page = (inner: string): string => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="99" height="99">' + inner + '</svg>';
   it('keeps what is drawn and drops the size, so the graphic fits the width; its words are mono and quiet', () => {
     const out = sanitizeSvg(page('<rect x="1" y="1" width="4" height="4" fill="none"/><path d="M0 0L5 5" stroke="subtle"/><text x="1" y="9">1</text>')) ?? '';
@@ -172,7 +169,7 @@ describe('story: colour stays in theme (owner decision, 19 November 2026)', () =
     expect(isLiteral('#abc') && isLiteral('#aabbcc') && isLiteral('rgb(1, 2, 3)') && !isLiteral('red') && !isLiteral('hsl(1 2% 3%)')).toBe(true);
     expect([parseLiteral('#abc'), parseLiteral('rgb(300 2 3)'), parseLiteral('nope')]).toEqual([[170, 187, 204], [255, 2, 3], null]);
     expect(literalOn('#ffffff', 'text', 'pane')).toBe('#ffffff');
-    expect(literalOn('#2a2926', 'text', 'pane')).toMatch(/^var\(--/);   // nearly the pane: the nearest token that holds 4.5:1
+    expect(literalOn('#2a2926', 'text', 'pane')).toMatch(/^var\(--/);
     expect(literalOn('#6b665b', 'mark', 'pane')).toBe('#6b665b');
     expect(literalOn('#6b665b', 'text', 'pane')).toMatch(/^var\(--/);
     expect(literalOn('#3a3a3a', 'mark', 'pane')).toMatch(/^var\(--/);
@@ -227,7 +224,7 @@ describe('scene: ModView', () => {
     const t = q<HTMLElement>(root, '.k7-mv__text');
     expect(t.style.color).toMatch(/^var\(--/);
     expect(q<SVGElement>(root, 'rect').style.fill).toMatch(/var\(--/);
-    theme['--bg-pane'] = '#f4f1ea';   // a light theme: the same literal now reads
+    theme['--bg-pane'] = '#f4f1ea';
     busEmit('hx:theme', { scheme: 'light', from: 'app' });
     expect(t.style.color).toBe('rgb(42, 41, 38)');
   });

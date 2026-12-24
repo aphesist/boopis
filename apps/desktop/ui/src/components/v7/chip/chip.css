@@ -1,6 +1,3 @@
-/* Chip's look (DESIGN-SYSTEM.md v7; the approved renders' kit.css). Tokens only; kit-v7.css imports it in the kit's cascade order. */
-
-/* ── Chip (28): 28 pills, 13, --fill-2; on is the inverted ink pill; a mode chip is outlined, --current when on ── */
 .k7-chip {
   position: relative; isolation: isolate; overflow: hidden;
   display: inline-flex; align-items: center; gap: var(--gap-s); flex: none; height: var(--ctl-s); padding: 0 var(--pad-chip);

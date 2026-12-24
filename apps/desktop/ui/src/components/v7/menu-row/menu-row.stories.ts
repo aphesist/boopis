@@ -1,4 +1,3 @@
-/* MenuRow (21.2 row 19; LAB-v7: glyph + name, name + description, with kbd, danger; hover, focus, long description). */
 import { kit } from '@boopis/ui';
 import { line, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

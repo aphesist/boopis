@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The standard motion (L-motion-11, owner Q-3): the three spring tokens follow Apple's model, the root's data-motion swaps the standard
-   one, and the script helper reads the same tokens. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +6,6 @@ import { shake, standardMotion, standardMove } from './motion';
 
 const SHEET = readFileSync(join(__dirname, '..', '..', 'styles', 'tokens.v7.css'), 'utf8');
 const token = (name: string): string => new RegExp('\\s' + name + ': ([^;]+);').exec(SHEET)?.[1] ?? '';
-/* a unit step of Apple's spring (WWDC23): mass 1, stiffness (2π/d)², damping 4π(1 − bounce)/d */
 function spring(d: number, bounce: number): (t: number) => number {
   const w = 2 * Math.PI / d, z = 1 - bounce;
   if (z >= 1) return (t) => 1 - (1 + w * t) * Math.exp(-w * t);
@@ -80,7 +77,7 @@ describe('the wrong-entry shake (L-motion-13, q9-shake)', () => {
     expect(runs).toHaveLength(2);
     expect(runs[0]?.[1]).toEqual([{ transform: 'translateX(0)' }, { transform: 'translateX(min(5%, 18px))' }]);
     expect(runs[0]?.[2]).toEqual({ duration: 500, easing: EASE });
-    expect(el.hasAttribute('data-shake')).toBe(true);   /* a Field clips its box while it swings */
+    expect(el.hasAttribute('data-shake')).toBe(true);
   });
   it('does nothing under reduced motion: the red edge alone marks the error', () => {
     reduce = true;

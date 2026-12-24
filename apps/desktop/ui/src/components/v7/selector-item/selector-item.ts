@@ -1,17 +1,14 @@
-/* SelectorItem: its view (typed props to markup) and its contract. Its look is selector-item.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { attrs, cls, esc, glyph, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── SelectorItem (24): line (12, under the composer), launch (13, in the canvas), field (in a Row) ── */
 export const SELECTOR_VARIANTS = ['line', 'launch', 'field'] as const;
 export type SelectorVariant = typeof SELECTOR_VARIANTS[number];
 export interface SelectorItemOpts {
   value: string; variant?: U<SelectorVariant>; label?: U<string>; leadHTML?: U<string>; icon?: U<string>; open?: U<boolean>;
-  /** the value's own quiet mark, e.g. a model's provider mark */ mono?: U<boolean>;
-  /** the four-step ticks (how careful: S01 B) */ ticks?: U<{ of: number; on: number }>;
-  /** "+ Choose a model": the kind inline action in the accent (S41) */ need?: U<boolean>; chevron?: U<boolean>; attrs?: U<Attrs>;
+  mono?: U<boolean>;
+  ticks?: U<{ of: number; on: number }>;
+  need?: U<boolean>; chevron?: U<boolean>; attrs?: U<Attrs>;
 }
 export function selectorItem(o: SelectorItemOpts): string {
   const v = o.variant ?? 'line';
@@ -22,7 +19,6 @@ export function selectorItem(o: SelectorItemOpts): string {
   }) + '>' + (o.leadHTML ?? glyph(o.icon)) + ticks + '<span class="' + cls('k7-sel__value', o.mono && 'k7-mono') + '">' + esc(o.value) + '</span>' + (o.chevron === false ? '' : glyph('chevron-down', 'k7-sel__chev')) + '</button>';
 }
 
-/** what SelectorItem promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<SelectorItemOpts>({
   name: 'SelectorItem',
   folder: 'selector-item',

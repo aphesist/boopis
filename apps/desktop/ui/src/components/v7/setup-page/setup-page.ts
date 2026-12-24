@@ -1,5 +1,3 @@
-/* SetupPage: its view (typed props to markup) and its contract. Its look is setup-page.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { avatar } from '../avatar/avatar';
 import { button } from '../button/button';
 import { iconButton } from '../icon-button/icon-button';
@@ -10,36 +8,28 @@ import { attrs, esc, kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── SetupPage (the first run's part (a), boards O-P01 to O-P04 (O-P02 removed, owner test 1), O-X01, O-X03; ob3-screens.js `prePage`): the whole window before the
-   app, no sidebar, composer, title pill or dock. The "oo" logomark leads, 44 over the heading (`mark: 'top'`) or at the hero's 96 in
-   the scene (`'hero'`); one heading at 196, its lede under it; then what the step shows (a card 520 wide, or a scene); the actions
-   at 640, stacked and 288 wide, or a status line in their place; a quiet way out at the foot's start; the window's glyphs ── */
-export interface SetupAction { label: string; primary?: U<boolean>; /** what it is called to the app (data-setup) */ value: string; disabled?: U<boolean>; busy?: U<boolean> }
+export interface SetupAction { label: string; primary?: U<boolean>; value: string; disabled?: U<boolean>; busy?: U<boolean> }
 export interface SetupPageOpts {
   title: string; lede?: U<string>;
-  /** a figure the lede's words stand on, quieter, on its own line under the lede ("Needs about 402 MB, 120 MB free") */ detail?: U<string>;
-  /** where the logomark stands: over the heading, at the hero's size in the scene, or nowhere */ mark?: U<'top' | 'hero' | 'none'>;
-  /** the logomark's state (thinking while a sign-in waits, sleeping) */ markState?: U<string>;
-  /** what the step shows under the lede, as kit markup (a Card, a Block of OptionRows, a Composer) */ bodyHTML?: U<string>;
-  /** the body is a scene of its own height (Try it's composer), not a card under the lede */ scene?: U<boolean>;
-  /** the page holds a body of any length (2c, "Add another"): no scroll box of its own, the actions follow it, the page scrolls */ flow?: U<boolean>;
-  /** a Notice over the body (offline), as kit markup: it takes its own room, so what is under it stands lower */ noticeHTML?: U<string>;
-  /** what went wrong with what the person just did (a key the provider refused): one line of plain red text, centred under the actions, taking no room above them, so nothing the person is looking at moves (QA G4); a live region */ error?: U<string>;
+  detail?: U<string>;
+  mark?: U<'top' | 'hero' | 'none'>;
+  markState?: U<string>;
+  bodyHTML?: U<string>;
+  scene?: U<boolean>;
+  flow?: U<boolean>;
+  noticeHTML?: U<string>;
+  error?: U<string>;
   actions?: U<readonly SetupAction[]>;
-  /** in place of the actions: what is happening at the lede's size, its figure beside it ("62%", O-P01b), a Progress bar under it only
-      while `progress` is known, or `working` words (a StatusLine's shimmer) where nothing measures; the mark works meanwhile (L-onboard-1) */ status?: U<{ text: string; progress?: U<ProgressAmount>; caption?: U<string>; working?: U<boolean> }>;
-  /** the quiet way out at the foot's start ("Skip setup", "Finish later") */ skip?: U<{ label: string; value: string }>;
-  /** how the page comes in: `hello` builds up once per launch (the mark arrives and opens its eyes, then the heading, the lede, the
-      actions, the way out and the glyphs); `step` is a later step's quieter rise; none draws it at once (a redraw of the same step) */
+  status?: U<{ text: string; progress?: U<ProgressAmount>; caption?: U<string>; working?: U<boolean> }>;
+  skip?: U<{ label: string; value: string }>;
   enter?: U<'hello' | 'step'>;
-  /** the mark arrives from the page before (the app moves the one speaker, O-M6a): it does not fade in, and the parts wait for it */ travel?: U<boolean>;
-  /** the window's glyphs (off on a tiling desktop where the host draws none) */ windowControls?: U<boolean>;
-  /** the app's handles on the window's glyphs (data-win), for the shell's controller */ windowParts?: U<{ group?: U<Attrs>; min?: U<Attrs>; max?: U<Attrs>; close?: U<Attrs> }>;
+  travel?: U<boolean>;
+  windowControls?: U<boolean>;
+  windowParts?: U<{ group?: U<Attrs>; min?: U<Attrs>; max?: U<Attrs>; close?: U<Attrs> }>;
   attrs?: U<Attrs>;
 }
 export function setupPage(o: SetupPageOpts): string {
   const mark = o.mark ?? 'top', w = o.windowParts ?? {};
-  /* entering as hello, the eyes are shut until the mark has arrived (behaviour.ts opens them); a wait shows the working (grid) eyes */
   const state = o.markState ?? (o.enter === 'hello' ? 'sleeping' : o.status ? 'compute' : undefined);
   const logo = avatar({ variant: 'logomark', label: 'boopis', ...(state ? { state } : {}) });
   const st = o.status;
@@ -64,7 +54,6 @@ export function setupPage(o: SetupPageOpts): string {
     '</section>';
 }
 
-/** what SetupPage promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<SetupPageOpts>({
   name: 'SetupPage',
   folder: 'setup-page',

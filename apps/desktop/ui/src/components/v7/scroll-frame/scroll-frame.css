@@ -1,5 +1,3 @@
-/* ScrollFrame: the scroller and its edges share one grid cell, so an edge starts at the scroller's visible edge with nothing measured.
-   No opacity, filter or mask on the frame or the edges box: each would cut the blur off from what it sits over. */
 .k7-sframe { position: relative; border-radius: inherit; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0;
   --sframe-ground: var(--bg-2); --sframe-top: 0px; --sframe-inset: 0px; --sframe-bar: var(--scroll-size); }
 .k7-sframe[data-frame-ground="pane"] { --sframe-ground: var(--bg-pane); }
@@ -10,24 +8,19 @@
 .k7-sframe[data-bare] { --sframe-bar: 0px; }
 .k7-sframe > .k7-sframe__scroller, .k7-sframe > .k7-sframe__edges { grid-area: 1 / 1; min-width: 0; min-height: 0; }
 .k7-sframe__edges { --sframe-foot: 0px; position: relative; pointer-events: none; border-radius: inherit; }
-.k7-sframe__scroller:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }   /* the ring stays inside the frame */
-/* the bar's column stays clear: an edge shows only while its scroller overflows, and then the bar has its column */
+.k7-sframe__scroller:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }
 .k7-sframe__edge { position: absolute; left: 0; right: var(--sframe-bar); height: var(--scroll-edge); visibility: hidden;
   background: linear-gradient(var(--sframe-dir), transparent, var(--sframe-ground)); }
 .k7-sframe__edge[data-edge="top"] { top: calc(var(--sframe-inset) + var(--sframe-top)); --sframe-dir: to top; }
 .k7-sframe__edge[data-edge="bottom"] { bottom: var(--sframe-foot); --sframe-dir: to bottom; }
-/* a rounded surface keeps its corners: an edge and the foot take the frame's radius on the side they touch */
 .k7-sframe__edge[data-edge="top"] { border-start-start-radius: inherit; border-start-end-radius: inherit; }
 .k7-sframe__edge[data-edge="bottom"], .k7-sframe__foot { border-end-start-radius: inherit; border-end-end-radius: inherit; }
 .k7-sframe__band, .k7-sframe__tint { border-radius: inherit; }
 .k7-sframe[data-more-top] > .k7-sframe__edges > .k7-sframe__edge[data-edge="top"],
 .k7-sframe[data-more-bottom] > .k7-sframe__edges > .k7-sframe__edge[data-edge="bottom"] { visibility: visible; }
-/* the composer zone under the bottom edge stays solid ground, as the chats keep it today */
 .k7-sframe__foot { display: none; position: absolute; left: 0; right: var(--sframe-bar); bottom: 0; height: var(--sframe-foot); background: var(--sframe-ground); }
 .k7-sframe[data-foot] > .k7-sframe__edges > .k7-sframe__foot { display: block; }
 
-/* the blur, lighter C (owner, 4 Dec: "lighter C for the edge"; L-scroll-10): three full-height bands blurring 1, 2 and 4 units, each
-   feathered by a mask on the band, strongest at the edge, with a tint of the ground over them. Bands never move; the scroller is never masked (R5). */
 .k7-sframe__band, .k7-sframe__tint { display: none; position: absolute; inset: 0; }
 .k7-sframe__tint { background: linear-gradient(var(--sframe-dir), transparent, color-mix(in srgb, var(--sframe-ground) var(--scroll-edge-tint), transparent)); }
 :is(.k7-sframe[data-look="blur"], :root[data-edge-look="blur"] .k7-sframe:not([data-look])) > .k7-sframe__edges > .k7-sframe__edge { background: none; }

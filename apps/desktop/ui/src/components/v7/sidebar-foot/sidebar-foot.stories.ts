@@ -1,4 +1,3 @@
-/* SidebarFoot (board 12 and K02, kit.css `.foot-ctl` in the open sidebar): you at the start, Store and Settings at the end. */
 import { kit } from '@boopis/ui';
 import { fill, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

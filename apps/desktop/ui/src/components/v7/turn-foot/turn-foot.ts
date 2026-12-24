@@ -1,5 +1,3 @@
-/* TurnFoot: its view (typed props to markup) and its contract. Its look is turn-foot.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import { markHTML } from '../../model-mark';
 import type { ModelRef } from '../../model-mark';
 import { badge } from '../badge/badge';
@@ -8,15 +6,13 @@ import { attrs, esc, glyph, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── TurnFoot (37): under a finished reply. bot: the model, the time, the cost. session (board S23's `.turnbar`): the checkpoint the turn
-   left, its actions (Undo, Edit from here, Fork: the app passes the ones that exist), and at the end the model, the time and the cost ── */
-export interface TurnFootAction { label: string; value: string; icon?: U<string>; /** it cannot be taken now: drawn faint, still hovered and focused so its tip says why (6e: a rewind in a shared checkout) */ disabled?: U<boolean>; tip?: U<string> }
+export interface TurnFootAction { label: string; value: string; icon?: U<string>; disabled?: U<boolean>; tip?: U<string> }
 export interface TurnFootOpts {
   kind?: U<'bot' | 'session'>; model?: U<ModelRef>; modelName?: U<string>; time?: U<string>; cost?: U<string>;
-  /** a session's: the checkpoint this turn left ("Checkpoint 3") */ label?: U<string>;
-  /** a session's actions (the board's three unless said); each button carries `data-value` */ actions?: U<readonly TurnFootAction[]>; attrs?: U<Attrs>;
-  /** a few words after the model (why it was picked: "debugging"; "8 steps") */ note?: U<string>; /** a Badge after the model ("ungoverned"), and what it means in its tip */ badge?: U<string>; badgeTip?: U<string>;
-  /** several models answered (a council, 6e): their marks stacked in place of the one model's (three, then "+N") */ marks?: U<readonly ModelRef[]>;
+  label?: U<string>;
+  actions?: U<readonly TurnFootAction[]>; attrs?: U<Attrs>;
+  note?: U<string>; badge?: U<string>; badgeTip?: U<string>;
+  marks?: U<readonly ModelRef[]>;
 }
 export const TURN_ACTIONS: readonly TurnFootAction[] = [{ label: 'Undo', value: 'undo', icon: 'back' }, { label: 'Edit from here', value: 'edit', icon: 'pen' }, { label: 'Fork', value: 'fork', icon: 'fork' }];
 export function turnFoot(o: TurnFootOpts): string {
@@ -34,7 +30,6 @@ export function turnFoot(o: TurnFootOpts): string {
   return '<div class="k7-foot"' + kitAttrs('TurnFoot', { 'data-kind': k, ...(o.attrs ?? {}) }) + '>' + meta + '</div>';
 }
 
-/** what TurnFoot promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<TurnFootOpts>({
   name: 'TurnFoot',
   folder: 'turn-foot',

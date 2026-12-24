@@ -1,5 +1,3 @@
-/* Tiles: its view (typed props to markup) and its contract. Its look is tiles.css, its behaviour behaviour.ts, its stories and tests stand
-   beside it (docs/kit/RULES.md). */
 import { chip } from '../chip/chip';
 import { statusWord } from '../status-word/status-word';
 import type { StatusTone } from '../status-word/status-word';
@@ -7,33 +5,24 @@ import { attrs, esc, glyph, kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── Tiles (the boopis bot's first-run cards, boards O-B02 and O-B03; ob3-screens.js teamCard, goalCard, ob2-screens.js tile): a Block of
-   three columns. `goals`: tiles to pick, up to `max` (a glyph in a 28 circle, or once chosen the bot it gets; its name at the foot; chosen:
-   the bot's colour as its line and a tenth of its ground), a head line with what is still free at its end, the foot's action and "n of 3".
-   `bots`: each a bot over a chip of its job, the foot's action and a quiet line.
-   `labs` (2c, derived for the first run's "Add another", no board): a grid of a lab's tiles on the Card's surface, each its coloured mark,
-   its name and one status word, no frame and no foot; as many across as there are tiles, four at most, or `compact` (a mark beside its name, three at most), so a row of
-   three plans spans the width a row of keys does. A tile that opens
-   something in place says so (aria-expanded). `enter` staggers the tiles in (compact ones a row at a time), from that place in the page's order ── */
 export interface Tile {
-  label: string; value: string; /** a glyph of the kit's set in the tile's circle */ icon?: U<string>; /** what leads it in place of the glyph (an orb, a lab's mark), trusted kit markup */ leadHTML?: U<string>; chosen?: U<boolean>; /** the colour a chosen tile takes (its bot's) */ colour?: U<string>;
-  /** labs: one status word under the name ("Signed in") */ word?: U<{ text: string; tone?: U<StatusTone> }>;
-  /** labs: the tile opens something in place (a key's field); `chosen` is then whether it is open */ opens?: U<boolean>;
+  label: string; value: string; icon?: U<string>; leadHTML?: U<string>; chosen?: U<boolean>; colour?: U<string>;
+  word?: U<{ text: string; tone?: U<StatusTone> }>;
+  opens?: U<boolean>;
 }
 export interface TilesOpts {
   variant?: U<'goals' | 'bots' | 'labs'>; tiles: readonly Tile[]; label: string;
-  /** labs: a mark beside its name, three across */ compact?: U<boolean>;
-  /** labs: stagger the tiles in, the first at this place in the page's order (none: no entrance) */ enter?: U<number>;
-  /** goals: the head line, and what stands at its end (the bots still free), trusted kit markup */ head?: U<string>; headEndHTML?: U<string>;
-  /** goals: how many may be chosen */ max?: U<number>;
-  /** the foot's action (a chip: on once it can be pressed) and the quiet words at the foot's end; labs have none */ action?: U<{ label: string; on?: U<boolean>; value?: U<string> }>; note?: U<string>;
+  compact?: U<boolean>;
+  enter?: U<number>;
+  head?: U<string>; headEndHTML?: U<string>;
+  max?: U<number>;
+  action?: U<{ label: string; on?: U<boolean>; value?: U<string> }>; note?: U<string>;
   attrs?: U<Attrs>;
 }
 function labs(o: TilesOpts): string {
-  const cells = o.tiles.map((t, i) => '<button class="k7-reset k7-tiles__lab"' + partAttrs('LabTile', { type: 'button', 'data-value': t.value, 'aria-expanded': t.opens ? String(!!t.chosen) : null, style: '--i:' + String(o.compact ? Math.floor(i / 3) : i) }) + '>' +   /* compact: a row at a time, its three tiles together */
+  const cells = o.tiles.map((t, i) => '<button class="k7-reset k7-tiles__lab"' + partAttrs('LabTile', { type: 'button', 'data-value': t.value, 'aria-expanded': t.opens ? String(!!t.chosen) : null, style: '--i:' + String(o.compact ? Math.floor(i / 3) : i) }) + '>' +
     '<span class="k7-tiles__lead" aria-hidden="true">' + (t.leadHTML ?? '<span class="k7-tiles__ic">' + glyph(t.icon ?? 'dot') + '</span>') + '</span>' +
     '<span class="k7-tiles__name">' + esc(t.label) + '</span>' +
-    /* no word: its line is kept, so every tile's mark and name stand at one height */
     (t.word ? statusWord({ text: t.word.text, tone: t.word.tone }) : o.compact ? '' : '<span class="k7-tiles__noword" aria-hidden="true"></span>') + '</button>').join('');
   return '<div class="k7-tiles"' + kitAttrs('Tiles', { role: 'group', 'aria-label': o.label, 'data-variant': 'labs', 'data-compact': o.compact ? '' : null, 'data-enter': o.enter != null ? '' : null, style: o.enter != null ? '--enter-at:' + String(o.enter) : null, ...(o.attrs ?? {}) }) + '>' +
     '<div class="k7-tiles__grid" style="--n:' + String(Math.max(1, Math.min(o.tiles.length, o.compact ? 3 : 4))) + '">' + cells + '</div></div>';
@@ -54,7 +43,6 @@ export function tiles(o: TilesOpts): string {
     '<span class="k7-tiles__note"' + attrs({ 'aria-live': v === 'goals' ? 'polite' : null }) + '>' + esc(o.note ?? (v === 'goals' ? String(n) + ' of ' + String(o.max ?? 3) : '')) + '</span></div></div>';
 }
 
-/** what Tiles promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<TilesOpts>({
   name: 'Tiles',
   folder: 'tiles',

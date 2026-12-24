@@ -1,5 +1,3 @@
-/* InlineChip: its view (typed props to markup) and its contract. Its look is inline-chip.css, its stories and tests stand beside it
-   (docs/kit/RULES.md). */
 import type { BotLike } from '../../bot-state';
 import { markHTML } from '../../model-mark';
 import type { ModelRef } from '../../model-mark';
@@ -9,26 +7,22 @@ import { attrs, cls, esc, glyph, kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── InlineChip (30): mention, you, reference, code, cite, model, countdown ── */
 export const INLINE_KINDS = ['mention', 'you', 'reference', 'code', 'cite', 'model', 'countdown'] as const;
 export type InlineKind = typeof INLINE_KINDS[number];
 export interface InlineChipOpts {
   kind: InlineKind; text?: U<string>; bot?: U<BotLike>; colour?: U<string>; model?: U<ModelRef>; attrs?: U<Attrs>;
-  /** a mention of the whole room (`@all`): its members' orbs lead, stacked */ members?: U<readonly BotLike[]>;
-  /** a mention of a bot that is not here: muted, and it opens nothing */ out?: U<boolean>;
-  /** the chip is a control (a message's mention opens the bot; a reference its file): a button, named by `label` */ action?: U<boolean>; label?: U<string>;
-  /** a chip set into a composer's text: one unit (not editable inside), its text exactly `words` (what is sent), its name drawn */ words?: U<string>;
-  /** a source: where its words lead */ href?: U<string>;
+  members?: U<readonly BotLike[]>;
+  out?: U<boolean>;
+  action?: U<boolean>; label?: U<string>;
+  words?: U<string>;
+  href?: U<string>;
 }
-/** a bot as a still mark shows it: its look, at rest whatever it is doing (the boards' small orbs keep the plain face) */
 const atRest = <T extends BotLike>(b: T): T => ({ ...b, state: 'idle', attention: null });
 export function inlineChip(o: InlineChipOpts): string {
   const a = (extra: Attrs = {}): string => kitAttrs('InlineChip', { 'data-kind': o.kind, ...(o.words != null ? { contenteditable: 'false', 'data-words': o.words } : {}), ...extra, ...(o.attrs ?? {}) });
-  /* in a composer the chip's own text is the words as typed (read out, selected and sent); what shows is drawn from data-name */
   const said = (shown: string): string => (o.words != null ? '<span class="k7-sr">' + esc(o.words) + '</span><span aria-hidden="true"' + attrs({ 'data-name': shown }) + '></span>' : esc(shown));
   switch (o.kind) {
     case 'mention': {
-      /* a bot's name in the bot's colour (Grok 9.3: the room's named uses join the card ring); its colour is data (R-colour-8) */
       const name = o.bot?.name ?? o.text ?? '', tag = o.action && o.words == null ? 'button' : 'span';
       const lead = o.members?.length ? kitStack(o.members, 16, { surface: '--bg-3' }) : o.bot ? orbHtml(atRest(o.bot), { size: 16, still: true, mode: 'fixed', surface: '--bg-3' }) : '';
       const shown = o.words != null ? '<span class="k7-sr">' + esc(o.words) + '</span><span class="k7-mention__name" aria-hidden="true"' + attrs({ 'data-name': o.members?.length ? (o.text ?? name) : name }) + '></span>' : '<span class="k7-mention__name">' + esc(o.members?.length ? (o.text ?? name) : name) + '</span>';
@@ -41,12 +35,11 @@ export function inlineChip(o: InlineChipOpts): string {
     }
     case 'cite': return '<a class="k7-chip-in k7-cite"' + a({ href: o.href, target: o.href ? '_blank' : null, rel: o.href ? 'noopener noreferrer' : null }) + '><i class="k7-cite__ic" aria-hidden="true"></i>' + esc(o.text ?? '') + '</a>';
     case 'code': return '<code class="k7-chip-in k7-code"' + a() + '>' + esc(o.text ?? '') + '</code>';
-    case 'model': return '<span class="k7-chip-in k7-model"' + a() + '>' + markHTML(o.model ?? null, { size: 14, label: false }) + said(o.text ?? (typeof o.model === 'string' ? o.model : '')) + '</span>';   /* in a composer its own text is the words typed ("@Claude Sonnet"), as every chip's */
+    case 'model': return '<span class="k7-chip-in k7-model"' + a() + '>' + markHTML(o.model ?? null, { size: 14, label: false }) + said(o.text ?? (typeof o.model === 'string' ? o.model : '')) + '</span>';
     case 'countdown': return '<span class="k7-chip-in k7-cap k7-count"' + partAttrs('Countdown', { 'data-kit': 'InlineChip', 'data-kind': 'countdown', role: 'timer', 'aria-live': 'off', ...(o.attrs ?? {}) }) + '>' + esc(o.text ?? '') + '</span>';
   }
 }
 
-/** what InlineChip promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<InlineChipOpts>({
   name: 'InlineChip',
   folder: 'inline-chip',

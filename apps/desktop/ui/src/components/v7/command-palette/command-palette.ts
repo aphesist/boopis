@@ -1,5 +1,3 @@
-/* CommandPalette: its view (typed props to markup) and its contract. Its look is command-palette.css, its stories and tests stand beside
-   it, its behaviour is behaviour.ts (docs/kit/RULES.md). */
 import { field } from '../field/field';
 import { kbd } from '../kbd/kbd';
 import { scrollFrame } from '../scroll-frame/scroll-frame';
@@ -8,35 +6,30 @@ import { attrs, esc, glyph, kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── CommandPalette (derived, no board: S31's rows of a name and what it is, P2's search that opens it): mod+K's search over the
-   sessions, the bots and the commands. A search Field over one listbox of rows under group heads; the row the keys are on is the
-   option the field's aria-activedescendant names. 640 wide (the grok search menu, --palette-w), at most 520 tall ── */
 export interface CommandPaletteRow {
-  /** what the row is called to the app: `ui:select {value}` */ value: string;
-  label: string; /** a quiet word after the label (a session's project, a bot's role) */ meta?: U<string>;
-  /** the row's end word (when a session last ran; "needs you" in the attention amber) */ trail?: U<string>; attn?: U<boolean>;
-  /** a glyph of the kit's icon set that leads the row */ icon?: U<string>; /** trusted kit markup in place of the glyph (a bot's orb) */ leadHTML?: U<string>;
-  /** its keys, as the keymap writes them */ keys?: U<string>; attrs?: U<Attrs>;
+  value: string;
+  label: string; meta?: U<string>;
+  trail?: U<string>; attn?: U<boolean>;
+  icon?: U<string>; leadHTML?: U<string>;
+  keys?: U<string>; attrs?: U<Attrs>;
 }
 export interface CommandPaletteGroup { label: string; rows: readonly CommandPaletteRow[] }
 export interface CommandPaletteListOpts {
-  /** the ids the parts are named by: the field `<id>-input`, the list `<id>-list`, each row `<id>-<n>` */ id: string;
-  groups: readonly CommandPaletteGroup[]; /** the row the keys are on, counted over every group (0 by default) */ active?: U<number>;
-  /** the words typed: their first word is marked where a label holds it */ query?: U<string>;
-  /** the one line where no row matches */ empty?: U<string>;
+  id: string;
+  groups: readonly CommandPaletteGroup[]; active?: U<number>;
+  query?: U<string>;
+  empty?: U<string>;
 }
 export interface CommandPaletteOpts extends CommandPaletteListOpts {
-  /** the palette's accessible name */ label: string; placeholder: string; /** what the field holds */ value?: U<string>; attrs?: U<Attrs>;
+  label: string; placeholder: string; value?: U<string>; attrs?: U<Attrs>;
 }
 
-/** a label with the first word of the query marked where it stands */
 function marked(label: string, q: string): string {
   const w = q.split(/\s+/).filter(Boolean)[0];
   const i = w ? label.toLowerCase().indexOf(w.toLowerCase()) : -1;
   if (!w || i < 0) return esc(label);
   return esc(label.slice(0, i)) + '<mark class="k7-cpal__hit">' + esc(label.slice(i, i + w.length)) + '</mark>' + esc(label.slice(i + w.length));
 }
-/** the list's markup alone: a screen draws it again as the query changes (the field keeps its caret) */
 export function commandPaletteList(o: CommandPaletteListOpts): string {
   const active = o.active ?? 0;
   let n = 0;
@@ -60,7 +53,6 @@ export function commandPalette(o: CommandPaletteOpts): string {
     scrollFrame({ ground: 'float', class: 'k7-cpal__frame', body: commandPaletteList(o), attrs: { class: 'k7-cpal__list', id: o.id + '-list', ...list } }) + '</div>';
 }
 
-/** what CommandPalette promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<CommandPaletteOpts>({
   name: 'CommandPalette',
   folder: 'command-palette',

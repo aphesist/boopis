@@ -1,10 +1,5 @@
-/* CommandPalette: its behaviour; wire.ts wires it on every CommandPalette once (docs/kit/RULES.md). State lives in ARIA attributes: the
-   row the keys are on is aria-selected, and the field names it (aria-activedescendant). The rows are read at each key, so a screen may
-   draw the list again (`commandPaletteList`) as the query changes. */
 import { emit } from '../events';
 
-/** the row the keys are on moves with Up and Down (Tab and Shift+Tab too: the field keeps the focus), and under the pointer; Enter or a
-    press chooses it with `ui:select {value}` on the palette (cancelable) */
 export function wireCommandPalette(p: HTMLElement): void {
   const input = p.querySelector<HTMLInputElement>('.k7-field__input');
   const list = p.querySelector<HTMLElement>('.k7-cpal__list');
@@ -29,6 +24,5 @@ export function wireCommandPalette(p: HTMLElement): void {
     if (r && r.getAttribute('aria-selected') !== 'true') set(r, false);
   });
   list.addEventListener('click', (e) => { choose((e.target as Element).closest<HTMLElement>('[data-kit-part="CommandPaletteRow"]') ?? undefined); });
-  /* a press on a row does not take the focus from the field (the caret stays where the person types) */
   list.addEventListener('pointerdown', (e) => { if ((e.target as Element).closest('[data-kit-part="CommandPaletteRow"]')) e.preventDefault(); });
 }

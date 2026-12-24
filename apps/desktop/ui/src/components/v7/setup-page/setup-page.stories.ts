@@ -1,10 +1,8 @@
-/* SetupPage (the first run's setup pages, boards O-P01 to O-P04): the whole window before the app, in each of its arrangements. */
 import { kit } from '@boopis/ui';
 import { stage } from '../../../lab/story';
 import type { State, Story } from '../../../lab/types';
 import type { SetupPageOpts } from './setup-page';
 
-/** the page covers the window, as it does in the app */
 const page = (tags: State['tags'], o: SetupPageOpts, extra: Omit<State, 'tags' | 'render'> = {}): State => stage(tags, ({ root }) => {
   const box = document.createElement('div'); box.className = 'lab-window'; box.style.cssText = 'position:fixed;inset:0;z-index:1';
   box.append(kit.setupPage(o)); root.append(box);

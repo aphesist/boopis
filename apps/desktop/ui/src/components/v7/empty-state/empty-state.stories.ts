@@ -1,4 +1,3 @@
-/* EmptyState (21.2, counted in Page; LAB-v7: per tab). */
 import { kit } from '@boopis/ui';
 import { fill, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

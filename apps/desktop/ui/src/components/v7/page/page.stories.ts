@@ -1,4 +1,3 @@
-/* Page (21.2 row 2; LAB-v7: column, settings page with scope; content, empty, long names). */
 import { kit } from '@boopis/ui';
 import { fill, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

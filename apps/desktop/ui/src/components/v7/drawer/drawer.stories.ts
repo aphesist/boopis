@@ -1,5 +1,3 @@
-/* Drawer (L-shell-3, MOTION-SPEC 2.1): the details pane as a fixed-width drawer beside a conversation column that it pushes by half its
-   width. Open, closed, from the start edge, long; the toggle plays the push for the stability check. */
 import { kit } from '@boopis/ui';
 import type { DrawerOpts } from '@boopis/ui';
 import { fill, settled, stage } from '../../../lab/story';
@@ -10,7 +8,6 @@ const LINES = ['Ship the billing fix before Friday', 'The property test splits w
 const pane = (n: number, extra = ''): string => kit.html.sectionHead({ title: 'Activity' }) +
   Array.from({ length: n }, (_, i) => '<p style="margin:0 var(--sp-4) var(--sp-2);color:var(--text-dim);overflow-wrap:anywhere">' + (LINES[i % LINES.length] ?? '') + extra + '</p>').join('');
 
-/** a 720 by 300 window: a centred column of bubbles and the drawer at its end, then moved to `open` */
 async function windowed(root: HTMLElement, o: Partial<DrawerOpts> & { open?: boolean; body?: string } = {}): Promise<HTMLElement> {
   const win = document.createElement('div');
   win.style.cssText = 'position:relative;overflow:hidden;width:720px;height:300px;background:var(--bg-2)';

@@ -1,19 +1,14 @@
-/* Button: its view (typed props to markup) and its contract. Its look is button.css, its stories and tests stand beside it, its behaviour is behaviour.ts
-   (docs/kit/RULES.md). */
 import { attrs, esc, glyph, kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── Button (21): secondary, primary, ghost, tint, danger, split; 36, 32, 28; hold-to ── */
 export const BUTTON_VARIANTS = ['secondary', 'primary', 'ghost', 'tint', 'danger', 'split'] as const;
 export type ButtonVariant = typeof BUTTON_VARIANTS[number];
 export const BUTTON_SIZES = [36, 32, 28] as const;
 export type ButtonSize = typeof BUTTON_SIZES[number];
 export interface ButtonOpts {
-  label: string; variant?: U<ButtonVariant>; size?: U<ButtonSize>; icon?: U<string>; /** what leads the label in place of a glyph (a provider's mark, S37): trusted kit markup */ leadHTML?: U<string>; disabled?: U<boolean>;
-  /** hold to confirm: the fill sweeps over --dur-hold (1 s, owner decision) and fires ui:commit */
-  hold?: U<boolean>; /** a glyph after the words: where pressing it goes (board 15's "3 installed" with its chevron) */ iconEnd?: U<string>; tip?: U<string>; keys?: U<string>; type?: U<'button' | 'submit'>; attrs?: U<Attrs>;
-  /** split: the menu half's accessible name */
+  label: string; variant?: U<ButtonVariant>; size?: U<ButtonSize>; icon?: U<string>; leadHTML?: U<string>; disabled?: U<boolean>;
+  hold?: U<boolean>; iconEnd?: U<string>; tip?: U<string>; keys?: U<string>; type?: U<'button' | 'submit'>; attrs?: U<Attrs>;
   menuLabel?: U<string>;
   busy?: U<boolean>;
 }
@@ -34,15 +29,11 @@ export function button(o: ButtonOpts): string {
     (o.hold ? '<span class="k7-btn__sweep" aria-hidden="true"></span>' : '') + inner + '</button>';
 }
 
-/* ── Actions: the Button's group (RULES.md section 8). The buttons that stand together (a dialog's foot, a pane's, the ways of an offer, a row's
-   actions, a form's) are drawn in one of these: side by side as equal columns, each as wide as the longest label needs, and when the room is
-   too narrow for the row, stacked at one width (behaviour.ts). A Button is never squeezed ── */
-export interface ActionsOpts { /** the buttons, as kit markup */ buttonsHTML: U<string>; /** always stacked, one width (a column the caller draws), not only when the room is narrow */ column?: U<boolean>; attrs?: U<Attrs> }
+export interface ActionsOpts { buttonsHTML: U<string>; column?: U<boolean>; attrs?: U<Attrs> }
 export function actions(o: ActionsOpts): string {
   return '<div class="k7-acts"' + partAttrs('Actions', { 'data-column': o.column ? '' : null, ...(o.attrs ?? {}) }) + '>' + o.buttonsHTML + '</div>';
 }
 
-/** what Button promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<ButtonOpts>({
   name: 'Button',
   folder: 'button',

@@ -1,5 +1,3 @@
-/* Composer: its view (typed props to markup) and its contract. Its look is composer.css, its stories and tests stand beside it, its behaviour is behaviour.ts
-   (docs/kit/RULES.md). */
 import { markHTML } from '../../model-mark';
 import type { ModelRef } from '../../model-mark';
 import { iconButton } from '../icon-button/icon-button';
@@ -8,43 +6,34 @@ import { attrs, cls, esc, glyph, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── Composer (39): session, bot, room, dock, notch; with its line; empty, typed, multi-line, running (Stop joins the right cluster; Enter
-   queues), held, no model; listening (the mic on), a file dragged over it. What it does is behaviour.ts (`wireComposer`) and editing.ts ── */
 export const COMPOSER_KINDS = ['session', 'bot', 'room', 'dock', 'notch'] as const;
 export type ComposerKind = typeof COMPOSER_KINDS[number];
 export interface LineItem {
   label: string; value: string; mono?: boolean; need?: boolean; end?: boolean; leadHTML?: string;
-  /** a plain item, as the boards' lines draw them: a 16 glyph or the model's 12 mark, then the value; no chevron, no fill */ plain?: boolean; icon?: string; model?: ModelRef; attrs?: Attrs;
-  /** five ticks after the value (a model's effort, S05) or, at the line's end, before it (how full the context is) */ ticks?: number; /** a plain item that only says (the branch): not a control */ still?: boolean;
-  /** in a narrow composer this item is left out first (board S05 B: "the branch and the context fold into the quick menu first") */ fold?: boolean;
+  plain?: boolean; icon?: string; model?: ModelRef; attrs?: Attrs;
+  ticks?: number; still?: boolean;
+  fold?: boolean;
 }
 export interface ComposerOpts {
   kind?: U<ComposerKind>; placeholder?: U<string>; text?: U<string>; textHTML?: U<string>; running?: U<boolean>;
-  /** the line under it (12.2, S05): its items; an empty line takes no space */ line?: U<readonly LineItem[]>; hint?: U<string>;
-  /** the hint as trusted markup (a path in the mono face), and a glyph before it */ hintHTML?: U<string>; hintIcon?: U<string>; /** a second hint, at the line's end (S17: "ctrl Enter starts it in the background") */ hintEnd?: U<string>;
-  /** a bot's own chat: the send in the bot's derived fill (18.1) */ fill?: U<{ fill: string; text: string }>; label?: U<string>; attrs?: U<Attrs>;
-  /** no voice model is set up yet: the voice circle is drawn as the boards draw it and says so in its name and tip; pressing it fires
-      ui:voice all the same, and the app says what to set up (owner, 26 November: voice is never hidden) */ voiceSetup?: U<boolean>;
-  /** this build has no dictation at all: the mic is drawn as the boards draw it, and a press, a hold or alt+V starts nothing and fires
-      ui:dictate-unavailable (the app says so). The mic is transcription and has nothing to do with a voice model (owner, 26 November) */ micOff?: U<boolean>;
-  /** nothing queues here yet: while a turn runs there is no send (the app lifts this while a typed message has somewhere to go) */ queueOff?: U<boolean>;
-  /** the key Stop's tip shows (the shell's mod+. unless said) */ stopKeys?: U<string>;
-  /** the text cannot be edited (a recording): its marks still answer a press, Enter, Space or Alt+Down */ readOnly?: U<boolean>;
-  /** who dictation is for (a bot's name): while the mic is on the placeholder reads "nina is listening"; without it, "Listening" */ hears?: U<string>;
+  line?: U<readonly LineItem[]>; hint?: U<string>;
+  hintHTML?: U<string>; hintIcon?: U<string>; hintEnd?: U<string>;
+  fill?: U<{ fill: string; text: string }>; label?: U<string>; attrs?: U<Attrs>;
+  voiceSetup?: U<boolean>;
+  micOff?: U<boolean>;
+  queueOff?: U<boolean>;
+  stopKeys?: U<string>;
+  readOnly?: U<boolean>;
+  hears?: U<string>;
 }
-/** the voice circle's name and tip while no voice model is set up */
 export const VOICE_SETUP = 'Talk needs a voice model';
 const ticks5 = (on: number): string => '<span class="k7-ticks" aria-hidden="true">' + Array.from({ length: 5 }, (_, i) => '<i' + (i < on ? ' data-on' : '') + '></i>').join('') + '</span>';
 export function composer(o: ComposerOpts): string {
   const k = o.kind ?? 'session', typed = !!(o.text || o.textHTML);
   const ph = o.placeholder ?? (o.running ? 'Queue a message, or ctrl Enter to steer' : k === 'room' ? 'Message the room' : k === 'bot' || k === 'dock' ? 'Message the bot' : 'Ask boopis');
-  /* the primary circle: voice when empty, send once there is text ("Queue" while it runs); it never becomes Stop (owner, 25 November).
-     It is drawn the same whether or not a voice model is set up (owner, 26 November); its name and tip say when one is needed */
   const fillAttrs = { 'data-bot-colour': o.fill ? '' : null, style: o.fill ? '--selected:' + o.fill.fill + ';--text-on-light:' + o.fill.text : null };
   const send = typed ? iconButton({ icon: 'arrowup', label: o.running ? 'Queue' : 'Send', variant: 'inverted', keys: 'Enter', attrs: { 'data-send': '', ...fillAttrs } })
     : iconButton({ icon: 'waveform', label: o.voiceSetup ? VOICE_SETUP : 'Talk', variant: 'inverted', attrs: { 'data-send': '', 'aria-haspopup': o.voiceSetup ? 'dialog' : null, ...fillAttrs } });
-  /* Stop (owner, 25 November): a tinted 28 circle with a filled rounded square, at the start of the right cluster while a turn runs:
-     [stop] [mic] [primary]. It is there only then, takes its own place (the text gives the width), and is the one way Stop is shown */
   const stop = '<button class="k7-reset k7-ib k7-composer__stop"' + kitAttrs('IconButton') + attrs({ type: 'button', 'data-variant': 'tinted', 'data-stop': '', 'aria-label': 'Stop', 'data-tip': 'Stop', 'data-kbd': o.stopKeys ?? 'mod+period', 'aria-keyshortcuts': o.stopKeys === 'esc' ? 'Escape' : 'Control+.' }) + '><span class="k7-composer__stop-glyph" aria-hidden="true"></span></button>';
   const line = k !== 'dock' && ((o.line ?? []).length || o.hint || o.hintHTML || o.hintEnd)
     ? '<div class="k7-composer__line">' + (o.line ?? []).filter((x) => !x.end).map((x) => x.plain
@@ -56,19 +45,15 @@ export function composer(o: ComposerOpts): string {
     : '';
   return '<div class="k7-composer"' + kitAttrs('Composer', { 'data-kind': k, 'data-typed': typed ? '' : null, 'data-running': o.running ? '' : null, 'data-voice-setup': o.voiceSetup ? '' : null, 'data-mic-off': o.micOff ? '' : null, 'data-queue-off': o.queueOff ? '' : null, 'data-read-only': o.readOnly ? '' : null, 'data-hears': o.hears || null, ...(o.attrs ?? {}) }) + '>' +
     '<div class="k7-composer__box" data-sq data-sq-mode="frame" data-mark-context>' +
-    /* the dock's own (owner, 29 November: "a lot simpler and more on theme with the notch"): one line on the notch's black, the field, the
-       mic and send; no "+", no line under it */
     (k === 'dock' ? '' : iconButton({ icon: 'plus', label: 'Add a file', variant: 'tinted', attrs: { 'data-plus': '' } })) +
     '<div class="k7-composer__text"' + attrs({ contenteditable: o.readOnly ? 'false' : 'plaintext-only', 'aria-readonly': o.readOnly ? 'true' : null }) + ' tabindex="0" role="textbox"' + attrs({ 'aria-multiline': k === 'dock' ? 'false' : 'true' }) + attrs({ 'aria-label': o.label ?? ph, 'data-placeholder': ph }) + '>' + (o.textHTML ?? esc(o.text ?? '')) + '</div>' +
     stop + (k === 'notch' ? '' : iconButton({ icon: 'mic', label: 'Dictate', variant: 'tinted', pressed: false, keys: 'alt+V', attrs: { 'data-mic': '' } })) + send +
-    /* listening (owner test 1, 16): the line becomes × / the wave with the words over it / ✓ while the mic is on (listening.ts) */
     (k === 'notch' ? '' : '<div class="k7-composer__listen" aria-hidden="true">' + iconButton({ icon: 'close', label: 'Cancel dictation', variant: 'tinted', keys: 'Escape', attrs: { 'data-listen': 'cancel', tabindex: '-1' } }) +
       '<div class="k7-composer__wavebox"><canvas class="k7-composer__wave"></canvas><div class="k7-composer__heard" aria-live="off"></div></div>' +
       iconButton({ icon: 'check', label: 'Keep the words', variant: 'inverted', keys: 'Enter', attrs: { 'data-listen': 'keep', tabindex: '-1', ...fillAttrs } }) + '</div>') +
-    '</div>' + line + '</div>';   /* the mic is a tinted 28 circle, as "+" is (kit.css `.composer .ib.s`) */
+    '</div>' + line + '</div>';
 }
 
-/** what Composer promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<ComposerOpts>({
   name: 'Composer',
   folder: 'composer',

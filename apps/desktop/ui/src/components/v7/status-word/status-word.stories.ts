@@ -1,4 +1,3 @@
-/* StatusWord (21.2 row 32; LAB-v7: neutral, amber, red, ok; with dot; pulse). */
 import { kit } from '@boopis/ui';
 import { line, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

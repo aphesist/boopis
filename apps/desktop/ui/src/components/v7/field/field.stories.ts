@@ -1,4 +1,3 @@
-/* Field (21.2 row 26; LAB-v7: text, search pill, multi-line; focus, error, disabled, placeholder). */
 import { kit } from '@boopis/ui';
 import { fill, forced, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

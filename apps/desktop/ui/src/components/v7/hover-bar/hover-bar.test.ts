@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-/* HoverBar: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup and states. Scene: its
-   behaviour in jsdom, keys and clicks to events and ARIA.
-  Cases moved from thread.test.ts keep their words. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { kit } from '../index';
 import { contract } from './hover-bar';
@@ -48,7 +45,7 @@ describe('scene: HoverBar', () => {
     kit.hoverBeside(bar, b);
     expect([...thread.children]).toEqual([a, bar.parentElement]);
     expect([...(bar.parentElement as Element).children]).toEqual([b, bar]);
-    kit.hoverBeside(bar, b);   /* already there: nothing moves */
+    kit.hoverBeside(bar, b);
     expect(thread.querySelectorAll('.k7-hoverrow')).toHaveLength(1);
   });
 });

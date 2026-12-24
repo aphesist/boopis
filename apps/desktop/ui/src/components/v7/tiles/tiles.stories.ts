@@ -1,4 +1,3 @@
-/* Tiles (the boopis bot's first-run cards, boards O-B02, O-B03): goals to pick and bots over their jobs. */
 import { kit } from '@boopis/ui';
 import { fill, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';

@@ -1,12 +1,8 @@
-/* StatusLine (21.2 row 34; LAB-v7: bot, session, system; working, waiting, reduced motion). The checker's still is reduced
-   motion: the shimmer and the breath rest there (9.2); the full-motion pass samples them. */
 import { kit } from '@boopis/ui';
 import { fill, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';
 import { KAI, MOSS } from '../../../lab/stories/kit/_bots';
 
-/* the sweep's tolerance, checked by tests/smoke/sweep.mjs against the old background-position sweep (L-chat-1): the words are plain
-   text with a bright copy over them, so the two ways agree on a glyph's core, not on its anti-aliased edge */
 const SWEEP = 'the words are always plain text in the rest colour; in motion a bright copy of them crosses in a window. Inside a phrase, on a glyph\'s core, the sweep may differ from the old background-position sweep by 3 of 255 (the band lands on sub-pixel positions where the old tile snapped to whole pixels), and on a glyph\'s edge it stays between the ground and the bright copy (the copy blends over the plain words); at rest and in the reduced-motion still, 0 (tests/smoke/sweep.mjs, L-chat-1)';
 
 export default {

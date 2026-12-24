@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-/* Menu: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup and states. Scene: its
-   behaviour in jsdom, keys and clicks to events and ARIA.
-  Cases moved from kit-6e.test.ts and thread.test.ts keep their words. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { kit } from '../index';
 import { contract } from './menu';
@@ -45,7 +42,6 @@ describe('scene: Menu', () => {
 
 describe('scene: Menu, a row cut by the menu\'s width', () => {
   it('says its description whole in its tooltip; a row that fits, or has a tooltip of its own, is left alone', () => {
-    /* jsdom lays nothing out: the second row's description is the one that does not fit */
     const sw = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollWidth'), cw = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth');
     Object.defineProperty(Element.prototype, 'scrollWidth', { configurable: true, get(this: Element) { return (this.textContent ?? '').length * 7; } });
     Object.defineProperty(Element.prototype, 'clientWidth', { configurable: true, get() { return 180; } });

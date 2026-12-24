@@ -1,5 +1,3 @@
-/* Menu (21.2 row 5; LAB-v7: menu, quick menu, palette /, @, $, snooze, split-button menu, option menu; open, a row hover, a row
-   focus, long names (truncate), flipped near the bottom). */
 import { kit, markHTML } from '@boopis/ui';
 import { line, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';
@@ -34,7 +32,6 @@ export default {
     'palette, mentions': stage(['variant'], ({ root }) => { line(root, kit.menu({ label: 'Mention', variant: 'palette', query: '@', entries: [{ label: 'kai', desc: 'docs and changelog', leadHTML: kit.html.avatar({ bot: KAI, size: 20 }) }, { label: 'nina', desc: 'deploys', leadHTML: kit.html.avatar({ bot: NINA, size: 20 }) }, { label: 'src/billing.ts', desc: 'a file', icon: 'file' }] })); }, { width: 680 }),
     'palette, skills': stage(['variant'], ({ root }) => { line(root, kit.menu({ label: 'Skills', variant: 'palette', query: '$', entries: [{ label: '$changelog', desc: 'Write the changelog from merged pull requests' }, { label: '$release', desc: 'Cut a release with notes' }] })); }, { width: 680 }),
     snooze: stage(['variant'], ({ root }) => { line(root, kit.menu({ label: 'Snooze', variant: 'snooze', entries: [{ label: 'In an hour', icon: 'clock' }, { label: 'This evening', icon: 'clock', desc: '18:00' }, { label: 'Tomorrow', icon: 'clock', desc: '09:00' }] })); }),
-    /* who answers next (derived from board S19's rows): the model's mark and name, what it is on a second line, never cut; the effort under them */
     'options with marks: who answers next': stage(['variant', 'owner', 'long'], ({ root }) => {
       line(root, kit.menu({ label: 'Who answers next', variant: 'options', entries: [
         { label: 'Automatic (Smart)', meaning: 'Picks a tier for each message: the cheapest by default, a stronger one for design, debugging, code or a run that keeps failing', icon: 'spark', chosen: false },

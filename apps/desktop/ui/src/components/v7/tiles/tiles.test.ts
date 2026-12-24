@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* Tiles: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup and states. Scene: its behaviour in
-   jsdom, presses to events and ARIA. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';

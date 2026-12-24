@@ -1,9 +1,5 @@
-/* Composer, listening (owner test 1, 16): while the mic is on the line is × (cancel) / the wave and the words / ✓ (keep them); Esc is ×, Enter is ✓.
-   The wave is a canvas in one rAF from the host's level; its ends fade under strips (composer.css), a new word enters by opacity alone (L-scroll-6). */
 import { inHiddenPane } from '../../../core/panes';
 
-/** a bar's height for a level (0 to 1000, the RMS in thousandths of full scale): a dot at silence, then by loudness in decibels from
-    -60 dBFS (silence) to 0, so quiet speech still moves the wave */
 export function barHeight(level: number, max: number, dot = 2): number {
   const rms = Math.max(0, Math.min(1, level / 1000));
   const db = rms > 0 ? 20 * Math.log10(rms) : -Infinity;
@@ -11,14 +7,11 @@ export function barHeight(level: number, max: number, dot = 2): number {
   return Math.round((dot + v * (max - dot)) * 10) / 10;
 }
 
-/** the words to show: the last `max` of what was heard, each marked new when it was not there before at its place */
 export function wordsOf(prev: readonly string[], text: string, max = 12): { words: string[]; fresh: boolean[] } {
   const words = text.trim().split(/\s+/).filter(Boolean).slice(-max);
-  /* the words that stay are the ones the last showing ended with; a partial that rewrote a word makes it new again */
   const keep = new Set<number>();
   const off = Math.max(0, prev.length - words.length);
   for (let i = 0; i < words.length; i++) { const j = i + (prev.length > words.length ? off : 0); if (prev[j] === words[i]) keep.add(i); else break; }
-  /* the window moved (older words slid out): match from the end of what was shown */
   if (!keep.size && prev.length) {
     const last = prev[prev.length - 1], at = words.lastIndexOf(last ?? '');
     for (let i = 0; i <= at; i++) if (prev[prev.length - 1 - at + i] === words[i]) keep.add(i);
@@ -28,14 +21,11 @@ export function wordsOf(prev: readonly string[], text: string, max = 12): { word
 
 const REVEAL_MS = 350, PITCH = 5, BAR = 2;
 export interface Listening {
-  /** a level arrived (0 to 1000) */
   level(v: number): void;
-  /** the words heard so far in this dictation (finals and the current partial) */
   words(text: string): void;
   start(): void;
   stop(): void;
 }
-/** wire a composer's listening row: its wave and its words */
 export function wireListening(c: HTMLElement): Listening | null {
   const row = c.querySelector<HTMLElement>('.k7-composer__listen');
   const canvas = row?.querySelector<HTMLCanvasElement>('.k7-composer__wave');
@@ -52,10 +42,9 @@ export function wireListening(c: HTMLElement): Listening | null {
   };
   const draw = (t: number): void => {
     raf = 0;
-    if (!running) return;   /* stopped: a frame already asked for draws nothing */
+    if (!running) return;
     const g = ctx(); if (!g || !w) return;
     const still = reduce();
-    /* the row scrolls one pitch per level that arrives, eased over the frames between (a level every ~33 ms) */
     if (!still && last) shift = Math.max(0, shift - (t - last) / 33 * PITCH);
     last = t;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -85,7 +74,6 @@ export function wireListening(c: HTMLElement): Listening | null {
       const { words, fresh } = wordsOf(shown, text);
       shown = words;
       const spans = [...heard.children] as HTMLElement[];
-      /* a word that stays keeps its element; a new one is a new element, whose entrance (blurred and faint, then clear: CSS) plays once */
       words.forEach((wd, i) => {
         const had = spans[i];
         if (had && !fresh[i]) { if (had.textContent !== wd) had.textContent = wd; return; }
@@ -95,7 +83,6 @@ export function wireListening(c: HTMLElement): Listening | null {
         if (had) had.replaceWith(s); else heard.append(s);
       });
       for (const x of [...heard.children].slice(words.length)) x.remove();
-      /* centred while the words fit, the newest kept in sight once they do not (one read per update, never per frame) */
       heard.toggleAttribute('data-overflow', heard.scrollWidth > heard.clientWidth + 1);
     },
     start() { running = true; levels = []; shown = []; heard.replaceChildren(); size(); ro?.observe(canvas); kick(); },

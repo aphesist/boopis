@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-/* Composer: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup and states. Scene: its
-   behaviour in jsdom, keys and clicks to events and ARIA.
-  Cases moved from thread.test.ts and compose.test.ts keep their words; the editing scene (editing.ts) runs on one composer
-  mounted before each case, with fake timers. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kit } from '../index';
 import { contract } from './composer';
@@ -42,7 +38,6 @@ describe('scene: Composer, Stop', () => {
     for (const kind of ['session', 'bot', 'room', 'dock'] as const) {
       const c = put(kit.composer({ kind, running: true }));
       const order = [...c.querySelectorAll('.k7-composer__box > button')].map((b) => (b.hasAttribute('data-plus') ? 'plus' : b.hasAttribute('data-stop') ? 'stop' : b.hasAttribute('data-mic') ? 'mic' : 'primary'));
-      /* the dock's own composer has no "+" (owner, 29 November: "a lot simpler"): the field, then stop, mic, primary */
       expect(order).toEqual(kind === 'dock' ? ['stop', 'mic', 'primary'] : ['plus', 'stop', 'mic', 'primary']);
     }
   });
@@ -86,7 +81,6 @@ describe('scene: Composer, Stop', () => {
       expect(b.getAttribute('aria-haspopup')).toBe('dialog');
       b.click();
       expect(voice).toHaveBeenCalledWith(true);
-      /* with text it is the send, and says nothing of voice; emptied, it is the voice circle again */
       kit.composerInsert(c, 'hello');
       expect(b.getAttribute('aria-label')).toBe('Send');
       expect(b.hasAttribute('aria-haspopup')).toBe(false);
@@ -94,14 +88,13 @@ describe('scene: Composer, Stop', () => {
       (c.querySelector('.k7-composer__text') as HTMLElement).dispatchEvent(new Event('input', { bubbles: true }));
       expect(b.getAttribute('aria-label')).toBe('Talk needs a voice model');
     }
-    /* a voice model set up: the same circle, named Talk, and the press says so */
     const c = put(kit.composer({ kind: 'bot' })), voice = vi.fn();
     c.addEventListener('ui:voice', (e) => { voice((e as CustomEvent<{ setup: boolean }>).detail.setup); });
     expect(sendOf(c).getAttribute('aria-label')).toBe('Talk');
     expect(sendOf(c).hasAttribute('aria-haspopup')).toBe(false);
     sendOf(c).click();
     expect(voice).toHaveBeenCalledWith(false);
-    c.setAttribute('data-voice-setup', '');   /* the voice model goes: the name follows in place */
+    c.setAttribute('data-voice-setup', '');
     await tick();
     expect(sendOf(c).getAttribute('aria-label')).toBe('Talk needs a voice model');
   });
@@ -115,7 +108,7 @@ describe('scene: Composer, Stop', () => {
     expect(send).not.toHaveBeenCalled();
     expect(refused).toHaveBeenCalledTimes(1);
     expect(c.querySelector('.k7-composer__text')?.textContent).toBe('wait');
-    c.removeAttribute('data-queue-off');   /* a typed message now has somewhere to go (a change waits for feedback) */
+    c.removeAttribute('data-queue-off');
     await tick();
     expect(sendOf(c).hidden).toBe(false);
   });
@@ -131,7 +124,7 @@ describe('scene: Composer, the words it is read by', () => {
     expect(c.querySelector('.k7-composer__text')?.textContent).toBe('use auto margins on the page');
     const first = marks()[0];
     kit.composerMarks(c, find(true));
-    expect(marks()[0]).toBe(first);   /* the same marks are kept: nothing is drawn again under the caret */
+    expect(marks()[0]).toBe(first);
     expect(marks()[0]?.dataset['mark']).toBe('chosen');
     kit.composerMarks(c, () => []);
     expect(marks().length).toBe(0);
@@ -146,10 +139,8 @@ describe('scene: Composer, the words it is read by', () => {
   });
 });
 
-/* the composer's own editing (editing.ts, moved from compose.test.ts): undo, a chip as one unit, files, the mic */
 let c: HTMLElement, t: HTMLElement;
 const setAt = (n: Node, o: number): void => { const r = document.createRange(); r.setStart(n, o); r.collapse(true); const s = getSelection(); s?.removeAllRanges(); s?.addRange(r); };
-/** each character at the caret, with its beforeinput and input */
 function type(chars: string): void {
   for (const ch of chars) {
     t.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: ch }));
@@ -209,14 +200,14 @@ describe('scene: Composer, its own editing', () => {
       const said: string[] = [];
       t.addEventListener('input', (e) => { const it = (e as InputEvent).inputType; if (it?.startsWith('history')) said.push(it); });
       type('hello world');
-      expect(undo()).toBe(false);   /* the key is the composer's: the browser's own undo does not run */
+      expect(undo()).toBe(false);
       expect(t.textContent).toBe('hello ');
       undo();
       expect(t.textContent).toBe('hello');
       undo();
       expect(t.textContent).toBe('');
-      expect(c.hasAttribute('data-typed')).toBe(false);   /* the voice circle is back: the composer followed */
-      undo();   /* nothing further back */
+      expect(c.hasAttribute('data-typed')).toBe(false);
+      undo();
       expect(t.textContent).toBe('');
       redo();
       expect(t.textContent).toBe('hello');
@@ -267,22 +258,22 @@ describe('scene: Composer, its own editing', () => {
     it('survives a mention drawn as its chip: the pick is one step, the chip comes back with redo, and the caret keeps its place', async () => {
       members();
       type('ask '); pause(); type('@ni');
-      key('Enter');   /* the list's first match: nina */
+      key('Enter');
       expect(t.textContent).toBe('ask @nina ');
       expect(chips().map((x) => x.getAttribute('data-words'))).toEqual(['@nina']);
       pause(); type('now');
       expect(t.textContent).toBe('ask @nina now');
       undo();
       expect(t.textContent).toBe('ask @nina ');
-      expect(chips()).toHaveLength(1);   /* the chip is still a chip */
+      expect(chips()).toHaveLength(1);
       undo();
-      expect(t.textContent).toBe('ask @ni');   /* before the pick: the letters typed */
+      expect(t.textContent).toBe('ask @ni');
       expect(chips()).toHaveLength(0);
       await vi.advanceTimersByTimeAsync(300); kit.closeMenu();
       redo(); redo();
       expect(t.textContent).toBe('ask @nina now');
       expect(chips().map((x) => x.getAttribute('data-words'))).toEqual(['@nina']);
-      type('!');   /* the caret is where it stood: at the end */
+      type('!');
       expect(t.textContent).toBe('ask @nina now!');
     });
     it('survives the words it is read by being marked again: the marks follow the text back and forth', () => {
@@ -299,7 +290,7 @@ describe('scene: Composer, its own editing', () => {
       redo();
       expect(t.textContent).toBe('deploy to staging');
       expect(t.querySelector('.k7-mark')?.textContent).toBe('staging');
-      type('!');   /* the caret is where it stood, after the marked word */
+      type('!');
       expect(t.textContent).toBe('deploy to staging!');
     });
     it('a paste is plain words at the caret, and one step', () => {
@@ -322,7 +313,7 @@ describe('scene: Composer, its own editing', () => {
       expect(chips()).toHaveLength(0);
       expect(t.textContent).toBe('read ');
       redo();
-      expect(chips().map((x) => x.getAttribute('data-att'))).toEqual(['a1']);   /* the chip itself, with what it carries */
+      expect(chips().map((x) => x.getAttribute('data-att'))).toEqual(['a1']);
       kit.composerSet(c, 'your last message');
       expect(t.textContent).toBe('your last message');
       undo();
@@ -345,7 +336,7 @@ describe('scene: Composer, its own editing', () => {
       t.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertCompositionText', data: 'にほ', isComposing: true }));
       (t.lastChild as Text).data = 'aにほ';
       undo();
-      expect(t.textContent).toBe('a');   /* the whole composition is one step */
+      expect(t.textContent).toBe('a');
     });
   });
 
@@ -354,13 +345,11 @@ describe('scene: Composer, its own editing', () => {
       members();
       type('@nina and @kai ok');
       expect(chips()).toHaveLength(2);
-      /* the caret right after nina's chip */
       const nina = chips()[0] as HTMLElement;
       const r = document.createRange(); r.setStartAfter(nina); r.collapse(true); getSelection()?.removeAllRanges(); getSelection()?.addRange(r);
       expect(key('Backspace')).toBe(false);
       expect(t.textContent).toBe(' and @kai ok');
       expect(chips().map((x) => x.getAttribute('data-words'))).toEqual(['@kai']);
-      /* the caret right before kai's chip: Delete */
       const kai = chips()[0] as HTMLElement;
       const before = kai.previousSibling as Text;
       setAt(before, before.length);
@@ -383,7 +372,7 @@ describe('scene: Composer, its own editing', () => {
       const over = drag('dragover');
       expect(over.defaultPrevented).toBe(true);
       expect(c.hasAttribute('data-drop')).toBe(true);
-      drag('dragleave', { related: t });   /* onto a part of the composer: still over it */
+      drag('dragleave', { related: t });
       expect(c.hasAttribute('data-drop')).toBe(true);
       drag('dragleave', { related: document.body });
       expect(c.hasAttribute('data-drop')).toBe(false);
@@ -442,7 +431,7 @@ describe('scene: Composer, its own editing', () => {
       expect(c.hasAttribute('data-listening')).toBe(false);
       expect(t.textContent).toBe('ship it');
       expect(sent).toBe(0);
-      vi.advanceTimersByTime(3000);   /* the first dictation's last words are no longer awaited */
+      vi.advanceTimersByTime(3000);
       micB().click(); kit.composerDictation(c, { kind: 'listening' }); kit.composerDictation(c, { kind: 'final', text: 'now' });
       (c.querySelector('[data-listen="keep"]') as HTMLElement).click();
       expect(t.textContent).toBe('ship it now');
@@ -496,7 +485,6 @@ describe('scene: Composer, its own editing', () => {
       up();
       expect(pressed()).toBe('false');
       expect(heard.map((d) => d.on)).toEqual([true, false]);
-      /* a pointer that is taken away ends the hold too */
       down(); vi.advanceTimersByTime(900);
       mic().dispatchEvent(new MouseEvent('pointercancel', { bubbles: true }));
       expect(pressed()).toBe('false');
@@ -525,7 +513,7 @@ describe('scene: Composer, its own editing', () => {
       key('v', v); window.dispatchEvent(new KeyboardEvent('keyup', { key: 'v', code: 'KeyV' }));
       expect(pressed()).toBe('false');
       key('v', v);
-      key('v', { ...v, repeat: true });   /* the key repeating while held changes nothing */
+      key('v', { ...v, repeat: true });
       expect(pressed()).toBe('true');
       vi.advanceTimersByTime(900);
       window.dispatchEvent(new KeyboardEvent('keyup', { key: 'v', code: 'KeyV' }));
@@ -536,7 +524,7 @@ describe('scene: Composer, its own editing', () => {
       expect(key('Escape')).toBe(false);
       expect(pressed()).toBe('false');
       expect(outside).toBe(0);
-      expect(key('Escape')).toBe(true);   /* not listening: Esc is the shell's */
+      expect(key('Escape')).toBe(true);
     });
     it('a build with no dictation (micOff): the mic is there under its own name; a press, a hold, Enter and alt+V start nothing and say so', () => {
       mount({ kind: 'bot', placeholder: 'Message nina', hears: 'nina', micOff: true }); listen();
@@ -544,13 +532,13 @@ describe('scene: Composer, its own editing', () => {
       c.addEventListener('ui:dictate-unavailable', () => { said++; });
       expect(mic().hidden).toBe(false);
       expect([mic().getAttribute('aria-label'), mic().getAttribute('data-tip'), mic().getAttribute('aria-haspopup')]).toEqual(['Dictate', 'Dictate', null]);
-      down(); vi.advanceTimersByTime(120); up();          /* a press */
+      down(); vi.advanceTimersByTime(120); up();
       expect(said).toBe(1);
       down();
-      expect(pressed()).toBe('false');                     /* held: it never listens */
+      expect(pressed()).toBe('false');
       vi.advanceTimersByTime(900); up();
       expect(said).toBe(2);
-      mic().click();                                       /* Enter or Space on it */
+      mic().click();
       expect(said).toBe(3);
       key('v', { code: 'KeyV', altKey: true }); window.dispatchEvent(new KeyboardEvent('keyup', { key: 'v', code: 'KeyV' }));
       expect(said).toBe(4);
@@ -566,11 +554,10 @@ describe('scene: Composer, its own editing', () => {
       expect([c.dataset['dictation'], t.getAttribute('data-placeholder')]).toEqual(['preparing', 'Getting the speech model 12 of 57 MB']);
       kit.composerDictation(c, { kind: 'preparing', done: 40 * 1048576, total: 57 * 1048576 });
       expect(t.getAttribute('data-placeholder')).toBe('Getting the speech model 40 of 57 MB');
-      expect(mic().getAttribute('aria-label')).toBe('Stop listening');   /* a press still stops it */
+      expect(mic().getAttribute('aria-label')).toBe('Stop listening');
       kit.composerDictation(c, { kind: 'listening' });
       expect([c.dataset['dictation'], t.getAttribute('data-placeholder')]).toEqual(['listening', 'nina is listening']);
       mic().click();
-      /* off: the placeholder is the composer's own again at once; the last words said may still arrive for about 3 s */
       expect([c.dataset['dictation'], c.hasAttribute('data-listening'), t.getAttribute('data-placeholder')]).toEqual(['transcribing', false, 'Message nina']);
       vi.advanceTimersByTime(3000);
       expect(c.hasAttribute('data-dictation')).toBe(false);
@@ -580,7 +567,7 @@ describe('scene: Composer, its own editing', () => {
       let inputs = 0;
       t.addEventListener('input', () => { inputs++; });
       const end = document.createRange(); end.selectNodeContents(t); end.collapse(false);
-      getSelection()?.removeAllRanges(); getSelection()?.addRange(end);   /* the caret after "Ship it" */
+      getSelection()?.removeAllRanges(); getSelection()?.addRange(end);
       mic().click();
       kit.composerDictation(c, { kind: 'partial', text: 'and update' });
       expect([c.dataset['dictation'], t.textContent]).toEqual(['transcribing', 'Ship it and update']);
@@ -589,11 +576,11 @@ describe('scene: Composer, its own editing', () => {
       expect(inputs).toBe(0);
       kit.composerDictation(c, { kind: 'final', text: 'and update the changelog' });
       expect([c.dataset['dictation'], t.textContent, inputs]).toEqual(['listening', 'Ship it and update the changelog', 1]);
-      kit.composerDictation(c, { kind: 'final', text: 'today' });          /* the next stretch follows the last */
+      kit.composerDictation(c, { kind: 'final', text: 'today' });
       expect(t.textContent).toBe('Ship it and update the changelog today');
       mic().click();
       vi.advanceTimersByTime(3000);
-      kit.composerDictation(c, { kind: 'final', text: 'too late' });       /* the mic is off and its last words had their time: nothing more is written */
+      kit.composerDictation(c, { kind: 'final', text: 'too late' });
       expect(t.textContent).toBe('Ship it and update the changelog today');
     });
     const caretAtEnd = (): void => { const end = document.createRange(); end.selectNodeContents(t); end.collapse(false); getSelection()?.removeAllRanges(); getSelection()?.addRange(end); };
@@ -605,13 +592,13 @@ describe('scene: Composer, its own editing', () => {
       mic().click();
       kit.composerDictation(c, { kind: 'listening' });
       kit.composerDictation(c, { kind: 'partial', text: 'and ask' });
-      mic().click();                                                        /* let go in the middle of a sentence */
+      mic().click();
       expect([pressed(), c.hasAttribute('data-listening'), c.dataset['dictation'], t.textContent]).toEqual(['false', false, 'transcribing', 'Ship it and ask']);
-      kit.composerDictation(c, { kind: 'partial', text: 'and ask no' });    /* a partial that was on its way changes nothing */
+      kit.composerDictation(c, { kind: 'partial', text: 'and ask no' });
       expect(t.textContent).toBe('Ship it and ask');
       kit.composerDictation(c, { kind: 'final', text: 'and ask not what your country can do' });
       expect([t.textContent, inputs, c.hasAttribute('data-dictation')]).toEqual(['Ship it and ask not what your country can do', 1, false]);
-      kit.composerDictation(c, { kind: 'final', text: 'a second one' });    /* it let go: nothing more */
+      kit.composerDictation(c, { kind: 'final', text: 'a second one' });
       expect(t.textContent).toBe('Ship it and ask not what your country can do');
     });
     it('a short thing said and let go before any word showed is written when its final arrives; with none in 3 s what stands stays', () => {
@@ -624,7 +611,6 @@ describe('scene: Composer, its own editing', () => {
       mic().click();
       kit.composerDictation(c, { kind: 'final', text: 'Yes.' });
       expect([t.textContent, inputs]).toEqual(['Yes.', 1]);
-      /* a source that sends no last words (the mock, a host that heard nothing more): the partial that stands becomes text after 3 s */
       mic().click();
       kit.composerDictation(c, { kind: 'partial', text: 'and then' });
       mic().click();
@@ -632,7 +618,6 @@ describe('scene: Composer, its own editing', () => {
       expect([c.dataset['dictation'], inputs]).toEqual(['transcribing', 1]);
       vi.advanceTimersByTime(200);
       expect([t.textContent, inputs, c.hasAttribute('data-dictation')]).toEqual(['Yes. and then', 2, false]);
-      /* words the person erased while waiting are not written back */
       mic().click();
       kit.composerDictation(c, { kind: 'partial', text: 'oops' });
       mic().click();
@@ -645,18 +630,18 @@ describe('scene: Composer, its own editing', () => {
       caretAtEnd();
       mic().click();
       kit.composerDictation(c, { kind: 'partial', text: 'one' });
-      mic().click();                                                        /* off: waiting for the last words of "one" */
-      mic().click();                                                        /* on again before they came */
+      mic().click();
+      mic().click();
       expect(heard.map((d) => d.on)).toEqual([true, false, true]);
-      expect([pressed(), t.textContent, c.dataset['dictation']]).toEqual(['true', 'one', 'listening']);   /* what stood stays; the wait is over */
-      kit.composerDictation(c, { kind: 'final', text: 'one more thing from before' });   /* the old dictation's, late: not this one's words */
+      expect([pressed(), t.textContent, c.dataset['dictation']]).toEqual(['true', 'one', 'listening']);
+      kit.composerDictation(c, { kind: 'final', text: 'one more thing from before' });
       expect(t.textContent).toBe('one');
-      kit.composerDictation(c, { kind: 'listening' });                      /* the new one says it listens: its words are taken from here */
+      kit.composerDictation(c, { kind: 'listening' });
       kit.composerDictation(c, { kind: 'partial', text: 'two' });
       expect(t.textContent).toBe('one two');
       kit.composerDictation(c, { kind: 'final', text: 'two.' });
       expect(t.textContent).toBe('one two.');
-      vi.advanceTimersByTime(3000);                                         /* the old wait's timer does nothing to the new dictation */
+      vi.advanceTimersByTime(3000);
       expect([pressed(), t.textContent]).toEqual(['true', 'one two.']);
     });
     it('an error that arrives after the mic was switched off still opens its Notice, and what was heard stays', () => {
@@ -669,7 +654,7 @@ describe('scene: Composer, its own editing', () => {
       const n = [...document.querySelectorAll<HTMLElement>('.k7-notice[data-floating]')].pop() as HTMLElement;
       expect(n.querySelector('.k7-notice__text')?.textContent).toBe('Dictation failed');
       expect([t.textContent, pressed(), c.hasAttribute('data-dictation')]).toEqual(['and so', 'false', false]);
-      kit.composerDictation(c, { kind: 'final', text: 'after the error' });   /* nothing more is taken */
+      kit.composerDictation(c, { kind: 'final', text: 'after the error' });
       expect(t.textContent).toBe('and so');
     });
     it('said with the caret before other words, a stretch ends with a space; with the caret elsewhere it goes to the end of the text', () => {
@@ -696,7 +681,6 @@ describe('scene: Composer, its own editing', () => {
       expect(mic().getAttribute('aria-expanded')).toBe('true');
       again[0]?.click();
       expect(pressed()).toBe('true');
-      /* where trying again cannot help, the Notice only says */
       kit.composerDictation(c, { kind: 'error', reason: 'This computer cannot run the speech model', retry: false });
       const n2 = [...document.querySelectorAll<HTMLElement>('.k7-notice[data-floating]')].pop() as HTMLElement;
       expect(n2.querySelector('.k7-notice__text')?.textContent).toBe('This computer cannot run the speech model');
@@ -709,7 +693,7 @@ describe('scene: Composer, its own editing', () => {
       expect(pressed()).toBe('false');
       mic().click();
       expect(pressed()).toBe('true');
-      mic().setAttribute('aria-pressed', 'false');   /* the app, when its composer stops */
+      mic().setAttribute('aria-pressed', 'false');
       await Promise.resolve();
       expect(c.hasAttribute('data-listening')).toBe(false);
       expect(mic().getAttribute('aria-label')).toBe('Dictate');

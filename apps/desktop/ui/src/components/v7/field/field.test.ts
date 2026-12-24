@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* Field: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup and states. Scene: its
-   behaviour in jsdom, keys and clicks to events and ARIA. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { kit } from '../index';
 import { contract } from './field';
@@ -38,7 +36,7 @@ describe('scene: a multi-line Field grows as you type (owner test 1, 8)', () => 
     expect(t.style.getPropertyValue('--field-rows')).toBe('2');
   });
   it('where the engine does not size it, its height follows its content on input', () => {
-    const sup = vi.spyOn(CSS, 'supports').mockReturnValue(false);   /* an engine with no field-sizing */
+    const sup = vi.spyOn(CSS, 'supports').mockReturnValue(false);
     expect(sizesItself()).toBe(false);
     const f = put(kit.field({ id: 'f-g', kind: 'multiline', label: 'Notes' }));
     const t = f.querySelector('textarea') as HTMLTextAreaElement;
@@ -49,7 +47,7 @@ describe('scene: a multi-line Field grows as you type (owner test 1, 8)', () => 
     expect(t.style.height).toBe('40px');
     content = 120; t.value = 'one\ntwo\nthree\nfour'; t.dispatchEvent(new Event('input'));
     expect(t.style.height).toBe('120px');
-    content = 60; t.value = 'x'; fitField(t);   /* a value set from code */
+    content = 60; t.value = 'x'; fitField(t);
     expect(t.style.height).toBe('60px');
     sup.mockRestore();
   });

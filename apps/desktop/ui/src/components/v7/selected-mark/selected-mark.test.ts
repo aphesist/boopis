@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* SelectedMark: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup. Scene: its filter, the blur
-   model against what Chromium and WebKitGTK draw, and the filters written once per page. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -53,7 +51,6 @@ describe('scene: SelectedMark', () => {
     expect([...document.querySelectorAll('.k7-selmark__defs')].map((s) => s.getAttribute('data-theme'))).toEqual(['dark', 'light']);
     expect(document.getElementById('k7-selmark-light')?.querySelector('feGaussianBlur')?.getAttribute('stdDeviation')).toBe('2');
   });
-  /* jsdom lays nothing out: each piece reports a box from its chosen item's index, so a move has somewhere to go */
   function tileGroup(value: string | undefined, measure = false): { g: HTMLElement; tile: () => HTMLElement; items: HTMLElement[]; calls: Array<[Element, Keyframe[]]> } {
     document.body.style.setProperty('--ease-motion', 'linear(0, 0.9 40%, 1)');
     document.body.style.setProperty('--dur-motion', '592ms');
@@ -114,7 +111,6 @@ describe('scene: SelectedMark', () => {
     await Promise.resolve();
     expect([tile().style.transform, tile().style.width]).toEqual(['translate(90px, 5px)', 'calc(36px + 2 * var(--sel-pad))']);
     expect(calls.map(([, k]) => k[0]?.transform)).toEqual(['translate(-40px, 0px)', 'translate(-40px, 0px) scaleX(0.75)', 'translate(-40px, 0px)']);
-    /* a choice made from code is never measured in the observer: the tile hides until kit.syncSelectedMark */
     items[2]?.setAttribute('aria-checked', 'false'); items[0]?.setAttribute('aria-checked', 'true');
     await Promise.resolve();
     expect(tile().hasAttribute('data-at')).toBe(false);

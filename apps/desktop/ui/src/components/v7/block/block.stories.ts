@@ -1,4 +1,3 @@
-/* Block (21.2 row 7; LAB-v7: the bare surface with a 28 control in each corner, the corner rule's specimen). */
 import { kit, markHTML } from '@boopis/ui';
 import { fill, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';
@@ -11,7 +10,6 @@ export default {
   id: 'kit/block', title: 'Block', area: 'components', kind: 'component', covers: ['kit.block'],
   states: {
     typical: stage(['typical'], ({ root }) => { fill(root, corners()); }, { width: 480 }),
-    /* board S37 (`.ns-hello`): an offer: what is missing, said kindly, over the ways to get it (each a Button led by its provider's mark) */
     'an offer (S37)': stage(['variant', 'owner'], ({ root }) => {
       const way = (name: string, model: string): string => kit.html.button({ label: name, size: 28, leadHTML: markHTML(model, { size: 14, label: false }) });
       fill(root, kit.block({ variant: 'offer', body: '', text: 'boopis needs a model to think with. Sign in once and every session can use it.', actions: way('Claude', 'claude-sonnet') + way('ChatGPT', 'gpt-5') + way('Gemini', 'gemini-pro') + kit.html.button({ label: 'More', size: 28, variant: 'ghost' }) }));
