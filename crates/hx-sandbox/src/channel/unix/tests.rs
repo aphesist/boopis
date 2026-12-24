@@ -145,24 +145,68 @@ async fn a_connection_from_the_program_s_own_tree_is_refused_and_the_next_one_is
 #[test]
 fn the_tree_walk_finds_the_program_its_descendants_and_its_session() {
     let table: HashMap<i32, (i32, i32)> = HashMap::from([
+        (1, (0, 1)),
         (100, (1, 100)),
         (101, (100, 100)),
         (102, (101, 100)),
+        (103, (102, 103)),
         (200, (1, 100)),
+        (201, (200, 201)),
         (300, (1, 300)),
         (400, (1, 400)),
         (401, (400, 400)),
+        (500, (999, 500)),
+        (501, (500, 500)),
     ]);
     let rel = |pid: i32| table.get(&pid).copied();
-    for peer in [100, 101, 102, 200] {
-        assert!(in_tree(peer, 100, rel), "{peer} belongs to 100");
+    let why = |peer| outside_tree(peer, 100, rel).unwrap_err();
+    for peer in [100, 101, 102, 103, 200, 201] {
+        assert!(why(peer).contains("belongs to"), "{peer}: {}", why(peer));
     }
-    for peer in [400, 401, 1, 999] {
-        assert!(!in_tree(peer, 100, rel), "{peer} does not belong to 100");
+    for peer in [300, 400, 401, 1] {
+        assert_eq!(outside_tree(peer, 100, rel), Ok(()), "{peer}");
     }
-    let cyclic = |pid: i32| Some((pid + 1, 7));
-    assert!(!in_tree(5, 100, cyclic));
-    assert!(!in_tree(5, u32::MAX, rel));
+    for peer in [999, 500, 501] {
+        assert!(why(peer).contains("cannot be read"), "{peer}");
+    }
+    let endless = |pid: i32| Some((pid + 1, 7));
+    let depth = |n: i32| move |pid: i32| Some((if pid < n { pid + 1 } else { 1 }, 7));
+    assert!(outside_tree(1000, 100, endless).is_err());
+    let limit = i32::try_from(MAX_PARENTS).unwrap();
+    assert_eq!(outside_tree(1001, 100, depth(1000 + limit)), Ok(()));
+    assert!(outside_tree(1000, 100, depth(1000 + limit)).is_err());
+    assert!(outside_tree(400, u32::MAX, rel).is_err());
+}
+
+#[test]
+fn a_stat_line_that_is_not_whole_gives_no_relations() {
+    assert_eq!(parse_relations(b"7 (\xff) S 5 6 9 0 -1\n"), Some((5, 9)));
+    assert_eq!(parse_relations(b"7 (a)\n\xff) S 5 6 9 0\n"), Some((5, 9)));
+    for bad in [
+        &b""[..],
+        b"7 (a",
+        b"7 (a)",
+        b"7 (a) S 5 6\n",
+        b"7 (a) S 5 6 9",
+        b"7 (a) S x 6 9 0\n",
+        b"7 (a) S 5 6 x 0\n",
+        b"7 (a) S -5 6 9 0\n",
+        b"7 (a) S 5 6 -9 0\n",
+        b"7 (a) S 99999999999 6 9 0\n",
+        b"7 (a) S 5 6 9 \xff\n",
+    ] {
+        assert_eq!(parse_relations(bad), None, "{bad:?}");
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_peer_whose_stat_is_gone_is_refused() {
+    let mut gone = Started::new(&mut std::process::Command::new("true"));
+    gone.0.wait().unwrap();
+    let pid = i32::try_from(gone.0.id()).unwrap();
+    let why = outside_tree(pid, u32::try_from(i32::MAX).unwrap(), proc_relations).unwrap_err();
+    assert!(why.contains("cannot be read"), "{why}");
 }
 
 #[cfg(target_os = "linux")]
@@ -219,5 +263,99 @@ fn a_checked_directory_keeps_its_identity_from_being_reused() {
         std::fs::remove_dir(&dir).unwrap();
         assert_ne!(id(), checked.identity);
         std::fs::remove_dir(&dir).unwrap();
+    }
+}
+
+#[cfg(target_os = "linux")]
+struct Started(std::process::Child);
+
+#[cfg(target_os = "linux")]
+impl Started {
+    fn new(command: &mut std::process::Command) -> Self {
+        let child = command.spawn().unwrap();
+        eprintln!("started {}", child.id());
+        Self(child)
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl Drop for Started {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+#[cfg(target_os = "linux")]
+const CONNECT_TO: &str = "HX_TEST_CHANNEL_SOCKET";
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_peer_that_connects_when_another_test_starts_it() {
+    let Some(path) = std::env::var_os(CONNECT_TO) else {
+        return;
+    };
+    let mut stream = std::os::unix::net::UnixStream::connect(path).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    stream.write_all(b"ping").unwrap();
+    let mut got = [0u8; 4];
+    stream.read_exact(&mut got).unwrap();
+    assert_eq!(&got, b"pong");
+}
+
+#[cfg(target_os = "linux")]
+fn is_served(name: &[u8], program: u32) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    use std::os::unix::process::CommandExt;
+    let tmp = tempfile::tempdir().unwrap();
+    let peer = tmp.path().join(std::ffi::OsStr::from_bytes(name));
+    symlink(std::env::current_exe().unwrap(), &peer).unwrap();
+    let dir = tmp.path().join("chan");
+    let mut channel = open(&request(&dir)).unwrap();
+    channel.set_child_pid(program);
+    let mut end = std::os::unix::net::UnixStream::from(channel.take_child_end());
+    end.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+    let answers = std::thread::spawn(move || {
+        let mut got = [0u8; 4];
+        if end.read_exact(&mut got).is_ok() {
+            let _ = end.write_all(b"pong");
+        }
+    });
+    let mut started = Started::new(
+        std::process::Command::new(&peer)
+            .arg0("peer")
+            .args([
+                "--exact",
+                "channel::unix::tests::a_peer_that_connects_when_another_test_starts_it",
+            ])
+            .env(CONNECT_TO, dir.join("channel.sock"))
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null()),
+    );
+    let served = started.0.wait().unwrap().success();
+    drop(channel);
+    answers.join().unwrap();
+    served
+}
+
+#[cfg(target_os = "linux")]
+const NAMES: [&[u8]; 4] = [b"plain", b"\xff", b"a) S 1 1\n\xff(b", b")\xff)"];
+
+#[cfg(target_os = "linux")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_child_of_the_program_is_refused_whatever_its_name_is() {
+    for name in NAMES {
+        assert!(!is_served(name, std::process::id()), "{name:?}");
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_peer_outside_the_program_s_tree_is_served_whatever_its_name_is() {
+    let program = Started::new(std::process::Command::new("sleep").arg("60"));
+    for name in NAMES {
+        assert!(is_served(name, program.0.id()), "{name:?}");
     }
 }

@@ -56,6 +56,9 @@ mod unix {
         }
     }
 
+    #[cfg(any(target_os = "linux", test))]
+    const MAX_PARENTS: usize = 64;
+
     struct CheckedDir {
         _handle: File,
         identity: (u64, u64),
@@ -132,13 +135,7 @@ mod unix {
             match (peer, child) {
                 (_, 0) => return Err("it connected before the child was started".to_owned()),
                 (None, _) => return Err("its process id is not readable".to_owned()),
-                (Some(peer), child) => {
-                    if in_tree(peer, child, proc_relations) {
-                        return Err(format!(
-                            "process {peer} belongs to the sandboxed program's tree (pid {child})"
-                        ));
-                    }
-                }
+                (Some(peer), child) => outside_tree(peer, child, proc_relations)?,
             }
         }
         #[cfg(not(target_os = "linux"))]
@@ -147,44 +144,48 @@ mod unix {
     }
 
     #[cfg(any(target_os = "linux", test))]
-    pub(super) fn in_tree(
+    pub(super) fn outside_tree(
         peer: i32,
         child: u32,
         relations: impl Fn(i32) -> Option<(i32, i32)>,
-    ) -> bool {
-        let Ok(child) = i32::try_from(child) else {
-            return false;
-        };
-        if peer == child {
-            return true;
-        }
-        if relations(peer).is_some_and(|(_, session)| session == child) {
-            return true;
-        }
+    ) -> std::result::Result<(), String> {
+        let child = i32::try_from(child)
+            .map_err(|_| format!("the program's process id {child} is not one"))?;
         let mut at = peer;
-        for _ in 0..64 {
-            let Some((parent, _)) = relations(at) else {
-                return false;
+        for _ in 0..MAX_PARENTS {
+            let Some((parent, session)) = relations(at) else {
+                return Err(format!(
+                    "the parents of process {peer} cannot be read (stopped at {at})"
+                ));
             };
-            if parent == child {
-                return true;
+            if at == child || parent == child || session == child {
+                return Err(format!(
+                    "process {peer} belongs to the sandboxed program's tree (pid {child})"
+                ));
             }
             if parent <= 1 {
-                return false;
+                return Ok(());
             }
             at = parent;
         }
-        false
+        Err(format!(
+            "process {peer} has more than {MAX_PARENTS} parents"
+        ))
     }
 
     #[cfg(target_os = "linux")]
     fn proc_relations(pid: i32) -> Option<(i32, i32)> {
-        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-        let rest = stat.rsplit_once(')')?.1;
-        let mut fields = rest.split_whitespace().skip(1);
-        let parent = fields.next()?.parse().ok()?;
-        let session = fields.nth(1)?.parse().ok()?;
-        Some((parent, session))
+        parse_relations(&std::fs::read(format!("/proc/{pid}/stat")).ok()?)
+    }
+
+    #[cfg(any(target_os = "linux", test))]
+    fn parse_relations(stat: &[u8]) -> Option<(i32, i32)> {
+        let name_end = stat.iter().rposition(|b| *b == b')')?;
+        let rest = std::str::from_utf8(&stat[name_end + 1..]).ok()?;
+        let mut fields = rest.strip_suffix('\n')?.split_ascii_whitespace().skip(1);
+        let mut number =
+            |skip| -> Option<i32> { fields.nth(skip)?.parse().ok().filter(|n| *n >= 0) };
+        Some((number(0)?, number(1)?))
     }
 
     pub(crate) fn open(request: &ChannelRequest) -> Result<Channel> {
