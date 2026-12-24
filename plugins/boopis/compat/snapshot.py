@@ -3,9 +3,11 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any
 
+from ..bots.engine_config import shell_elsewhere
 from ..config.trust import TrustStore
 from ..policy import SessionPolicy
 from .activation import HookEntry, all_hooks, classify_all
@@ -93,6 +95,7 @@ def build(session_id: str, cwd: str, home: Path, env: ScanEnv | None = None) -> 
             allow=perms.texts("allow"),
             default="allow",
             hook_allow=False,
+            shell_elsewhere=partial(shell_elsewhere, home),
         )
         if has_rules
         else None
