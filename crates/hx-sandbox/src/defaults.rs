@@ -1,5 +1,3 @@
-//! Per-platform default read paths. A convenience list, never applied implicitly.
-
 use std::path::PathBuf;
 
 #[cfg(target_os = "linux")]
@@ -11,7 +9,6 @@ const SYSTEM_READ: &[&str] = &[
     "/lib32",
     "/lib64",
     "/libx32",
-    // Single files and small trees under /etc, not /etc itself: it holds host secrets.
     "/etc/ld.so.cache",
     "/etc/ld.so.conf",
     "/etc/ld.so.conf.d",
@@ -39,12 +36,9 @@ const SYSTEM_READ: &[&str] = &[
     "/private/etc/group",
 ];
 
-// AppContainer processes may already read the Windows directory and Program Files through the
-// ALL APPLICATION PACKAGES group, so nothing needs granting for the system itself.
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
 const SYSTEM_READ: &[&str] = &[];
 
-/// The default read paths that exist here, canonicalised.
 pub(crate) fn system_read_paths() -> Vec<PathBuf> {
     SYSTEM_READ
         .iter()

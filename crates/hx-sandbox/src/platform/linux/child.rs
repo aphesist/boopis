@@ -1,10 +1,3 @@
-//! What the forked child does between `fork` and `exec`.
-//!
-//! [`ChildPlan::run`] executes in the child, so it may only make raw syscalls and read memory
-//! the parent prepared: no allocation, no formatting, no locks. Every value it needs is built
-//! in the parent. A failing step reports its id on the status pipe and aborts the spawn, so a
-//! child never reaches `exec` with part of its sandbox missing.
-
 use std::ffi::CString;
 use std::io;
 use std::os::fd::RawFd;
@@ -14,7 +7,6 @@ use seccompiler::BpfProgram;
 use super::sys;
 use crate::platform::rlimits::RlimitSpec;
 
-/// Step ids written to the status pipe. Names are in [`step_name`].
 pub(super) mod step {
     pub const SETSID: u8 = 1;
     pub const INHERIT_FD: u8 = 2;
@@ -32,7 +24,6 @@ pub(super) mod step {
     pub const SUBREAPER: u8 = 14;
 }
 
-/// A setup step's name, for `Error::Setup`.
 pub(super) fn step_name(id: u8) -> &'static str {
     match id {
         step::SETSID => "setsid",
@@ -53,20 +44,13 @@ pub(super) fn step_name(id: u8) -> &'static str {
     }
 }
 
-/// The namespaces the child enters before anything else is applied.
 #[derive(Debug, Clone)]
 pub(super) struct NamespacePlan {
-    /// A private network namespace with only loopback up.
     pub net: bool,
-    /// A PID namespace: the program becomes its init, and when it exits the kernel kills every
-    /// descendant, including ones that left the process group with `setsid`.
     pub pid: bool,
-    /// `Some` when the namespaces are created through a user namespace (an unprivileged
-    /// caller); holds the id-map lines, formatted in the parent.
     pub userns: Option<UserMaps>,
 }
 
-/// The `uid_map` and `gid_map` contents mapping the caller's own ids to themselves.
 #[derive(Debug, Clone)]
 pub(super) struct UserMaps {
     pub uid_map: Vec<u8>,
@@ -82,38 +66,22 @@ impl UserMaps {
     }
 }
 
-/// What ends the tree when there is no PID namespace (with one, the kernel does it).
 #[derive(Debug, Clone)]
 pub(super) enum TreePlan {
-    /// Nothing beyond the process group, or a PID namespace that handles it.
     None,
-    /// The child moves itself into this cgroup (the path of its `cgroup.procs`) first thing, so
-    /// every descendant is a member.
     Cgroup(CString),
-    /// The child forks, and the original process stays behind as a child subreaper that kills
-    /// every process it inherits.
     Subreaper,
 }
 
-/// Everything the child needs, prepared in the parent.
 pub(super) struct ChildPlan {
-    /// The descriptor that must survive into the program, or -1.
     pub inherit_fd: RawFd,
-    /// The pipe the child writes a failed step id to, or -1.
     pub status_fd: RawFd,
-    /// Namespaces to enter.
     pub namespaces: Option<NamespacePlan>,
-    /// How the tree is ended when no PID namespace does it.
     pub tree: TreePlan,
-    /// `setrlimit` calls, applied after the namespaces.
     pub rlimits: Vec<RlimitSpec>,
-    /// Empty the bounding set up to this capability number (None: do not try).
     pub drop_bounding_to: Option<u32>,
-    /// Set `no_new_privs`.
     pub no_new_privs: bool,
-    /// The Landlock ruleset to enforce.
     pub landlock_fd: Option<RawFd>,
-    /// The compiled seccomp programs, installed in order.
     pub seccomp: Vec<BpfProgram>,
 }
 
@@ -123,11 +91,8 @@ impl ChildPlan {
         io::Error::from_raw_os_error(errno)
     }
 
-    /// Applies the plan in the child. Returns the OS error of the first failing step.
     pub(super) fn run(&self) -> io::Result<()> {
         crate::platform::unix_sys::child_setsid().map_err(|e| self.fail(step::SETSID, e))?;
-        // First, before any descendant exists and before a user namespace changes who we are to
-        // the cgroup filesystem: every process the program ever starts inherits membership.
         if let TreePlan::Cgroup(procs) = &self.tree {
             sys::child_write_file(procs, b"0").map_err(|e| self.fail(step::CGROUP_JOIN, e))?;
         }
@@ -140,7 +105,6 @@ impl ChildPlan {
             setup_namespaces(ns).map_err(|(id, e)| self.fail(id, e))?;
         }
         if matches!(self.tree, TreePlan::Subreaper) {
-            // Returns only in the program; the supervisor stays here and never returns.
             sys::child_become_subreaper_supervisor().map_err(|e| self.fail(step::SUBREAPER, e))?;
         }
         for spec in &self.rlimits {
@@ -170,9 +134,6 @@ impl ChildPlan {
     }
 }
 
-/// Enters the namespaces. Used by the child and by the probe. With a PID namespace this
-/// returns only in the namespace's init (the program); the original process stays behind as a
-/// supervisor that mirrors the init's exit status and never returns.
 pub(super) fn setup_namespaces(plan: &NamespacePlan) -> Result<(), (u8, i32)> {
     let mut flags = 0;
     if plan.userns.is_some() {
@@ -186,7 +147,7 @@ pub(super) fn setup_namespaces(plan: &NamespacePlan) -> Result<(), (u8, i32)> {
     }
     sys::child_unshare(flags).map_err(|e| (step::UNSHARE_NS, e))?;
     if let Some(maps) = &plan.userns {
-        // An unprivileged process must forbid setgroups before it may write gid_map.
+        // HAZARD: the kernel refuses an unprivileged gid_map until setgroups says deny.
         sys::child_write_file(c"/proc/self/setgroups", b"deny")
             .and_then(|()| sys::child_write_file(c"/proc/self/uid_map", &maps.uid_map))
             .and_then(|()| sys::child_write_file(c"/proc/self/gid_map", &maps.gid_map))

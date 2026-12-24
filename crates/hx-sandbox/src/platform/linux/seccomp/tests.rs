@@ -1,7 +1,3 @@
-//! The filters are checked by running the compiled programs through a small classic-BPF
-//! interpreter, so every syscall number, flag and type is exercised without a kernel and on
-//! every host that can compile them. The real kernel is checked by `tests/linux.rs`.
-
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -29,7 +25,6 @@ const AUDIT_ARCH: u32 = 62 | 0x8000_0000 | 0x4000_0000;
 #[cfg(target_arch = "aarch64")]
 const AUDIT_ARCH: u32 = 183 | 0x8000_0000 | 0x4000_0000;
 
-/// Runs one program over a `seccomp_data` made of the arguments given.
 fn run_one(program: &[sock_filter], nr: u32, args: [u64; 6]) -> u32 {
     let load = |offset: u32| -> u32 {
         match offset {
@@ -64,8 +59,6 @@ fn run_one(program: &[sock_filter], nr: u32, args: [u64; 6]) -> u32 {
     }
 }
 
-/// What the kernel would do with the stack of programs: the first that does not allow wins
-/// (the kernel takes the strictest; here at most one program disagrees with the others).
 fn check(mode: SocketMode, nr: i64, args: [u64; 6]) -> Verdict {
     for program in build(mode).unwrap() {
         match run_one(&program, nr as u32, args) {
@@ -96,7 +89,6 @@ fn every_mode_compiles() {
         assert_eq!(programs.len(), 2, "{mode:?}");
         for prog in &programs {
             assert!(!prog.is_empty(), "{mode:?}");
-            // The kernel rejects programs over 4096 instructions.
             assert!(
                 prog.len() < 4096,
                 "{mode:?} produced {} instructions",
@@ -115,14 +107,12 @@ fn off_is_the_largest_filter() {
 #[test]
 fn with_the_network_off_socket_makes_only_unix_streams_and_socketpair_adds_seqpacket() {
     for nr in [libc::SYS_socket, libc::SYS_socketpair] {
-        // The types each call keeps: socket only stream, socketpair stream and seqpacket.
         let kept: &[u64] = if nr == libc::SYS_socket {
             &[1]
         } else {
             &[1, 5]
         };
         for kind in (0..=15u64).filter(|k| kept.contains(k)) {
-            // plain, and with the two flags libc and Python add
             for flags in [0, NONBLOCK, CLOEXEC, NONBLOCK | CLOEXEC] {
                 assert_eq!(
                     sock(SocketMode::Off, nr, libc::AF_UNIX, kind | flags),
@@ -131,8 +121,6 @@ fn with_the_network_off_socket_makes_only_unix_streams_and_socketpair_adds_seqpa
                 );
             }
         }
-        // Every other type of Unix socket: 2 dgram, 3 raw (a datagram socket in the kernel),
-        // 4 rdm, and every other value of the type field (5 seqpacket too, for `socket`).
         for kind in (0..=15u64).filter(|k| !kept.contains(k)) {
             for flags in [0, NONBLOCK | CLOEXEC] {
                 assert_eq!(
@@ -142,7 +130,6 @@ fn with_the_network_off_socket_makes_only_unix_streams_and_socketpair_adds_seqpa
                 );
             }
         }
-        // Other families, whatever the type.
         for domain in [
             libc::AF_INET,
             libc::AF_INET6,
@@ -160,7 +147,6 @@ fn with_the_network_off_socket_makes_only_unix_streams_and_socketpair_adds_seqpa
             }
         }
     }
-    // The two calls differ in exactly one place: a seqpacket pair, not a seqpacket socket.
     assert_eq!(
         sock(SocketMode::Off, libc::SYS_socketpair, libc::AF_UNIX, 5),
         Verdict::Allow
@@ -169,7 +155,6 @@ fn with_the_network_off_socket_makes_only_unix_streams_and_socketpair_adds_seqpa
         sock(SocketMode::Off, libc::SYS_socket, libc::AF_UNIX, 5),
         EPERM
     );
-    // A datagram pair is denied: a connected datagram end can still `sendto` a path.
     for kind in [2u64, 3] {
         assert_eq!(
             sock(SocketMode::Off, libc::SYS_socketpair, libc::AF_UNIX, kind),
@@ -180,7 +165,6 @@ fn with_the_network_off_socket_makes_only_unix_streams_and_socketpair_adds_seqpa
 
 #[test]
 fn the_high_half_of_the_arguments_does_not_matter() {
-    // The registers of an int argument can carry garbage above bit 31.
     let args = [
         (7u64 << 32) | libc::AF_UNIX as u64,
         (9u64 << 32) | 1,
@@ -257,7 +241,6 @@ fn clone_with_a_namespace_flag_is_denied_in_every_mode() {
     ] {
         assert_eq!(flag, libc_flag as u64);
     }
-    // What a thread or a fork carries, which must keep working.
     let thread =
         0x100 | 0x200 | 0x400 | 0x800 | 0x1_0000 | 0x4_0000 | 0x8_0000 | 0x10_0000 | 0x20_0000;
     let fork = 17 | 0x100_0000 | 0x20_0000;
@@ -267,7 +250,6 @@ fn clone_with_a_namespace_flag_is_denied_in_every_mode() {
             assert_eq!(clone_with(mode, flags), Verdict::Allow, "{flags:#x}");
         }
         for flag in CLONE_NEW_FLAGS {
-            // alone, with the signal of a fork, with thread flags, and with garbage above bit 31
             for flags in [*flag, flag | 17, flag | thread, flag | (5 << 32)] {
                 assert_eq!(clone_with(mode, flags), EPERM, "{mode:?} {flags:#x}");
             }
@@ -348,7 +330,6 @@ fn every_x32_syscall_number_is_denied() {
             let x32 = i64::from(nr | X32_SYSCALL_BIT);
             assert_eq!(call(mode, x32), EPERM, "{mode:?} nr {x32:#x}");
         }
-        // Numbers with the x32 bit and more, and the native twins of a few of them.
         for nr in [0x4000_0000u32, 0x4000_0000 | 0x8000_0000, 0x7fff_ffff] {
             assert_eq!(call(mode, i64::from(nr)), EPERM, "{nr:#x}");
         }

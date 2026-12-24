@@ -1,6 +1,3 @@
-//! The macOS counterpart of `tests/linux.rs`, for a real Mac: the author could compile but not
-//! run these. Each one asserts through the `probe` example what the Seatbelt profile allows.
-//! Run with `cargo test -p hx-sandbox --test macos` on macOS 13 or newer.
 #![cfg(target_os = "macos")]
 #![allow(
     clippy::unwrap_used,
@@ -127,8 +124,6 @@ async fn env_timeout_and_cap() {
     assert!(r.stdout.truncated);
 }
 
-/// A sandboxed shell starts a child, as the exec kernel's `sh` does: the process-count limit is the user's existing
-/// processes plus the allowance (a logged-in user has hundreds, which the raw allowance alone did not cover).
 #[tokio::test(flavor = "multi_thread")]
 async fn a_sandboxed_program_can_start_children_under_the_process_limit() {
     if !seatbelt_available() {
@@ -149,7 +144,6 @@ async fn a_sandboxed_program_can_start_children_under_the_process_limit() {
     }
 }
 
-/// This process's effective uid, from `id -u` (the tests use no unsafe code).
 fn uid() -> u32 {
     let out = std::process::Command::new("/usr/bin/id")
         .arg("-u")

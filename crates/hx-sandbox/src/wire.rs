@@ -1,10 +1,3 @@
-//! The `sandbox.*` method types, as the dispatcher serves them (PROTOCOL section 4).
-//!
-//! Wire types ignore unknown fields on read (STANDARDS section 8) and carry JSON Schemas for the
-//! generated contract. The functions that implement the methods are [`crate::run`] and
-//! [`crate::capabilities`]; [`SandboxRunParams::into_policy`] turns the wire shape into a
-//! [`SandboxPolicy`].
-
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -12,16 +5,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::policy::{CpuLimit, Degraded, NetworkPolicy, ResourceLimits, SandboxPolicy, limits};
 
-/// The method name of [`SandboxRunParams`] / [`SandboxRunResult`].
 pub const METHOD_RUN: &str = "sandbox.run";
-/// The method name for [`crate::Capabilities`]: no params, `Capabilities` result.
 pub const METHOD_CAPABILITIES: &str = "sandbox.capabilities";
-/// Starts a long-lived sandboxed child (the exec kernel): [`SandboxSpawnParams`] to
-/// [`SandboxSpawnResult`].
 pub const METHOD_SPAWN: &str = "sandbox.spawn";
-/// Waits for a spawned child: [`SandboxWaitParams`] to [`SandboxWaitResult`].
 pub const METHOD_WAIT: &str = "sandbox.wait";
-/// Kills a spawned child's process tree: [`SandboxKillParams`] to [`SandboxKillResult`].
 pub const METHOD_KILL: &str = "sandbox.kill";
 
 /// Named network modes for [`Net`].
@@ -130,7 +117,6 @@ pub struct SandboxRunParams {
 }
 
 impl SandboxRunParams {
-    /// Splits the request into the argv and the policy for [`crate::run`].
     #[must_use]
     pub fn into_policy(self) -> (Vec<String>, SandboxPolicy) {
         let mut ro = self.ro;
@@ -154,7 +140,6 @@ impl SandboxRunParams {
         policy.output_cap_bytes = self.output_cap.unwrap_or(limits::DEFAULT_OUTPUT_CAP_BYTES);
         policy.kill_grace_ms = self.kill_grace_ms.unwrap_or(limits::DEFAULT_KILL_GRACE_MS);
         policy.degraded = self.degraded;
-        // A value overrides the default; 0 turns that limit off.
         let over = |given: Option<u64>, default: Option<u64>| match given {
             None => default,
             Some(0) => None,
@@ -175,9 +160,7 @@ impl SandboxRunParams {
     }
 }
 
-/// Default environment variable that tells the child which descriptor is its channel.
 pub const DEFAULT_CHANNEL_ENV: &str = "HX_CHANNEL_FD";
-/// Default time the host waits for the plugin to connect to the channel socket.
 pub const DEFAULT_CHANNEL_ACCEPT_MS: u64 = 60_000;
 
 /// Asks `sandbox.spawn` for a private channel between the plugin and the child.
@@ -302,7 +285,6 @@ pub struct DeniedData {
     pub os_error: String,
 }
 
-/// Adds the `sandbox.*` methods and error data types to the `hx-v1` schema.
 pub fn add_schema(b: &mut hx_proto::schema::SchemaBuilder) {
     b.method::<SandboxRunParams, SandboxRunResult>(METHOD_RUN);
     b.method_without_params::<crate::Capabilities>(METHOD_CAPABILITIES);
@@ -313,11 +295,8 @@ pub fn add_schema(b: &mut hx_proto::schema::SchemaBuilder) {
     b.error_data::<DeniedData>(hx_proto::codes::HX_SANDBOX_DENIED);
 }
 
-/// Result of `sandbox.run`: a tool outcome. A non-zero exit is still a successful call.
 pub type SandboxRunResult = crate::report::RunResult;
 
-/// The JSON Schemas of the `sandbox.*` methods, for the generated contract:
-/// `{"sandbox.run": {"params": .., "result": ..}, "sandbox.capabilities": {"result": ..}}`.
 #[must_use]
 pub fn json_schemas() -> serde_json::Value {
     let schema = |s: schemars::Schema| serde_json::to_value(s).unwrap_or(serde_json::Value::Null);

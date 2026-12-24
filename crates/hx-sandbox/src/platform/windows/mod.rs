@@ -1,15 +1,3 @@
-//! Windows: an `AppContainer` (low-box token, per-run SID) for the confinement, ACL entries for the
-//! read and write paths, capability SIDs for the network, and a job object for the process tree.
-//!
-//! Why not Codex's design: Codex's Windows sandbox uses dedicated local users, a write-restricted
-//! token, ACLs and firewall rules, which needs an elevated one-time setup and cannot stop reads.
-//! An `AppContainer` needs no setup, denies reads outside the granted paths (apart from the
-//! system locations that grant ALL APPLICATION PACKAGES), and has network off by default.
-//!
-//! **Compiled for `x86_64-pc-windows-msvc`, never run on Windows by the author.** The README
-//! lists what a real machine must confirm. The pure translation (command line, environment
-//! block, ACL masks, capabilities) lives in [`crate::winpolicy`] and is tested everywhere.
-
 mod container;
 mod launch;
 mod loopback;
@@ -30,7 +18,6 @@ use crate::winpolicy::{self, NetworkPlan};
 use container::Container;
 use launch::StartError;
 
-/// Ends a whole process tree: the job object, or the single process when no job could be used.
 #[derive(Clone)]
 pub(crate) struct TreeKiller {
     job: Option<Arc<OwnedHandle>>,
@@ -38,8 +25,6 @@ pub(crate) struct TreeKiller {
 }
 
 impl TreeKiller {
-    /// Windows has no polite stop for a process without a console or window, so nothing is sent
-    /// and the caller kills straight away.
     #[allow(
         clippy::unused_self,
         reason = "keeps the signature the same as the other backends"
@@ -48,7 +33,6 @@ impl TreeKiller {
         false
     }
 
-    /// Terminates every process in the job.
     pub(crate) fn kill(&self) {
         match &self.job {
             Some(job) => launch::terminate_job(job),
@@ -57,14 +41,13 @@ impl TreeKiller {
     }
 }
 
-/// A running child. Dropping it revokes the ACL entries and deletes the `AppContainer` profile.
 pub(crate) struct Child {
     process: Arc<OwnedHandle>,
     pid: u32,
     killer: TreeKiller,
     streams: Option<Streams>,
     exit: Option<ExitOutcome>,
-    // Declared last so it is dropped after the handles above are closed.
+    // HAZARD: fields drop in order, and the profile may go only after the handles above are closed.
     _container: Container,
     _loopback: Option<loopback::Exemption>,
 }
@@ -86,8 +69,6 @@ impl Child {
         })
     }
 
-    /// Waits for the leader to exit. Windows has no signals: an exit code is all there is, and
-    /// a killed tree reports code 1.
     pub(crate) async fn wait(&mut self) -> io::Result<ExitOutcome> {
         if let Some(done) = &self.exit {
             return Ok(done.clone());
@@ -104,7 +85,6 @@ impl Child {
     }
 }
 
-/// A policy with its container built and its paths granted.
 pub(crate) struct Prepared {
     enforcement: Enforcement,
     policy: ResolvedPolicy,
@@ -122,7 +102,6 @@ fn degraded_network(requested: &str, why: &str) -> DimensionReport {
     )
 }
 
-/// Creates the job object and the process-dimension report.
 fn job_and_report(policy: &ResolvedPolicy) -> Result<(Option<OwnedHandle>, DimensionReport)> {
     Ok(match launch::create_job(&policy.resources) {
         Ok(job) => (
@@ -151,7 +130,6 @@ fn job_and_report(policy: &ResolvedPolicy) -> Result<(Option<OwnedHandle>, Dimen
     })
 }
 
-/// Builds the container and grants the paths, or fails with `Unavailable`.
 pub(crate) fn prepare(policy: &ResolvedPolicy) -> Result<Prepared> {
     let mut effective = policy.clone();
     let mut network_report: Option<DimensionReport> = None;
@@ -237,8 +215,6 @@ pub(crate) fn prepare(policy: &ResolvedPolicy) -> Result<Prepared> {
     })
 }
 
-/// The job limits as the report states them. Windows has no file-size limit, and the process
-/// limit counts active processes, not threads.
 fn job_limits_text(r: &crate::normalize::ResolvedLimits) -> String {
     let show =
         |v: Option<u64>, unit: &str| v.map_or_else(|| "none".to_owned(), |n| format!("{n}{unit}"));
@@ -251,8 +227,6 @@ fn job_limits_text(r: &crate::normalize::ResolvedLimits) -> String {
 }
 
 fn getrandom(buf: &mut [u8; 16]) {
-    // The name only has to be unique, not secret; a v4-style mix of time and a counter would do,
-    // but the OS generator is the simplest correct source.
     use std::hash::{BuildHasher, Hasher};
     let state = std::collections::hash_map::RandomState::new();
     for chunk in buf.chunks_mut(8) {
@@ -268,12 +242,10 @@ fn getrandom(buf: &mut [u8; 16]) {
 }
 
 impl Prepared {
-    /// The report for the child this will start.
     pub(crate) fn enforcement(&self) -> &Enforcement {
         &self.enforcement
     }
 
-    /// Starts the program inside the container and job.
     pub(crate) fn spawn(mut self, spec: LaunchSpec<'_>) -> Result<Launch> {
         let program = spec.program.to_string_lossy().into_owned();
         let line = winpolicy::command_line(&program, spec.args)
@@ -333,7 +305,6 @@ impl Prepared {
     }
 }
 
-/// Whether an `AppContainer` can be created here (Windows 8 or newer), probed once.
 fn container_works() -> &'static std::result::Result<(), String> {
     static WORKS: OnceLock<std::result::Result<(), String>> = OnceLock::new();
     WORKS.get_or_init(|| {
@@ -349,7 +320,6 @@ fn container_works() -> &'static std::result::Result<(), String> {
     })
 }
 
-/// What this host can enforce.
 pub(crate) fn capabilities() -> Capabilities {
     let works = container_works();
     let (fs, off) = match works {

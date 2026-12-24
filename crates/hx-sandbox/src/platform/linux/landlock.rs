@@ -1,20 +1,15 @@
-//! Building the Landlock ruleset from a resolved policy.
-
 use std::io;
 use std::path::PathBuf;
 
 use super::sys::{Ruleset, access};
 use crate::normalize::{ResolvedPath, ResolvedPolicy};
 
-/// The oldest Landlock ABI that is enough to call the filesystem confined. ABI 1 lacks
-/// `REFER` (renaming a file out of a directory you may not write to) and `TRUNCATE`
-/// (shortening a file you may only read), so a read-only tree could be altered.
+// HAZARD: before ABI 3 Landlock lets a read-only file be truncated, and before ABI 2 it knows no rename right.
 pub(super) const MIN_ABI: u32 = 3;
 
 const FILE_ONLY: u64 =
     access::EXECUTE | access::WRITE_FILE | access::READ_FILE | access::TRUNCATE | access::IOCTL_DEV;
 
-/// Device nodes every program expects to open; harmless to write to.
 const IMPLICIT_DEVICES: &[&str] = &[
     "/dev/null",
     "/dev/zero",
@@ -23,8 +18,6 @@ const IMPLICIT_DEVICES: &[&str] = &[
     "/dev/urandom",
 ];
 
-/// Every filesystem access this crate knows about, limited to what `abi` supports. Whatever is
-/// handled and not granted is denied.
 pub(super) fn handled_fs(abi: u32) -> u64 {
     let mut handled = access::EXECUTE
         | access::WRITE_FILE
@@ -51,7 +44,6 @@ pub(super) fn handled_fs(abi: u32) -> u64 {
     handled
 }
 
-/// What ABI 6 scopes: abstract Unix sockets and signals leaving the domain.
 pub(super) fn scopes(abi: u32) -> u64 {
     if abi >= 6 {
         access::SCOPE_ABSTRACT_UNIX_SOCKET | access::SCOPE_SIGNAL
@@ -70,7 +62,6 @@ fn grant_for(handled: u64, writable: bool, is_dir: bool) -> u64 {
     if is_dir { masked } else { masked & FILE_ONLY }
 }
 
-/// A built ruleset and what it contains, for the report.
 pub(super) struct Built {
     pub ruleset: Ruleset,
     pub ro_grants: usize,
@@ -78,7 +69,6 @@ pub(super) struct Built {
     pub implicit: Vec<PathBuf>,
 }
 
-/// Creates the ruleset and adds one grant per resolved path plus the implicit devices.
 pub(super) fn build(policy: &ResolvedPolicy, abi: u32) -> io::Result<Built> {
     let handled = handled_fs(abi);
     let ruleset = Ruleset::new(handled, scopes(abi))?;
@@ -158,7 +148,24 @@ mod tests {
             0
         );
         assert_ne!(rw_file & access::WRITE_FILE, 0);
-        // A grant never carries a bit the ruleset does not handle.
         assert_eq!(grant_for(handled_fs(1), true, true) & access::TRUNCATE, 0);
+    }
+
+    #[test]
+    fn a_path_that_changed_kind_or_became_a_link_is_not_granted() {
+        let Ok(rules) = Ruleset::new(handled_fs(MIN_ABI), 0) else {
+            eprintln!("SKIPPED: no Landlock here");
+            return;
+        };
+        let t = tempfile::tempdir().unwrap();
+        let link = t.path().join("link");
+        std::os::unix::fs::symlink(t.path(), &link).unwrap();
+        assert!(rules.allow_path(t.path(), access::READ_FILE, true).is_ok());
+        assert!(
+            rules
+                .allow_path(t.path(), access::READ_FILE, false)
+                .is_err()
+        );
+        assert!(rules.allow_path(&link, access::READ_FILE, true).is_err());
     }
 }

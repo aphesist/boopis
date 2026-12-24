@@ -1,8 +1,3 @@
-//! Linux: Landlock for the filesystem, seccomp for the network and hardening, a private network
-//! namespace for loopback, and for the process tree a PID namespace, else a cgroup per run, else a
-//! child subreaper (all of them on top of `setsid` plus `killpg`). No setuid helpers, no
-//! bubblewrap: every mechanism is a syscall the unprivileged child makes on itself.
-
 mod child;
 mod landlock;
 mod plan;
@@ -32,15 +27,12 @@ use tree::{CgroupTree, Supervisor};
 
 pub(crate) use super::unix::{Child, TreeKiller};
 
-/// A policy the host can enforce, with its pieces built and ready to apply in the child.
 pub(crate) struct Prepared {
     enforcement: Enforcement,
     policy: ResolvedPolicy,
     ruleset: Option<landlock::Built>,
     seccomp: Vec<BpfProgram>,
     namespaces: Option<NamespacePlan>,
-    /// The run's cgroup, when that is how its tree is ended. Dropping it (a spawn that never
-    /// happened, or the last handle on the child) ends the members and removes the directory.
     cgroup: Option<Arc<CgroupTree>>,
     tree: TreeMethod,
     rlimits: Vec<RlimitSpec>,
@@ -48,12 +40,10 @@ pub(crate) struct Prepared {
 }
 
 impl Prepared {
-    /// The report for the child this will start.
     pub(crate) fn enforcement(&self) -> &Enforcement {
         &self.enforcement
     }
 
-    /// Starts the program with the sandbox applied. See the module contract in `platform`.
     pub(crate) fn spawn(self, spec: LaunchSpec<'_>) -> Result<Launch> {
         let status = StatusPipe::new()?;
         let inherit_fd = match &spec.inherit {
@@ -99,7 +89,6 @@ impl Prepared {
         }
         spawn::install(&mut cmd, plan);
         let launch = start(cmd, spec.stdin, Some(status), step_name, backend);
-        // `spec.inherit` and the ruleset stay open in the parent until the child has exec'd.
         drop(spec.inherit);
         drop(self.ruleset);
         launch
@@ -113,18 +102,12 @@ fn probe_error(step: &str, source: std::io::Error) -> Error {
     }
 }
 
-/// Decides what can be enforced for `policy` and builds the pieces. Fails with
-/// `Error::Unavailable` when a requested dimension cannot be held and may not be degraded.
 pub(crate) fn prepare(policy: &ResolvedPolicy) -> Result<Prepared> {
     prepare_with(probe::get(), policy)
 }
 
-/// [`prepare`] over a given probe result, so tests can ask for a mechanism this host has not.
 fn prepare_with(probe: &Probe, policy: &ResolvedPolicy) -> Result<Prepared> {
     let mut plan = plan::make(probe, policy)?;
-    // The cgroup is made here, in the parent, so the report can only say "cgroup" for a run
-    // that has one. If the directory cannot be made after all (the delegation went away), plan
-    // again without it, which picks the next mechanism or fails.
     let mut cgroup = None;
     if plan.tree == TreeMethod::Cgroup {
         let made = probe
@@ -161,7 +144,6 @@ fn prepare_with(probe: &Probe, policy: &ResolvedPolicy) -> Result<Prepared> {
         fs.detail = Some(fs_detail(abi, built));
     }
 
-    // Emptying the bounding set needs CAP_SETPCAP, which a user namespace also grants.
     let use_userns =
         plan.netns == Some(NsAccess::ViaUserns) || plan.pidns == Some(NsAccess::ViaUserns);
     let can_drop = probe.can_drop_bounding || use_userns;
@@ -175,8 +157,6 @@ fn prepare_with(probe: &Probe, policy: &ResolvedPolicy) -> Result<Prepared> {
             userns: use_userns.then(|| UserMaps::identity(uid, gid)),
         }
     });
-    // A fresh user namespace counts processes from zero; otherwise RLIMIT_NPROC counts every
-    // task the user already has.
     let context = RlimitContext {
         baseline_tasks: if use_userns { 0 } else { task_count() },
         enforces_address_space: true,
@@ -240,8 +220,6 @@ fn env_report(policy: &ResolvedPolicy) -> DimensionReport {
     )
 }
 
-/// Tasks (processes and threads) on the system, from `/proc/loadavg` ("running/total"). This
-/// over-counts the user's own tasks, which only makes the process allowance more generous.
 fn task_count() -> u64 {
     std::fs::read_to_string("/proc/loadavg")
         .ok()
@@ -249,24 +227,18 @@ fn task_count() -> u64 {
         .unwrap_or(0)
 }
 
-/// Everything the process report states.
 struct ProcessFacts<'a> {
     probe: &'a Probe,
     mode: Option<seccomp::SocketMode>,
-    /// The Landlock ABI in force, if any.
     landlock_abi: Option<u32>,
     landlocked: bool,
     bounding: bool,
     tree: TreeMethod,
-    /// The directory of this run's cgroup, when it has one.
     cgroup: Option<&'a std::path::Path>,
     rlimits: String,
 }
 
-/// The mechanism name and the sentence that says how the tree ends.
 fn tree_report(f: &ProcessFacts<'_>) -> (Option<&'static str>, String) {
-    // A supervisor can be killed from inside by a process of the same user, which leaves its
-    // orphans to `init`; Landlock's signal scoping (ABI 6) is what forbids that.
     let signals_scoped = f.landlock_abi.is_some_and(|abi| abi >= 6);
     match f.tree {
         TreeMethod::PidNamespace(_) => (
@@ -335,9 +307,6 @@ fn process_report(f: &ProcessFacts<'_>) -> DimensionReport {
     }
 }
 
-/// Whether the tree can be ended with setsid escapees included, and by which mechanism. This is
-/// what `sandbox.process_tree_kill` stands for: a host where only the process group is left does
-/// not claim it.
 fn tree_capability(p: &Probe) -> Capability {
     if p.pidns != NsAccess::None {
         Capability::yes(
@@ -372,7 +341,6 @@ fn tree_capability(p: &Probe) -> Capability {
     }
 }
 
-/// What this host can enforce, from live probes.
 pub(crate) fn capabilities() -> Capabilities {
     let p = probe::get();
     let fs = match (&p.landlock_abi, p.usable_landlock_abi()) {
@@ -432,9 +400,6 @@ pub(crate) fn capabilities() -> Capabilities {
     }
 }
 
-/// Forbids this process, and everything it starts, from executing any file from now on: a
-/// Landlock ruleset that handles `EXECUTE` and grants it nowhere. Used by a worker that has no
-/// reason to start a program, once it is running.
 pub(crate) fn forbid_exec() -> std::io::Result<()> {
     let ruleset = sys::Ruleset::new(sys::access::EXECUTE, 0)?;
     sys::child_no_new_privs().map_err(std::io::Error::from_raw_os_error)?;

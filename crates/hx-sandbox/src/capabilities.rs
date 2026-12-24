@@ -1,5 +1,3 @@
-//! What this host can enforce, for `hx.describe` and for deciding on a policy before running.
-
 use serde::{Deserialize, Serialize};
 
 /// One thing the host can or cannot do.
@@ -53,9 +51,6 @@ pub struct Capabilities {
 }
 
 impl Capabilities {
-    /// Capability strings for `hx.describe` (STANDARDS section 7: features are gated on these,
-    /// never on version numbers). Only what is enforceable here is listed, so a peer that sees
-    /// `sandbox.fs` can rely on it.
     #[must_use]
     pub fn capability_strings(&self) -> Vec<String> {
         let mut out = vec![

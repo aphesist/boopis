@@ -108,7 +108,6 @@ fn cwd_must_be_inside_a_grant_and_a_directory() {
     assert!(err.to_string().contains("not a directory"), "{err}");
 }
 
-/// A directory laid out like an interpreter prefix: `bin/python3.12`, executable.
 pub(super) fn interpreter_prefix(prefix: &Path) {
     use std::os::unix::fs::PermissionsExt;
     fs::create_dir_all(prefix.join("bin")).unwrap();
@@ -142,7 +141,6 @@ fn runtime_roots_accept_an_interpreter_prefix_outside_the_workspace() {
         "{:?}",
         r.ro
     );
-    // a symlink to the prefix is granted as the prefix itself: only the canonical path is ever granted
     let link = t.path().join("current");
     symlink(&prefix, &link).unwrap();
     let r = base(&work)
@@ -190,12 +188,10 @@ fn runtime_roots_refuse_what_contains_the_workspace_even_through_a_symlink() {
     let work = t.path().join("a").join("work");
     fs::create_dir_all(&work).unwrap();
     let parent = t.path().join("a");
-    // the workspace's parent, spelled through a symlink, is still the workspace's parent
     let link = t.path().join("sneaky");
     symlink(&parent, &link).unwrap();
     let p = base(&work).with_ro([&work]).with_runtime_ro([&link]);
     refused(&p, None, "contains the working directory");
-    // and a symlink to a directory inside the workspace is inside the workspace
     let inside = work.join("venv");
     fs::create_dir_all(&inside).unwrap();
     let to_inside = t.path().join("to-inside");
@@ -350,13 +346,10 @@ fn symlinked_policy_path_resolves_to_its_target() {
         .with_rw([real.join("escape")])
         .resolve_with_env(&lookup_none)
         .unwrap();
-    // The grant is on the target, and the caller can see that and refuse it.
     assert_eq!(r.rw[0].path, fs::canonicalize(&secret).unwrap());
     assert!(r.ensure_rw_within(std::slice::from_ref(&real)).is_err());
     assert!(r.ensure_rw_within(&[t.path().to_path_buf()]).is_ok());
 }
-
-// --- property tests -------------------------------------------------------------------------
 
 #[derive(Debug, Clone)]
 enum Hop {
@@ -375,8 +368,6 @@ fn hop() -> impl Strategy<Value = Hop> {
     ]
 }
 
-/// Builds `root/d0..d2` (each with child dirs `d0..d2`) and links `l0..l2` in `root`, where
-/// `l{i}` points alternately to an absolute path, a relative one and a `..` chain.
 fn make_tree(root: &Path) {
     for i in 0..3 {
         for j in 0..3 {
@@ -386,7 +377,6 @@ fn make_tree(root: &Path) {
     symlink(root.join("d1"), root.join("l0")).unwrap();
     symlink("d2/d0", root.join("l1")).unwrap();
     symlink("d0/../d1/d2", root.join("l2")).unwrap();
-    // Links that live deeper and climb back out.
     symlink("../l0", root.join("d0/d1/up")).ok();
 }
 
@@ -422,7 +412,6 @@ proptest! {
 
         let policy = base(&root).with_ro([&root]).with_rw([&spelled]);
         let first = policy.resolve_with_env(&lookup_none);
-        // Either the combination is rejected as ro-inside-rw, or the result is canonical.
         if let Ok(r) = first {
             for g in r.ro.iter().chain(&r.rw) {
                 prop_assert!(g.path.is_absolute());
@@ -430,7 +419,6 @@ proptest! {
                 prop_assert!(!has_symlink_component(&g.path), "{:?}", g.path);
                 prop_assert_eq!(&g.path, &fs::canonicalize(&g.requested).unwrap());
             }
-            // Resolving the resolved paths again changes nothing.
             let again = base(&root)
                 .with_ro(r.ro.iter().map(|g| g.path.clone()))
                 .with_rw(r.rw.iter().map(|g| g.path.clone()))
@@ -440,16 +428,12 @@ proptest! {
                 again.rw.iter().map(|g| &g.path).collect::<Vec<_>>(),
                 r.rw.iter().map(|g| &g.path).collect::<Vec<_>>()
             );
-            // Containment is decided on real locations: a spelling that wanders through links
-            // is inside `root` only if its target is.
             prop_assert!(r.ensure_rw_within(std::slice::from_ref(&root)).is_ok());
         }
     }
 
     #[test]
     fn a_symlink_never_widens_the_grant(link_to in 0u8..3, sub in 0u8..3) {
-        // rw = root/scratch, which holds a link to root/d{link_to}. The resolved grant stays
-        // root/scratch: links inside a grant are not followed into new grants at policy time.
         let t = tmp();
         let root = fs::canonicalize(t.path()).unwrap();
         make_tree(&root);

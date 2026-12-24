@@ -1,37 +1,24 @@
-//! Turning resource limits into `setrlimit` calls. Pure computation, tested on every Unix.
-
 use std::fmt::Write as _;
 use std::time::Duration;
 
 use super::unix_sys::RlimitResource;
 use crate::normalize::ResolvedLimits;
 
-/// One `setrlimit` call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct RlimitSpec {
-    /// The resource id (`RLIMIT_*`).
     pub resource: RlimitResource,
-    /// Soft limit.
     pub soft: u64,
-    /// Hard limit.
     pub hard: u64,
-    /// Short name for the report.
     pub name: &'static str,
 }
 
-/// How the limits differ by platform and namespace.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct RlimitContext {
-    /// Tasks already counted against the user, added to `max_processes` because `RLIMIT_NPROC`
-    /// is a per-user total. Zero inside a fresh user namespace, which counts from scratch.
     pub baseline_tasks: u64,
-    /// Whether the kernel enforces `RLIMIT_AS` (macOS does not).
     pub enforces_address_space: bool,
-    /// Whether `RLIMIT_NPROC` binds this user: uid 0 is exempt from it, on Linux and macOS alike.
     pub enforces_process_count: bool,
 }
 
-/// The `setrlimit` calls for `limits`. Core dumps are always disabled.
 pub(crate) fn plan(
     limits: &ResolvedLimits,
     kill_grace: Duration,
@@ -69,7 +56,6 @@ pub(crate) fn plan(
         });
     }
     if let Some(secs) = limits.cpu_seconds {
-        // The soft limit sends SIGXCPU; the hard limit, a little later, SIGKILL.
         let hard = secs
             .saturating_add(grace_seconds(kill_grace))
             .saturating_add(1);
@@ -91,7 +77,6 @@ fn grace_seconds(grace: Duration) -> u64 {
         .unwrap_or(u64::MAX)
 }
 
-/// A one-line description for the enforcement report.
 pub(crate) fn describe(
     specs: &[RlimitSpec],
     limits: &ResolvedLimits,

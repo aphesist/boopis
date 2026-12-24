@@ -27,7 +27,6 @@ fn a_missing_directory_is_created_private() {
     let dir = tmp.path().join("a").join("chan");
     check_dir(&dir).unwrap();
     assert_eq!(mode(&dir), 0o700);
-    // and accepted again once it exists
     check_dir(&dir).unwrap();
 }
 
@@ -40,7 +39,6 @@ fn a_directory_open_to_group_or_others_is_refused_and_left_alone() {
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(bad)).unwrap();
         let why = err_text(check_dir(&dir));
         assert!(why.contains("mode 0700"), "{bad:o}: {why}");
-        // The caller's directory is not ours to change.
         assert_eq!(mode(&dir), bad, "{bad:o} was changed");
     }
 }
@@ -55,11 +53,9 @@ fn a_symlink_is_refused_even_to_a_good_directory() {
     symlink(&real, &link).unwrap();
     let why = err_text(check_dir(&link));
     assert!(why.contains("symbolic link"), "{why}");
-    // a dangling link too
     let dangling = tmp.path().join("dangling");
     symlink(tmp.path().join("nowhere"), &dangling).unwrap();
     assert!(err_text(check_dir(&dangling)).contains("symbolic link"));
-    // and the open of the channel stops there, binding nothing
     assert!(open_err(&link).contains("symbolic link"));
     assert!(!real.join("channel.sock").exists());
 }
@@ -82,8 +78,6 @@ fn a_directory_owned_by_someone_else_is_refused() {
     let dir = tmp.path().join("theirs");
     std::fs::create_dir(&dir).unwrap();
     std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
-    // Only root can give a directory away (and to a user that is not root itself); elsewhere
-    // there is nothing to test.
     if crate::platform::current_uid() != 0
         || std::os::unix::fs::chown(&dir, Some(65534), Some(65534)).is_err()
     {
@@ -108,7 +102,6 @@ async fn the_socket_lands_in_a_checked_directory_with_private_modes() {
     );
 }
 
-/// Reads until EOF or an error: a refused connection is closed by the bridge.
 #[cfg(target_os = "linux")]
 fn closed_by_peer(mut stream: std::os::unix::net::UnixStream) -> bool {
     stream
@@ -128,19 +121,15 @@ async fn a_connection_from_the_program_s_own_tree_is_refused_and_the_next_one_is
     let path = dir.join("channel.sock");
     let child_end = std::os::unix::net::UnixStream::from(channel.take_child_end());
 
-    // Before the child's pid is known nobody is served.
     assert!(closed_by_peer(
         std::os::unix::net::UnixStream::connect(&path).unwrap()
     ));
 
-    // This test process stands in for the sandboxed program: it is refused, and the listener
-    // stays open for whoever comes next instead of being used up.
     channel.set_child_pid(std::process::id());
     assert!(closed_by_peer(
         std::os::unix::net::UnixStream::connect(&path).unwrap()
     ));
 
-    // The program is somebody else now, so this process is the plugin and gets the channel.
     channel.set_child_pid(4_000_000);
     let mut plugin = std::os::unix::net::UnixStream::connect(&path).unwrap();
     plugin.write_all(b"ping").unwrap();
@@ -155,14 +144,13 @@ async fn a_connection_from_the_program_s_own_tree_is_refused_and_the_next_one_is
 
 #[test]
 fn the_tree_walk_finds_the_program_its_descendants_and_its_session() {
-    // pid -> (parent, session)
     let table: HashMap<i32, (i32, i32)> = HashMap::from([
-        (100, (1, 100)), // the program, leader of its session
+        (100, (1, 100)),
         (101, (100, 100)),
         (102, (101, 100)),
-        (200, (1, 100)), // orphaned to init, still in the session
-        (300, (1, 300)), // an escapee that left through setsid, parent gone: not provable
-        (400, (1, 400)), // the plugin
+        (200, (1, 100)),
+        (300, (1, 300)),
+        (400, (1, 400)),
         (401, (400, 400)),
     ]);
     let rel = |pid: i32| table.get(&pid).copied();
@@ -172,7 +160,6 @@ fn the_tree_walk_finds_the_program_its_descendants_and_its_session() {
     for peer in [400, 401, 1, 999] {
         assert!(!in_tree(peer, 100, rel), "{peer} does not belong to 100");
     }
-    // A cycle in the table cannot hang the walk.
     let cyclic = |pid: i32| Some((pid + 1, 7));
     assert!(!in_tree(5, 100, cyclic));
     assert!(!in_tree(5, u32::MAX, rel));

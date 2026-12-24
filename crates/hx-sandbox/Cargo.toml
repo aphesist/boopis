@@ -26,7 +26,6 @@ tokio-util.workspace = true
 libc = "0.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-# Compiles the seccomp-bpf program in the parent, so the child only installs it.
 seccompiler = { version = "0.5", default-features = false }
 
 [target.'cfg(windows)'.dependencies]

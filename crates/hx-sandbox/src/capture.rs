@@ -1,7 +1,3 @@
-//! Output capture with a hard cap. The child is never blocked by the cap: bytes beyond it are
-//! still read, counted and dropped, so a chatty program cannot deadlock on a full pipe or
-//! grow memory without bound.
-
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -13,8 +9,6 @@ use crate::report::Captured;
 
 const CHUNK: usize = 16 * 1024;
 
-/// Collected bytes shared between a reader task and whoever reads the result, so a partial
-/// capture survives a cancelled read.
 #[derive(Debug, Default)]
 pub(crate) struct Collector {
     inner: Mutex<(Vec<u8>, u64)>,
@@ -46,7 +40,6 @@ impl Collector {
     }
 }
 
-/// Reads `reader` to the end into `collector`, keeping at most `cap` bytes.
 pub(crate) async fn collect(
     mut reader: impl AsyncRead + Unpin,
     collector: Arc<Collector>,
@@ -61,7 +54,6 @@ pub(crate) async fn collect(
     }
 }
 
-/// How much a capped stream has seen.
 #[derive(Debug, Clone, Default)]
 pub struct StreamStats {
     total: Arc<AtomicU64>,
@@ -69,20 +61,17 @@ pub struct StreamStats {
 }
 
 impl StreamStats {
-    /// Bytes the child has written to this stream so far, including dropped ones.
     #[must_use]
     pub fn total_bytes(&self) -> u64 {
         self.total.load(Ordering::Relaxed)
     }
 
-    /// Whether bytes beyond the cap were dropped.
     #[must_use]
     pub fn truncated(&self) -> bool {
         self.truncated.load(Ordering::Relaxed)
     }
 }
 
-/// A reader that passes through the first `cap` bytes and swallows the rest.
 pub(crate) struct CappedReader<R> {
     inner: R,
     remaining: usize,
@@ -111,8 +100,6 @@ impl<R: AsyncRead + Unpin> AsyncRead for CappedReader<R> {
     ) -> Poll<std::io::Result<()>> {
         let this = self.get_mut();
         loop {
-            // Below the cap, never read more than fits in `out` and the budget, so every byte
-            // read is delivered. Past the cap, read full chunks and drop them.
             let limit = if this.remaining > 0 {
                 out.remaining().min(this.remaining).min(CHUNK)
             } else {
@@ -129,7 +116,7 @@ impl<R: AsyncRead + Unpin> AsyncRead for CappedReader<R> {
             }
             let got = tmp.filled();
             if got.is_empty() {
-                return Poll::Ready(Ok(())); // EOF
+                return Poll::Ready(Ok(()));
             }
             this.stats
                 .total

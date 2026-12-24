@@ -1,11 +1,3 @@
-//! Ending a process tree on a host without a PID namespace.
-//!
-//! The process group only reaches descendants that stayed in it; one that called `setsid` or
-//! `setpgid` is out of reach. Two mechanisms close that gap, chosen by [`super::plan`] in this
-//! order: a cgroup v2 subtree per run, ended with `cgroup.kill` ([`CgroupTree`]), and a
-//! supervisor that is a child subreaper and kills everything it inherits ([`Supervisor`]). Both
-//! are verified by a forked probe, not assumed.
-
 use std::ffi::CString;
 use std::io;
 use std::os::unix::ffi::OsStrExt;
@@ -17,20 +9,14 @@ use super::sys;
 use crate::platform::unix::TreeBackend;
 use crate::platform::unix_sys;
 
-/// The prefix of every cgroup this crate creates, followed by the creator's pid and a unique
-/// suffix, so a leftover from a crashed `hx` can be recognised and removed.
 const CGROUP_PREFIX: &str = "hx-sandbox-";
 
-/// A cgroup v2 directory of one run. Every process of the run is a member, wherever it moved
-/// in the session or process-group tree. Dropping it ends the members and removes the
-/// directory.
 #[derive(Debug)]
 pub(super) struct CgroupTree {
     dir: PathBuf,
 }
 
 impl CgroupTree {
-    /// Makes a fresh cgroup under `base`. Fails when the kernel offers no `cgroup.kill`.
     pub(super) fn create(base: &Path) -> io::Result<Arc<Self>> {
         let name = format!(
             "{CGROUP_PREFIX}{}-{}",
@@ -40,7 +26,6 @@ impl CgroupTree {
         let dir = base.join(name);
         std::fs::create_dir(&dir)?;
         let tree = Self { dir };
-        // `Drop` removes the directory if one of the files is missing.
         for file in ["cgroup.kill", "cgroup.procs"] {
             if !tree.dir.join(file).exists() {
                 return Err(io::Error::other(format!(
@@ -52,19 +37,16 @@ impl CgroupTree {
         Ok(Arc::new(tree))
     }
 
-    /// The directory of the cgroup.
     pub(super) fn dir(&self) -> &Path {
         &self.dir
     }
 
-    /// The file a process writes `0` to, to move itself in. NUL-terminated for the child.
     pub(super) fn procs_file(&self) -> io::Result<CString> {
         CString::new(self.dir.join("cgroup.procs").as_os_str().as_bytes())
             .map_err(|_| io::Error::other("cgroup path contains NUL"))
     }
 
     fn kill_members(&self) {
-        // Best effort: a cgroup that is already gone has nothing left to kill.
         let _ = std::fs::write(self.dir.join("cgroup.kill"), "1");
     }
 }
@@ -72,8 +54,6 @@ impl CgroupTree {
 impl TreeBackend for CgroupTree {
     fn kill(&self, pgid: libc::pid_t) {
         self.kill_members();
-        // The group too, in case the leader has not been moved in yet (a spawn that failed
-        // part-way); a group id that no longer exists answers ESRCH.
         unix_sys::killpg(pgid, libc::SIGKILL);
     }
 }
@@ -84,8 +64,6 @@ impl Drop for CgroupTree {
         if std::fs::remove_dir(&self.dir).is_ok() {
             return;
         }
-        // Killed processes leave the cgroup a moment later; an rmdir while one is still
-        // dying says EBUSY. Retry off this thread, which may be an executor worker.
         let dir = self.dir.clone();
         let _ = std::thread::Builder::new()
             .name("hx-cgroup-cleanup".to_owned())
@@ -100,15 +78,11 @@ impl Drop for CgroupTree {
     }
 }
 
-/// The kill backend of a subreaper supervisor: ask it to end everything. The supervisor is the
-/// leader, so `pgid` is its pid. If it is gone (something killed it from inside), only the
-/// group kill is left.
 #[derive(Debug)]
 pub(super) struct Supervisor;
 
 impl TreeBackend for Supervisor {
     fn kill(&self, pgid: libc::pid_t) {
-        // A stopped supervisor would never see the request: wake it first.
         unix_sys::kill_pid(pgid, libc::SIGCONT);
         if !unix_sys::kill_pid(pgid, sys::SUPERVISOR_KILL_SIGNAL) {
             unix_sys::killpg(pgid, libc::SIGKILL);
@@ -116,7 +90,6 @@ impl TreeBackend for Supervisor {
     }
 }
 
-/// Whether a child subreaper supervisor works here, checked by a forked probe.
 pub(super) fn probe_subreaper() -> Result<(), String> {
     if sys::fork_probe(sys::child_probe_subreaper) {
         Ok(())
@@ -127,12 +100,6 @@ pub(super) fn probe_subreaper() -> Result<(), String> {
     }
 }
 
-/// Finds a cgroup v2 directory in which this user can create a subtree and move into it, and
-/// proves it with a forked child that moves itself in and is killed through `cgroup.kill`.
-///
-/// Candidates are the process's own cgroup and then each ancestor up to the mount: a systemd
-/// user manager delegates its own subtree to the user, and a session's app scope lives below it.
-/// The error says why the first candidate failed, for the capability report.
 pub(super) fn probe_cgroup() -> Result<PathBuf, String> {
     let mount = cgroup2_mount().ok_or("no cgroup v2 hierarchy is mounted")?;
     let own = own_cgroup().ok_or("the process's cgroup v2 path is unknown")?;
@@ -157,7 +124,6 @@ pub(super) fn probe_cgroup() -> Result<PathBuf, String> {
     ))
 }
 
-/// Tries `base`: make a cgroup, move a forked child in, kill it through `cgroup.kill`.
 fn try_base(base: &Path) -> io::Result<()> {
     sweep_stale(base);
     let tree = CgroupTree::create(base)?;
@@ -174,7 +140,6 @@ fn try_base(base: &Path) -> io::Result<()> {
             break;
         }
         if sys::try_wait_status(pid).is_some() {
-            // The child ended by itself: its move was refused.
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 "a process could not move into the new cgroup",
@@ -197,7 +162,6 @@ fn try_base(base: &Path) -> io::Result<()> {
     }
 }
 
-/// Removes cgroups a crashed `hx` left behind: ours by name, whose creator no longer exists.
 fn sweep_stale(base: &Path) {
     let Ok(entries) = std::fs::read_dir(base) else {
         return;
@@ -217,7 +181,6 @@ fn sweep_stale(base: &Path) {
     }
 }
 
-/// The mount point of the cgroup v2 hierarchy, from `/proc/self/mountinfo`.
 fn cgroup2_mount() -> Option<PathBuf> {
     let info = std::fs::read_to_string("/proc/self/mountinfo").ok()?;
     info.lines().find_map(|line| {
@@ -228,7 +191,6 @@ fn cgroup2_mount() -> Option<PathBuf> {
     })
 }
 
-/// mountinfo writes space, tab, newline and backslash as three-digit octal escapes.
 fn unescape_mountinfo(field: &str) -> PathBuf {
     let bytes = field.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -252,7 +214,6 @@ fn unescape_mountinfo(field: &str) -> PathBuf {
     ))
 }
 
-/// This process's path in the unified hierarchy: the `0::` line of `/proc/self/cgroup`.
 fn own_cgroup() -> Option<String> {
     let text = std::fs::read_to_string("/proc/self/cgroup").ok()?;
     let path = text.lines().find_map(|l| l.strip_prefix("0::"))?;

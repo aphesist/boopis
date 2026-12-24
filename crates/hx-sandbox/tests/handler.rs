@@ -1,5 +1,3 @@
-//! The `sandbox.*` methods through the real `hx-proto` dispatcher: the wire shapes, the error
-//! codes, and the spawn/channel/wait/kill lifecycle.
 #![cfg(target_os = "linux")]
 #![allow(
     clippy::unwrap_used,
@@ -91,7 +89,6 @@ async fn run_returns_the_wire_result_and_describe_lists_the_methods() {
 async fn errors_carry_stable_codes_and_details() {
     let d = dispatcher();
     let w = World::new();
-    // An allowlist of a real host cannot be enforced: hx.sandbox.unavailable with the dimension.
     let mut p = base_params(&w, &probe(&["exit", "0"]));
     p["net"] = json!(["pypi.org"]);
     let r = call(&d, "sandbox.run", p).await;
@@ -99,7 +96,6 @@ async fn errors_carry_stable_codes_and_details() {
     let data = r.error.unwrap().data.unwrap();
     assert_eq!(data["dimension"], "network");
     assert!(data["reason"].as_str().unwrap().contains("host name"));
-    // A malformed policy is hx.invalid_params, a missing handle is hx.sandbox.unknown_handle.
     let r = call(
         &d,
         "sandbox.run",
@@ -135,7 +131,6 @@ async fn spawn_gives_the_plugin_a_private_channel_that_works_with_the_network_of
         "the channel needs no network"
     );
 
-    // The directory and the socket are private to this user.
     assert_eq!(
         std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777,
         0o700
@@ -145,7 +140,6 @@ async fn spawn_gives_the_plugin_a_private_channel_that_works_with_the_network_of
         0o600
     );
 
-    // The plugin side: connect, hear the child, answer it.
     let mut plugin = std::os::unix::net::UnixStream::connect(&path).unwrap();
     plugin
         .set_read_timeout(Some(Duration::from_secs(10)))
@@ -171,7 +165,6 @@ async fn spawn_gives_the_plugin_a_private_channel_that_works_with_the_network_of
             .contains("reply howdy"),
         "{done}"
     );
-    // Finished: the handle is gone and the socket was removed on connect.
     assert_eq!(
         error_code(&call(&d, "sandbox.wait", json!({"handle": handle})).await),
         "hx.sandbox.unknown_handle"
@@ -184,9 +177,6 @@ async fn a_program_in_the_sandbox_cannot_take_its_own_channel() {
     if !fs_available() {
         return;
     }
-    // With the network on, the child can reach a pathname socket, and it knows the directory. It
-    // tries first; the bridge must close that connection and keep serving, so the plugin still
-    // gets the real channel.
     let d = dispatcher();
     let w = World::new();
     let dir = w.scratch.join("chan");
@@ -204,7 +194,6 @@ async fn a_program_in_the_sandbox_cannot_take_its_own_channel() {
     let spawned = ok(call(&d, "sandbox.spawn", p).await);
     let path = spawned["channel"]["path"].as_str().unwrap().to_owned();
 
-    // Let the program make its attempt first: the plugin connects only once it has an answer.
     let stolen_file = w.scratch.join("stolen.txt");
     let started = std::time::Instant::now();
     while std::fs::read_to_string(&stolen_file).map_or(true, |t| t.is_empty()) {
@@ -230,7 +219,6 @@ async fn a_program_in_the_sandbox_cannot_take_its_own_channel() {
     )
     .await);
     assert_eq!(done["exit"], json!({"kind": "exited", "code": 0}), "{done}");
-    // The bridge closed the program's connection without a word.
     assert_eq!(std::fs::read_to_string(&stolen_file).unwrap().trim(), "eof");
 }
 
@@ -248,7 +236,6 @@ async fn wait_polls_kill_ends_the_tree_and_the_exit_is_reported() {
     assert!(spawned["channel"].is_null());
     assert!(spawned["pid"].as_u64().unwrap() > 0);
 
-    // timeout_ms 0 is a poll.
     let polled = ok(call(&d, "sandbox.wait", json!({"handle": handle})).await);
     assert_eq!(polled["running"], true);
     assert!(polled["exit"].is_null());
@@ -328,7 +315,6 @@ async fn a_channel_nobody_connects_to_closes_for_the_child() {
     p["channel"] = json!({"dir": w.scratch.join("lonely"), "accept_timeout_ms": 200});
     let spawned = ok(call(&d, "sandbox.spawn", p).await);
     let handle = spawned["handle"].as_str().unwrap();
-    // The child writes its greeting into a closed channel and then fails to read the reply.
     let done = ok(call(
         &d,
         "sandbox.wait",
@@ -336,4 +322,29 @@ async fn a_channel_nobody_connects_to_closes_for_the_child() {
     )
     .await);
     assert_ne!(done["exit"], json!({"kind": "exited", "code": 0}), "{done}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_thirty_third_child_is_refused_until_one_is_gone() {
+    let d = dispatcher();
+    let w = World::new();
+    let params = base_params(&w, &probe(&["sleep", "300"]));
+    let mut handles = Vec::new();
+    for _ in 0..32 {
+        let spawned = ok(call(&d, "sandbox.spawn", params.clone()).await);
+        handles.push(spawned["handle"].as_str().unwrap().to_owned());
+    }
+    let refused = call(&d, "sandbox.spawn", params.clone()).await;
+    assert_eq!(error_code(&refused), "hx.sandbox.too_many");
+    for handle in &handles {
+        ok(call(&d, "sandbox.kill", json!({"handle": handle})).await);
+        ok(call(
+            &d,
+            "sandbox.wait",
+            json!({"handle": handle, "timeout_ms": 10_000}),
+        )
+        .await);
+    }
+    let again = ok(call(&d, "sandbox.spawn", params).await);
+    ok(call(&d, "sandbox.kill", json!({"handle": again["handle"]})).await);
 }

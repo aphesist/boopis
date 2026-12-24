@@ -4,8 +4,6 @@ use crate::policy::Degraded;
 use proptest::prelude::*;
 use std::time::Duration;
 
-/// A reference implementation of `CommandLineToArgvW` for arguments after the program name,
-/// following its documented rules, to check `quote_arg` against.
 fn parse_args(line: &str) -> Vec<String> {
     let chars: Vec<char> = line.chars().collect();
     let mut args = Vec::new();

@@ -1,4 +1,3 @@
-//! The few raw Unix calls shared by the Linux and macOS backends.
 #![allow(
     unsafe_code,
     reason = "thin wrappers over libc calls with no safe std equivalent; each block is commented"
@@ -9,10 +8,8 @@ use std::io;
 use std::os::fd::BorrowedFd;
 use std::os::fd::{AsRawFd, RawFd};
 
-/// Sends `sig` to every process in group `pgid`. A group that no longer exists is not an error.
 pub(super) fn killpg(pgid: libc::pid_t, sig: libc::c_int) {
     if pgid <= 1 {
-        // Never signal "the caller's group" (0) or init's (1) because of a bad pid.
         return;
     }
     // SAFETY: killpg takes two integers and touches no memory. A stale group id at worst
@@ -22,7 +19,6 @@ pub(super) fn killpg(pgid: libc::pid_t, sig: libc::c_int) {
     }
 }
 
-/// Sends `sig` to one process. Returns whether the process was there to receive it.
 #[cfg(target_os = "linux")]
 pub(super) fn kill_pid(pid: libc::pid_t, sig: libc::c_int) -> bool {
     if pid <= 1 {
@@ -32,7 +28,6 @@ pub(super) fn kill_pid(pid: libc::pid_t, sig: libc::c_int) -> bool {
     unsafe { libc::kill(pid, sig) == 0 }
 }
 
-/// Sets or clears `FD_CLOEXEC` on `fd`.
 #[cfg(not(target_os = "linux"))]
 pub(super) fn set_cloexec(fd: BorrowedFd<'_>, on: bool) -> io::Result<()> {
     let raw = fd.as_raw_fd();
@@ -53,7 +48,6 @@ pub(super) fn set_cloexec(fd: BorrowedFd<'_>, on: bool) -> io::Result<()> {
     Ok(())
 }
 
-/// Creates a close-on-exec pipe: `(read_end, write_end)`.
 pub(super) fn pipe_cloexec() -> io::Result<(std::os::fd::OwnedFd, std::os::fd::OwnedFd)> {
     use std::os::fd::FromRawFd;
     let mut fds = [0 as libc::c_int; 2];
@@ -105,7 +99,6 @@ fn set_nonblocking(fd: &std::os::fd::OwnedFd) -> io::Result<()> {
     Ok(())
 }
 
-/// Reads one byte from a non-blocking pipe, if one is there.
 pub(super) fn read_byte(fd: &std::os::fd::OwnedFd) -> Option<u8> {
     let mut byte = 0u8;
     // SAFETY: the buffer is one valid, writable byte and the length passed is 1.
@@ -113,17 +106,12 @@ pub(super) fn read_byte(fd: &std::os::fd::OwnedFd) -> Option<u8> {
     (n == 1).then_some(byte)
 }
 
-// ------------------------------------------------------------------------------------------
-// Child-side helpers shared by the backends. Async-signal-safe: raw syscalls only.
-// ------------------------------------------------------------------------------------------
-
 fn errno() -> i32 {
     io::Error::last_os_error()
         .raw_os_error()
         .unwrap_or(libc::EIO)
 }
 
-/// Reports a failed setup step to the parent through the status pipe.
 pub(super) fn child_report(status_fd: RawFd, step: u8) {
     if status_fd >= 0 {
         // SAFETY: writes one byte from a live local to a descriptor the parent opened.
@@ -155,8 +143,6 @@ pub(super) fn child_keep_fd(fd: RawFd) -> Result<(), i32> {
     Ok(())
 }
 
-/// Marks every descriptor from 3 up close-on-exec (macOS has no `close_range`). The bound is the
-/// soft descriptor limit, capped so a huge limit cannot stall the spawn.
 #[cfg(target_os = "macos")]
 pub(super) fn child_cloexec_all() {
     // SAFETY: an all-zero rlimit is a valid out-buffer for getrlimit.
@@ -177,14 +163,11 @@ pub(super) fn child_cloexec_all() {
     }
 }
 
-/// The type `setrlimit` takes for the resource id (glibc uses a dedicated enum type).
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 pub(crate) type RlimitResource = libc::__rlimit_resource_t;
-/// The type `setrlimit` takes for the resource id.
 #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
 pub(crate) type RlimitResource = libc::c_int;
 
-/// Sets one resource limit of the calling process.
 pub(super) fn child_setrlimit(resource: RlimitResource, soft: u64, hard: u64) -> Result<(), i32> {
     let limit = libc::rlimit {
         rlim_cur: soft as libc::rlim_t,
@@ -198,14 +181,11 @@ pub(super) fn child_setrlimit(resource: RlimitResource, soft: u64, hard: u64) ->
     }
 }
 
-/// The effective user id of this process.
 pub(crate) fn effective_uid() -> u32 {
     // SAFETY: no arguments, cannot fail.
     unsafe { libc::geteuid() }
 }
 
-/// This process's hard limit for `resource`, or `None` when it has none (or the call fails). `setrlimit` refuses a hard
-/// limit above the current one to anyone but root, so a child never asks for more than this.
 #[cfg(target_os = "macos")]
 pub(crate) fn hard_limit(resource: RlimitResource) -> Option<u64> {
     // SAFETY: an all-zero rlimit is a valid out-buffer for getrlimit.
@@ -219,12 +199,40 @@ pub(crate) fn hard_limit(resource: RlimitResource) -> Option<u64> {
     Some(limit.rlim_max)
 }
 
-/// How many processes exist on this Mac now, every user's (`proc_listallpids`), or 0 when the kernel does not say. The
-/// macOS twin of Linux's task count: `RLIMIT_NPROC` there counts the processes the user already has, so the allowance is
-/// added on top of this, an upper bound of the user's own.
 #[cfg(target_os = "macos")]
 pub(crate) fn process_count() -> u64 {
     // SAFETY: a null buffer of size 0 asks only for the count; the kernel writes nothing.
     let n = unsafe { libc::proc_listallpids(std::ptr::null_mut(), 0) };
     u64::try_from(n).unwrap_or(0)
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+
+    use super::*;
+
+    #[test]
+    fn a_pid_of_one_or_less_signals_nobody() {
+        for pid in [1, 0, -1] {
+            assert!(!kill_pid(pid, 0), "{pid}");
+        }
+        let mut in_this_group = Command::new("/bin/sh")
+            .args([
+                "-c",
+                "trap 'echo signalled' WINCH; echo ready; sleep 0.5 & wait",
+            ])
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut out = in_this_group.stdout.take().unwrap();
+        let mut ready = [0u8; 6];
+        out.read_exact(&mut ready).unwrap();
+        killpg(0, libc::SIGWINCH);
+        let mut rest = String::new();
+        out.read_to_string(&mut rest).unwrap();
+        in_this_group.wait().unwrap();
+        assert_eq!(rest, "");
+    }
 }

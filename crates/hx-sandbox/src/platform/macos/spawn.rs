@@ -1,5 +1,3 @@
-//! The pre-exec hook for macOS children: new session, descriptor hygiene, one inherited
-//! descriptor. The sandbox itself is applied by `sandbox-exec` after this runs.
 #![allow(
     unsafe_code,
     reason = "Command::pre_exec is an unsafe fn; the hook makes only async-signal-safe libc calls"
@@ -19,7 +17,6 @@ const STEP_SETSID: u8 = 1;
 const STEP_INHERIT: u8 = 2;
 const STEP_RLIMIT: u8 = 3;
 
-/// A setup step's name, for `Error::Setup`.
 pub(super) fn step_name(id: u8) -> &'static str {
     match id {
         STEP_SETSID => "setsid",
@@ -29,7 +26,6 @@ pub(super) fn step_name(id: u8) -> &'static str {
     }
 }
 
-/// Makes `cmd` run the hook between `fork` and `exec`.
 pub(super) fn install(
     cmd: &mut Command,
     inherit_fd: RawFd,

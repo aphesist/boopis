@@ -1,5 +1,3 @@
-//! Real-process tests of the Linux backend: every assertion is made by a program running inside
-//! the sandbox and reporting what it could and could not do.
 #![cfg(target_os = "linux")]
 #![allow(
     unsafe_code,
@@ -22,8 +20,6 @@ use common::*;
 use hx_sandbox::{
     Degraded, Dimension, Error, ExitOutcome, NetworkPolicy, SpawnOptions, Status, run, spawn,
 };
-
-// ---- filesystem ---------------------------------------------------------------------------
 
 #[tokio::test(flavor = "multi_thread")]
 async fn writing_in_a_ro_path_fails_and_in_a_rw_path_succeeds() {
@@ -69,7 +65,6 @@ async fn existing_files_in_a_ro_tree_cannot_be_changed_in_any_way() {
         assert_eq!(code(&r), Some(3), "{args:?}: {r:?}");
     }
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "workspace file");
-    // Reading is fine.
     let r = run(&probe(&["read", f]), &w.policy()).await.unwrap();
     assert_eq!(code(&r), Some(0));
     assert!(r.stdout.text.contains("workspace file"));
@@ -95,13 +90,11 @@ async fn reading_outside_the_grants_fails() {
         .await
         .unwrap();
     assert_eq!(code(&r), Some(3));
-    // The home directory and /etc are not granted either.
     let r = run(&probe(&["read", "/etc/hostname"]), &w.policy())
         .await
         .unwrap();
     assert_eq!(code(&r), Some(3), "{r:?}");
 
-    // Control: granting the directory makes the same read succeed, so the denial was the sandbox.
     let mut p = w.policy();
     p.ro_paths.push(w.outside.clone());
     let r = run(&probe(&["read", secret.to_str().unwrap()]), &p)
@@ -116,9 +109,7 @@ async fn a_symlink_in_scratch_does_not_grant_its_target() {
         return;
     }
     let w = World::new();
-    // scratch/link -> work (read-only): writing through it must still fail.
     std::os::unix::fs::symlink(&w.work, w.scratch.join("link_to_work")).unwrap();
-    // scratch/to_outside -> outside (not granted at all).
     std::os::unix::fs::symlink(&w.outside, w.scratch.join("link_to_outside")).unwrap();
     for link in ["link_to_work", "link_to_outside"] {
         let target = w.scratch.join(link).join("pwned.txt");
@@ -150,8 +141,6 @@ async fn a_symlinked_policy_path_grants_the_target_not_the_link() {
         return;
     }
     let w = World::new();
-    // The policy lists scratch/alias as rw, but it is a link to `outside`: the grant lands on
-    // `outside` (what the link points at), and the resolved policy shows that.
     std::os::unix::fs::symlink(&w.outside, w.scratch.join("alias")).unwrap();
     let mut p = w.policy();
     p.rw_paths = vec![w.scratch.join("alias")];
@@ -190,14 +179,11 @@ async fn a_program_under_a_runtime_root_starts_even_through_a_venv_style_symlink
     let mut p = w.policy();
     let probe_dir = probe_path().parent().unwrap().to_path_buf();
     p.ro_paths.retain(|r| r != &probe_dir);
-    // An interpreter outside every grant: the probe, copied in as `python3`, so that the
-    // directories look like what a runtime root must look like (bin/python3).
     let root = w.scratch.parent().unwrap();
     let real_dir = root.join("interpreter").join("bin");
     std::fs::create_dir_all(&real_dir).unwrap();
     let real = real_dir.join("python3");
     std::fs::copy(probe_path(), &real).unwrap();
-    // a venv-style launcher: `venv/bin/python3` is a symlink into the interpreter's real directory
     let venv = root.join("venv");
     std::fs::create_dir_all(venv.join("bin")).unwrap();
     let launcher = venv.join("bin").join("python3");
@@ -206,7 +192,6 @@ async fn a_program_under_a_runtime_root_starts_even_through_a_venv_style_symlink
         .chain(["exit", "0"].map(str::to_owned))
         .collect();
 
-    // without the roots the program is outside every grant, and the sandbox says so
     let denied = run(&argv, &p).await.unwrap();
     assert!(
         matches!(denied.exit, ExitOutcome::SpawnFailed { .. }),
@@ -214,12 +199,10 @@ async fn a_program_under_a_runtime_root_starts_even_through_a_venv_style_symlink
         denied.exit
     );
 
-    // with the venv and the real directory as runtime roots it starts and runs
     p.runtime_ro_paths = vec![venv.clone(), real_dir];
     let ok = run(&argv, &p).await.unwrap();
     assert_eq!(code(&ok), Some(0), "{:?} {}", ok.exit, ok.stderr.text);
 
-    // the roots grant reading and nothing else: the runtime directory cannot be written
     let target = venv.join("written");
     let write = run(&probe(&["write", &target.to_string_lossy()]), &p)
         .await
@@ -227,7 +210,6 @@ async fn a_program_under_a_runtime_root_starts_even_through_a_venv_style_symlink
     assert_ne!(code(&write), Some(0));
     assert!(!target.exists());
 
-    // and a directory that holds no interpreter is not accepted as a runtime at all
     p.runtime_ro_paths = vec![w.outside.clone()];
     let err = run(&argv, &p).await.unwrap_err();
     assert!(
@@ -236,16 +218,12 @@ async fn a_program_under_a_runtime_root_starts_even_through_a_venv_style_symlink
     );
 }
 
-// ---- network ------------------------------------------------------------------------------
-
 #[tokio::test(flavor = "multi_thread")]
 async fn network_off_blocks_tcp_connects_and_on_allows_them() {
     let w = World::new();
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let local = listener.local_addr().unwrap().to_string();
 
-    // Off: the loopback listener, an external address (TEST-NET-1, never routed) and UDP all fail
-    // at socket creation with EPERM, before any packet could leave.
     for target in [local.as_str(), "192.0.2.1:9"] {
         let r = run(&probe(&["connect", target]), &w.policy())
             .await
@@ -263,8 +241,6 @@ async fn network_off_blocks_tcp_connects_and_on_allows_them() {
         .unwrap();
     assert_eq!(code(&r), Some(3), "{r:?}");
 
-    // Control: with the network on the very same connect succeeds, so the failure above was the
-    // sandbox and not a broken test.
     let p = w.policy().with_network(NetworkPolicy::On);
     let r = run(&probe(&["connect", &local]), &p).await.unwrap();
     assert_eq!(code(&r), Some(0), "{r:?}");
@@ -298,7 +274,6 @@ async fn loopback_mode_is_a_private_namespace_with_only_loopback() {
     let host_addr = host_listener.local_addr().unwrap().to_string();
     let p = w.policy().with_network(NetworkPolicy::Loopback);
 
-    // The child has a working loopback of its own...
     let r = run(&probe(&["selfconnect"]), &p).await.unwrap();
     assert_eq!(code(&r), Some(0), "{r:?}");
     assert_eq!(r.enforcement.network.status, Status::Enforced);
@@ -308,7 +283,6 @@ async fn loopback_mode_is_a_private_namespace_with_only_loopback() {
             .mechanisms
             .contains(&"netns".to_owned())
     );
-    // ...but not the host's loopback, and no route out.
     let r = run(&probe(&["connect", &host_addr]), &p).await.unwrap();
     assert_eq!(
         code(&r),
@@ -367,7 +341,6 @@ async fn a_host_allowlist_fails_closed_and_degrades_to_network_off() {
         ..Degraded::default()
     };
     let r = run(&probe(&["connect", &addr]), &p).await.unwrap();
-    // Degraded means network OFF, not on: even the host's loopback listener is unreachable.
     assert_eq!(code(&r), Some(3), "{r:?}");
     assert!(
         r.stdout.text.contains("Operation not permitted"),
@@ -383,7 +356,6 @@ async fn a_host_allowlist_fails_closed_and_degrades_to_network_off() {
     );
     assert!(r.enforcement.is_degraded());
 }
-// ---- environment --------------------------------------------------------------------------
 
 #[tokio::test(flavor = "multi_thread")]
 async fn only_allowlisted_and_set_variables_reach_the_child() {
@@ -406,8 +378,6 @@ async fn only_allowlisted_and_set_variables_reach_the_child() {
         .filter_map(|l| l.split_once('=').map(|(k, _)| k))
         .collect();
     names.sort_unstable();
-    // PATH comes from env_set here (it wins over the host's), FROM_POLICY from env_set; nothing
-    // from the host environment (HOME, CARGO_*, tokens) leaks.
     assert_eq!(names, ["FROM_POLICY", "PATH"], "{}", r.stdout.text);
     assert!(r.stdout.text.contains("PATH=/usr/bin:/bin"));
     assert_eq!(r.enforcement.env.status, Status::Enforced);
@@ -420,8 +390,6 @@ async fn an_allowlisted_host_variable_is_copied_and_others_are_not() {
     p.env_set.clear();
     p.env_allowlist = vec!["PATH".into()];
     let r = run(&probe(&["env"]), &p).await.unwrap();
-    // The probe is found through the absolute path, so no PATH is needed for it; the child
-    // sees the host's PATH and nothing else.
     let names: Vec<&str> = r
         .stdout
         .text
@@ -431,18 +399,12 @@ async fn an_allowlisted_host_variable_is_copied_and_others_are_not() {
     assert_eq!(names, ["PATH"], "{}", r.stdout.text);
 }
 
-// ---- process tree, timeout, output ---------------------------------------------------------
-
 #[tokio::test(flavor = "multi_thread")]
 async fn a_timeout_kills_the_whole_tree_including_grandchildren() {
     let w = World::new();
     let base = w.scratch.join("beat");
     let beats = beat_files(&base, &["top", "mid", "leaf"]);
     let mut p = w.policy();
-    // The deadline has to outlast three nested process starts, each of which sets up its own
-    // sandbox, on a runner that may be busy with other tests; the timeout is what ends the
-    // tree, so a start that has not happened by then would fail the "all started" check below
-    // for a reason that has nothing to do with the kill.
     p.timeout_ms = 5_000;
     p.kill_grace_ms = 200;
     let started = Instant::now();
@@ -502,7 +464,6 @@ async fn background_processes_do_not_outlive_their_parent() {
         .unwrap();
     assert_eq!(code(&r), Some(0), "{r:?}");
     assert!(r.stdout.text.contains("started"));
-    // The background process held the output pipes open; run() must still return promptly.
     assert!(
         started.elapsed() < Duration::from_secs(10),
         "took {:?}",
@@ -526,16 +487,11 @@ async fn the_process_tree_has_the_shape_the_report_names() {
     assert_ne!(ids[0], i64::from(std::process::id()));
     let mechanisms = &r.enforcement.process.mechanisms;
     if mechanisms.contains(&"pid-namespace".to_owned()) {
-        // Inside a PID namespace the program is pid 1; its group id belongs to the parent
-        // namespace and reads as 0 from in here.
         assert_eq!(ids[0], 1, "{ids:?}");
     } else if mechanisms.contains(&"subreaper".to_owned()) {
-        // The leader is the supervisor; the program is its child, in the supervisor's group and
-        // session.
         assert_ne!(ids[0], ids[1], "pid should differ from pgid: {ids:?}");
         assert_eq!(ids[1], ids[2], "pgid and sid are the supervisor's: {ids:?}");
     } else {
-        // A cgroup run has no supervisor: the program leads its own session and group.
         assert_eq!(ids[0], ids[1], "pgid should equal pid: {ids:?}");
         assert_eq!(ids[0], ids[2], "sid should equal pid: {ids:?}");
     }
@@ -572,7 +528,6 @@ async fn exit_codes_and_signals_are_reported() {
     let w = World::new();
     let r = run(&probe(&["exit", "7"]), &w.policy()).await.unwrap();
     assert_eq!(r.exit, ExitOutcome::Exited { code: 7 });
-    // A real fault kills even a PID namespace's init, and the supervisor mirrors the signal.
     let r = run(&probe(&["crash"]), &w.policy()).await.unwrap();
     assert_eq!(r.exit, ExitOutcome::Signaled { signal: 11 }, "{r:?}");
 }
@@ -590,7 +545,6 @@ async fn a_missing_program_is_spawn_failed_not_an_error() {
         ExitOutcome::SpawnFailed { reason } => assert!(reason.contains("not found"), "{reason}"),
         other => panic!("{other:?}"),
     }
-    // A file that exists but is not executable.
     let r = run(
         &argv(&[w.work.join("source.txt").to_str().unwrap()]),
         &w.policy(),
@@ -598,7 +552,6 @@ async fn a_missing_program_is_spawn_failed_not_an_error() {
     .await
     .unwrap();
     assert!(matches!(r.exit, ExitOutcome::SpawnFailed { .. }), "{r:?}");
-    // An empty argv is a policy error, not an outcome.
     assert!(matches!(
         run(&[], &w.policy()).await,
         Err(Error::InvalidPolicy(_))
@@ -627,7 +580,6 @@ async fn dropping_the_run_future_kills_the_tree() {
         "the tree outlived the cancelled run"
     );
 }
-// ---- the report matches what the child can observe -----------------------------------------
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_enforcement_report_matches_the_child_s_own_view() {
@@ -635,8 +587,6 @@ async fn the_enforcement_report_matches_the_child_s_own_view() {
         return;
     }
     let w = World::new();
-    // /proc is not granted by default (it exposes other processes' environments); this one
-    // test grants it so the child can read its own status.
     let mut policy = w.policy();
     policy.ro_paths.push("/proc".into());
     let r = run(&probe(&["status"]), &policy).await.unwrap();
@@ -647,7 +597,6 @@ async fn the_enforcement_report_matches_the_child_s_own_view() {
     assert_eq!(e.fs.status, Status::Enforced);
     assert_eq!(e.fs.mechanisms, ["landlock"]);
     assert_eq!(e.network.mechanisms, ["seccomp"]);
-    // seccomp-hardening in the report <=> the kernel says a filter is active in the child.
     assert!(
         e.process
             .mechanisms
@@ -680,8 +629,6 @@ async fn the_enforcement_report_matches_the_child_s_own_view() {
             "bounding set should be empty: {bnd}"
         );
     }
-    // The probe ran with Landlock really enforcing: the report's claim is the same one the
-    // read test above makes by trying.
     let denied = run(&probe(&["read", "/etc/hostname"]), &w.policy())
         .await
         .unwrap();
@@ -705,8 +652,6 @@ async fn dangerous_syscalls_are_denied() {
     );
 }
 
-// ---- sockets: with the network off only AF_UNIX streams exist ---------------------------------
-
 const EPERM_TEXT: &str = "errno 1";
 
 async fn out(w: &World, net: NetworkPolicy, args: &[&str]) -> (Option<i32>, String) {
@@ -720,13 +665,11 @@ async fn out(w: &World, net: NetworkPolicy, args: &[&str]) -> (Option<i32>, Stri
 async fn with_the_network_off_socket_makes_only_unix_streams_and_socketpair_adds_seqpacket() {
     let w = World::new();
     for call in ["socket", "socketpair"] {
-        // `socket` keeps stream only; `socketpair` keeps stream and seqpacket.
         let kept: &[&str] = if call == "socket" {
             &["stream"]
         } else {
             &["stream", "seqpacket"]
         };
-        // plain, and with the flags libc and Python add
         for kind in kept {
             for flags in ["", ",nonblock", ",cloexec", ",nonblock,cloexec"] {
                 let spec = format!("{kind}{flags}");
@@ -734,8 +677,6 @@ async fn with_the_network_off_socket_makes_only_unix_streams_and_socketpair_adds
                 assert_eq!((c, text.trim()), (Some(0), "ok"), "{call} {spec}");
             }
         }
-        // Every other AF_UNIX type: DGRAM and RDM, RAW (a datagram socket in the kernel), with
-        // and without the flags, and seqpacket for `socket`.
         let denied = [
             "dgram",
             "raw",
@@ -758,8 +699,6 @@ async fn with_the_network_off_socket_makes_only_unix_streams_and_socketpair_adds
             assert_eq!(c, Some(3), "{call} {domain}: {text}");
             assert!(text.contains(EPERM_TEXT), "{call} {domain}: {text}");
         }
-        // Control: with the network on the same datagram and seqpacket sockets are created, so
-        // the denials above were the sandbox and not the kernel.
         for kind in ["dgram", "raw", "seqpacket"] {
             let (c, text) = out(&w, NetworkPolicy::On, &[call, "unix", kind]).await;
             assert_eq!((c, text.trim()), (Some(0), "ok"), "control {call} {kind}");
@@ -769,8 +708,6 @@ async fn with_the_network_off_socket_makes_only_unix_streams_and_socketpair_adds
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_sandboxed_rust_program_can_spawn_a_child_with_the_network_off() {
-    // What cargo does for every rustc: the standard library reports the child's exec status
-    // through a SOCK_SEQPACKET socket pair, with and without a `pre_exec` hook.
     let w = World::new();
     let (c, text) = out(&w, NetworkPolicy::Off, &["spawnchild"]).await;
     assert_eq!((c, text.trim()), (Some(0), "ok"));
@@ -778,8 +715,6 @@ async fn a_sandboxed_rust_program_can_spawn_a_child_with_the_network_off() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_seqpacket_pair_cannot_send_to_a_path_but_a_datagram_pair_is_refused() {
-    // The kernel drops the destination of a seqpacket `sendto` (`unix_seqpacket_sendmsg` zeroes
-    // `msg_namelen`), so the message goes to the pair's peer and the host socket hears nothing.
     let w = World::new();
     let sock = w.outside.join("pair.sock");
     let server = datagram_server(&sock);
@@ -804,7 +739,6 @@ async fn a_seqpacket_pair_cannot_send_to_a_path_but_a_datagram_pair_is_refused()
         server.join().unwrap().is_empty(),
         "the host socket heard something"
     );
-    // Control: with the network on a datagram pair does reach the host socket by path.
     let server = datagram_server(&sock_again(&w));
     let (c, text) = out(
         &w,
@@ -812,7 +746,6 @@ async fn a_seqpacket_pair_cannot_send_to_a_path_but_a_datagram_pair_is_refused()
         &["pairsendto", sock_again(&w).to_str().unwrap(), "dgram"],
     )
     .await;
-    // The pair's own peer hears nothing (EAGAIN, errno 11): the message went to the path.
     assert_eq!(c, Some(3), "{text}");
     assert!(text.contains("errno 11"), "{text}");
     assert_eq!(server.join().unwrap(), ["addressed to a path"]);
@@ -822,8 +755,6 @@ fn sock_again(w: &World) -> std::path::PathBuf {
     w.outside.join("pair-control.sock")
 }
 
-/// A host datagram socket, the way journald and `/dev/log` are: addressed by a path the sandbox
-/// has no grant for. It answers whoever writes to it. Returns what it received, as a list.
 fn datagram_server(path: &std::path::Path) -> std::thread::JoinHandle<Vec<String>> {
     let server = std::os::unix::net::UnixDatagram::bind(path).unwrap();
     server
@@ -842,8 +773,6 @@ fn datagram_server(path: &std::path::Path) -> std::thread::JoinHandle<Vec<String
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_sandboxed_child_cannot_reach_a_host_datagram_socket() {
-    // The review's proof of concept: socket(AF_UNIX, SOCK_RAW) became a datagram socket that
-    // could write to any path-addressed datagram socket and read the reply.
     let w = World::new();
     for kind in ["raw", "dgram"] {
         let sock = w.outside.join(format!("{kind}.sock"));
@@ -867,8 +796,6 @@ async fn a_sandboxed_child_cannot_reach_a_host_datagram_socket() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_datagram_proof_of_concept_works_when_the_network_is_on() {
-    // The control for the test above: the same child, the same socket, network on. If this does
-    // not reach the server, the test above proves nothing.
     let w = World::new();
     let sock = w.outside.join("control.sock");
     let server = datagram_server(&sock);
@@ -888,8 +815,6 @@ async fn the_datagram_proof_of_concept_works_when_the_network_is_on() {
     assert_eq!(seen, ["hello from inside the sandbox"]);
 }
 
-// ---- namespaces and the rest of the hardening list ------------------------------------------
-
 const ENOSYS_TEXT: &str = "errno 38";
 const NEW_FLAGS: [(&str, &str); 6] = [
     ("user", "10000000"),
@@ -904,14 +829,11 @@ const NEW_FLAGS: [(&str, &str); 6] = [
 async fn namespaces_cannot_be_created_or_entered() {
     let w = World::new();
     for net in [NetworkPolicy::Off, NetworkPolicy::On] {
-        // unshare is denied outright: even unshare(0), which does nothing and succeeds without
-        // the filter.
         for flags in ["0", "10000000", "40000000"] {
             let (c, text) = out(&w, net.clone(), &["unshare", flags]).await;
             assert_eq!(c, Some(3), "unshare {flags}: {text}");
             assert!(text.contains(EPERM_TEXT), "unshare {flags}: {text}");
         }
-        // setns(-1, 0) answers EBADF (errno 9) when it reaches the kernel.
         let (_, text) = out(
             &w,
             net.clone(),
@@ -919,24 +841,20 @@ async fn namespaces_cannot_be_created_or_entered() {
         )
         .await;
         assert!(text.contains(EPERM_TEXT), "setns: {text}");
-        // clone with any namespace flag is denied...
         for (name, flags) in NEW_FLAGS {
             let (c, text) = out(&w, net.clone(), &["clone", flags]).await;
             assert_eq!(c, Some(3), "clone CLONE_NEW{name}: {text}");
             assert!(text.contains(EPERM_TEXT), "clone CLONE_NEW{name}: {text}");
         }
-        // ...and a plain clone, the fork that libc makes, is not.
         let (c, text) = out(&w, net.clone(), &["clone", "0"]).await;
         assert_eq!(
             (c, text.trim().starts_with("ret ")),
             (Some(0), true),
             "{text}"
         );
-        // clone3 looks like a kernel without it, so that libc falls back to clone.
         let (c, text) = out(&w, net.clone(), &["raw", &libc::SYS_clone3.to_string()]).await;
         assert_eq!(c, Some(3));
         assert!(text.contains(ENOSYS_TEXT), "clone3: {text}");
-        // Threads and processes still start, which needs that fallback.
         let (c, text) = out(&w, net.clone(), &["threads", "8"]).await;
         assert_eq!((c, text.trim()), (Some(0), "ok 56"));
     }
@@ -946,9 +864,6 @@ async fn namespaces_cannot_be_created_or_entered() {
 async fn the_other_escape_syscalls_are_denied() {
     let w = World::new();
     let nr = |n: i64| n.to_string();
-    // Each call answers something else when it reaches the kernel: pidfd_getfd(-1, -1, 0) EBADF,
-    // kcmp(self, self, KCMP_VM) 0, and so on. EPERM is the filter.
-    // `self` is the probe's own pid, which it can compare with itself.
     let pid = "self".to_string();
     let cases: Vec<(&str, Vec<String>)> = vec![
         (
@@ -1039,8 +954,6 @@ async fn the_other_escape_syscalls_are_denied() {
 #[cfg(target_arch = "x86_64")]
 #[tokio::test(flavor = "multi_thread")]
 async fn x32_system_calls_are_denied() {
-    // getpid through the x32 table: a kernel without x32 says ENOSYS, one with it answers with a
-    // pid. Only the filter makes it EPERM.
     let w = World::new();
     let x32_getpid = (0x4000_0000_i64 | libc::SYS_getpid).to_string();
     for net in [NetworkPolicy::Off, NetworkPolicy::On] {
@@ -1064,7 +977,6 @@ async fn capabilities_report_is_consistent_with_behaviour() {
     assert!(caps.os_version.is_some());
     assert!(caps.process_tree_kill.available);
     assert!(!caps.network_allowlist.available);
-    // If it says fs is available a ro-only run must start; if not, it must be Unavailable.
     let w = World::new();
     let result = run(&probe(&["exit", "0"]), &w.policy()).await;
     match (caps.fs.available, result) {
@@ -1073,8 +985,6 @@ async fn capabilities_report_is_consistent_with_behaviour() {
         (a, other) => panic!("capabilities said fs.available={a} but run gave {other:?}"),
     }
 }
-
-// ---- spawn ----------------------------------------------------------------------------------
 
 #[tokio::test(flavor = "multi_thread")]
 async fn spawn_streams_stdio_and_can_be_killed() {
@@ -1216,8 +1126,6 @@ async fn spawn_output_streams_are_capped_too() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn descriptors_leaked_by_the_host_do_not_reach_the_child() {
-    // Simulate a C library that opened a descriptor without close-on-exec: clear the flag on
-    // purpose. The sandbox must mark it close-on-exec before the program starts.
     let w = World::new();
     let leaked = std::fs::File::open(w.work.join("source.txt")).unwrap();
     let leaked_fd = leaked.as_raw_fd();
@@ -1244,8 +1152,6 @@ async fn descriptors_leaked_by_the_host_do_not_reach_the_child() {
     for std_fd in 0..=2 {
         assert!(seen.iter().any(|(n, _)| *n == std_fd), "{seen:?}");
     }
-    // Judge by what the descriptor points at: the child's own directory listing may reuse the
-    // number the host leaked.
     assert!(
         !seen
             .iter()
@@ -1255,11 +1161,6 @@ async fn descriptors_leaked_by_the_host_do_not_reach_the_child() {
     drop(leaked);
 }
 
-// ---- ending the whole tree, setsid escapees included -----------------------------------------
-
-/// Whatever ends the tree on this host: a PID namespace, a cgroup, or a subreaper. The tests
-/// below do not care which; the report and the capabilities have to name it, and the escapee
-/// has to die. `src/platform/linux/tree/tests.rs` forces each mechanism by name.
 fn tree_mechanism() -> String {
     let caps = hx_sandbox::capabilities();
     assert!(
@@ -1312,7 +1213,6 @@ async fn a_grandchild_that_calls_setsid_dies_on_timeout() {
 async fn a_setsid_escapee_does_not_outlive_a_normal_exit_either() {
     let w = World::new();
     let beat = w.scratch.join("late.beat");
-    // The leader starts a session-leading background process and exits at once.
     let script = format!(
         "setsid {probe} heartbeat {beat} </dev/null >/dev/null 2>&1 & sleep 0.3; echo done",
         probe = probe_path().display(),
@@ -1372,12 +1272,9 @@ async fn the_capability_is_claimed_only_with_a_mechanism_behind_it() {
             "{mechanism}"
         );
     } else {
-        // Only the process group is left, and the capability says so by not being claimed.
         assert_eq!(mechanism, "setsid+killpg");
     }
 }
-
-// ---- resource limits ------------------------------------------------------------------------
 
 fn limited(
     w: &World,
@@ -1399,8 +1296,6 @@ async fn a_fork_bomb_is_capped_and_a_control_is_not() {
         .as_deref()
         .is_some_and(|d| d.contains("process count NOT limited"))
     {
-        // uid 0 is exempt from RLIMIT_NPROC and the report says so. The cap is exercised when the
-        // suite runs as an ordinary user: setpriv --reuid=65534 --regid=65534 --clear-groups <bin>.
         eprintln!("SKIPPED: running as uid 0, which RLIMIT_NPROC does not bind");
         return;
     }
@@ -1444,7 +1339,6 @@ async fn an_oversized_file_write_fails() {
     )
     .await
     .unwrap();
-    // Either the write returns EFBIG (exit 3) or SIGXFSZ ends the process (signal 25).
     assert!(
         code(&r) == Some(3) || matches!(r.exit, ExitOutcome::Signaled { signal: 25 }),
         "{r:?}"
@@ -1490,7 +1384,6 @@ async fn the_cpu_limit_ends_a_spinner_before_the_wall_clock_timeout() {
     p.timeout_ms = 60_000;
     let started = Instant::now();
     let r = run(&probe(&["spin"]), &p).await.unwrap();
-    // SIGXCPU (24) at the soft limit, SIGKILL (9) at the hard one.
     assert!(
         matches!(r.exit, ExitOutcome::Signaled { signal: 24 | 9 }),
         "{r:?}"

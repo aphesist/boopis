@@ -1,7 +1,3 @@
-//! The two mechanisms that end a tree without a PID namespace, run for real: each test asks
-//! `prepare_with` for the mechanism by hiding the better ones from a copy of the probe, spawns a
-//! shell whose grandchild leaves the process group with `setsid`, and looks at what survives.
-
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -25,11 +21,9 @@ fn mountinfo_fields_are_unescaped() {
         unescape_mountinfo("/plain/path"),
         PathBuf::from("/plain/path")
     );
-    // an incomplete escape is kept as written
     assert_eq!(unescape_mountinfo("/a\\04"), PathBuf::from("/a\\04"));
 }
 
-/// Which mechanism a test forces. The probe is copied and the better mechanisms are hidden.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Forced {
     Cgroup,
@@ -68,7 +62,6 @@ impl Forced {
 struct Run {
     child: Child,
     killer: TreeKiller,
-    /// The directory the shell works in (and writes its pid files to).
     dir: PathBuf,
     _tmp: tempfile::TempDir,
 }
@@ -81,14 +74,11 @@ fn policy(dir: &Path) -> SandboxPolicy {
         .with_rw([dir.to_path_buf()]);
     p.env_set
         .insert("PATH".to_owned(), "/usr/bin:/bin".to_owned());
-    // Only the process tree is under test; the host may lack Landlock or seccomp.
     p.degraded.fs = true;
     p.degraded.network = true;
     p
 }
 
-/// Starts `/bin/sh -c script(dir)` under the forced mechanism, or `None` (skipped) when this host
-/// lacks it.
 fn start(forced: Forced, script: impl FnOnce(&Path) -> String) -> Option<Run> {
     let probe = forced.probe()?;
     let tmp = tempfile::tempdir().unwrap();
@@ -140,7 +130,6 @@ fn pid_from(file: &Path) -> i32 {
     }
 }
 
-/// The process group and session ids of `pid`, from `/proc/<pid>/stat` (fields 5 and 6).
 fn group_and_session(pid: i32) -> (i32, i32) {
     let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
     let after_comm = stat.rsplit_once(')').unwrap().1;
@@ -153,7 +142,6 @@ fn group_and_session(pid: i32) -> (i32, i32) {
     (fields[0], fields[1])
 }
 
-/// Gone, or a zombie nobody reaps (a container often has no init to do it).
 fn is_dead(pid: i32) -> bool {
     match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
         Err(_) => true,
@@ -174,8 +162,6 @@ fn dies_soon(pid: i32) -> bool {
     false
 }
 
-/// A grandchild in a session of its own writes its pid (atomically) and sleeps; `then` is what
-/// the leader does after that.
 fn escaping(dir: &Path, then: &str) -> String {
     let p = dir.join("gc.pid");
     format!(
@@ -195,7 +181,6 @@ async fn a_kill_reaches_a_grandchild_that_called_setsid() {
         };
         let grandchild = pid_from(&run.dir.join("gc.pid"));
         assert!(!is_dead(grandchild), "{forced:?}: it should be running");
-        // The process group is not enough: the grandchild is in another session.
         let (pgid, sid) = group_and_session(grandchild);
         assert_eq!(pgid, grandchild, "{forced:?}: its own group");
         assert_eq!(sid, grandchild, "{forced:?}: its own session");
@@ -217,16 +202,13 @@ async fn a_setsid_grandchild_does_not_outlive_the_leader() {
         };
         let grandchild = pid_from(&run.dir.join("gc.pid"));
         let exit = run.child.wait().await.unwrap();
-        // The exit status of the program is what the host sees, not the supervisor's own.
         assert_eq!(exit, ExitOutcome::Exited { code: 7 }, "{forced:?}");
         if forced == Forced::Subreaper {
-            // The supervisor does not leave until everything it inherited is gone.
             assert!(
                 is_dead(grandchild),
                 "{forced:?}: left running by the supervisor"
             );
         }
-        // What `run` and `Handle::wait` do once the leader is gone.
         run.killer.kill();
         assert!(
             dies_soon(grandchild),
@@ -250,7 +232,6 @@ async fn a_polite_stop_reaches_the_program_and_spares_the_supervisor() {
         pid_free_wait(&run.dir.join("ready"));
         assert!(run.killer.terminate());
         let exit = run.child.wait().await.unwrap();
-        // Had the supervisor died of the SIGTERM it would read as `Signaled { signal: 15 }`.
         assert_eq!(exit, ExitOutcome::Exited { code: 5 }, "{forced:?}");
     }
 }
@@ -269,7 +250,6 @@ fn pid_free_wait(file: &Path) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_double_forked_orphan_is_found_by_the_supervisor() {
-    // The grandchild is orphaned twice over: its parent exits, and it left the session.
     let Some(mut run) = start(Forced::Subreaper, |d| {
         let p = d.join("gc.pid");
         format!(
@@ -309,7 +289,6 @@ async fn the_cgroup_is_removed_once_the_child_is_gone() {
     run.killer.kill();
     drop(run);
     let deadline = Instant::now() + Duration::from_secs(5);
-    // Other tests of this binary have runs of their own; this one's must be gone.
     while ours(&base) >= before && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -353,4 +332,34 @@ fn with_no_mechanism_the_process_dimension_is_unavailable_unless_degraded() {
         "{report:?}"
     );
     assert_eq!(prepared.tree, TreeMethod::GroupOnly);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_kill_reaches_the_tree_of_a_stopped_supervisor() {
+    let Some(mut run) = start(Forced::Subreaper, |d| escaping(d, "sleep 300")) else {
+        return;
+    };
+    let grandchild = pid_from(&run.dir.join("gc.pid"));
+    let supervisor = libc::pid_t::try_from(run.child.pid()).unwrap();
+    assert!(unix_sys::kill_pid(supervisor, libc::SIGSTOP));
+    run.killer.kill();
+    assert!(dies_soon(grandchild), "the stopped supervisor never saw it");
+    run.child.wait().await.unwrap();
+}
+
+#[test]
+fn a_sweep_ends_only_the_cgroups_whose_creator_is_gone() {
+    let base = tempfile::tempdir().unwrap();
+    let alive = base
+        .path()
+        .join(format!("{CGROUP_PREFIX}{}-a", std::process::id()));
+    let gone = base.path().join(format!("{CGROUP_PREFIX}{}-b", i32::MAX));
+    let foreign = base.path().join(format!("other-{}-c", i32::MAX));
+    for dir in [&alive, &gone, &foreign] {
+        std::fs::create_dir(dir).unwrap();
+    }
+    sweep_stale(base.path());
+    assert!(gone.join("cgroup.kill").exists());
+    assert!(!alive.join("cgroup.kill").exists());
+    assert!(!foreign.join("cgroup.kill").exists());
 }

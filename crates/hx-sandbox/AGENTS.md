@@ -7,12 +7,15 @@ The OS sandbox for the exec kernel and the gate commands. Read `README.md` (thre
 2. **The report is built from what was applied**, never from the policy alone. A child that is running has had every step the report lists applied, because a failing setup step aborts the spawn (`Error::Setup`).
 3. **Fail closed.** Any error while building or applying the sandbox means the command does not run.
 4. **Paths are canonicalised once** (`normalize.rs`) and backends only ever see the resolved form. A `ro` path inside an `rw` tree is rejected, because no backend can subtract a grant.
-5. **The pre-exec hook is async-signal-safe.** `platform/linux/child.rs` and `sys.rs` run between `fork` and `exec` in a possibly multithreaded process: raw syscalls over memory the parent prepared, no allocation, no formatting, no locks. Build everything in the parent.
+5. **The pre-exec hook is async-signal-safe.** `platform/linux/child.rs` and `sys.rs` run between `fork` and `exec` in a possibly multithreaded process: raw syscalls over memory the parent prepared, no allocation, no formatting, no locks. Build everything in the parent. The same holds for the body of a `fork_probe`.
 6. **`unsafe` is confined** to modules marked `#![allow(unsafe_code)]` with a reason (`platform/*/sys.rs`, `spawn.rs`, the Windows `container.rs`, `launch.rs`, `loopback.rs`, `sys.rs`). Every block has a `SAFETY:` comment. The crate keeps the workspace's `deny`.
 7. **Never claim a way to end the tree that is not in force.** `process.mechanisms` names exactly one of `pid-namespace`, `cgroup-kill`, `subreaper`, built from what `prepare` applied (the cgroup is created there, in the parent); a host with none refuses (`Error::Unavailable`, process) unless `degraded.process`, and then the report is `degraded` and says `NOT ENFORCED`. `sandbox.process_tree_kill` is advertised only with one of them.
-8. **Namespaces are entered before the seccomp filter and never after.** The filter denies `unshare`, `setns` and `clone` with `CLONE_NEW*`, and answers `ENOSYS` for `clone3`; a setup step that needs them goes in `ChildPlan::run` before the filter loads.
+8. **Namespaces are entered before the seccomp filter and never after.** The filter denies `unshare`, `setns` and `clone` with `CLONE_NEW*`, and answers `ENOSYS` for `clone3`; a setup step that needs them goes in `ChildPlan::run` before the filter loads. The child joins its cgroup before the namespaces, because a user namespace changes who it is to the cgroup files and every descendant has to inherit the membership. Resource limits come after them, because a fresh user namespace counts processes from zero.
 9. **Pure logic stays pure** and is compiled and tested on every platform: `normalize`, `seatbelt`, `winpolicy`, `linux/plan`.
 10. Derived Codex code keeps its licence header and a line in `NOTICE`.
+11. **A mechanism counts only after a forked child has used it** (`probe.rs`), never by a version number: a container can offer a syscall and still forbid it.
+12. **The private channel serves one connection:** the same user, and on Linux a readable pid outside the program's own tree. The uid and the unreadable pid have no test, because they need a second user.
+13. **Ending a cgroup also signals the process group**, because a leader whose spawn failed part-way may not have joined the cgroup yet.
 
 ## Test
 ```sh

@@ -1,4 +1,3 @@
-//! Shared helpers for the integration tests: a work tree, a scratch dir, and the probe program.
 #![allow(dead_code, reason = "each test file uses a different subset")]
 #![allow(
     clippy::unwrap_used,
@@ -11,8 +10,6 @@ use std::path::{Path, PathBuf};
 
 use hx_sandbox::{ExitOutcome, RunResult, SandboxPolicy};
 
-/// A scratch universe: `work` (will be read-only), `scratch` (read-write), `outside` (granted
-/// to nobody), all under one temp dir.
 pub struct World {
     pub _tmp: tempfile::TempDir,
     pub work: PathBuf,
@@ -42,8 +39,6 @@ impl World {
         }
     }
 
-    /// A policy that lets the probe start: system libraries, the probe's directory and the
-    /// work tree read-only, the scratch dir writable, network off.
     pub fn policy(&self) -> SandboxPolicy {
         let mut ro = SandboxPolicy::system_read_paths();
         ro.push(probe_path().parent().unwrap().to_path_buf());
@@ -58,10 +53,8 @@ impl World {
     }
 }
 
-/// The compiled `examples/probe` binary. `cargo test -p hx-sandbox` builds it.
 pub fn probe_path() -> PathBuf {
     let exe = std::env::current_exe().unwrap();
-    // target/<profile>/deps/<test> -> target/<profile>/examples/probe
     let p = exe
         .parent()
         .unwrap()
@@ -77,7 +70,6 @@ pub fn probe_path() -> PathBuf {
     p
 }
 
-/// `[probe, args...]` as an argv.
 pub fn probe(args: &[&str]) -> Vec<String> {
     std::iter::once(probe_path().to_string_lossy().into_owned())
         .chain(args.iter().map(|a| (*a).to_owned()))
@@ -95,8 +87,6 @@ pub fn code(r: &RunResult) -> Option<i32> {
     }
 }
 
-/// Whether process `pid` is gone, allowing a moment for a signalled process to finish dying
-/// (SIGKILL delivery is asynchronous).
 pub fn is_dead(pid: u32) -> bool {
     (0..60).any(|_| {
         let dead = is_dead_now(pid);
@@ -107,8 +97,6 @@ pub fn is_dead(pid: u32) -> bool {
     })
 }
 
-/// Whether process `pid` is gone or a zombie right now (zombies are dead; nobody reaps orphans
-/// in a container without an init).
 #[cfg(target_os = "linux")]
 fn is_dead_now(pid: u32) -> bool {
     match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
@@ -119,7 +107,6 @@ fn is_dead_now(pid: u32) -> bool {
     }
 }
 
-/// Whether process `pid` is gone, asked of `tasklist`.
 #[cfg(windows)]
 fn is_dead_now(pid: u32) -> bool {
     std::process::Command::new("tasklist")
@@ -128,8 +115,6 @@ fn is_dead_now(pid: u32) -> bool {
         .is_ok_and(|o| !String::from_utf8_lossy(&o.stdout).contains(&pid.to_string()))
 }
 
-/// Whether process `pid` is gone, asked of `kill -0`. A zombie still answers, so a caller
-/// on macOS must give the tree a moment to be reaped.
 #[cfg(all(unix, not(target_os = "linux")))]
 fn is_dead_now(pid: u32) -> bool {
     std::process::Command::new("/bin/kill")
@@ -138,7 +123,6 @@ fn is_dead_now(pid: u32) -> bool {
         .is_ok_and(|o| !o.status.success())
 }
 
-/// The heartbeat files a `tree` or `escape` probe writes: `base.<suffix>` for each suffix.
 pub fn beat_files(base: &Path, suffixes: &[&str]) -> Vec<PathBuf> {
     suffixes
         .iter()
@@ -146,15 +130,12 @@ pub fn beat_files(base: &Path, suffixes: &[&str]) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Whether every file exists and has content (the processes have started beating).
 pub fn all_started(files: &[PathBuf]) -> bool {
     files
         .iter()
         .all(|f| std::fs::read_to_string(f).is_ok_and(|c| !c.is_empty()))
 }
 
-/// Whether every heartbeat has stopped: the counters do not move over a window of four beats,
-/// tried a few times to let a dying process finish.
 pub fn heartbeats_stopped(files: &[PathBuf]) -> bool {
     let snapshot = || {
         files
@@ -178,8 +159,6 @@ pub fn read_pids(path: &Path) -> Vec<u32> {
         .collect()
 }
 
-/// Whether this host can enforce the filesystem dimension; tests that need Landlock skip
-/// (loudly) when it cannot.
 pub fn fs_available() -> bool {
     let caps = hx_sandbox::capabilities();
     if !caps.fs.available {

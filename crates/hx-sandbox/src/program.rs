@@ -1,9 +1,3 @@
-//! Finding the program to run, against the *child's* `PATH` and nothing else.
-//!
-//! The host's own `PATH`, current directory and shell are never consulted: the sandbox would
-//! otherwise run whatever the host happens to resolve. A bare name is searched only in the
-//! absolute directories of the child's `PATH`.
-
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
@@ -34,9 +28,8 @@ fn is_runnable(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|m| m.is_file())
 }
 
-/// Extensions tried for a bare name on Windows. Only real executables: `.bat` and `.cmd` need
-/// `cmd.exe`, whose argument parsing makes injection from untrusted arguments easy.
 #[cfg(windows)]
+// HAZARD: cmd.exe parses the arguments of .bat and .cmd files again, so quoting does not keep one argument whole.
 const WINDOWS_EXTENSIONS: &[&str] = &["exe", "com"];
 
 fn candidates(dir: &Path, name: &str) -> Vec<PathBuf> {
@@ -56,7 +49,6 @@ fn candidates(dir: &Path, name: &str) -> Vec<PathBuf> {
     }
 }
 
-/// Resolves `argv0` to an absolute path, or says why it cannot be run.
 pub(crate) fn resolve(argv0: &str, policy: &ResolvedPolicy) -> Result<PathBuf, String> {
     if argv0.is_empty() || argv0.contains('\0') {
         return Err("argv[0] is empty or contains NUL".to_owned());
@@ -84,7 +76,6 @@ pub(crate) fn resolve(argv0: &str, policy: &ResolvedPolicy) -> Result<PathBuf, S
         ));
     };
     for dir in std::env::split_paths(path_var) {
-        // An empty entry would mean "the current directory"; relative entries depend on the host.
         if !dir.is_absolute() {
             continue;
         }
@@ -161,5 +152,17 @@ mod tests {
         let p = policy(t.path(), None);
         assert!(resolve(&t.path().join("data").to_string_lossy(), &p).is_err());
         assert!(resolve("", &p).is_err());
+    }
+
+    #[test]
+    fn a_relative_path_entry_is_skipped_even_when_it_holds_the_program() {
+        let t = tempfile::tempdir().unwrap();
+        make_exe(&t.path().join("tool"));
+        let here = std::env::current_dir().unwrap();
+        let mut relative: PathBuf = here.components().skip(1).map(|_| "..").collect();
+        relative.push(t.path().strip_prefix("/").unwrap());
+        assert!(relative.join("tool").exists());
+        let p = policy(t.path(), relative.to_str());
+        assert!(resolve("tool", &p).unwrap_err().contains("not found"));
     }
 }

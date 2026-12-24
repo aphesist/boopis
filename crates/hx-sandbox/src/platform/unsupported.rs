@@ -1,5 +1,3 @@
-//! Platforms with no backend: every request fails closed with `Unavailable`.
-
 use super::LaunchSpec;
 use crate::capabilities::{Capabilities, Capability};
 use crate::error::{Dimension, Error, Result};

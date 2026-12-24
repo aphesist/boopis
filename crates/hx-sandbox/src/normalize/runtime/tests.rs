@@ -1,6 +1,3 @@
-//! The rules of `runtime_ro` vetting, one by one. Every directory is a made-up tree under a
-//! temporary "home", so nothing here depends on the machine's own layout.
-
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::fs;
@@ -72,10 +69,8 @@ fn credential_directories_are_refused_even_when_they_look_like_a_runtime() {
         ".local/share/keyrings",
     ] {
         let dir = s.home.join(secret);
-        // with a perfect interpreter layout planted inside: the deny list does not care
         interpreter_prefix(&dir);
         refused(&s, &dir, None, "may not expose credentials");
-        // a prefix nested deeper inside is just as refused
         let nested = dir.join("venv");
         interpreter_prefix(&nested);
         refused(&s, &nested, None, "may not expose credentials");
@@ -85,8 +80,6 @@ fn credential_directories_are_refused_even_when_they_look_like_a_runtime() {
 #[test]
 fn a_root_that_contains_credentials_is_refused() {
     let s = setup();
-    // `~/.config`, `~/.local` and `~/.cargo` contain credentials; give them a bin/ so only the
-    // deny list can refuse them
     fs::create_dir_all(s.home.join(".config/gcloud")).unwrap();
     fs::create_dir_all(s.home.join(".local/share/keyrings")).unwrap();
     fs::create_dir_all(s.home.join(".cargo")).unwrap();
@@ -96,7 +89,6 @@ fn a_root_that_contains_credentials_is_refused() {
         interpreter_prefix(&dir);
         refused(&s, &dir, None, "contains");
     }
-    // but the cargo bin directory itself holds no credentials
     let bin = s.home.join(".cargo/bin");
     fs::create_dir_all(&bin).unwrap();
     let cargo = bin.join("cargo");
@@ -111,16 +103,13 @@ fn hermes_home_and_what_holds_it_are_refused_but_a_python_inside_it_is_not() {
     let hermes = s.home.join(".hermes");
     fs::create_dir_all(hermes.join("boopis")).unwrap();
     fs::write(hermes.join(".env"), "KEY=secret").unwrap();
-    // Hermes's home itself, even with an interpreter in its own bin/ ...
     interpreter_prefix(&hermes);
     refused(&s, &hermes, None, "may not expose credentials");
-    // ... what holds it, which is how the app's data folder looks (it contains `hermes-home`) ...
     let data = s.home.join(".local/share/app");
     let private_home = data.join("hermes-home");
     fs::create_dir_all(private_home.join("boopis")).unwrap();
     interpreter_prefix(&data);
     refused(&s, &data, Some(&private_home), "may not expose credentials");
-    // ... and the files in it that are secrets
     refused(
         &s,
         &hermes.join("boopis"),
@@ -134,7 +123,6 @@ fn hermes_home_and_what_holds_it_are_refused_but_a_python_inside_it_is_not() {
         None,
         "may not expose credentials",
     );
-    // A Python the app manages for Hermes lives inside that home and is the supported case.
     let managed = hermes.join("tools").join("cpython-3.12");
     interpreter_prefix(&managed);
     accepted(&s, &managed, None);
@@ -155,7 +143,6 @@ fn hermes_home_follows_the_environment_when_it_is_set() {
         Some(&elsewhere),
         "may not expose credentials",
     );
-    // With HERMES_HOME set, ~/.hermes is not special (and without a runtime layout, refused anyway).
     let default = s.home.join(".hermes");
     fs::create_dir_all(&default).unwrap();
     refused(&s, &default, Some(&elsewhere), "not an interpreter");
@@ -169,7 +156,6 @@ fn a_symlink_to_a_credential_directory_is_refused_by_where_it_points() {
     let innocent = s.home.join("python-3.12");
     symlink(&ssh, &innocent).unwrap();
     refused(&s, &innocent, None, "may not expose credentials");
-    // and a secret that is itself a link (dotfiles kept elsewhere) is refused where it points
     let dotfiles = s.home.join("dotfiles").join("gnupg");
     interpreter_prefix(&dotfiles);
     symlink(&dotfiles, s.home.join(".gnupg")).unwrap();
@@ -180,7 +166,6 @@ fn a_symlink_to_a_credential_directory_is_refused_by_where_it_points() {
 fn a_directory_without_an_interpreter_layout_is_refused() {
     let s = setup();
     let not_a_runtime = "is not an interpreter or toolchain prefix";
-    // empty, and a bin/ with only a helper script
     let empty = s.home.join("empty");
     fs::create_dir_all(&empty).unwrap();
     refused(&s, &empty, None, not_a_runtime);
@@ -190,7 +175,6 @@ fn a_directory_without_an_interpreter_layout_is_refused() {
     fs::write(&script, "").unwrap();
     fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
     refused(&s, &helper, None, not_a_runtime);
-    // a python that cannot be executed, and one that points nowhere
     let dead = s.home.join("dead");
     fs::create_dir_all(dead.join("bin")).unwrap();
     fs::write(dead.join("bin/python3"), "").unwrap();
@@ -200,13 +184,11 @@ fn a_directory_without_an_interpreter_layout_is_refused() {
     fs::create_dir_all(dangling.join("bin")).unwrap();
     symlink("/nonexistent/python", dangling.join("bin/python3")).unwrap();
     refused(&s, &dangling, None, not_a_runtime);
-    // an executable python lying loose in some directory that is not a bin directory
     let loose = s.home.join("Downloads");
     fs::create_dir_all(&loose).unwrap();
     fs::write(loose.join("python3"), "").unwrap();
     fs::set_permissions(loose.join("python3"), fs::Permissions::from_mode(0o755)).unwrap();
     refused(&s, &loose, None, not_a_runtime);
-    // the places the review named, empty of runtimes
     for name in [".ssh", ".hermes"] {
         let dir = s.home.join(name);
         fs::create_dir_all(&dir).unwrap();
@@ -217,8 +199,6 @@ fn a_directory_without_an_interpreter_layout_is_refused() {
 #[test]
 fn real_prefixes_and_their_bin_directories_are_accepted() {
     let s = setup();
-    // a prefix outside the home, a uv-style managed Python under it, a venv, and a bin directory
-    // alone (what `dirname(realpath(sys.executable))` is)
     let system = s.home.parent().unwrap().join("opt").join("python");
     interpreter_prefix(&system);
     accepted(&s, &system, None);
@@ -232,7 +212,6 @@ fn real_prefixes_and_their_bin_directories_are_accepted() {
     interpreter_prefix(&venv);
     symlink(uv.join("bin/python3.12"), venv.join("bin/python")).unwrap();
     accepted(&s, &venv, None);
-    // other runtimes
     for (dir, program) in [
         ("node-v20", "node"),
         ("jdk-21", "java"),
@@ -257,7 +236,6 @@ fn exe(path: &Path) {
 #[test]
 fn the_gate_s_toolchain_roots_are_accepted() {
     let s = setup();
-    // a rustup home (the proxy's data directory, with no bin/ of its own) and one toolchain in it
     let rustup = s.home.join(".rustup");
     let toolchain = rustup
         .join("toolchains")
@@ -267,20 +245,16 @@ fn the_gate_s_toolchain_roots_are_accepted() {
     fs::create_dir_all(toolchain.join("lib/rustlib")).unwrap();
     accepted(&s, &rustup, None);
     accepted(&s, &toolchain, None);
-    // the rustup proxies' directory
     exe(&s.home.join(".cargo/bin/cargo"));
     accepted(&s, &s.home.join(".cargo/bin"), None);
-    // a Node prefix whose bin/ holds only a global tool: lib/node_modules marks it
     let node = s.home.parent().unwrap().join("opt/node-v22");
     exe(&node.join("bin/eslint"));
     fs::create_dir_all(node.join("lib/node_modules")).unwrap();
     accepted(&s, &node, None);
-    // a virtualenv with only pytest in its bin/
     let venv = s.home.join("venvs/gate");
     exe(&venv.join("bin/pytest"));
     fs::write(venv.join("pyvenv.cfg"), "home = /usr/bin\n").unwrap();
     accepted(&s, &venv, None);
-    // make and compilers that live outside /usr
     for (dir, program) in [
         ("gnumake", "make"),
         ("gcc-13", "gcc-13"),
@@ -295,17 +269,14 @@ fn the_gate_s_toolchain_roots_are_accepted() {
 #[test]
 fn a_prefix_mark_alone_or_a_marked_home_subtree_is_not_enough() {
     let s = setup();
-    // lib/python3.12 without any bin/: user-site packages, not a runtime
     let site = s.home.join("site");
     fs::create_dir_all(site.join("lib/python3.12")).unwrap();
     refused(&s, &site, None, "not an interpreter or toolchain prefix");
-    // ~/.local looks like a prefix (bin/, lib/python*) and holds a keyring directory
     let local = s.home.join(".local");
     exe(&local.join("bin/uv"));
     fs::create_dir_all(local.join("lib/python3.12")).unwrap();
     fs::create_dir_all(local.join("share/keyrings")).unwrap();
     refused(&s, &local, None, "contains");
-    // ~/.cargo holds credentials.toml
     let cargo = s.home.join(".cargo");
     exe(&cargo.join("bin/cargo"));
     fs::write(cargo.join("credentials.toml"), "token").unwrap();

@@ -1,9 +1,3 @@
-//! The Windows counterpart of `tests/linux.rs`, for a real Windows 10 or 11 machine: the author
-//! could compile but not run these. Each asserts through the `probe` example what the
-//! `AppContainer` allows. Run with `cargo test -p hx-sandbox --test windows`.
-//!
-//! The loopback test needs an elevated terminal and is `#[ignore]`d otherwise; run it with
-//! `cargo test -p hx-sandbox --test windows -- --ignored` from an administrator shell.
 #![cfg(windows)]
 #![allow(
     clippy::unwrap_used,
@@ -96,9 +90,6 @@ async fn network_off_blocks_connects_and_on_allows_them() {
         .unwrap();
     assert_eq!(code(&r), Some(3), "{r:?}");
     assert_eq!(r.enforcement.network.status, Status::Enforced);
-    // `on` grants the internet capabilities; loopback stays isolated for an AppContainer unless
-    // exempted, so the external-address attempt is the meaningful check of the capability and
-    // is allowed to fail with a timeout or unreachable error rather than a permission error.
     let r = run(
         &probe(&["connect", "192.0.2.1:9"]),
         &w.policy().with_network(NetworkPolicy::On),
@@ -170,7 +161,6 @@ async fn arguments_with_quotes_and_spaces_arrive_intact() {
         return;
     }
     let w = World::new();
-    // `env` ignores extra arguments, so use `read` on a path with spaces and an `&` in it.
     let dir = w.scratch.join("a b & c");
     std::fs::create_dir(&dir).unwrap();
     std::fs::write(dir.join("x y.txt"), "spaced").unwrap();
@@ -270,7 +260,6 @@ async fn a_host_allowlist_fails_closed() {
         .unwrap_err();
     assert!(matches!(err, Error::Unavailable { .. }), "{err}");
 
-    // Degraded means network off, reported as such.
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let mut p = w
         .policy()

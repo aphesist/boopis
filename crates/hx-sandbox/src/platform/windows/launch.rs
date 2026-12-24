@@ -1,5 +1,3 @@
-//! Creating the child: pipes, the job object, and `CreateProcessW` with the `AppContainer`
-//! attribute, suspended until it is inside the job.
 #![allow(
     unsafe_code,
     reason = "Win32 process, pipe and job-object APIs; every block is commented"
@@ -37,7 +35,6 @@ use crate::normalize::ResolvedLimits;
 use crate::winpolicy::JOB_UI_LIMITS;
 use windows_sys::Win32::Security::SECURITY_CAPABILITIES;
 
-/// A kill-on-close job object with UI restrictions and the resource limits.
 pub(super) fn create_job(limits: &ResolvedLimits) -> io::Result<OwnedHandle> {
     // SAFETY: null attributes and name create an anonymous job.
     let job = own(unsafe { CreateJobObjectW(null(), null()) })?;
@@ -55,7 +52,6 @@ pub(super) fn create_job(limits: &ResolvedLimits) -> io::Result<OwnedHandle> {
         info.BasicLimitInformation.ActiveProcessLimit = u32::try_from(n).unwrap_or(u32::MAX);
     }
     if let Some(secs) = limits.cpu_seconds {
-        // The unit is 100 nanoseconds. Exceeding it terminates the job.
         info.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_JOB_TIME;
         info.BasicLimitInformation.PerJobUserTimeLimit =
             i64::try_from(secs.saturating_mul(10_000_000)).unwrap_or(i64::MAX);
@@ -91,7 +87,6 @@ pub(super) fn create_job(limits: &ResolvedLimits) -> io::Result<OwnedHandle> {
     Ok(job)
 }
 
-/// Ends every process in the job.
 pub(super) fn terminate_job(job: &OwnedHandle) {
     // SAFETY: the job handle is open. Exit code 1 marks a killed tree.
     unsafe {
@@ -99,7 +94,6 @@ pub(super) fn terminate_job(job: &OwnedHandle) {
     }
 }
 
-/// Ends one process (used only when no job could be assigned).
 pub(super) fn terminate_process(process: &OwnedHandle) {
     // SAFETY: the process handle is open.
     unsafe {
@@ -107,7 +101,6 @@ pub(super) fn terminate_process(process: &OwnedHandle) {
     }
 }
 
-/// A pipe: `(read_end, write_end)`, both inheritable by default.
 fn pipe() -> io::Result<(OwnedHandle, OwnedHandle)> {
     let attrs = SECURITY_ATTRIBUTES {
         nLength: u32::try_from(size_of::<SECURITY_ATTRIBUTES>()).unwrap_or(0),
@@ -122,7 +115,6 @@ fn pipe() -> io::Result<(OwnedHandle, OwnedHandle)> {
     Ok((own(read)?, own(write)?))
 }
 
-/// An inheritable handle to the null device, for stdin.
 fn null_device() -> io::Result<OwnedHandle> {
     let attrs = SECURITY_ATTRIBUTES {
         nLength: u32::try_from(size_of::<SECURITY_ATTRIBUTES>()).unwrap_or(0),
@@ -144,14 +136,12 @@ fn null_device() -> io::Result<OwnedHandle> {
     })
 }
 
-/// The parent's ends of the child's stdio.
 pub(super) struct ParentPipes {
     pub stdin: Option<OwnedHandle>,
     pub stdout: OwnedHandle,
     pub stderr: OwnedHandle,
 }
 
-/// Everything `CreateProcessW` needs.
 pub(super) struct Request<'a> {
     pub program: &'a [u16],
     pub command_line: Vec<u16>,
@@ -163,7 +153,6 @@ pub(super) struct Request<'a> {
     pub inherit: Option<OwnedHandle>,
 }
 
-/// A started, resumed process.
 pub(super) struct Started {
     pub process: OwnedHandle,
     pub pid: u32,
@@ -171,11 +160,8 @@ pub(super) struct Started {
     pub in_job: bool,
 }
 
-/// Why a start failed.
 pub(super) enum StartError {
-    /// The program could not be started (not found, no access, bad image).
     Program(io::Error),
-    /// The sandbox could not be built.
     Setup {
         step: &'static str,
         source: io::Error,
@@ -195,7 +181,6 @@ fn setup(step: &'static str) -> impl FnOnce(io::Error) -> StartError {
     clippy::too_many_lines,
     reason = "one linear sequence of Win32 calls whose attribute-list and handle lifetimes share locals; splitting it would mean passing them all around"
 )]
-/// Starts the process suspended inside the `AppContainer`, assigns it to the job, resumes it.
 pub(super) fn start(mut request: Request<'_>) -> Result<Started, StartError> {
     let (child_in, parent_in) = if request.piped_stdin {
         let (read, write) = pipe().map_err(setup("create stdin pipe"))?;
@@ -205,7 +190,7 @@ pub(super) fn start(mut request: Request<'_>) -> Result<Started, StartError> {
     };
     let (parent_out, child_out) = pipe().map_err(setup("create stdout pipe"))?;
     let (parent_err, child_err) = pipe().map_err(setup("create stderr pipe"))?;
-    // The parent's ends must not leak into the child.
+    // HAZARD: a parent pipe end inherited by the child keeps that pipe from ever reporting EOF.
     for end in parent_in.iter().chain([&parent_out, &parent_err]) {
         set_inheritable(end, false).map_err(setup("mark pipe ends private"))?;
     }
@@ -213,7 +198,6 @@ pub(super) fn start(mut request: Request<'_>) -> Result<Started, StartError> {
         set_inheritable(extra, true).map_err(setup("mark inherited handle"))?;
     }
 
-    // The exact set of handles the child may inherit: stdio and the one extra.
     let mut handles: Vec<HANDLE> = vec![raw(&child_in), raw(&child_out), raw(&child_err)];
     if let Some(extra) = &request.inherit {
         handles.push(raw(extra));
@@ -222,7 +206,6 @@ pub(super) fn start(mut request: Request<'_>) -> Result<Started, StartError> {
     let mut size = 0usize;
     // SAFETY: querying the required size with a null list is the documented first call.
     unsafe { InitializeProcThreadAttributeList(null_mut(), 2, 0, &raw mut size) };
-    // 8-byte aligned storage for the attribute list.
     let mut storage = vec![0u64; size.div_ceil(8)];
     let list: LPPROC_THREAD_ATTRIBUTE_LIST = storage.as_mut_ptr().cast();
     // SAFETY: `storage` is at least `size` bytes and 8-byte aligned.
@@ -316,7 +299,7 @@ pub(super) fn start(mut request: Request<'_>) -> Result<Started, StartError> {
     let process = own(process_info.hProcess).map_err(setup("own process handle"))?;
     let thread = own(process_info.hThread).map_err(setup("own thread handle"))?;
 
-    // Inside the job before it runs a single instruction, or the tree could escape the kill.
+    // HAZARD: a process that runs before it is in the job can start children the job does not end.
     let mut in_job = false;
     if let Some(job) = request.job {
         // SAFETY: both handles are open.
@@ -340,7 +323,6 @@ pub(super) fn start(mut request: Request<'_>) -> Result<Started, StartError> {
         });
     }
     drop(thread);
-    // The child holds its own copies; closing ours lets the pipes report EOF when it exits.
     drop((child_in, child_out, child_err, request.inherit.take()));
 
     Ok(Started {

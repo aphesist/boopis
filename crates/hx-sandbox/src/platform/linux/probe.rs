@@ -1,7 +1,3 @@
-//! Runtime probing of what this kernel and this process can enforce. Each mechanism is
-//! exercised in a forked child, not inferred from a version number: a container can expose a
-//! syscall and still forbid it.
-
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
@@ -11,18 +7,13 @@ use super::seccomp::{SocketMode, build};
 use super::sys;
 use super::tree;
 
-/// How a namespace can be had.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum NsAccess {
-    /// Not at all.
     None,
-    /// Directly (the caller has `CAP_SYS_ADMIN`).
     Direct,
-    /// Through an unprivileged user namespace.
     ViaUserns,
 }
 
-/// The probe result, computed once per process.
 #[derive(Debug, Clone)]
 #[allow(
     clippy::struct_excessive_bools,
@@ -30,31 +21,19 @@ pub(super) enum NsAccess {
 )]
 pub(super) struct Probe {
     pub kernel: String,
-    /// The Landlock ABI the kernel reports, or the reason it does not.
     pub landlock_abi: Result<u32, String>,
-    /// A ruleset was created, restricted a child, and denied a write.
     pub landlock_enforces: bool,
-    /// A seccomp filter was installed in a child and denied an inet socket.
     pub seccomp_enforces: bool,
-    /// How a network namespace with a working loopback can be created.
     pub netns: NsAccess,
-    /// How a PID namespace (with a forked init) can be created.
     pub pidns: NsAccess,
-    /// A cgroup v2 directory in which a subtree can be made, a process moved into it and the lot
-    /// ended with `cgroup.kill` (proved by a forked child), or why not.
     pub cgroup: Result<PathBuf, String>,
-    /// A child subreaper supervisor works (proved by a forked child), or why not.
     pub subreaper: Result<(), String>,
-    /// Highest capability number the kernel knows.
     pub cap_last: u32,
-    /// The process holds `CAP_SETPCAP`, so the bounding set can be emptied.
     pub can_drop_bounding: bool,
-    /// Effective uid is 0.
     pub is_root: bool,
 }
 
 impl Probe {
-    /// The Landlock ABI when it is new enough and verified to enforce.
     pub(super) fn usable_landlock_abi(&self) -> Option<u32> {
         match self.landlock_abi {
             Ok(abi) if abi >= MIN_ABI && self.landlock_enforces => Some(abi),
@@ -63,13 +42,11 @@ impl Probe {
     }
 }
 
-/// The cached probe.
 pub(super) fn get() -> &'static Probe {
     static PROBE: OnceLock<Probe> = OnceLock::new();
     PROBE.get_or_init(run)
 }
 
-/// The capability bit for `CAP_SETPCAP`.
 const CAP_SETPCAP: u64 = 1 << 8;
 
 fn errno_text(errno: i32) -> String {
@@ -147,15 +124,12 @@ fn probe_seccomp() -> bool {
     })
 }
 
-/// Tries to enter the namespaces in a forked child: directly, then through a user namespace.
 fn probe_ns(uid: u32, gid: u32, net: bool, pid: bool) -> NsAccess {
     let direct = NamespacePlan {
         net,
         pid,
         userns: None,
     };
-    // With a PID namespace the body continues only in the init, which then reports success;
-    // the supervisor mirrors that exit status back to this probe.
     if sys::fork_probe(|| setup_namespaces(&direct).is_ok()) {
         return NsAccess::Direct;
     }
@@ -181,7 +155,6 @@ mod tests {
         if p.usable_landlock_abi().is_some() {
             assert!(p.landlock_enforces);
         }
-        // Cached: a second call returns the same object.
         assert!(std::ptr::eq(p, get()));
     }
 }

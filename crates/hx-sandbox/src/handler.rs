@@ -1,16 +1,3 @@
-//! The `sandbox.*` handler for the `hx` dispatcher.
-//!
-//! `sandbox.run` and `sandbox.capabilities` are stateless. `sandbox.spawn`, `sandbox.wait` and
-//! `sandbox.kill` share a registry of running children, keyed by an opaque `UUIDv7` handle.
-//!
-//! **How the plugin receives a spawned child's streams.** The kernel's own protocol runs over
-//! the private channel (a Unix socket the plugin connects to; see [`crate::channel`]), not over
-//! `hx`'s stdio: the bytes are binary-safe, unframed by JSON-RPC, and never queue behind other
-//! requests. The child's stdout and stderr are captured (each capped) and returned by
-//! `sandbox.wait`, which doubles as a poll with `timeout_ms: 0`. `hx` sends no unsolicited
-//! notifications for them: the dispatcher has no notification path and the kernel's output is
-//! diagnostics, not data the plugin must react to as it arrives.
-
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -31,9 +18,7 @@ use crate::wire::{
     SandboxWaitResult,
 };
 
-/// Most spawned children alive at once. Each holds a process tree and a channel.
 const MAX_CHILDREN: usize = 32;
-/// How long `sandbox.wait` gives the output readers to finish after the child has exited.
 const READER_DRAIN: Duration = Duration::from_millis(500);
 
 const METHODS: &[&str] = &[
@@ -54,13 +39,10 @@ struct Running {
     readers: Mutex<Vec<JoinHandle<()>>>,
     cap: usize,
     started: Instant,
-    // Dropped with the entry: closes the channel listener and removes the socket.
     _channel: Option<Channel>,
 }
 
 impl Running {
-    /// The collected text, with the truncation facts from the capped stream (which swallows the
-    /// excess before the collector sees it).
     fn snapshot(&self, collector: &Collector, stats: &StreamStats) -> crate::report::Captured {
         let mut captured = collector.snapshot(self.cap);
         captured.truncated = stats.truncated();
@@ -69,8 +51,6 @@ impl Running {
     }
 }
 
-/// Serves `sandbox.run`, `sandbox.capabilities`, `sandbox.spawn`, `sandbox.wait` and
-/// `sandbox.kill`.
 #[derive(Default)]
 pub struct SandboxHandler {
     children: Mutex<HashMap<String, Arc<Running>>>,
@@ -82,7 +62,6 @@ impl std::fmt::Debug for SandboxHandler {
     }
 }
 
-/// Maps a sandbox error to the wire error: the stable code, the message, and the details.
 #[must_use]
 pub fn app_error(e: &Error) -> AppError {
     let code = match e {
@@ -101,7 +80,6 @@ pub fn app_error(e: &Error) -> AppError {
 }
 
 impl SandboxHandler {
-    /// A handler with no children.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
@@ -122,8 +100,6 @@ impl SandboxHandler {
 
     async fn run(&self, params: Value, ctx: &CallContext) -> HandlerResult {
         let (argv, policy) = parse_params::<SandboxRunParams>(params)?.into_policy();
-        // Dropping the run future kills the whole process tree, so cancelling is safe and
-        // changes nothing in the workspace.
         tokio::select! {
             () = ctx.cancel.cancelled() => Err(AppError::cancelled()),
             result = crate::run(&argv, &policy) => result.map_err(|e| app_error(&e)).and_then(|r| to_result(&r)),
@@ -143,7 +119,6 @@ impl SandboxHandler {
         let mut channel: Option<Channel> = None;
         if let Some(request) = &p.channel {
             let mut open = channel::open(request).map_err(|e| app_error(&e))?;
-            // The child learns its descriptor number from the environment.
             policy
                 .env_set
                 .insert(request.env.clone(), open.info.fd.to_string());
@@ -155,7 +130,6 @@ impl SandboxHandler {
             .map_err(|e| app_error(&e))?;
 
         if let Some(open) = &channel {
-            // From here the bridge can tell the plugin from the program it started.
             open.set_child_pid(child.pid());
         }
         let cap = policy.output_cap_bytes;
@@ -211,7 +185,6 @@ impl SandboxHandler {
         };
         if exit.is_some() {
             self.lock().remove(&p.handle);
-            // Let the readers see end-of-file so the last output is in the result.
             let readers: Vec<_> =
                 std::mem::take(&mut *entry.readers.lock().unwrap_or_else(PoisonError::into_inner));
             let _ = tokio::time::timeout(READER_DRAIN, async {
@@ -247,7 +220,6 @@ impl Handler for SandboxHandler {
     }
 
     fn capabilities(&self) -> Vec<String> {
-        // Live probes; the first call forks short-lived probe children on Linux (a few ms).
         let mut caps = crate::capabilities().capability_strings();
         caps.push("sandbox.wait".to_owned());
         caps.push("sandbox.kill".to_owned());

@@ -1,13 +1,7 @@
-//! A small program the integration tests run inside the sandbox to observe what it allows.
-//!
-//! Every subcommand prints what it saw on stdout and exits 0 on success, 3 on an expected
-//! failure (so a test can tell "blocked" from "crashed"). It is also handy by hand:
-//! `cargo run -p hx-sandbox --example probe -- env`.
 #![allow(
     unsafe_code,
     reason = "a test helper that makes raw syscalls (ptrace, io_uring_setup) to see whether the sandbox denies them"
 )]
-#![allow(missing_docs, reason = "an example binary, not a public API")]
 #![allow(
     clippy::too_many_lines,
     reason = "one flat dispatch table of independent probes reads better than many functions"
@@ -32,9 +26,6 @@ fn fail(msg: impl std::fmt::Display) -> ! {
     std::process::exit(3)
 }
 
-/// Writes an ever-increasing counter to `path` every 50 ms, forever. Each beat goes to a
-/// temporary file that is renamed over `path`, so a reader never sees the empty file that a
-/// truncate-then-write leaves for a moment.
 fn heartbeat(path: &str) -> ! {
     let tmp = format!("{path}.tmp");
     let mut n = 0u64;
@@ -47,7 +38,6 @@ fn heartbeat(path: &str) -> ! {
     }
 }
 
-/// `TYPE[,nonblock][,cloexec]` as the `type` argument of `socket(2)`.
 #[cfg(target_os = "linux")]
 fn socket_type(spec: &str) -> libc::c_int {
     let mut parts = spec.split(',');
@@ -69,8 +59,6 @@ fn socket_type(spec: &str) -> libc::c_int {
     kind
 }
 
-/// Prints the result of a raw syscall the way the tests read it: `ret N` or `errno N`, exit 3
-/// when the call failed.
 #[cfg(target_os = "linux")]
 fn report_syscall(rc: i64) {
     if rc < 0 {
@@ -140,9 +128,6 @@ fn main() {
         },
         #[cfg(unix)]
         "unixread" => {
-            // probe unixread PATH: connect to a Unix socket and say what the other side does:
-            // `data` (it talks to us), `eof` (it closed on us), or an error. A channel that
-            // refuses this process closes the connection without a word.
             use std::io::Read;
             let mut stream = std::os::unix::net::UnixStream::connect(arg(1))
                 .unwrap_or_else(|e| fail(format!("connect: {e}")));
@@ -173,7 +158,6 @@ fn main() {
             }
         }
         "status" => {
-            // The lines of /proc/self/status that show the sandbox from the inside.
             let s = std::fs::read_to_string("/proc/self/status").unwrap_or_else(|e| fail(e));
             for l in s.lines().filter(|l| {
                 [
@@ -217,9 +201,6 @@ fn main() {
         "exit" => std::process::exit(arg(1).parse().unwrap_or(1)),
         "sleep" => std::thread::sleep(std::time::Duration::from_secs(arg(1).parse().unwrap_or(1))),
         "tree" => {
-            // probe tree BASE: this process, a child and a grandchild, each writing a heartbeat
-            // file (BASE.top, BASE.mid, BASE.leaf). The tests judge liveness by the heartbeat
-            // stopping, because pids inside a PID namespace mean nothing outside it.
             let me = std::env::current_exe().unwrap_or_else(|e| fail(e));
             let base = arg(1).to_owned();
             let top = format!("{base}.top");
@@ -244,7 +225,6 @@ fn main() {
         "leaf" => heartbeat(&format!("{}.leaf", arg(1))),
         "heartbeat" => heartbeat(arg(1)),
         "escape" => {
-            // probe escape BASE: a child that leaves the process group with setsid, then lives on.
             let me = std::env::current_exe().unwrap_or_else(|e| fail(e));
             let base = arg(1).to_owned();
             let top = format!("{base}.top");
@@ -263,14 +243,8 @@ fn main() {
         }
         #[cfg(unix)]
         "forkbomb" => {
-            // probe forkbomb N: start up to N sleeping children and say how many started.
-            //
-            // Raw `fork`, not `Command::spawn`: with a `pre_exec` hook (which glibc 2.35's
-            // `posix_spawn` needs avoided, because it reports any clone failure as EPERM and so
-            // hides the EAGAIN the kernel gave when RLIMIT_NPROC stopped the bomb) the standard
-            // library reports the child's exec status through a `SOCK_SEQPACKET` socket pair,
-            // which the sandbox denies by design when the network is off.
             let n: usize = arg(1).parse().unwrap_or_else(|e| fail(e));
+            // HAZARD: a posix_spawn in glibc reports a refused clone as EPERM and hides the EAGAIN of the process limit.
             let mut kids: Vec<libc::pid_t> = Vec::new();
             let mut error = String::new();
             for _ in 0..n {
@@ -299,7 +273,6 @@ fn main() {
             }
         }
         "bigwrite" => {
-            // probe bigwrite PATH BYTES: write BYTES of data and say how far it got.
             let n: usize = arg(2).parse().unwrap_or_else(|e| fail(e));
             let mut f = std::fs::File::create(arg(1)).unwrap_or_else(|e| fail(e));
             let chunk = vec![b'z'; 65536];
@@ -315,7 +288,6 @@ fn main() {
             println!("wrote {written}");
         }
         "alloc" => {
-            // probe alloc MIB: try to reserve that much memory.
             let mib: usize = arg(1).parse().unwrap_or_else(|e| fail(e));
             let mut v: Vec<u8> = Vec::new();
             match v.try_reserve_exact(mib << 20) {
@@ -330,7 +302,6 @@ fn main() {
             }
         }
         "crash" => {
-            // A real hardware fault, which the kernel cannot ignore even for a PID namespace's init.
             // SAFETY: deliberately invalid; the point is to die with SIGSEGV.
             unsafe { std::ptr::null_mut::<u8>().write_volatile(1) };
         }
@@ -352,7 +323,6 @@ fn main() {
         }
         #[cfg(unix)]
         "fd" => {
-            // probe fd N: write a greeting to the inherited descriptor N, read the reply.
             use std::io::Read;
             use std::os::fd::FromRawFd;
             let n: i32 = arg(1).parse().unwrap_or_else(|e| fail(e));
@@ -364,8 +334,6 @@ fn main() {
             println!("reply {}", String::from_utf8_lossy(&reply));
         }
         "fds" => {
-            // Open descriptors of this process as "N target" lines, from /proc/self/fd. The
-            // listing's own directory descriptor shows up too, with a /proc target.
             let mut fds: Vec<(u32, String)> = std::fs::read_dir("/proc/self/fd")
                 .unwrap_or_else(|e| fail(e))
                 .filter_map(|e| {
@@ -382,8 +350,6 @@ fn main() {
         }
         #[cfg(unix)]
         "fdenv" => {
-            // probe fdenv NAME: like `fd`, but the descriptor number comes from the environment,
-            // which is how sandbox.spawn tells the child about its channel.
             use std::io::Read;
             use std::os::fd::FromRawFd;
             let n: i32 = std::env::var(arg(1))
@@ -399,7 +365,6 @@ fn main() {
         }
         #[cfg(windows)]
         "handle" => {
-            // probe handle N: write a greeting to the inherited pipe handle whose value is N.
             use std::os::windows::io::FromRawHandle;
             let n: usize = arg(1).parse().unwrap_or_else(|e| fail(e));
             // SAFETY: the test passes a pipe handle it opened for us under this value.
@@ -441,7 +406,6 @@ fn main() {
         }
         #[cfg(target_os = "linux")]
         "socket" | "socketpair" => {
-            // probe socket|socketpair DOMAIN TYPE[,nonblock][,cloexec]: create one and say how it went.
             let domain = match arg(1) {
                 "unix" => libc::AF_UNIX,
                 "inet" => libc::AF_INET,
@@ -469,9 +433,6 @@ fn main() {
         }
         #[cfg(target_os = "linux")]
         "pairsendto" => {
-            // probe pairsendto PATH TYPE: make a socket pair of TYPE and `sendto` PATH on one end.
-            // A seqpacket pair drops the address and delivers to its peer (`peer got ...`); a
-            // datagram pair would deliver to PATH. Prints `peer got N bytes` or `errno N`.
             let kind = socket_type(arg(2));
             let mut fds = [-1i32; 2];
             // SAFETY: a two-element array that socketpair fills.
@@ -520,9 +481,6 @@ fn main() {
         }
         #[cfg(unix)]
         "spawnchild" => {
-            // probe spawnchild: spawn this program as a child the ways Rust programs do (cargo
-            // does this for every rustc), with and without a `pre_exec` hook, and wait for it.
-            // The standard library reports the child's exec status through a socket pair.
             use std::os::unix::process::CommandExt;
             let me = std::env::current_exe().unwrap_or_else(|e| fail(e));
             for hook in [false, true] {
@@ -542,9 +500,6 @@ fn main() {
         }
         #[cfg(target_os = "linux")]
         "datagram" => {
-            // probe datagram PATH TYPE: the way to a host datagram socket (journald, /dev/log):
-            // make an AF_UNIX socket of TYPE, bind it to an automatic address so the server can
-            // answer, send one message to PATH and print what comes back.
             let kind = socket_type(arg(2));
             // SAFETY: plain integers.
             let fd = unsafe { libc::socket(libc::AF_UNIX, kind, 0) };
@@ -606,7 +561,6 @@ fn main() {
         }
         #[cfg(target_os = "linux")]
         "unshare" => {
-            // probe unshare HEXFLAGS
             let flags = i32::from_str_radix(arg(1), 16).unwrap_or_else(|e| fail(e));
             // SAFETY: unshare takes only flags.
             let rc = unsafe { libc::unshare(flags) };
@@ -614,8 +568,6 @@ fn main() {
         }
         #[cfg(target_os = "linux")]
         "clone" => {
-            // probe clone HEXFLAGS: the raw clone syscall with a fork's signal added; a child that
-            // gets created leaves at once.
             let flags = i64::from_str_radix(arg(1), 16).unwrap_or_else(|e| fail(e));
             // SAFETY: clone with no stack behaves like fork; the child only calls _exit.
             let rc = unsafe { libc::syscall(libc::SYS_clone, flags | 17, 0, 0, 0, 0) };
@@ -632,8 +584,6 @@ fn main() {
         }
         #[cfg(target_os = "linux")]
         "raw" => {
-            // probe raw NR [ARG...]: any syscall, with integer arguments (decimal or 0x hex, or
-            // `self` for this process's own pid).
             let num = |i: usize| -> i64 {
                 args.get(i).map_or(0, |a| {
                     if a == "self" {
@@ -650,7 +600,6 @@ fn main() {
             report_syscall(rc);
         }
         "threads" => {
-            // probe threads N: start and join N threads (glibc asks for clone3 first).
             let n: usize = arg(1).parse().unwrap_or_else(|e| fail(e));
             let handles: Vec<_> = (0..n).map(|i| std::thread::spawn(move || i * 2)).collect();
             let sum: usize = handles.into_iter().filter_map(|h| h.join().ok()).sum();

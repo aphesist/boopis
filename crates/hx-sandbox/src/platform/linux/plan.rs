@@ -1,6 +1,3 @@
-//! Deciding, from what the probe found, how each requested dimension will be enforced.
-//! Pure over [`Probe`] and the resolved policy, so it is tested with synthetic probes.
-
 use super::landlock::MIN_ABI;
 use super::probe::{NsAccess, Probe};
 use super::seccomp::SocketMode;
@@ -9,37 +6,22 @@ use crate::normalize::ResolvedPolicy;
 use crate::policy::NetworkPolicy;
 use crate::report::DimensionReport;
 
-/// How the whole process tree is ended, setsid escapees included. Chosen in this order: the
-/// kernel's own PID namespace reaping, a cgroup per run, a child subreaper.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum TreeMethod {
-    /// The program is init of a PID namespace (entered this way).
     PidNamespace(NsAccess),
-    /// Every process of the run is in a cgroup v2 subtree that is ended with `cgroup.kill`.
     Cgroup,
-    /// A supervisor that is a child subreaper kills everything it inherits.
     Subreaper,
-    /// Nothing reaches a descendant that left the process group. Only chosen when the policy
-    /// allows a degraded process dimension.
     GroupOnly,
 }
 
-/// The decisions for one run.
 #[derive(Debug)]
 pub(super) struct Plan {
-    /// Enforce the filesystem with Landlock at this ABI.
     pub landlock_abi: Option<u32>,
-    /// Install a seccomp program in this mode (None: seccomp is not usable here).
     pub socket_mode: Option<SocketMode>,
-    /// Put the child in a private network namespace (how it is entered).
     pub netns: Option<NsAccess>,
-    /// Put the child in a PID namespace (how it is entered).
     pub pidns: Option<NsAccess>,
-    /// How the tree is ended.
     pub tree: TreeMethod,
-    /// The filesystem report.
     pub fs: DimensionReport,
-    /// The network report.
     pub network: DimensionReport,
 }
 
@@ -55,9 +37,6 @@ fn fs_reason(probe: &Probe) -> String {
     }
 }
 
-/// The requested network mode cannot be enforced and the policy allows degrading: fall back to
-/// network off, the strictest mode, when seccomp can hold it. Only when even that is
-/// impossible does the run go ahead unrestricted.
 fn degrade_network(
     why: &str,
     requested: &str,
@@ -86,8 +65,6 @@ fn degrade_network(
     }
 }
 
-/// The best way this host has to end the whole tree, or `Unavailable` when it has none and the
-/// policy does not allow running without.
 fn choose_tree(probe: &Probe, policy: &ResolvedPolicy) -> Result<TreeMethod> {
     if probe.pidns != NsAccess::None {
         Ok(TreeMethod::PidNamespace(probe.pidns))
@@ -110,11 +87,9 @@ fn choose_tree(probe: &Probe, policy: &ResolvedPolicy) -> Result<TreeMethod> {
     }
 }
 
-/// The filesystem decision: the Landlock ABI to enforce at and the report, or `Unavailable`.
 fn plan_fs(probe: &Probe, policy: &ResolvedPolicy) -> Result<(Option<u32>, DimensionReport)> {
     let landlock_abi = probe.usable_landlock_abi();
     let fs = if landlock_abi.is_some() {
-        // Filled in with counts by the caller once the ruleset exists.
         DimensionReport::enforced(&["landlock"], String::new())
     } else if policy.degraded.fs {
         DimensionReport::degraded(
@@ -130,7 +105,6 @@ fn plan_fs(probe: &Probe, policy: &ResolvedPolicy) -> Result<(Option<u32>, Dimen
     Ok((landlock_abi, fs))
 }
 
-/// Makes the plan or fails with `Unavailable`.
 pub(super) fn make(probe: &Probe, policy: &ResolvedPolicy) -> Result<Plan> {
     let (landlock_abi, fs) = plan_fs(probe, policy)?;
 

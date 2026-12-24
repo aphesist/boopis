@@ -1,5 +1,3 @@
-//! What a run produced and what the sandbox actually enforced.
-
 use serde::{Deserialize, Serialize};
 
 /// How a child ended.
@@ -119,7 +117,6 @@ pub struct Enforcement {
 }
 
 impl Enforcement {
-    /// Whether any dimension ran degraded.
     #[must_use]
     pub fn is_degraded(&self) -> bool {
         [&self.fs, &self.network, &self.env, &self.process]

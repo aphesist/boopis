@@ -1,6 +1,3 @@
-//! Child handling shared by the Linux and macOS backends: starting a configured command,
-//! reading the setup-failure pipe, waiting, and killing the process group.
-
 use std::io;
 use std::os::fd::OwnedFd;
 use std::os::unix::process::ExitStatusExt;
@@ -12,26 +9,17 @@ use super::{BoxRead, BoxWrite, Launch, StdinMode, Streams, unix_sys};
 use crate::error::{Error, Result};
 use crate::report::ExitOutcome;
 
-/// A way of ending a tree that the process group cannot reach (a descendant that called
-/// `setsid` or `setpgid` is no longer in the group). It replaces the plain group kill.
 pub(super) trait TreeBackend: Send + Sync + std::fmt::Debug {
-    /// Ends every process of the tree, the leader included. `pgid` is the leader's group, which
-    /// is also its pid.
     fn kill(&self, pgid: libc::pid_t);
 }
 
-/// Ends a whole process tree. Cheap to clone; valid for as long as the tree has a live member,
-/// so callers use it only while they still hold the [`Child`] or right after it was reaped.
 #[derive(Debug, Clone)]
 pub(crate) struct TreeKiller {
     pgid: libc::pid_t,
-    /// How to kill beyond the group; `None` means the group kill is all there is.
     backend: Option<Arc<dyn TreeBackend>>,
 }
 
 impl TreeKiller {
-    /// Asks the tree to stop (SIGTERM to the group). Returns whether a polite request exists on
-    /// this platform, so the caller knows whether to wait out the grace period.
     #[allow(
         clippy::unused_self,
         reason = "keeps the signature the same as the other backends"
@@ -41,7 +29,7 @@ impl TreeKiller {
         true
     }
 
-    /// Kills the tree: through the backend when there is one, else SIGKILL to the group.
+    // HAZARD: a group id can be reused once its last member is reaped, so call this before or right after the reap.
     pub(crate) fn kill(&self) {
         match &self.backend {
             Some(backend) => backend.kill(self.pgid),
@@ -50,7 +38,6 @@ impl TreeKiller {
     }
 }
 
-/// A running child that leads its own session and process group.
 pub(crate) struct Child {
     inner: tokio::process::Child,
     killer: TreeKiller,
@@ -58,7 +45,6 @@ pub(crate) struct Child {
 }
 
 impl Child {
-    /// The process id, which is also the process group id.
     pub(crate) fn pid(&self) -> u32 {
         self.inner.id().unwrap_or(0)
     }
@@ -67,7 +53,6 @@ impl Child {
         self.killer.clone()
     }
 
-    /// Hands out the pipes. Call once.
     pub(crate) fn take_streams(&mut self) -> Streams {
         self.streams.take().unwrap_or_else(|| Streams {
             stdin: None,
@@ -76,7 +61,6 @@ impl Child {
         })
     }
 
-    /// Waits for the leader to exit.
     pub(crate) async fn wait(&mut self) -> io::Result<ExitOutcome> {
         let status = self.inner.wait().await?;
         Ok(match (status.code(), status.signal()) {
@@ -87,7 +71,6 @@ impl Child {
     }
 }
 
-/// The write end of the pipe on which the pre-exec hook reports which setup step failed.
 pub(super) struct StatusPipe {
     pub read: OwnedFd,
     pub write: OwnedFd,
@@ -100,8 +83,6 @@ impl StatusPipe {
     }
 }
 
-/// Spawns `cmd` (already configured with environment, cwd, hooks). A setup failure reported
-/// through `status` becomes `Error::Setup`; any other spawn failure is `Launch::Failed`.
 pub(super) fn start(
     mut cmd: Command,
     stdin: StdinMode,
@@ -115,7 +96,6 @@ pub(super) fn start(
     });
     cmd.stdout(std::process::Stdio::piped());
     cmd.stderr(std::process::Stdio::piped());
-    // The group is killed explicitly; tokio's own kill-on-drop would only hit the leader.
     cmd.kill_on_drop(false);
 
     match cmd.spawn() {
@@ -148,7 +128,6 @@ pub(super) fn start(
             }))
         }
         Err(err) => {
-            // The hook writes one byte naming its step before it returns an error.
             let failed_step = status.and_then(|s| {
                 drop(s.write);
                 unix_sys::read_byte(&s.read)

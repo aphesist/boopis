@@ -1,10 +1,3 @@
-//! Turning a [`SandboxPolicy`] into something safe to apply: absolute, canonical, de-duplicated
-//! paths, a validated network mode, a computed child environment, validated limits.
-//!
-//! Everything here is pure policy logic over the file system's *current* state. Platform
-//! backends consume only the resolved form, so a path is canonicalised exactly once and the
-//! sandbox grants exactly the object that was checked.
-
 use std::ffi::{OsStr, OsString};
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
@@ -15,54 +8,32 @@ use crate::policy::{CpuLimit, Degraded, NetworkPolicy, ResourceLimits, SandboxPo
 
 mod runtime;
 
-/// One policy path after resolution.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedPath {
-    /// The path as the policy spelled it.
     pub requested: PathBuf,
-    /// The canonical path: absolute, no `.` or `..`, no symlink components. This is what the
-    /// platform sandbox grants.
     pub path: PathBuf,
-    /// Whether it is a directory (grants on a directory cover everything beneath it).
     pub is_dir: bool,
 }
 
-/// A validated, canonicalised policy, ready for a platform backend.
 #[derive(Debug, Clone)]
 pub struct ResolvedPolicy {
-    /// Read-only grants, without anything already covered by another grant.
     pub ro: Vec<ResolvedPath>,
-    /// Read-write grants, without anything already covered by another read-write grant.
     pub rw: Vec<ResolvedPath>,
-    /// The network mode after normalisation (an allowlist of loopback names is `Loopback`, an
-    /// empty allowlist is `Off`).
     pub network: NetworkPolicy,
-    /// The child's whole environment, in the order it will be set.
     pub env: Vec<(OsString, OsString)>,
-    /// The canonical working directory.
     pub cwd: PathBuf,
-    /// Wall-clock limit.
     pub timeout: Duration,
-    /// Per-stream output cap in bytes.
     pub output_cap: usize,
-    /// Grace between the polite and the forced kill.
     pub kill_grace: Duration,
-    /// Which dimensions may degrade.
     pub degraded: Degraded,
-    /// Resource limits with the CPU limit worked out.
     pub resources: ResolvedLimits,
 }
 
-/// [`ResourceLimits`] with the CPU limit turned into seconds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ResolvedLimits {
-    /// Address space (Unix) or tree memory (Windows), in bytes.
     pub memory_bytes: Option<u64>,
-    /// Processes and threads the tree may add.
     pub max_processes: Option<u64>,
-    /// Largest file a process may write.
     pub max_file_bytes: Option<u64>,
-    /// CPU seconds.
     pub cpu_seconds: Option<u64>,
 }
 
@@ -95,10 +66,6 @@ fn resolve_limits(r: &ResourceLimits, timeout_ms: u64) -> Result<ResolvedLimits>
 }
 
 impl ResolvedPolicy {
-    /// Checks that every read-write grant lies inside one of `roots`, after symlink
-    /// resolution of both sides. Use it to prove that a policy built from untrusted pieces
-    /// (for instance a scratch directory that an agent could have replaced with a symlink)
-    /// cannot write anywhere else.
     pub fn ensure_rw_within(&self, roots: &[PathBuf]) -> Result<()> {
         let roots: Vec<PathBuf> = roots
             .iter()
@@ -116,7 +83,6 @@ impl ResolvedPolicy {
         Ok(())
     }
 
-    /// Whether `path` (canonical) is covered by a read-write grant.
     #[must_use]
     pub fn is_writable(&self, path: &Path) -> bool {
         self.rw.iter().any(|g| path.starts_with(&g.path))
@@ -124,14 +90,10 @@ impl ResolvedPolicy {
 }
 
 impl SandboxPolicy {
-    /// Validates and canonicalises the policy against the file system and this process's
-    /// environment.
     pub fn resolve(&self) -> Result<ResolvedPolicy> {
         self.resolve_with_env(&|name| std::env::var_os(name))
     }
 
-    /// Like [`SandboxPolicy::resolve`], reading parent environment variables through `lookup`.
-    /// Tests use it to avoid touching the real environment.
     pub fn resolve_with_env(
         &self,
         lookup: &dyn Fn(&OsStr) -> Option<OsString>,
@@ -222,7 +184,6 @@ fn check_limits(p: &SandboxPolicy) -> Result<()> {
     Ok(())
 }
 
-/// Canonicalises `path`, which must be absolute and must exist.
 pub(crate) fn canonicalize(path: &Path) -> Result<PathBuf> {
     if !path.is_absolute() {
         return Err(Error::invalid(format!(
@@ -247,13 +208,10 @@ fn resolve_path(requested: &Path) -> Result<ResolvedPath> {
     })
 }
 
-/// Removes redundant grants and rejects the one combination no backend can honour.
 fn prune(
     ro: Vec<ResolvedPath>,
     rw: Vec<ResolvedPath>,
 ) -> Result<(Vec<ResolvedPath>, Vec<ResolvedPath>)> {
-    // A read-only path strictly inside a writable directory would need a "subtract" rule, which
-    // Landlock does not have. Refuse rather than silently make it writable.
     for r in &ro {
         if let Some(w) = rw
             .iter()
@@ -268,7 +226,6 @@ fn prune(
         }
     }
     let rw = dedupe_covered(rw);
-    // A read-only entry equal to or inside a read-write one adds nothing.
     let ro = dedupe_covered(ro)
         .into_iter()
         .filter(|r| !rw.iter().any(|w| r.path.starts_with(&w.path)))
@@ -276,7 +233,6 @@ fn prune(
     Ok((ro, rw))
 }
 
-/// Drops entries equal to or beneath another entry, keeping a stable order.
 fn dedupe_covered(mut items: Vec<ResolvedPath>) -> Vec<ResolvedPath> {
     items.sort_by(|a, b| a.path.cmp(&b.path));
     let mut out: Vec<ResolvedPath> = Vec::new();
@@ -349,7 +305,6 @@ fn is_loopback_host(host: &str) -> bool {
     host == "localhost" || host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
 
-/// The comparison key for a variable name: Windows names are case-insensitive.
 fn env_key(name: &OsStr) -> OsString {
     let mut key = name.to_os_string();
     if cfg!(windows) {
@@ -397,15 +352,12 @@ fn build_env(
     Ok(out)
 }
 
-/// Strips the Windows verbatim prefix that `canonicalize` adds, because ACL and token APIs and
-/// most programs expect the plain form. Pure text logic, tested on every platform.
 #[cfg(any(windows, test))]
 pub(crate) fn simplify_verbatim_str(path: &str) -> String {
     if let Some(rest) = path.strip_prefix(r"\\?\UNC\") {
         return format!(r"\\{rest}");
     }
     if let Some(rest) = path.strip_prefix(r"\\?\") {
-        // Only drive-letter forms are safe to simplify; `\\?\Volume{..}` must stay verbatim.
         let b = rest.as_bytes();
         if b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':' {
             return rest.to_owned();

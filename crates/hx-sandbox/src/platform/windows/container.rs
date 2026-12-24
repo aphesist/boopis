@@ -1,11 +1,3 @@
-//! The `AppContainer`: a per-run profile and SID, the ACL entries that grant it the policy's
-//! paths, the capability SIDs for the network, and the cleanup that undoes all of it.
-//!
-//! The container SID is the confinement. A process created with this SID (through
-//! `PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES`) gets a low-box token: low integrity, no
-//! privileges beyond bypass-traverse, and every access check must pass for the container SID as
-//! well as for the user. A file the container SID has no ACE on is unreadable, an object with
-//! only a read ACE is unwritable, and without a capability SID there is no network.
 #![allow(
     unsafe_code,
     reason = "Win32 security APIs (AppContainer, ACLs, SIDs); every block is commented"
@@ -34,22 +26,16 @@ use windows_sys::Win32::System::SystemServices::SE_GROUP_ENABLED;
 use super::sys::wide;
 use crate::winpolicy::{AclGrant, NetworkPlan};
 
-/// `HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS)`.
 const E_ALREADY_EXISTS: i32 = 0x8007_00B7_u32.cast_signed();
 
-/// A granted ACL entry, remembered so it can be revoked.
 struct Applied {
     path: Vec<u16>,
 }
 
-/// An `AppContainer` profile with its grants. Dropping it revokes the grants and deletes the
-/// profile, so nothing outlives the run except through a crash (see the README: orphaned
-/// entries name a random SID that no later run can have).
 pub(super) struct Container {
     name: Vec<u16>,
     sid: PSID,
     capability_sids: Vec<PSID>,
-    // Kept in the form the process-creation attribute needs, valid as long as `self` lives.
     capabilities: Vec<SID_AND_ATTRIBUTES>,
     applied: Vec<Applied>,
     profile_created: bool,
@@ -68,7 +54,6 @@ fn win32(code: u32, what: &str) -> io::Error {
 }
 
 impl Container {
-    /// Creates the profile named `name` and the capability SIDs for the network plan.
     pub(super) fn create(name: &str, network: &NetworkPlan) -> io::Result<Self> {
         let name = wide(std::ffi::OsStr::new(name));
         let display = wide(std::ffi::OsStr::new("hx-sandbox"));
@@ -112,7 +97,7 @@ impl Container {
             // SAFETY: NUL-terminated string; `cap` is a valid out-pointer. The result is freed
             // with LocalFree in Drop.
             if unsafe { ConvertStringSidToSidW(wide_text.as_ptr(), &raw mut cap) } == 0 {
-                return Err(io::Error::last_os_error()); // Drop cleans up what exists so far
+                return Err(io::Error::last_os_error());
             }
             container.capability_sids.push(cap);
             container.capabilities.push(SID_AND_ATTRIBUTES {
@@ -123,8 +108,7 @@ impl Container {
         Ok(container)
     }
 
-    /// The structure `PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES` takes. It borrows from `self`,
-    /// so `self` must outlive the `CreateProcess` call.
+    // HAZARD: the result points into `self`, which has to outlive the CreateProcess call.
     pub(super) fn security_capabilities(&mut self) -> SECURITY_CAPABILITIES {
         SECURITY_CAPABILITIES {
             AppContainerSid: self.sid,
@@ -138,7 +122,6 @@ impl Container {
         }
     }
 
-    /// Adds one ACE for the container SID.
     pub(super) fn grant(&mut self, grant: &AclGrant) -> io::Result<()> {
         let path = wide(grant.path.as_os_str());
         let inherit = if grant.inherit {
@@ -264,7 +247,6 @@ impl Drop for Container {
 }
 
 impl Container {
-    /// Runs `f` with the container's SID.
     pub(super) fn with_sid<T>(&self, f: impl FnOnce(PSID) -> io::Result<T>) -> io::Result<T> {
         f(self.sid)
     }

@@ -1,34 +1,18 @@
-//! The sandbox policy: what a child may read, write, reach and consume.
-//!
-//! These types are wire types (STANDARDS section 8): unknown fields are ignored on read and new
-//! fields are optional. The defaults for limits live in [`limits`], in one place.
-
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-/// Defaults and hard ceilings for the numeric limits. Data, not scattered literals.
 pub mod limits {
-    /// Default wall-clock timeout: two minutes.
     pub const DEFAULT_TIMEOUT_MS: u64 = 120_000;
-    /// Largest timeout a policy may ask for: one hour.
     pub const MAX_TIMEOUT_MS: u64 = 3_600_000;
-    /// Default per-stream output cap: 1 MiB.
     pub const DEFAULT_OUTPUT_CAP_BYTES: usize = 1 << 20;
-    /// Largest per-stream output cap a policy may ask for: 64 MiB.
     pub const MAX_OUTPUT_CAP_BYTES: usize = 64 << 20;
-    /// Default grace between the polite kill and the forced kill.
     pub const DEFAULT_KILL_GRACE_MS: u64 = 2_000;
-    /// Largest kill grace a policy may ask for.
     pub const MAX_KILL_GRACE_MS: u64 = 60_000;
-    /// Default address-space limit per process: 4 GiB.
     pub const DEFAULT_MEMORY_BYTES: u64 = 4 << 30;
-    /// Smallest address-space limit a policy may ask for: below this nothing starts.
     pub const MIN_MEMORY_BYTES: u64 = 16 << 20;
-    /// Default number of processes the child tree may add.
     pub const DEFAULT_MAX_PROCESSES: u64 = 512;
-    /// Default largest file a process may write: 1 GiB.
     pub const DEFAULT_MAX_FILE_BYTES: u64 = 1 << 30;
 }
 
@@ -82,7 +66,6 @@ impl Default for ResourceLimits {
 }
 
 impl ResourceLimits {
-    /// No limits at all (core dumps are still disabled where `setrlimit` exists).
     #[must_use]
     pub fn unlimited() -> Self {
         Self {
@@ -94,11 +77,8 @@ impl ResourceLimits {
     }
 }
 
-/// Environment variable names copied from the parent by default. Nothing else is inherited, so
-/// API keys and tokens never reach the child unless a caller lists them.
 #[cfg(not(windows))]
 pub const DEFAULT_ENV_ALLOWLIST: &[&str] = &["PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "TZ"];
-/// Environment variable names copied from the parent by default (Windows).
 #[cfg(windows)]
 pub const DEFAULT_ENV_ALLOWLIST: &[&str] = &[
     "PATH",
@@ -220,8 +200,6 @@ fn default_kill_grace_ms() -> u64 {
 }
 
 impl SandboxPolicy {
-    /// A closed policy: no paths, network off, the default environment allowlist, default
-    /// limits. Add paths with the `with_*` methods or by assigning the fields.
     #[must_use]
     pub fn new(cwd: impl Into<PathBuf>) -> Self {
         Self {
@@ -240,14 +218,12 @@ impl SandboxPolicy {
         }
     }
 
-    /// Adds read-only paths.
     #[must_use]
     pub fn with_ro(mut self, paths: impl IntoIterator<Item = impl Into<PathBuf>>) -> Self {
         self.ro_paths.extend(paths.into_iter().map(Into::into));
         self
     }
 
-    /// Adds vetted read-only runtime roots (see [`SandboxPolicy::runtime_ro_paths`]).
     #[must_use]
     pub fn with_runtime_ro(mut self, paths: impl IntoIterator<Item = impl Into<PathBuf>>) -> Self {
         self.runtime_ro_paths
@@ -255,30 +231,24 @@ impl SandboxPolicy {
         self
     }
 
-    /// Adds writable paths.
     #[must_use]
     pub fn with_rw(mut self, paths: impl IntoIterator<Item = impl Into<PathBuf>>) -> Self {
         self.rw_paths.extend(paths.into_iter().map(Into::into));
         self
     }
 
-    /// Sets the network mode.
     #[must_use]
     pub fn with_network(mut self, network: NetworkPolicy) -> Self {
         self.network = network;
         self
     }
 
-    /// Sets one environment variable in the child.
     #[must_use]
     pub fn with_env(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.env_set.insert(key.into(), value.into());
         self
     }
 
-    /// The system directories a typical program needs to start (libraries, interpreters,
-    /// certificates), limited to the ones that exist on this machine. A convenience for
-    /// building `ro_paths`; it is never applied implicitly.
     #[must_use]
     pub fn system_read_paths() -> Vec<PathBuf> {
         crate::defaults::system_read_paths()

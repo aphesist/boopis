@@ -9,10 +9,8 @@
 
 (version 1)
 
-; closed by default
 (deny default)
 
-; child processes inherit the policy of their parent
 (allow process-exec)
 (allow process-fork)
 (allow signal (target same-sandbox))
@@ -23,7 +21,6 @@
     (path "/dev/null")
     (vnode-type CHARACTER-DEVICE)))
 
-; sysctls permitted.
 (allow sysctl-read
   (sysctl-name "hw.activecpu")
   (sysctl-name "hw.busfrequency_compat")
@@ -65,7 +62,6 @@
   (sysctl-name "kern.osvariant_status")
   (sysctl-name "kern.osversion")
   (sysctl-name "kern.secure_kernel")
-  ; Python's ProcessPoolExecutor queries this through sysconf(_SC_SEM_NSEMS_MAX).
   (sysctl-name "kern.sysv.semmns")
   (sysctl-name "kern.usrstack64")
   (sysctl-name "kern.version")
@@ -77,16 +73,13 @@
   (sysctl-name-prefix "net.routetable.")
 )
 
-; Java reads some CPU info; it is misclassified as a write.
 (allow sysctl-write
   (sysctl-name "kern.grade_cputype"))
 
-; needed to look up user info, see https://crbug.com/792228
 (allow mach-lookup
   (global-name "com.apple.system.opendirectoryd.libinfo")
 )
 
-; Needed for python multiprocessing on macOS for the SemLock
 (allow ipc-posix-sem)
 
 (allow mach-lookup
