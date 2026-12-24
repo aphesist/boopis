@@ -16,6 +16,8 @@ _log = get_logger("governance.consent")
 Shown = tuple[str, dict[str, Any]]
 ASK_S: Final = 300.0
 GRACE_S: Final = 5.0
+MAX_ASKS: Final = 20
+MAY_GO_ON: Final = frozenset({"ask_too_long", "ask_busy"})
 NO_STEP_ASKS: Final = "auto"
 APPROVAL_GATE: Final = "T0.approval"
 REASONS: Final[Mapping[str, str]] = {
@@ -24,6 +26,8 @@ REASONS: Final[Mapping[str, str]] = {
     "ask_withdrawn": "the worker was stopped before the person answered",
     "ask_failed": "the person could not be asked",
     "ask_unshowable": "it could not be shown to the person safely",
+    "ask_limit": "this worker has asked too many times",
+    "ask_busy": "another question of this worker is still open; make one such call at a time",
     "ask_too_long": "it is too long to be shown to the person whole; send it in smaller parts",
 }
 
@@ -58,7 +62,7 @@ def require(
         refusal = ask(rt, caller, tool, decision, show)
         if refusal is not None:
             record_refused(rt, caller, tool, args, refusal)
-            return refuse(caller, refusal, over=tool == "ship" and refusal.code != "ask_too_long")
+            return refuse(caller, refusal)
         decision = decision_for(rt, caller, tool, args)
     if decision.kind == "block":
         return {"status": "refused", "wrote_nothing": True, "code": decision.reason, "reason": decision.message}
@@ -66,8 +70,21 @@ def require(
 
 
 def ask(rt: Runtime, caller: Caller, tool: str, decision: policy.Decision, show: Callable[[], Shown]) -> Refusal | None:
-    link, state = caller.link, caller.state
+    link = caller.link
     assert link is not None
+    if not link.asking.acquire(blocking=False):
+        return _refusal("ask_busy")
+    try:
+        link.asked += 1
+        return _refusal("ask_limit") if link.asked > MAX_ASKS else _ask(rt, caller, link, tool, decision, show)
+    finally:
+        link.asking.release()
+
+
+def _ask(
+    rt: Runtime, caller: Caller, link: WorkerLink, tool: str, decision: policy.Decision, show: Callable[[], Shown]
+) -> Refusal | None:
+    state = caller.state
     grant = _grant(state.careful, tool, decision)
     if grant in state.allowed_asks:
         return None
@@ -142,14 +159,15 @@ def end(rt: Runtime, link: WorkerLink) -> None:
         service(rt).expire(waiting)
 
 
-def refuse(caller: Caller, refusal: Refusal, *, over: bool) -> dict[str, Any]:
+def refuse(caller: Caller, refusal: Refusal) -> dict[str, Any]:
     link = caller.link
     assert link is not None
+    over = refusal.code not in MAY_GO_ON
     if over:
         link.refusal = refusal
         link.failure = Failure(link.tier, link.attempt, APPROVAL_GATE, refusal.reason)
     said = f' They said: "{refusal.words}".' if refusal.words else ""
-    again = "" if refusal.code == "ask_too_long" else " Do not try the same thing another way."
+    again = "" if refusal.code in MAY_GO_ON else " Do not try the same thing another way."
     return {
         "status": "refused",
         "wrote_nothing": True,

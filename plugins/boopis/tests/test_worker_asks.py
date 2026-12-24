@@ -247,12 +247,12 @@ def test_code_a_worker_runs_is_asked_about_too(world: World, monkeypatch: pytest
     form = world.question()
     assert first.verdict is None
     assert form["about"]["code"] == "print(1)"
-    form_cancel({"form_id": form["form_id"]})
-    assert first.done()["code"] == "ask_declined"
     assert ran == []
+    form_submit({"form_id": form["form_id"], "values": {"choice": "once"}})
+    assert first.done()["status"] == "ok"
     second = world.call(exec_handler, "exec", {"code": "print(1)"})
-    form_submit({"form_id": world.question()["form_id"], "values": {"choice": "once"}})
-    assert second.done()["status"] == "ok"
+    form_cancel({"form_id": world.question()["form_id"]})
+    assert second.done()["code"] == "ask_declined"
     assert len(ran) == 1
 
 

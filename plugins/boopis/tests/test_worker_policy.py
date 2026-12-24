@@ -7,9 +7,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from boopis.forms.rpc import form_cancel, form_submit
+from boopis import hooks
+from boopis.forms.rpc import form_cancel, form_list, form_submit
+from boopis.governance import consent
 from boopis.policy import SessionPolicy, ToolCall, check
-from boopis.tools import exec_handler
+from boopis.tools import exec_handler, ship_handler
 from test_worker_asks import BEFORE, EDIT, SID, World, world
 
 __all__ = ["world"]
@@ -178,3 +180,85 @@ def test_a_ship_of_no_worker_that_must_ask_goes_to_the_engine(tmp_path: Path, ca
     decision = check(ToolCall("ship", EDIT, "s", "c"), session)
     assert not decision.asked_by_tool
     assert decision.kind == ("allow" if careful == "full" else "approve")
+
+
+def test_a_denied_run_of_code_ends_the_task_as_a_denied_change_does(world: World, ran: list[Any]) -> None:
+    world.dispatch()
+    call = world.call(exec_handler, "exec", {"code": "1"})
+    form_cancel({"form_id": world.question()["form_id"], "note": "do not run that"})
+    out = call.done()
+    assert out["code"] == "ask_declined"
+    assert "do not run that" in out["reason"]
+    assert "over" in out["attempt_over"]
+    for tool, args in (("exec", {"code": "2"}), ("ship", EDIT)):
+        assert (hooks.pre_tool_call(tool, args, session_id="child-1", tool_call_id="x") or {})["action"] == "block"
+    assert "error" in json.loads(exec_handler({"code": "2"}, session_id="child-1"))
+    assert json.loads(ship_handler(EDIT, session_id="child-1"))["status"] == "refused"
+    assert asked(world) == 1
+    assert ran == []
+    world.stop()
+    assert len(world.ctx.hermes.launched) == 1
+    assert "do not run that" in world.told()
+
+
+def test_a_worker_asks_only_so_often(world: World, ran: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(consent, "MAX_ASKS", 2)
+    world.dispatch()
+    for n in (1, 2):
+        call = world.call(exec_handler, "exec", {"code": str(n)})
+        allow(world, "once")
+        assert call.done()["status"] == "ok"
+    out = world.call(exec_handler, "exec", {"code": "3"}).done()
+    assert (out["code"], asked(world), len(ran)) == ("ask_limit", 2, 2)
+    world.stop()
+    assert len(world.ctx.hermes.launched) == 1
+
+
+def test_one_question_at_a_time_and_none_is_left_open_after_a_stop(world: World, ran: list[Any]) -> None:
+    from boopis.rpc import worker_stop
+
+    world.dispatch()
+    first = world.call(exec_handler, "exec", {"code": "1"})
+    world.question()
+    second = world.call(exec_handler, "exec", {"code": "2"}).done()
+    assert (second["code"], "attempt_over" in second) == ("ask_busy", False)
+    worker_stop({"session_id": SID, "child_session_id": "child-1"})
+    assert first.done()["code"] == "ask_withdrawn"
+    assert form_list({"session_id": SID})["forms"] == []
+    assert ran == []
+
+
+def test_the_person_has_five_minutes() -> None:
+    assert consent.ASK_S == 300
+
+
+def test_the_ship_tool_keeps_a_block_of_the_policy_itself(world: World) -> None:
+    world.state.careful = "auto"
+    world.dispatch()
+    rules(world, deny=("ship",))
+    out = json.loads(ship_handler(EDIT, session_id="child-1"))
+    assert (out["status"], out["code"]) == ("refused", "deny_rule")
+    assert world.text == BEFORE
+
+
+def test_a_worker_whose_change_never_settles_ends_the_task(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    from boopis.governance import lifecycle
+
+    monkeypatch.setattr(lifecycle, "SHIP_MARGIN_S", -19.9)
+    world.dispatch()
+    world.rt.links["child-1"].shipping.acquire()
+    world.stop()
+    assert len(world.ctx.hermes.launched) == 1
+    assert world.payloads("task.closed")[-1]["reason"] == "ship_unsettled"
+
+
+def test_a_secret_in_code_is_masked_counted_and_offers_no_always(world: World, ran: list[Any]) -> None:
+    world.dispatch()
+    code = 'key = "sk-live-0123456789abcdefghijklmnopqrstuv"\nrun(key)'
+    call = world.call(exec_handler, "exec", {"code": code})
+    form = world.question()
+    assert "0123456789abcdef" not in str(form)
+    assert form["about"]["masked"]["lines"] == 1
+    assert form["schema"]["properties"]["choice"]["enum"] == ["once"]
+    form_cancel({"form_id": form["form_id"]})
+    call.done()

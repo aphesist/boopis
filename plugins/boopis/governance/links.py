@@ -30,6 +30,8 @@ class WorkerLink:
     calls: list[tuple[str, str]] = field(default_factory=list)
     lock: threading.Lock = field(default_factory=threading.Lock)
     shipping: threading.Lock = field(default_factory=threading.Lock)
+    asking: threading.Lock = field(default_factory=threading.Lock)
+    asked: int = 0
     ask: str = ""
     ended: bool = False
     stopped: bool = False
@@ -55,7 +57,7 @@ class WorkerLink:
             return "This worker was stopped, so nothing more of it runs. Stop now."
         if self.refusal is not None:
             return (
-                f"This attempt is over: {self.refusal.reason}. Nothing was written. Do not call ship again: stop and "
+                f"This attempt is over: {self.refusal.reason}. Nothing of it was done. Do not call ship or exec again: stop and "
                 "say so in your short report."
             )
         if self.verdict is None:

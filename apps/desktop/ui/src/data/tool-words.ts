@@ -83,7 +83,7 @@ const REFUSED: Readonly<Record<string, string>> = {
   session_surface: 'Only ship changes files here.', protected_path: 'That path is protected.', deny_rule: 'A rule blocks it.',
   default_deny: 'No rule allows it.', month_budget: 'The month’s budget is spent.', run_cap: 'The run’s cap is reached.',
   attempt_over: 'This attempt is over.', ungoverned: 'Only in governed mode.', config_invalid: 'The settings could not be read.',
-  ask_declined: 'You denied it.', ask_unanswered: 'Nobody answered in time.', ask_withdrawn: 'It was stopped before you answered.', ask_failed: 'boopis could not ask you.', stopped: 'It was stopped.', ask_too_long: 'It was too long to show you.', ask_unshowable: 'boopis could not show it safely.', ship_in_progress: 'Its change is still being checked.',
+  ask_declined: 'You denied it.', ask_unanswered: 'Nobody answered in time.', ask_withdrawn: 'It was stopped before you answered.', ask_failed: 'boopis could not ask you.', stopped: 'It was stopped.', ask_limit: 'It asked too many times.', ask_busy: 'Its last question was still open.', ask_too_long: 'It was too long to show you.', ask_unshowable: 'boopis could not show it safely.', ship_in_progress: 'Its change is still being checked.',
   gate_missing: 'This project has no gate command.',
   careful_unset: 'The permission level is not set.', fail_closed: 'boopis could not check it.', network: 'No network inside exec.',
   kernel_denied: 'Not callable inside exec.', approvals_problem: 'Approvals are not safe on this bot.', bot_tier: 'This bot may not do that.', owner_answer: 'Only you can do that.',

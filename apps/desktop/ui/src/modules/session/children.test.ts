@@ -40,7 +40,7 @@ describe('a task\'s row', () => {
 describe('a worker that changed nothing', () => {
   it('is never "done": its word and one line say what became of its change, and its own claim is not quoted', () => {
     const claim = { status: 'done' as const, seconds: 4, summary: 'add now adds' };
-    for (const [outcome, word] of [['ask_declined', 'denied'], ['ask_unanswered', 'no answer'], ['gate', 'gate failed'], ['nothing', 'no change'], ['ask_failed', 'not asked'], ['ask_unshowable', 'not asked'], ['stopped', 'stopped']] as const) {
+    for (const [outcome, word] of [['ask_declined', 'denied'], ['ask_unanswered', 'no answer'], ['gate', 'gate failed'], ['nothing', 'no change'], ['ask_failed', 'not asked'], ['ask_unshowable', 'not asked'], ['stopped', 'stopped'], ['ask_limit', 'not asked']] as const) {
       const r = childRow(task({ ...claim, outcome }), host());
       expect(r.word).toBe(word);
       expect(r.why).toBeTruthy();
