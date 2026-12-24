@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from dock_webkit import DEFAULT_DIST, Page
-from started import Started
+from started import FAILED, Started, once_more_after_a_panic
 
 INSIDE = "COMPOSER_WEBKIT_SCREEN"
 LETTER_MS = 90
@@ -44,6 +44,8 @@ class Person:
             got = read()
         ok = got == want
         self.rows.append((what, ok, got))
+        if not ok:
+            FAILED.append(what)
         print(
             ("ok    " if ok else "FAIL  ") + what + ("" if ok else f": {got!r}, not {want!r}"),
             flush=True,
@@ -288,4 +290,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(once_more_after_a_panic("composer_webkit.py", main))

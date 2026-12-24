@@ -9,6 +9,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from dock_webkit import DEFAULT_DIST, Page
+from started import FAILED, once_more_after_a_panic
 
 UI = Path(__file__).resolve().parents[2] / "apps/desktop/ui"
 HELPERS = (UI / "tests/smoke/follow-page.js").read_text()
@@ -126,6 +127,7 @@ def main() -> int:
         page.call("POST", f"/session/{page.sid}/window/rect", {"width": 960, "height": 640})
         for view, theme in (("chat", "dark"), ("room", "light"), ("session", "dark")):
             rows += walk(page, view, theme)
+            FAILED.extend(name for name, ok, _ in rows if not ok and name not in FAILED)
         rows += unread(page)
     finally:
         page.close()
@@ -135,4 +137,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(once_more_after_a_panic("follow_webkit.py", main))

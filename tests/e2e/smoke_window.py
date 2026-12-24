@@ -42,7 +42,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from started import Browser, Started, refuse_if_held
+from started import FAILED, Browser, LostSession, Started, once_more_after_a_panic, refuse_if_held
 
 PORT = 4466
 CDP_PORT = 9222  # the web view's debugging port in the Windows test build (desktop-window.yml)
@@ -102,11 +102,10 @@ def wait_for(fn, what: str, timeout: float = 60.0):
                 return got
         except Exception as e:  # the page is still loading, or the window is changing
             last = e
+            if "invalid session id" in str(e):
+                raise LostSession(f"FAIL: the driver lost its session, waiting for {what} ({e})") from None
         time.sleep(0.3)
     raise SystemExit(f"FAIL: timed out waiting for {what} ({last})")
-
-
-FAILED: list[str] = []
 
 
 def soon(fn, timeout: float = 10.0) -> bool:
@@ -610,9 +609,10 @@ def main() -> int:
             check(soon(gone, 15), "Close closes the app")
         print("FAILED: " + "; ".join(FAILED) if FAILED else "every check passed")
         return 1 if FAILED else 0
-    except BaseException:
+    except BaseException as e:
         if browser:
             print("--- the processes under test", browser.state(), sep="\n", flush=True)
+            browser.raise_panic(e)
         raise
     finally:
         with contextlib.suppress(Exception):
@@ -622,4 +622,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(once_more_after_a_panic("smoke_window.py", main))

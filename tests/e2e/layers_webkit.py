@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from dock_webkit import DEFAULT_DIST, Page
+from started import FAILED, once_more_after_a_panic
 
 HELPERS = (Path(__file__).parent / "layers_page.js").read_text()
 
@@ -71,6 +72,8 @@ class Walk:
     def note(self, where: str, how: str, seen: dict[str, Any], closes: bool | None = None) -> None:
         ok = bool(seen.get("layer")) and seen["inside"] and seen["over"] and seen["focus"] and closes is not False
         self.rows.append({"where": where, "opened": how, **seen, "closes": closes, "ok": ok})
+        if not ok:
+            FAILED.append(f"{where} > {how}")
         print(
             ("ok   " if ok else "FAIL ") + f"{where} > {how}: {json.dumps({**seen, 'esc closes it alone': closes})}",
             flush=True,
@@ -119,6 +122,7 @@ class Walk:
         row["closes"] = now == back
         if now != back:
             row["ok"] = False
+            FAILED.append(f"{row['where']} > {row['opened']}")
             print(f"FAIL {row['where']} > {row['opened']}: Esc left {now!r}, not {back!r}", flush=True)
 
     def menus(self, where: str, root: str, skip: tuple[str, ...] = ()) -> None:
@@ -280,9 +284,9 @@ def main() -> int:
         return 3
     page = Page(a.dist, None)
     w, h = (int(v) for v in a.size.split("x"))
-    page.call("POST", f"/session/{page.sid}/window/rect", {"width": w, "height": h})
     walk = Walk(page, a.sheet)
     try:
+        page.call("POST", f"/session/{page.sid}/window/rect", {"width": w, "height": h})
         for part in a.only.split(","):
             getattr(walk, part)()
     finally:
@@ -294,4 +298,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(once_more_after_a_panic("layers_webkit.py", main))

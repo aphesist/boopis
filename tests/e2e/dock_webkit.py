@@ -83,7 +83,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from started import Browser, Started
+from started import FAILED, Browser, Started, once_more_after_a_panic
 
 HERE = Path(__file__).parent
 DEFAULT_DIST = HERE.parent.parent / "apps" / "desktop" / "ui" / "dist-e2e"
@@ -183,8 +183,10 @@ class Page:
             with contextlib.suppress(ValueError):
                 value = json.loads(detail)["value"]
             words = f"WebDriver {method} {path}: HTTP {e.code} {detail}{self.crashed()}"
-            raise DriverError(words, value.get("error"), value.get("message")) from e
-        if path.endswith("/url"):
+            failure = DriverError(words, value.get("error"), value.get("message"))
+            self.browser.raise_panic(failure)
+            raise failure from e
+        if path == "/session" or path.endswith("/url"):
             self.browser.look()
         return answer
 
@@ -579,6 +581,8 @@ class Run:
         halves_ok = not halves or (not half_cut and half_snaps >= MIN_JUDGED)
         passed = ok and orbs_ok and halves_ok and not outside
         self.rows.append((name, judged, lowest, passed))
+        if not passed:
+            FAILED.append(name)
         print(
             f"{'PASS' if passed else 'FAIL'}  {name:46s} judged {judged:2d}  fewest lit pixels {lowest}"
             f"  orbs judged {orb_snaps:3d}  dimmest orb {orb_lowest}"
@@ -642,6 +646,8 @@ class Run:
 
     def check(self, name: str, ok: bool, detail: object = "") -> None:
         self.rows.append((name, 0, None, ok))
+        if not ok:
+            FAILED.append(name)
         print(
             f"{'PASS' if ok else 'FAIL'}  {name}{'' if ok else '  ' + str(detail)}",
             flush=True,
@@ -1018,4 +1024,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(once_more_after_a_panic("dock_webkit.py", main))

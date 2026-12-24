@@ -39,7 +39,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from started import Browser, Started, refuse_if_held
+from started import Browser, LostSession, Started, once_more_after_a_panic, refuse_if_held
 
 HERE = Path(__file__).parent
 PORT = 4455
@@ -77,7 +77,7 @@ def wait_for(fn, what: str, timeout: float = 60.0):
         except Exception as e:  # the page is still loading
             last = e
             if "invalid session id" in str(e):
-                raise SystemExit(f"the driver lost its session, waiting for {what} ({e})") from None
+                raise LostSession(f"the driver lost its session, waiting for {what} ({e})") from None
         time.sleep(0.4)
     raise SystemExit(f"timed out waiting for {what} ({last})")
 
@@ -310,10 +310,11 @@ def smoke(app: str, shot: str | None, started: Started, runtime: str) -> int:
             Path(shot).write_bytes(base64.b64decode(png))
             print("screenshot:", shot)
         return 0
-    except BaseException:
+    except BaseException as e:
         if browser:
             print("--- the processes under test", browser.state(), sep="\n", flush=True)
             print_web_view_record(Path(info["env"].get("HOME", str(Path.home()))))
+            browser.raise_panic(e)
         raise
     finally:
         if sid:
@@ -637,4 +638,4 @@ def hide_and_return(s: str, display_file: Path, agent_text) -> None:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(once_more_after_a_panic("smoke_desktop.py", main))

@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import signal
 import socket
 import subprocess
 import tempfile
 import time
-from collections.abc import Sequence
+import traceback
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +17,39 @@ PROC = Path("/proc")
 LISTENING = "0A"
 PAGE = "WebKitWebProcess"
 ENDING = ("SIGINT", "SIGTERM", "SIGHUP")
+PANIC = re.compile(r"^\[(\d+)\] pas panic: .*$", re.MULTILINE)
+FAILED: list[str] = []
+
+
+class PagePanic(Exception):
+    pass
+
+
+class LostSession(SystemExit):
+    pass
+
+
+def tell(line: str) -> None:
+    print(line, flush=True)
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(summary).open("a") as f:
+            f.write(line + "\n\n")
+
+
+def once_more_after_a_panic(name: str, check: Callable[[], int]) -> int:
+    try:
+        return check()
+    except PagePanic as e:
+        if FAILED:
+            tell(f"NOT RUN AGAIN: {name}: WebKit crashed after a check had failed ({'; '.join(FAILED)}): {e}")
+            raise
+        traceback.print_exc()
+        tell(f"RAN AGAIN: {name}: WebKit's page process crashed in its own allocator: {e}")
+    try:
+        return check()
+    except PagePanic as e:
+        tell(f"CRASHED TWICE: {name}: WebKit's page process crashed in the second run too: {e}")
+        raise
 
 
 class Started:
@@ -89,6 +124,18 @@ class Browser:
 
     def page_ended(self) -> bool:
         return bool(self.seen[PAGE] - running(self.proc, PAGE))
+
+    def panic(self) -> str | None:
+        ended = self.seen[PAGE] - running(self.proc, PAGE)
+        self.said.seek(0)
+        for line in PANIC.finditer(self.said.read().decode(errors="replace")):
+            if int(line[1]) in ended:
+                return line[0]
+        return None
+
+    def raise_panic(self, cause: BaseException) -> None:
+        if isinstance(cause, (RuntimeError, LostSession)) and (line := self.panic()):
+            raise PagePanic(line) from cause
 
     def state(self, keep: int = 8000) -> str:
         lines = []
