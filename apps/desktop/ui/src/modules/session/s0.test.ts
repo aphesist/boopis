@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { NO_MODEL, launchCanvas, lineEl } from './s0';
+import { NO_MODEL, carefulEntries, launchCanvas, lineEl, watchTyping } from './s0';
 import type { LaunchActions, LaunchView } from './s0';
 
 const VIEW: LaunchView = { folder: 'boopis', model: 'sonnet 5.5', effort: 'Default', effortTicks: 3, careful: 'auto_edits', fellBack: false, waiting: [] };
@@ -121,4 +121,40 @@ it('a message with no model to answer it offers the way to add one', () => {
   expect(b?.textContent).toBe('Add a model');
   b?.click();
   expect(pressed).toEqual(['models']);
+});
+
+describe('the new session’s canvas', () => {
+  const YES = { ok: true } as const;
+  it('its mark sleeps while no model is signed in', () => {
+    expect(draw({ model: null }).querySelector('boopis-logo')?.getAttribute('state')).toBe('sleeping');
+    expect(draw({}).querySelector('boopis-logo')?.getAttribute('state')).toBeNull();
+  });
+  it('the hand-off to the bots offers one way on and no other, where nothing counts down', () => {
+    expect([...draw({ firstRun: { step: 'handoff', count: null } as never }).querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Meet your bots']);
+  });
+  it('says when a session falls back to Supervised, and why', () => {
+    const row = draw({ careful: 'supervised', fellBack: true }).querySelector<HTMLElement>('[data-launch="careful"]');
+    expect(row?.textContent).toContain('no trusted gate');
+    expect(row?.dataset['tip']).toBeTruthy();
+    expect(draw({}).querySelector('[data-launch="careful"]')?.textContent).not.toContain('no trusted gate');
+  });
+  it('a step that cannot be honoured says why and cannot be picked', () => {
+    const rows = carefulEntries({ current: 'auto_edits', avail: { supervised: YES, auto_edits: YES, auto: YES, full: { ok: false, why: 'Not in this project.' } } as never });
+    expect(rows).toContainEqual(expect.objectContaining({ value: 'full', meaning: 'Not in this project.', disabled: true }));
+    expect(rows).toContainEqual(expect.not.objectContaining({ value: 'auto', disabled: true }));
+  });
+  it('the mark looks down at the words, and up again 1.2 s after the last key, at once when they are gone', () => {
+    vi.useFakeTimers();
+    const canvas = document.createElement('div'), input = document.createElement('div'), looks: unknown[][] = [];
+    canvas.innerHTML = '<boopis-logo></boopis-logo>';
+    Object.assign(canvas.firstElementChild as Element, { look: (...a: unknown[]) => { looks.push(a); } });
+    const off = watchTyping(canvas, input), key = (t: string): void => { input.textContent = t; input.dispatchEvent(new Event('input')); };
+    key('a'); vi.advanceTimersByTime(1000); key('ab'); vi.advanceTimersByTime(1100);
+    expect(looks).toEqual([[0, -1], [0, -1]]);
+    vi.advanceTimersByTime(200);
+    expect(looks.at(-1)).toEqual([]);
+    key('c'); key('');
+    expect(looks.at(-1)).toEqual([]);
+    off(); vi.useRealTimers();
+  });
 });
