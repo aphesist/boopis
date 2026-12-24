@@ -172,7 +172,6 @@
     "plugins/boopis/compat/model/items.py: unused variable 'project_dir_relative'": 1,
     "plugins/boopis/compat/model/items.py: unused variable 'source_type'": 1,
     "plugins/boopis/compat/model/items.py: unused variable 'status_message'": 1,
-    "plugins/boopis/compat/model/items.py: unused variable 'strict'": 1,
     "plugins/boopis/compat/model/items.py: unused variable 'user_invocable'": 1,
     "plugins/boopis/compat/readers/common.py: unused variable 'has_frontmatter'": 1,
     "plugins/boopis/compat/readers/memory.py: unused function 'default_depth'": 1,
