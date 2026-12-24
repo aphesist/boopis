@@ -51,6 +51,7 @@ describe('a request to a recording', () => {
     const other = await ask('session.resume', { session_id: 'b' });
     expect(other['result']).toBeUndefined();
     expect(other['error']).toBeTruthy();
+    expect(other['error'].data?.reason, 'the method is known, the session is not').not.toBe('unknown_method');
     const never = await ask('model.options', {});
     expect(never['error'].data.reason).toBe('unknown_method');
     expect(never['error'].message).toContain('model.options');

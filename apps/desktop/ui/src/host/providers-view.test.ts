@@ -7,13 +7,14 @@ import { entries } from '../data/providers';
 import type { Way } from '../data/providers';
 import { baseline, state } from './provider-states.fixture';
 import type { ProviderState, ProvidersBridge } from './providers-bridge';
-import { actionsFor, mountProviders, planHtml, statusWord } from './providers-view';
+import { actionsFor, mountProviders, statusWord } from './providers-view';
 import type { ProvidersView } from './providers-view';
 import { brandOf } from './signin-brands';
 
 const LEAVE = 'leave this form';
 const ways = (): Way[] => entries().flatMap((e) => e.ways);
 const wayOf = (id: string): Way => { const w = ways().find((x) => x.id === id); if (!w) throw new Error('no way ' + id); return w; };
+const KEY_WAY = ways().find((w) => w.kind === 'key')?.id ?? '';
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 describe('what a row says and offers', () => {
@@ -44,7 +45,7 @@ describe('a form that is open over the list', () => {
   beforeEach(async () => {
     page = document.createElement('div'); document.body.append(page); reads = 0; keys = [];
     const bridge = { list: () => { reads++; return Promise.resolve(baseline() as ProviderState[]); }, probe: () => Promise.resolve([]), testEndpoint: () => Promise.resolve({ outcome: 'listed', models: ['m'] }), addEndpoint: (r: { key: unknown }) => { keys.push(r.key); return Promise.resolve(state('custom.x', 'connected')); } } as unknown as ProvidersBridge;
-    view = mountProviders(page, { bridge, notify: () => undefined, settle: 0, layout: { title: 'x', back: LEAVE, planHtml } } as never);
+    view = mountProviders(page, { bridge, notify: () => undefined, settle: 0, layout: { title: 'x', back: LEAVE, planHtml: () => `<button data-do="key" data-way="${KEY_WAY}"></button><button data-do="endpoint"></button>` } } as never);
     await view.ready;
   });
   afterEach(() => { view.destroy(); page.remove(); });
