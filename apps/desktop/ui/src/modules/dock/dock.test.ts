@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-/* The dock as a component that works (boards dock/K01 to K08; DESIGN-SYSTEM.md v7 21.4): what each of its controls does, on the mock
-   provider. Where things land on the screen is the lab's (`lab:board K01` to `K08`, `v7/dock`), the motion the smoke's
-   (`dock-motion`, `dock-presence`), the real WebKitGTK `tests/e2e/dock_webkit.py`. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { on, resetBus } from '../../core/bus';
 import { getDockApi, registered } from '../../core/registry';
@@ -18,14 +15,12 @@ const dock = (): NonNullable<ReturnType<typeof getDockApi>> => getDockApi() as N
 const orb = (id: string): HTMLButtonElement => q('#hx-dock .k7-dock__orb[data-bot="' + id + '"]');
 const shownIds = (): string[] => all('#hx-dock .k7-dock__orb:not([data-out])').sort((a, b) => +a.style.order - +b.style.order).map((b) => b.dataset['bot'] ?? '');
 const key = (el: Element, k: string, more: KeyboardEventInit = {}): void => { el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...more })); };
-/** an answer's words, without its key chip */
 const label = (c: Element): string => { const n = c.cloneNode(true) as Element; n.querySelector('.k7-keys')?.remove(); return (n.textContent ?? '').trim(); };
 const tick = async (ms = 0): Promise<void> => { await vi.advanceTimersByTimeAsync(ms); };
 
 let provider: DataProvider, bots: Bot[], waits: Wait[], sent: Array<[string, string]>, decided: Array<[string, string]>, stopped: string[];
 const ask = (bot: string, id = 'w-' + bot): Wait => ({ id, kind: 'approval', bot, who: bot, title: 'Deploy 0.2.0 to staging?', data: { id, title: 'Deploy 0.2.0 to staging?', item: ['boopis deploy staging --tag 0.2.0'], from: bot } });
 
-/** mount the dock on `ids` (the mock's looks), `needs` asking through an approval, `working` at work */
 function mount(o: { ids?: string[]; needs?: string[]; working?: string[]; later?: string[] } = {}): void {
   const p = createMockProvider({ simulate: false });
   const tpl = p.bots.snapshot().bots;
@@ -54,7 +49,7 @@ const emitWaits = (e: unknown): void => { (provider as unknown as { __emitWaits(
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal('ResizeObserver', class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } });
+  vi.stubGlobal('ResizeObserver', class { observe(): void { } unobserve(): void { } disconnect(): void { } });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   (Element.prototype as unknown as { animate: () => unknown }).animate = () => ({ addEventListener: () => undefined });
   Element.prototype.scrollIntoView = (): void => undefined;
@@ -89,12 +84,12 @@ describe('the row', () => {
     await tick(1000);
     const place = (): string[] => ['nina', 'kai', 'moss', 'iris'].map((id) => orb(id).style.getPropertyValue('--x'));
     const at = place();
-    expect(at).toEqual(['-81px', '-27px', '27px', '81px']);   /* four orbs of 40, 14 apart, on the axis */
+    expect(at).toEqual(['-81px', '-27px', '27px', '81px']);
     orb('kai').dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
     await tick(1000);
     expect(['nina', 'kai', 'moss', 'iris'].map((id) => orb(id).style.getPropertyValue('--k'))).toEqual(['1', '1.15', '1', '1']);
     expect(['nina', 'kai', 'moss', 'iris'].map((id) => orb(id).style.getPropertyValue('--s'))).toEqual(['40px', '40px', '40px', '40px']);
-    expect(place()).toEqual(at);   /* E1: the orb under the pointer never slides away */
+    expect(place()).toEqual(at);
     expect(all('#hx-dock .k7-dock__cap').map((c) => c.textContent)).toEqual(['kai' + 'idle']);
     expect(document.querySelector('#hx-dock .k7-dock__ask')).toBeNull();
     q('#hx-dock .k7-dock').dispatchEvent(new MouseEvent('pointerleave'));
@@ -180,7 +175,7 @@ describe('a bot\'s card', () => {
     expect(q('[data-kit~="Composer"]', p).getAttribute('data-kind')).toBe('dock');
     expect(document.querySelector('#hx-dock .k7-dock__ask')).toBeNull();
     expect(orb('nina').getAttribute('aria-current')).toBe('true');
-    expect(q('#hx-app').getAttribute('data-dock-open')).toBe('card');   /* the session's composer steps aside (dock.css) */
+    expect(q('#hx-app').getAttribute('data-dock-open')).toBe('card');
     expect(q('#hx-dock .k7-dock').getAttribute('data-geom')).toBe('640,432,30,30');
   });
   it('the same bot again, the close button or Esc fold it, and the focus returns to its orb', () => {
@@ -201,8 +196,7 @@ describe('a bot\'s card', () => {
     mount({ needs: ['nina'] });
     orb('kai').click();
     const card = q('#hx-dock .k7-dock__panel[data-open="card"]'), head = q('.k7-dock__head orb-avatar', card);
-    expect(q('#hx-dock .k7-dock').getAttribute('data-geom')).toBe('640,212,30,30');   /* one line */
-    /* no thread in this run: the last thing kai said as the roster knows it, never an empty void */
+    expect(q('#hx-dock .k7-dock').getAttribute('data-geom')).toBe('640,212,30,30');
     const kai = bots.find((b) => b.id === 'kai');
     expect(all('#hx-dock .k7-dock__log .k7-dock__line').map((l) => l.textContent)).toEqual([kai?.last ? 'kai' + kai.last.text : 'No messages yet']);
     orb('moss').dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
@@ -215,9 +209,9 @@ describe('a bot\'s card', () => {
     expect(all('#hx-dock .k7-dock__panel:not([inert])')).toHaveLength(1);
     orb('nina').click();
     expect(q('.k7-dock__name', card).textContent).toBe('nina');
-    expect(q('#hx-dock .k7-dock').getAttribute('data-geom')).toBe('640,432,30,30');   /* an ask: the open size */
+    expect(q('#hx-dock .k7-dock').getAttribute('data-geom')).toBe('640,432,30,30');
     q('#hx-dock .k7-dock').dispatchEvent(new MouseEvent('pointerleave'));
-    expect(all('#hx-dock .k7-dock__orb').map((o) => o.style.getPropertyValue('--k'))).toEqual(['1', '1', '1', '1']);   /* leaving resets everything */
+    expect(all('#hx-dock .k7-dock__orb').map((o) => o.style.getPropertyValue('--k'))).toEqual(['1', '1', '1', '1']);
   });
   it('a bot with nothing said in this run shows its last words, else one quiet line; a bot at work says what it is doing', () => {
     mount({ working: ['kai'] });
@@ -304,7 +298,7 @@ describe('the asks', () => {
     mount({ needs: ['nina'], later: ['approval-rules'] });
     q('#hx-dock .k7-dock__ask').click();
     expect(all('#hx-dock .k7-ask__answers .k7-chip').map(label)).toEqual(['Hold to allow once', 'Always allow', 'Deny']);
-    q('#hx-dock .k7-chip[data-value="always"]').click();   /* not carried out yet: it decides nothing */
+    q('#hx-dock .k7-chip[data-value="always"]').click();
     expect(decided).toEqual([]);
   });
   it('the standing answer names the scope the rules engine supplies with the ask ("Always for staging"); with none it is "Always allow"', () => {
@@ -313,7 +307,7 @@ describe('the asks', () => {
     waits = [scoped, ...waits];
     emitWaits({ type: 'added', wait: scoped });
     q('#hx-dock .k7-dock__ask').click();
-    expect(all('#hx-dock .k7-ask').map((c) => [...c.querySelectorAll('.k7-ask__answers .k7-chip')].map(label)[1])).toEqual(['Always allow', 'Always for staging']);   /* kai's ask came first */
+    expect(all('#hx-dock .k7-ask').map((c) => [...c.querySelectorAll('.k7-ask__answers .k7-chip')].map(label)[1])).toEqual(['Always allow', 'Always for staging']);
   });
   it('without the rules there is no standing answer, whatever the ask carries', () => {
     mount();
@@ -361,25 +355,21 @@ describe('"Compact dock when idle" (K08)', () => {
     expect(dock().state.compact).toBe(true);
     const k = q('#hx-dock .k7-dock');
     expect(k.getAttribute('data-dk')).toBe('compact');
-    /* 4 orbs of 24, 8 apart, 24 each side, and the pill's slot (as wide as its words) on both sides, 8 out */
     await tick(1000);
     const slot = parseFloat(q('#hx-dock .k7-dock__row').style.getPropertyValue('--dk-slot-w'));
     expect(k.getAttribute('data-geom')).toBe((2 * 24 + 4 * 24 + 3 * 8 + 2 * (8 + slot)) + ',48,24,24');
     expect(orb('kai').style.getPropertyValue('--s')).toBe('24px');
     expect(q('#hx-dock .k7-dock__ask').textContent).toBe('nina needs you');
-    /* a new ask */
     waits = [...waits, ask('moss')]; emitWaits({ type: 'added', wait: ask('moss') });
     expect(dock().state.compact).toBe(false);
     await tick(1000);
     expect(orb('kai').style.getPropertyValue('--s')).toBe('40px');
     await tick(10500);
     expect(dock().state.compact).toBe(true);
-    /* a pointer on the dock */
     q('#hx-dock .dk').dispatchEvent(new MouseEvent('pointerenter'));
     expect(dock().state.compact).toBe(false);
     await tick(10500);
     expect(dock().state.compact).toBe(true);
-    /* the focus coming in */
     orb('nina').focus();
     expect(dock().state.compact).toBe(false);
   });

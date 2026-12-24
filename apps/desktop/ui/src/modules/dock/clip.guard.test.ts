@@ -1,12 +1,3 @@
-/* The WebKitGTK guard for the dock (dock.css; tests/e2e/dock_webkit.py watches the result in a real WebKitGTK).
-   1. `clip-path` inside which WebKitGTK drew nothing (the owner's recording: the dock's content gone, the black slab left) and the
-      legacy `clip`, under which WebKitGTK 2.52 (accelerated) repainted a transformed child with the clip taken before its
-      transform (0.1.9: the dock's pages lost the half right of the centre line), are written nowhere in the app: the v7 dock's
-      open panel clips by its own overflow;
-   2. nothing in the dock is centred with a -50% transform: the Dock is centred on its anchor by layout;
-   3. a bot's orb in the row is never hidden with `hidden` or `display: none`: an orb with no box is not drawn, and WebKitGTK showed
-      the bots that join the row (when the asks open and the pill makes room) as empty circles until their worker's next commit.
-      A bot past what fits is `data-out`: out of the flow, not seen, inert, and still drawn. */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -17,11 +8,9 @@ const walk = (dir: string): string[] => readdirSync(dir).flatMap((n) => { const 
 const rel = (p: string): string => relative(ROOT, p).split('\\').join('/');
 const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8');
 const SOURCES = walk(SRC).map(rel).filter((p) => /\.(ts|css)$/.test(p) && !/\.test\.ts$/.test(p) && !p.startsWith('src/lab/') && !p.startsWith('src/vendor/'));
-/** a stylesheet's `clip` declaration (`clip-path` and `clip-rule` are other properties), or a script writing it */
 const CLIP_CSS = /(?:^|[{;\s])clip\s*:/;
 const CLIP_TS = /\.style\.clip\s*=|setProperty\(\s*['"]clip['"]|\[\s*['"]clip['"]\s*\]\s*=/;
 const writesClip = (p: string, l: string): boolean => (p.endsWith('.css') ? CLIP_CSS : CLIP_TS).test(l);
-/** a -50% translation, written as CSS or as a string a script writes */
 const HALF = /translate(?:X|3d)?\(\s*(?:calc\()?\s*-50%|translate\s*:\s*-50%/;
 
 describe('the legacy clip property and clip-path in the dock', () => {
@@ -61,5 +50,17 @@ describe('a bot past what fits stays drawn', () => {
     expect(out).toMatch(/position:\s*absolute/);
     expect(out).toMatch(/opacity:\s*0/);
     expect(out).not.toMatch(/display|visibility/);
+  });
+});
+
+describe('what the motion writes', () => {
+  it('each item’s place is its own transform, whole: the kit’s translate and scale of custom properties are off in the live dock', () => {
+    const css = read('src/modules/dock/dock.css'), ts = read('src/modules/dock/index.ts');
+    expect(css).toMatch(/^\.dk \.k7-dock__orb, \.dk \.k7-dock__row > \[data-more\], \.dk \.k7-dock__cap, \.dk \.k7-dock__ask \{ translate: none; scale: none; \}/m);
+    expect(ts).toMatch(/el\.style\.transform = tf/);
+  });
+  it('the dock’s box takes no pointer of its own: only what is drawn does', () => {
+    const css = read('src/modules/dock/dock.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const sel of ['\\.dk', '\\.dk > \\.k7-dock']) expect(new RegExp('^' + sel + ' \\{[^}]*pointer-events: none;', 'm').test(css), sel).toBe(true);
   });
 });

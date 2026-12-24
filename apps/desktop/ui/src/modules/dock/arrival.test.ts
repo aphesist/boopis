@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* A bot joining the row, before any frame runs: it is drawn at once from nothing at its place. Unpainted, it stood at the axis at full size
-   over its neighbours until the motion's first frame, which WebKitGTK showed (tests/e2e/dock_webkit.py, "one to five bots, every frame"). */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { resetBus } from '../../core/bus';
 import { registered } from '../../core/registry';
@@ -18,7 +16,7 @@ const drawn = (id: string): string[] => [orb(id).style.getPropertyValue('--x'), 
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal('ResizeObserver', class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } });
+  vi.stubGlobal('ResizeObserver', class { observe(): void { } unobserve(): void { } disconnect(): void { } });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   (Element.prototype as unknown as { animate: () => unknown }).animate = () => ({ addEventListener: () => undefined });
   setState({ tab: 'session', dock: 'on', dockCentred: false, dockCompact: false, orbGrow: true });

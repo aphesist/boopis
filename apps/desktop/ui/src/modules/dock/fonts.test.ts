@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The app's first view is the first to use the end slots' fonts. The dock measured its words in the fallback and moved 6 to 10 px in one
-   frame when they arrived (Q4 j12, R9): it is now first painted with the width the loaded fonts give. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { resetBus } from '../../core/bus';
 import { registered } from '../../core/registry';
@@ -14,13 +12,12 @@ let loaded = false, arrive = (): void => undefined;
 let fonts: { check: () => boolean; load: () => Promise<unknown>; addEventListener: (type: string, fn: () => void) => void };
 const done: (() => void)[] = [];
 const animate = Element.prototype.animate;
-/* one canvas for the file (the kit keeps the first it gets); the loaded faces are wider than the fallback, as Geist is */
 const drawnIn: string[] = [];
 const ctx = { set font(f: string) { drawnIn.push(f); }, measureText: (t: string) => ({ width: t.length * (loaded ? 8 : 7) }) };
 beforeEach(() => {
   loaded = false; done.length = 0; kit.dockParts.measureIn(null);
   vi.useFakeTimers();
-  vi.stubGlobal('ResizeObserver', class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } });
+  vi.stubGlobal('ResizeObserver', class { observe(): void { } unobserve(): void { } disconnect(): void { } });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
   const arrived = new Promise<void>((r) => { arrive = r; });
   fonts = { check: () => loaded, load: () => arrived.then(() => []), addEventListener: (type, fn) => { if (type === 'loadingdone') done.push(fn); } };
@@ -38,7 +35,6 @@ it('the dock is first painted with the width the loaded fonts give, and a later 
   const dock = (): HTMLElement => document.querySelector<HTMLElement>('#hx-dock .k7-dock') as HTMLElement;
   const painted = (): boolean => root().style.visibility !== 'hidden' && dock().style.visibility !== 'hidden';
   const width = (): string => dock().style.getPropertyValue('--dk-w');
-  /* every width the dock shows: after the mount's task (no frame runs inside it), at each step and on every later write */
   let live = false;
   const seen: string[] = [], look = (): void => { if (live && painted()) seen.push(width()); };
   const set = CSSStyleDeclaration.prototype.setProperty;
@@ -53,9 +49,8 @@ it('the dock is first painted with the width the loaded fonts give, and a later 
   await vi.advanceTimersByTimeAsync(0);
   const after = width(); look();
   expect(painted()).toBe(true);
-  expect(after).not.toBe(before);   /* the fallback gave another width: the case is real */
+  expect(after).not.toBe(before);
   expect([...new Set(seen)]).toEqual([after]);
-  /* the safety net for fonts that change later: run again with nothing new, the dock stays as it is */
   const html = dock().outerHTML;
   for (const fn of done) fn();
   await vi.advanceTimersByTimeAsync(500);
@@ -110,7 +105,7 @@ it('measures the end slots in the family the dock draws in, never the page root\
   document.head.appendChild(style);
   drawnIn.length = 0;
   const { dock } = mountDock();
-  expect(dock.querySelector('.k7-dock__ask')).not.toBeNull();   /* an end slot was measured */
+  expect(dock.querySelector('.k7-dock__ask')).not.toBeNull();
   expect(drawnIn.length).toBeGreaterThan(0);
   expect(drawnIn.every((f) => f.endsWith('px Geist, system-ui, sans-serif'))).toBe(true);
   style.remove(); document.documentElement.style.removeProperty('--sans');

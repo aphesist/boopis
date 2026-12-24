@@ -1,23 +1,14 @@
-/* The dock on the v7 kit (DESIGN-SYSTEM.md v7 21.4). The Dock itself is the kit's (components/v7/dock/dock.css: the black slab and its
-   flares, the row, the open panel, the ask pill, the end slot); this file places it and moves it.
-
-   `.dk` is a 0x0 anchor on the bottom edge, on the column's centre line (or the window's middle with "Keep the dock centred in
-   the window"). The Dock is centred on it by layout (insets of 100vw on both sides and auto margins), never by a -50% translation
-   (WebKitGTK repainted such a child with only its left half; modules/dock/clip.guard.test.ts). Nothing is clipped with `clip` or
-   `clip-path`: the open panel fades in once the slab has nearly reached it and out before it shrinks. */
-
 .dk {
   position: fixed;
   bottom: 0;
   --hx-center-x: var(--hx-center-x-to);
-  left: var(--hx-center-x, var(--dk-cx, 50vw));   /* rides the shell's animated centre line */
+  left: var(--hx-center-x, var(--dk-cx, 50vw));
   transition: --hx-center-x var(--dur-3) var(--spring);
   width: 0;
   height: 0;
   z-index: var(--z-dock);
   pointer-events: none;
 }
-/* "Keep the dock centred in the window" (the owner's setting): on the window's middle, whatever the bars do, never animated there */
 .hx[data-dock-centre="on"] .dk { left: 50vw; transition: none; }
 
 .dk > .k7-dock {
@@ -26,33 +17,23 @@
   left: -100vw;
   right: -100vw;
   margin-inline: auto;
-  /* the box is the shape the dock is going to (shape.ts), at once and never animated: what you see moves there by the slab's path, and
-     the orbs by their own places (index.ts). Only what is drawn takes the pointer: the slab's path, the orbs, the slots and an open panel */
   pointer-events: none;
   transition: translate var(--dur-2) var(--ease-sharp);
   translate: var(--dk-nudge, 0px) calc(var(--dk-rest, 100%) + var(--dk-f));
 }
 .dk[data-in] > .k7-dock { translate: var(--dk-nudge, 0px) 0; }
-/* a centre line that leaves half a pixel: the box is laid out on the whole pixel right of true, and `--dk-nudge` takes back what a
-   device pixel can show of it (index.ts `centre`). Never a -50% translation: clip.guard.test.ts */
 .dk > .k7-dock[data-half] { right: calc(-100vw - 1px); }
 .dk.is-snap > .k7-dock, .dk.is-snap .k7-dock__orb { transition: none; }
 .dk .k7-dock__orb, .dk .k7-dock__row > [data-more], .dk .k7-dock__ask { pointer-events: auto; }
 .dk .k7-dock__cap { pointer-events: none; }
-/* the live dock writes each item's place as its own transform on every frame (index.ts `paint`), not through the kit's `--x`/`--k`
-   under `translate`/`scale`: WebKitGTK repainted those custom properties frames late */
+/* HAZARD: WebKitGTK repaints --x and --k under translate or scale frames late, so each item's transform is written whole instead. */
 .dk .k7-dock__orb, .dk .k7-dock__row > [data-more], .dk .k7-dock__cap, .dk .k7-dock__ask { translate: none; scale: none; }
 
-/* a bot past what fits is out of the row: not seen, inert (index.ts), but still drawn. Never `hidden` or `display: none`: an orb is
-   not drawn while it has no box, and WebKitGTK showed the bots that join the row as empty circles until their worker's next commit
-   (tests/e2e/dock_webkit.py, "the asks keep both halves as they open") */
+/* HAZARD: an orb with no box is not drawn and comes back as an empty circle, so one out of the row is never display: none. */
 .dk .k7-dock__orb[data-out] { position: absolute; opacity: 0; pointer-events: none; }
 
-/* an open panel stands above the row at the height the shape gives it, and fades with the shape (index.ts `paintSlab`); one that is not
-   shown takes no pointer */
 .dk .k7-dock__panel { height: var(--dk-ph, var(--dk-panel)); pointer-events: auto; }
 .dk .k7-dock__panel[data-gone], .dk .k7-dock__panel[data-shown="no"] { pointer-events: none; }
 .dk .k7-dock__panel .dk-composer-slot, .dk .k7-dock__panel .dk-composer { flex: none; }
 
-/* the session's composer steps aside while the dock shows the stack or a card (fades out, focus in the dock), until Esc */
-.hx[data-dock-open] .ss-composer, .hx[data-dock-open] .ss-new__composer { opacity: 0; pointer-events: none; transition: opacity var(--dur-1) var(--ease); }   /* a session's, and a new session's (the real app's first screen: its edges showed beside a card) */
+.hx[data-dock-open] .ss-composer, .hx[data-dock-open] .ss-new__composer { opacity: 0; pointer-events: none; transition: opacity var(--dur-1) var(--ease); }
