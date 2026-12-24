@@ -11,7 +11,6 @@ from typing import Any, cast
 from .. import budget
 from .._vendor.contraprova.events import canonical_json
 from .._vendor.contraprova.interfaces import TierLadder
-from ..config import load_project
 from ..session import Runtime, SessionState
 from ..ship import gate as gate_mod
 from ..util.log import get_logger
@@ -108,9 +107,8 @@ def _check_gate(rt: Runtime, state: SessionState) -> None:
         return
     command = state.project.settings.gate_command if state.project else None
     if not command and state.cwd:
-        now = load_project(state.cwd, rt.home)
-        if now.trust == "trusted" and now.settings.gate_command:
-            state.project, command = now, now.settings.gate_command
+        rt.take_trusted_project(state)
+        command = state.project.settings.gate_command if state.project else None
     if not command:
         raise Refused(
             "governed mode needs the project's gate command, and none is configured and trusted "

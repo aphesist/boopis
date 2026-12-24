@@ -432,6 +432,19 @@ class Runtime:
         except Exception:  # noqa: BLE001 - outside Hermes there is only this home
             return str(self.home)
 
+    def take_trusted_project(self, state: SessionState) -> None:
+        now = load_project(state.cwd, self.home)
+        if now.trust != "trusted":
+            return
+        with state.lock:
+            was = state.project
+            state.project = now
+            try:
+                state.policy = self._build_policy(state)
+            except Exception:
+                state.project = was
+                raise
+
     def _build_policy(self, state: SessionState) -> SessionPolicy:
         settings, project = state.settings, state.project
         rules = settings.permissions

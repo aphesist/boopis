@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from boopis.forms.rpc import form_cancel
 from boopis.tools import exec_handler
-from test_worker_asks import World, world
+from test_worker_asks import BEFORE, SID, World, world
 
 __all__ = ["world"]
 
@@ -42,3 +42,28 @@ def test_a_persons_deny_rule_on_what_the_code_holds_is_kept_by_the_tool_itself(w
     world.dispatch()
     assert json.loads(exec_handler({"code": "rm()"}, session_id="child-1"))["code"] == "hx.policy.denied"
     assert ran == []
+
+
+def test_a_project_trusted_after_the_start_brings_its_rules_with_its_gate(world: World, ran: list[Any]) -> None:
+    from boopis.config import KIND_SETTINGS, ProjectConfig, ProjectSettings, TrustStore, content_hash
+    from boopis.tools import dispatch_handler
+
+    pytest.importorskip("hermes_yaml", reason="needs Hermes's loader (set HX_HERMES_SRC)")
+    world.state.careful = "auto"
+    world.state.project = ProjectConfig(ProjectSettings(), "absent")
+    config = world.root / ".hermes" / "boopis.yaml"
+    config.parent.mkdir()
+    config.write_text(
+        "gate:\n  command: python3 -c pass\nprotected: [keep.py]\npermissions:\n  deny: [exec]\n  ask: [ship]\n"
+    )
+    TrustStore(world.rt.home).approve(world.root, KIND_SETTINGS, "boopis.yaml", content_hash(config.read_bytes()))
+    args = {"brief": "scope: calc.py\ngoal: make add add"}
+    assert json.loads(dispatch_handler(args, session_id=SID))["status"] == "dispatched"
+    assert json.loads(exec_handler({"code": "1"}, session_id="child-1"))["code"] == "hx.policy.denied"
+    assert ran == []
+    ship = world.ship()
+    form_cancel({"form_id": world.question()["form_id"]})
+    assert ship.done()["code"] == "ask_declined"
+    assert world.text == BEFORE
+    assert world.state.policy is not None
+    assert world.state.policy.protected == ("keep.py",)
