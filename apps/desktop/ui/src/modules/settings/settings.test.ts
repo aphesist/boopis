@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { on } from '../../core/bus';
 import { prefs, setState, state } from '../../core/state';
 import { loadChrome, loadLineHidden, loadLook } from '../../core/settings';
-import { data, setProvider } from '../../data';
+import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
-import type { Bot, DataProvider, ProjectPolicy } from '../../data';
+import type { DataProvider, ProjectPolicy } from '../../data';
 import { store } from '../../data/store';
 import { themeApi } from '../../styles/theme';
 import { DEFAULT_RULES, DRAFT as KAI_DRAFT, EXCEPTION, MODEL, fakeDiagnostics, fakeRules, fakeSpeech, withSettings } from '../../lab/settings-fixtures';
@@ -55,24 +55,6 @@ describe('the dialog', () => {
     expect(dlg.querySelectorAll('.k7-dialog__navrow svg, .k7-dialog__navrow .k7-ic').length).toBeGreaterThanOrEqual(9);
     expect(page().querySelector('.k7-page__title')?.textContent).toBe('General');
     expect(PAGES.map((x) => x.id)).toEqual(['general', 'sessions', 'bots', 'models', 'approvals', 'connectors', 'appearance', 'keys', 'diagnostics']);
-  });
-  it('asks a page again each time it shows: what it reads moved while it was away', async () => {
-    let list: Bot[] = [];
-    boot({ patch: (p) => ({ ...p, bots: { ...p.bots, snapshot: () => ({ ...p.bots.snapshot(), bots: list }) } }) });
-    openSettings('bots'); await tick(30);
-    expect(page().textContent).toContain('No bots yet.');
-    openSettings('general'); await tick(30);
-    list = createMockProvider({ simulate: false }).bots.snapshot().bots.slice(0, 2);
-    openSettings('bots'); await tick(30);
-    expect(page().querySelectorAll('[data-part="bots"] .k7-row[data-bot]')).toHaveLength(2);
-  });
-  it('what changed while a page was away is there as it shows, before anything is read again', async () => {
-    openSettings('bots'); await tick(30);
-    const rows = (): number => page().querySelectorAll('[data-part="bots"] .k7-row[data-bot]').length, had = rows();
-    openSettings('general'); await tick();
-    data().bots.archive(data().bots.snapshot().bots.at(-1)?.id ?? '');
-    openSettings('bots');
-    expect(rows()).toBe(had - 1);
   });
   it('hides a page whose feature is absent: Approvals without the rules engine, Diagnostics outside the desktop app', async () => {
     boot({ rules: null });

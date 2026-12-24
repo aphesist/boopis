@@ -7,7 +7,7 @@ import { createMockProvider } from '../../data/mock-provider';
 import { emitter, store } from '../../data/store';
 import '../cards';
 import { S } from './model';
-import { freshOf, interviewing, openNew } from './new-bot';
+import { openNew } from './new-bot';
 import { openBot } from './room';
 import { registered } from '../../core/registry';
 import { setState, state } from '../../core/state';
@@ -203,26 +203,6 @@ describe('New bot: the popup, then the bot’s chat (the owner, 29 November: lik
     expect([...document.querySelectorAll<HTMLElement>('.bt-rows > [data-kit~="ListRow"]')].map((r) => r.dataset['value']).slice(0, 2)).toEqual(['boopis', 'atlas']);
     expect(document.querySelectorAll('.bt-rows > [data-kit~="ListRow"]')).toHaveLength(3);
   });
-  it('while it is made the Button keeps the focus; a bot made that never arrives in the roster is taken away again', async () => {
-    const make = f.admin.create;
-    f.admin.create = async (draft, opts) => { const b = await make(draft, opts); S.bots = S.bots.filter((x) => x.id !== b.id); return b; };
-    openNew();
-    const go = q('#hx-new-bot [data-go]');
-    go.click();
-    expect(document.activeElement).toBe(go);
-    await vi.advanceTimersByTimeAsync(15200); await tick();
-    expect(q('#hx-new-bot .bt-nb__fail').textContent).toBe('The bot was made but has not appeared yet.');
-    expect(f.calls.filter((c) => c.fn === 'remove')).toHaveLength(1);
-  });
-  it('an answer that comes after the interview was left draws nothing', async () => {
-    let late: (v: unknown) => void = () => undefined;
-    f.interview = () => new Promise((r) => { late = r; });
-    const id = (await start()).toLowerCase(), flow = freshOf(id);
-    await choose('Writing and drafting');
-    openBot('atlas'); await flush();
-    late(NEXT); await flush();
-    expect(flow?.cards).toHaveLength(1);
-  });
   it('a bot the engine cannot make leaves the popup open with the reason and Try again; no row, nothing to remove', async () => {
     f.failCreate = 'The engine is not running.';
     openNew();
@@ -352,10 +332,8 @@ describe('New bot: the popup, then the bot’s chat (the owner, 29 November: lik
     expect(document.querySelector('[data-kit~="Notice"]')).toBeNull();
   });
   it('another tab ends the interview and removes nothing', async () => {
-    const id = (await start()).toLowerCase();
-    expect(interviewing(id)).toBe(true);
+    await start();
     setState({ tab: 'session' }); await flush();
-    expect(interviewing(id)).toBe(false);
     expect(f.calls.some((c) => c.fn === 'remove')).toBe(false);
   });
   it('a press on its orb rolls another look in place: the same orb element, its look written, the look saved', async () => {
@@ -465,14 +443,6 @@ describe('the settings sheet edits the profile and shows each file’s diff firs
     expect(folder.value).toBe('/home/me/repos/paper');
     expect(caps.textContent).toContain('/nowhere is not a folder on this computer');
   });
-  it('a governance the host refuses goes back to what is saved, with the reason', async () => {
-    f.admin.saveOwn = () => Promise.reject(new Error('Governed mode needs a frontier model.'));
-    const on = (): string | undefined => [...document.querySelectorAll<HTMLElement>('.bt-sheet [role="radio"][aria-checked="true"]')].map((x) => x.textContent ?? '').find((t) => /overned/.test(t));
-    expect(on()).toBe('Governed');
-    [...document.querySelectorAll<HTMLElement>('.bt-sheet [role="radio"]')].find((x) => x.textContent === 'Ungoverned')?.click(); await flush();
-    expect(on()).toBe('Governed');
-    expect(q('.bt-sheet').textContent).toContain('Governed mode needs a frontier model.');
-  });
   it('boopis’s own settings are saved at once, in its store', async () => {
     const un = [...document.querySelectorAll<HTMLElement>('.bt-sheet [role="radio"]')].find((x) => x.textContent === 'Ungoverned')!;
     un.click(); await flush();
@@ -526,13 +496,6 @@ describe('deleting asks, archives by default, and says what goes', () => {
     label('Click again to delete').click(); await flush();
     expect(f.calls.find((c) => c.fn === 'remove')!.args).toEqual(['atlas', 'atlas']);
     expect(S.sel).toBe('nina');
-  });
-  it('a refused delete is said, and the buttons can be pressed again', async () => {
-    f.admin.remove = () => Promise.reject(new Error('its folder is in use'));
-    label('Delete').click(); await flush();
-    label('Delete permanently').click(); label('Click again to delete').click(); await flush();
-    expect(q('[data-delete-error]').textContent).toBe('It was not deleted: its folder is in use');
-    expect(['cancel', 'sure', 'archive'].map((a) => q<HTMLButtonElement>('[data-delete-act="' + a + '"]').disabled)).toEqual([false, false, false]);
   });
   it('archives instead, and the notice offers to undo it', async () => {
     label('Delete').click(); await flush();

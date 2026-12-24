@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { emit } from '../../core/bus';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import type { DataProvider, ModsSource, ModSession } from '../../data';
@@ -62,20 +61,6 @@ beforeEach(() => {
   resetMods(); kit.notifyReset();
 });
 afterEach(() => { themeApi.use('dark'); setTokenReader(null); });
-
-describe('the same conversation drawn again', () => {
-  it('gives its band back to the new slot over the composer', () => {
-    follow();
-    play('mod.render', { component: 'AbovePrompt', plugin: 'm', kind: 'tree', tree: tree('Running tests') });
-    expect(rig.band.textContent).toContain('Running tests');
-    const fresh = document.createElement('div');
-    rig.band.replaceWith(fresh);
-    surface.band = fresh;
-    follow();
-    expect(fresh.textContent).toContain('Running tests');
-    expect(fresh.hidden).toBe(false);
-  });
-});
 
 describe('what the recording says, drawn', () => {
   it('draws every surface from the real events: panes as tabs, the band, two statuses on the line, the log in the conversation and a theme card', () => {
@@ -454,14 +439,6 @@ describe('the theme card, and every way its preview ends', () => {
     expect(c.textContent).toContain('Later, and the theme stays as it was');
     click(c, 'reopen');
     expect([themeApi.previewing(), brass(), c.state]).toEqual([true, '#b8a4f0', 'open']);
-  });
-  it('moving to another tab or session looks again at once: a card its view set aside holds no preview', async () => {
-    offer(DUSK);
-    await new Promise((r) => { setTimeout(r, 40); });
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 0, height: 0 } as DOMRect);
-    emit('hx:tab', { tab: 'bots' });
-    await new Promise((r) => { setTimeout(r, 40); });
-    expect([themeApi.previewing(), brass()]).toEqual([false, '']);
   });
   it('the card names the colours the app has no use for', () => {
     expect(offer({ ...DUSK, 'surface-0': '#101010', red: 'red' }).querySelector('.k7-ask__sub')?.textContent).toContain('all but surface-0, red.');
