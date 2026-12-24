@@ -9,16 +9,16 @@ The Rust side: `hx`, which the plugin drives over JSON-RPC on stdio, and the lib
 - **Nothing is written until every edit is valid.** A failure after the first write restores from the journal, and a crash at any step can be recovered.
 - **A journal is trusted only with a valid tag** under the profile's key (`hx-txn::mac`), and a restore needs the root the caller expected. A bot could write a journal otherwise.
 - **A journal is written in one order:** the bytes, the tag, the manifest, then `prepared`. Each file, each state and each touched folder is fsynced before the next step relies on it. No test notices a missing fsync or a tag written after the manifest.
-- Tags, tokens and grants are compared in constant time (`mac::verify`, `ct_eq`).
+- Tags, tokens and grants are compared in constant time (`mac::verify`, `ct_eq`): an early exit tells a guesser how much of a guess was right.
 - `hx` logs paths, counts and codes. Prompts, file contents and tool payloads go no higher than `trace`: the redactor knows only the secrets it has a rule for.
-- `dev-fixtures` is for tests. Nothing that ships turns it on.
+- Nothing that ships turns `dev-fixtures` on: it can stop a transaction without restoring, and it holds a mod host that answers every call without a policy.
 - A handler answers `hx.cancelled` only before it changes anything.
 - Protected paths are explicit forms (`hx-txn/protected.default.json`). A bare `*test*` would protect ordinary files.
 - The match that ignores whitespace is for the error report. It is never applied: it could edit the wrong place.
 - Error codes are added in `crates/hx-proto/errors.json` only. Wire types ignore unknown fields. The schema is written by its command below, in the same commit as the type.
 - Blocking work in a handler goes to `spawn_blocking`.
 - The host's channels (`boopis-hostops::listen`) serve only the user who owns the socket's folder. No test holds this: it needs a second user.
-- Dictated audio stays in memory: never on disk, never sent. The microphone opens only after a start. whisper.cpp is given the bytes `model::read_verified` hashed, never the path, so the file cannot change in between.
+- Dictated audio stays in memory: never on disk, never sent. What people dictate is often private, and boopis promises it is heard on this computer only (ADR-0059). The microphone opens only after a start. whisper.cpp is given the bytes `model::read_verified` hashed, never the path, so the file cannot change in between.
 - `boopis-peer` can answer who holds a connection on Linux only. Elsewhere it says it cannot, and the host refuses.
 
 ## Mods (`hx-mods`, `docs/MODS.md`)
