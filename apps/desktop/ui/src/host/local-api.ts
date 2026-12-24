@@ -1,6 +1,3 @@
-/* The local API's switch (ADR-0045, docs/LOCAL-API.md) as a small interface, so Settings never touches Tauri and tests and the
-   lab inject a fake. The endpoint is off until the owner turns it on; the token is never in any result, only the path of its
-   file. Errors come back as `HostError` with the host's own sentence. */
 import { commands } from './bindings';
 import type { LocalApiStatus } from './bindings';
 import { asHostError } from './bridge';
@@ -25,7 +22,6 @@ export function tauriLocalApiBridge(): LocalApiBridge {
   };
 }
 
-/** the words under the switch for a status: what is on, where, and what the owner must know */
 export function describeStatus(s: LocalApiStatus): string {
   if (s.problem) return s.problem;
   if (!s.running) return 'Lets apps see your bots, answer approvals and message them.';

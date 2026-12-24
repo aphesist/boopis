@@ -1,7 +1,3 @@
-/* The Claude subscription's card in every state the host reports (ADR-0029, amended 22 November 2026): the row of Settings >
-   Models > Providers. Not installed is calm, with Anthropic's installer for the person's system, where to
-   paste it, Copy and the guide; "failed" is only for a Claude Code that was found and did not start; an old version and a login
-   that bills the API are steps to take, not failures. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { entries } from '../data/providers';
 import { actionsFor, failed, mountProviders, statusWord } from './providers-view';

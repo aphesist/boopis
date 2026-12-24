@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
-/* The last-interaction probe: it starts on an input, stops after its second, and never runs at rest (G4, R8). */
 import { describe, expect, it, vi } from 'vitest';
 import { createProbe, interactionOn, lastInteraction, startInteractionProbe, stopInteractionProbe } from './interaction-frames';
 
-/* a rAF the test turns by hand: `frame(dt)` runs what is queued, `dt` ms after the last frame */
 function fakeFrames(): { deps: Parameters<typeof createProbe>[0]; frame: (dt: number) => void; queued: () => number; hide: (v: boolean) => void } {
   let now = 1000, nextId = 0, hidden = false;
   const queue = new Map<number, (t: number) => void>();
@@ -34,7 +32,7 @@ describe('the interaction probe', () => {
   it('reports p95, the slowest frame and the frames over 20 ms for the window', () => {
     const f = fakeFrames(), p = createProbe(f.deps);
     p.input();
-    f.frame(16);                                    // the first frame only sets the start
+    f.frame(16);
     const deltas = [...Array<number>(38).fill(16), 45, 30, 17, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16];
     for (const d of deltas) f.frame(d);
     const last = p.last();
@@ -94,5 +92,17 @@ describe('switching the measuring on and off', () => {
     window.dispatchEvent(new Event('pointerdown')); window.dispatchEvent(new KeyboardEvent('keydown'));
     expect(raf).toHaveBeenCalledTimes(1);
     vi.restoreAllMocks();
+  });
+  it('never holds an input up, and lets a window go when the page is hidden', () => {
+    const add = vi.spyOn(window, 'addEventListener'), cancel = vi.spyOn(window, 'cancelAnimationFrame').mockReturnValue(undefined);
+    vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(7);
+    startInteractionProbe();
+    for (const [type, , o] of add.mock.calls) if (type === 'pointerdown' || type === 'keydown') expect(o).toMatchObject({ passive: true });
+    window.dispatchEvent(new Event('pointerdown'));
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(cancel).toHaveBeenCalledWith(7);
+    vi.restoreAllMocks();
+    stopInteractionProbe();
   });
 });

@@ -20,7 +20,7 @@ describe('the typed bridge', () => {
     const [cmd, args] = invoke.mock.calls[0] as [string, { profile: string; frames: { onmessage: (m: unknown) => void } }];
     expect(cmd).toBe('gateway_connect');
     expect(args.profile).toBe('nina');
-    args.frames.onmessage({ jsonrpc: '2.0', method: 'event' }); // a frame arriving on the Channel reaches the callback untouched
+    args.frames.onmessage({ jsonrpc: '2.0', method: 'event' });
     expect(got).toEqual([{ jsonrpc: '2.0', method: 'event' }]);
   });
 
@@ -32,7 +32,7 @@ describe('the typed bridge', () => {
     const frames = (invoke.mock.calls[0] as [string, { frames: { onmessage: (m: unknown) => void } }])[1].frames;
     invoke.mockClear();
     frames.onmessage([{ n: 1 }, { n: 2, bad: true }, { n: 3 }]);
-    expect(got).toEqual([{ n: 1 }, { n: 2, bad: true }, { n: 3 }]);   /* a frame that throws costs nothing of the rest */
+    expect(got).toEqual([{ n: 1 }, { n: 2, bad: true }, { n: 3 }]);
     expect(invoke.mock.calls.filter(([c]) => c === 'gateway_ack')).toEqual([['gateway_ack', { connectionId: 9 }, undefined]]);
     expect(reload).not.toHaveBeenCalled();
   });

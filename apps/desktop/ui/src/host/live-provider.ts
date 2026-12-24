@@ -1,8 +1,3 @@
-/* The live data provider: the Hermes gateway (through the host's proxy) and the boopis plugin behind the same
-   `DataProvider` interfaces the mock provider implements. This file is the sessions: the list, the conversation stream,
-   sending, stopping, approvals and blanks. The details panels, the run, the diff and file mentions live in `./live/`
-   (`details.ts`). The draft's reader is the plugin's (`live/feedforward.ts`). No source is the MOCK provider's now (MOCK_SOURCES is
-   empty); nothing falls back to the mock when the gateway fails (the failure is shown), and a mock source is never mistaken for live. */
 import { logger } from '../core/log';
 import { createMockProvider } from '../data/mock-provider';
 import type { DataProvider, EngineSource, EngineState, SessionsSource, WaitsEvent, WaitsSource } from '../data/provider';
@@ -78,76 +73,50 @@ import type { CallOutcome } from '../data/call-outcome';
 
 const log = logger('live');
 
-/** the sources still served by the mock provider, shown to the user as previews (`info.preview`): none. Everything the Sessions
- *  section reads is live, the draft's reader is the plugin's (`live/feedforward.ts`), and the bots and their schedules are Hermes
- *  profiles (`live/bots.ts`). `sessions.openPullRequest` stays unwired and says so. */
 export const MOCK_SOURCES = [] as const;
 
 export interface LiveOptions {
   client: GatewayClient;
   now?: () => Date;
-  /** the provider whose sources stay mock; created when omitted */
   mock?: DataProvider;
-  /** the keychain forms save secrets to (the host's, in the desktop app); without one a credential form says it cannot save */
   secrets?: SecretsBridge;
-  /** the folder dialog forms use; the host's own in the desktop app */
   pickFolder?: (() => Promise<string | null>) | null;
-  /** what a free-tier limit notice does with "choose another model"; the host's setup in the desktop app */
   onFreeTierChoice?: (choice: string) => Promise<void>;
-  /** runs a sign-in field in the host (default in the desktop app: Hermes's OAuth for a connector, or the provider's own login command); null: none */
   signin?: ((s: XSignin) => Promise<void>) | null;
-  /** the Connectors section's switch and Sign in (default in the desktop app: the host's connector commands) */
   connectors?: { setEnabled(name: string, enabled: boolean): Promise<void>; signin(name: string): Promise<unknown> };
   cancelSignin?: ((s: XSignin) => Promise<void>) | null;
-  /** asks the host to reach the engine again now (the desktop app's `hermes_retry`: a link that gave up dials again, and the attach
-      starts a gateway that exited); without it the thread's "engine stopped" line has no action */
   restartEngine?: () => Promise<void>;
-  /** a teammate's own link to Hermes (the host's `connect(profile)`); without one its schedule and sessions are shown as unknown */
   linkTo?: (profile: string) => Promise<GatewayClient>;
-  /** how often the teammates are read again (ms); null never (tests) */
   botsPollMs?: number | null;
-  /** the store's host commands (default in the desktop app: the host's `store_*` commands; elsewhere none, and the store says so: it never shows fixtures) */
   storeBridge?: StoreBridge | null;
-  /** the host's bot commands (default in the desktop app: `bots_*`; elsewhere none: a bot is then the bare profile the engine made) */
   botsBridge?: BotsBridge | null;
-  /** the host's room settings; defaults to the desktop app's commands, none outside it */
   roomsBridge?: RoomsBridge | null;
-  /** the project folder a new session starts in when the person has picked none (Settings > Sessions' default; tests) */
   defaultFolder?: string | null;
 }
 
-/* a running turn: its steps and text are the turn's own (one copy), so a redraw of a session switched back to shows what it has */
-interface Running { /** the tiers the ladder ran this turn on, as 'provider/model', in order */ tiers: string[]; turn: AgentTurn; text: string; steps: Step[]; startedAt: number; ungated?: boolean; refused?: string }
+interface Running { tiers: string[]; turn: AgentTurn; text: string; steps: Step[]; startedAt: number; ungated?: boolean; refused?: string }
 interface Convo {
   uiId: string;
-  /** the gateway's id for the session once it is live there */
   gwId: string | null;
-  /** the last `execution_generation` an event of this session carried (steering needs it) */
   generation: number;
   turns: Turn[];
   events: ReturnType<typeof emitter<ConversationEvent>>;
   hydrated: boolean;
   model: string;
-  /** why Smart chose the model of the message just sent; read by the turn that starts */
   why: string | null;
-  /** the message just sent went to one model only (an "@" mention): the turn that starts answers with it, the session's `model` stays */
   once: { model: string; ungoverned: boolean } | null;
   running: Running | null;
   council: CouncilChoice | null;
   lines: ThreadLine[];
   head: string | null;
   order: CheckpointWire[];
-  /** a step change made while a turn ran: it continues the thread when the turn ends */
   held: { step: CarefulStep; because: string } | null;
-  /** the permission step the engine session was made with (or changed to), null when unknown */
   step: CarefulStep | null;
   sub: string | null;
   lost: boolean;
   attaching: Promise<void> | null;
   arm: Record<string, unknown> | null;
   unsent: Map<string, { user: UserTurn; meta: SendMeta }>;
-  /** a turn the person stopped that the engine had not ended within STOP_WAIT_MS: it was ended here, and what the engine still
-      sends of it, up to its `message.complete`, is dropped (QA B2) */
   dropping: boolean;
 }
 
@@ -156,9 +125,7 @@ export const STOP_WAIT_MS = 2000;
 const TURN_FRAMES: ReadonlySet<string> = new Set(['message.start', 'message.delta', 'message.complete', 'tool.start', 'tool.complete', 'thinking.delta', 'plugin.boopis.tool.refused', 'plugin.boopis.turn.refused', 'plugin.boopis.cascade.updated']);
 const RETRYING = /retrying in|\bretrying\b/i;
 export interface LiveProvider extends DataProvider {
-  /** ledger totals from `plugin.boopis.ledger.appended`; not yet wired into `details.ledger` (mock) */
   ledger: { totals(): LedgerTotals; subscribe(fn: (t: LedgerTotals) => void): () => void };
-  /** tests: every read of the details and every refresh in flight has finished */
   settled(): Promise<void>;
 }
 
@@ -173,7 +140,6 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   const archived = store<readonly SessionSummary[]>([]);
   const convos = new Map<string, Convo>();
   const byGw = new Map<string, string>();
-  /** the sessions being made on the gateway, until each is bound to the id the UI knows it by */
   const creating = new Set<Promise<unknown>>();
   const convo = (uiId: string): Convo => {
     let c = convos.get(uiId);
@@ -183,18 +149,15 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   const bind = (c: Convo, gwId: string): void => { c.gwId = gwId; byGw.set(gwId, c.uiId); };
   const details = createDetails({ client, onModelChanged: (id, o) => { modelLine(id, o); }, ...(hasHostDialogs() ? { hostLadder: async () => { const v = await loadModelsView(); return v.state === 'set' ? tiersFromHost(v.tiers) : []; }, hostGoverned: async () => (await loadModelsView()).governed } : {}), ...(opts.connectors ? { connectors: opts.connectors } : hasHostDialogs() ? { connectors: tauriConnectorActions() } : {}), now: () => now().getTime(), gwId: (id) => convos.get(id)?.gwId ?? (id.startsWith('new-') ? null : id), generation: (id) => convos.get(id)?.generation ?? 0, onRefreshed: (id) => { blanks.sync(id); } });
   const councilHost = createCouncil({ client, gwId: (id) => convos.get(id)?.gwId ?? null, context: (id) => details.councilContext(id) });
-  /* Claude Code mods: what a session's mods draw (`mod.*` events) and the answers sent back; one `ModSession` per session */
   const modsHost = createModsHost({ client, uiOf: (gw) => byGw.get(gw), gwOf: (id) => convos.get(id)?.gwId ?? null });
   const user = store<User>({ name: 'you', initials: 'y' });
   const patchSession = (id: string, patch: Partial<SessionSummary>): void => list.update((l) => l.map((s) => (s.id === id ? { ...s, ...patch } : s)));
 
-  /* ───────── the session list ───────── */
   async function refreshList(): Promise<void> {
     const [active, hidden] = await Promise.all([client.request('session.list', { limit: 100 }), client.request('session.list', { limit: 100, include_hidden: true })]);
     if (creating.size > 0) { await Promise.allSettled([...creating]); return refreshList(); }
     const { shown, settled } = foldThreads(active.sessions, hidden.sessions);
     const t = now();
-    /* a session made here keeps the id the UI knows it by, even after the gateway names it */
     const named = (r: (typeof active.sessions)[number]): SessionSummary => { const id = byGw.get(r.id) ?? r.id, needs = needsOf(id); return { ...sessionRowToSummary(r, t), id, running: convos.get(id)?.running != null, ...(needs ? { needs } : {}) }; };
     const rows = shown.map(named);
     const known = new Set(rows.map((r) => r.id));
@@ -203,20 +166,19 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     archived.set(settled.filter((r) => !known.has(byGw.get(r.id) ?? r.id)).map((r) => sessionRowToSummary(r, t)));
   }
 
-  /* ───────── a session becomes live on the gateway (created, or resumed with its transcript) ───────── */
   async function resume(c: Convo): Promise<void> {
-    await sendRoster(client, details.source.choices.get());   /* its tools are rebuilt now: the models it can name are today's */
+    await sendRoster(client, details.source.choices.get());
     const again = c.gwId !== null, had = new Set(again ? c.turns.map((t) => t.id) : []);
     const res = await client.request('session.resume', { session_id: c.gwId ?? c.uiId });
     const cutOff = await settleLost(client, res.session_id, (res as { pending?: unknown }).pending);
     if (again) await restoreLaunch(client, res.session_id, c);
     bind(c, res.session_id);
     c.sub = (res as { subscription_id?: string }).subscription_id ?? null; c.lost = false;
-    details.onHandle(c.uiId, res);   /* its fences, for a model pick (`session.mutate`) */
-    void modsHost.attach(c.uiId);   /* the mods already loaded in a resumed session */
+    details.onHandle(c.uiId, res);
+    void modsHost.attach(c.uiId);
     c.model = res.info.model && !isCouncilReport((res.info as { provider?: string }).provider, res.info.model) ? res.info.model : '';
     const [before, { book, refused }] = await Promise.all([earlierTurns(client, res.session_id, c.uiId + ':'), loadPast(client, res.session_id)]);
-    const theirs = withoutCuts([...before, ...transcriptToTurns(withRefusals(res.messages, refused), c.uiId + ':', book)]);   /* each past turn has its own recorded model, or none */
+    const theirs = withoutCuts([...before, ...transcriptToTurns(withRefusals(res.messages, refused), c.uiId + ':', book)]);
     const turns = again ? newerThread(c.turns, theirs, new Set(c.unsent.keys())) : theirs;
     if (turns) {
       const waiting = c.lines.filter((l) => l.kind === 'failed' && l.unsent !== undefined);
@@ -230,8 +192,8 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     if (turns) c.events.emit({ type: 'reset' });
     details.onBound(c.uiId);
     if (cutOff) addLine(c, { kind: 'failed', text: 'boopis\'s engine stopped before this was answered.', action: 'retry' });
-    formsHost.restore(res.session_id, (res as { open_requests?: unknown }).open_requests);   /* Hermes's string prompts still waiting */
-    void formsHost.reload(res.session_id, c.model);   /* the forms still open when the session was last seen */
+    formsHost.restore(res.session_id, (res as { open_requests?: unknown }).open_requests);
+    void formsHost.reload(res.session_id, c.model);
   }
   function reattach(c: Convo): Promise<void> {
     c.lost = true;
@@ -240,7 +202,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   async function ensureLive(c: Convo): Promise<string> {
     if (c.attaching || (c.gwId && c.lost)) await reattach(c);
     if (c.gwId) return c.gwId;
-    if (c.hydrated) { // a session made here, not yet on the gateway
+    if (c.hydrated) {
       const making = createLive(c);
       creating.add(making);
       try { return await making; } finally { creating.delete(making); }
@@ -251,14 +213,10 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   async function detach(gw: string, sub: string | null, why?: string): Promise<void> {
     await client.requestRaw('session.detach', { session_id: gw, subscription_id: sub, ...(why ? { end_reason: why } : {}) }).catch((e: unknown) => { log.warn('the session could not be detached', e); });
   }
-  /** `session.create` with the launch settings, `mode.set` with the step, the yolo check: a failure detaches the new session,
-      which is never bound, so nothing is sent to it (session-launch.md 3.3; fail closed) */
   async function makeSession(c: Convo, made: { params: Record<string, unknown> } | { refused: string }, step?: CarefulStep): Promise<Made> {
     await controls.prepare(c.uiId);
     if ('refused' in made) throw new Error('The session was not started: ' + made.refused);
-    /* the toolset is fixed here for good (prompt caching): only the boopis tools, at every step, so every change goes through
-       ship and the engine's own write tools never reach the model (session-launch.md 5.5) */
-    await sendRoster(client, details.source.choices.get());   /* the models a message can send a task to, fixed with the session's tools */
+    await sendRoster(client, details.source.choices.get());
     const res = await client.requestRaw('session.create', made.params) as Made;
     const mode = controls.modeParams(c.uiId, res.session_id);
     if (step) { mode['careful'] = step; mode['mode'] = step === 'full' ? 'ungoverned' : 'governed'; }
@@ -283,15 +241,12 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     return res.session_id;
   }
 
-  /* ───────── events → the conversation ───────── */
-  /** the council that answers this turn (or none): the chip reads "Council of N" meanwhile (never the engine's name for the turn) */
   function setCouncil(c: Convo, choice: CouncilChoice | null): void {
     c.council = choice;
     details.councilTurn(c.uiId, choice ? choice.members.length : null);
   }
   function startTurn(c: Convo): Running {
     if (c.running) return c.running;
-    /* a council turn: the combiner is the model that answers (the engine's own name for the turn, the preset's, is not a model) */
     const council = c.council ? startedCouncil(c.council) : undefined;
     const steps: Step[] = [], startedAt = Date.now();
     const turn: AgentTurn = { id: nextId('t'), role: 'assistant', model: c.council ? valueOfSlot(c.council.combiner) : c.once?.model || c.model || details.currentModel(c.uiId), ...(c.once?.ungoverned ? { ungoverned: true } : {}), ...(c.council ? { why: 'Council of ' + c.council.members.length } : c.why ? { why: c.why } : {}), ...(council ? { council } : {}), time: '0s', cost: '', stepCount: 0, steps, paragraphs: [], bullets: [], status: 'running', startedAt };
@@ -327,11 +282,10 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     const paras = paragraphs(finalText);
     const time = elapsed(Date.now() - r.startedAt);
     const i = c.turns.indexOf(r.turn);
-    /* who answered: the tiers the ladder ran (governed), else the model the engine reported for the turn */
     const model = r.tiers.length ? r.tiers.join(' → ') : r.turn.council ? r.turn.model : answered || r.turn.model;
     const done: AgentTurn = { ...r.turn, model, ...(r.turn.council ? { council: finishedCouncil(r.turn.council) } : {}), time, stepCount: r.steps.length, steps: r.steps, paragraphs: paras, status: stopped ? 'stopped' : 'done', ...(failed ? { failed } : {}), ...(r.refused ? { refused: r.refused } : {}) };
     if (i >= 0) c.turns[i] = done;
-    c.running = null; setCouncil(c, null); blanks.turnEnded(c.uiId);   /* a late answer held while the turn ran goes now */
+    c.running = null; setCouncil(c, null); blanks.turnEnded(c.uiId);
     const held = c.held;
     if (held) { c.held = null; void continueOn(c.uiId, held.step, held.because).then((why) => { if (why) addLine(c, { kind: 'settings', text: why, cost: null }); }); }
     if (done.council) c.events.emit({ type: 'council', turnId: r.turn.id, council: done.council });
@@ -342,7 +296,6 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   }
 
   const waitList: Wait[] = [];
-  /* the session each wait belongs to: a session with one shows "Needs you" in the list (QA B9, board S17), as a bot does */
   const waitOwner = new Map<string, string>();
   const needsOf = (uiId: string): 'approval' | 'question' | null => needsFrom(waitList.filter((w) => waitOwner.get(w.id) === uiId));
   function syncNeeds(uiId: string): void {
@@ -357,7 +310,6 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     return undefined;
   };
 
-  /* ───────── forms: the plugin's and Hermes's requests, in the conversation and in the dock, answered in either ───────── */
   const noKeychain: SecretsBridge = { set: () => Promise.reject(new Error('The keychain is only available in the desktop app.')) };
   const formsHost = createFormsHost({
     client, secrets: opts.secrets ?? (hasHostDialogs() ? tauriSecrets() : noKeychain),
@@ -385,7 +337,6 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   });
   const approvalRoute = new Map<string, { gwSession: string; generation: number; description?: string }>();
 
-  /* a task handed to another model: the engine's `subagent.*` frames, folded into the turn that started it (live/children.ts) */
   function childFrame(c: Convo, type: string, p: Record<string, unknown>): void {
     if (!isSubagentEvent(type)) return;
     const t = turnOf(c.turns, p) ?? raisingTurn(c);
@@ -406,7 +357,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     if (ev.type === 'sessions.changed') { refreshList().catch((e: unknown) => { log.warn('could not refresh the session list', e); }); return; }
     if (ev.type === 'plugin.boopis.ledger.appended') { ledgerTotals = reduceLedger(ledgerTotals, (ev.payload ?? {}) as { type?: unknown; payload?: unknown }); for (const f of [...ledgerSubs]) f(ledgerTotals); }
     const uiId = ev.session_id ? byGw.get(ev.session_id) : undefined;
-    if (!uiId) return; // another client's session, or global
+    if (!uiId) return;
     const c = convos.get(uiId);
     if (!c) return;
     const p = ev.payload ?? {};
@@ -415,23 +366,20 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     details.onEvent(uiId, ev);
     if (ev.type.startsWith('plugin.boopis.blank.')) { blanks.sync(uiId); return; }
     if (formsHost.handle(ev, { gwSession: ev.session_id ?? '', model: c.model })) return;
-    /* a turn that was stopped here: the engine's late frames of it are not drawn, up to its end */
     if (c.dropping) {
       if (ev.type === 'message.complete') c.dropping = false;
       if (TURN_FRAMES.has(ev.type)) return;
     }
     switch (ev.type) {
       case 'thinking.delta': {
-        /* the engine waits to try the model again (a provider error): the status line says so, quietly */
         const r = c.running, t = typeof p['text'] === 'string' ? p['text'] : '';
         if (r && RETRYING.test(t) && !r.turn.retrying) { r.turn.retrying = true; c.events.emit({ type: 'turn-retrying', turnId: r.turn.id, on: true }); }
         break;
       }
-      case 'session.info': { const profile = p['profile_name']; if (typeof profile === 'string' && profile) user.set({ name: profile, initials: profile.slice(0, 1).toLowerCase() }); const m = p['model']; if (typeof m === 'string' && m && !c.once && !c.council && !isCouncilReport(typeof p['provider'] === 'string' ? p['provider'] : null, m)) c.model = m;   /* an "@" message or a council names its own model here (a council's is the preset's name on the provider `moa`, which is not a model, also when a slash command asked for it); the session's stays */ const t = p['title']; if (typeof t === 'string' && t) patchSession(uiId, { title: sessionTitle({ title: t, preview: '' }) }); break; }
+      case 'session.info': { const profile = p['profile_name']; if (typeof profile === 'string' && profile) user.set({ name: profile, initials: profile.slice(0, 1).toLowerCase() }); const m = p['model']; if (typeof m === 'string' && m && !c.once && !c.council && !isCouncilReport(typeof p['provider'] === 'string' ? p['provider'] : null, m)) c.model = m; const t = p['title']; if (typeof t === 'string' && t) patchSession(uiId, { title: sessionTitle({ title: t, preview: '' }) }); break; }
       case 'message.start': startTurn(c); break;
       case 'subagent.spawn_requested': case 'subagent.start': case 'subagent.progress': case 'subagent.thinking': case 'subagent.tool': case 'subagent.complete': childFrame(c, ev.type, p); break;
       case 'moa.reference': case 'moa.progress': case 'moa.phase': case 'moa.aggregating': {
-        /* the council's members answering, and the combiner starting: a turn that none armed (a slash command) still shows them */
         const r = startTurn(c), next = applyMoa(r.turn.council ?? null, ev);
         if (next) { r.turn.council = next; c.events.emit({ type: 'council', turnId: r.turn.id, council: next }); }
         break;
@@ -460,18 +408,16 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
         const usage = p['usage'] as { model?: unknown } | undefined;
         const refused = c.running?.refused, failed = p['status'] === 'error' || refused !== undefined;
         const raw = typeof p['error'] === 'string' && p['error'] ? p['error'] : typeof p['failure_reason'] === 'string' ? p['failure_reason'] : text ?? '';
-        /* the engine says how the turn ended in `status` (complete, interrupted, error); `outcome` is an older field */
         const stopped = outcome !== 'completed' || p['status'] === 'interrupted';
         const own = !failed && !(stopped && stoppedWords(uiId, text));
         const finished = finishTurn(c, own ? text : (c.running?.text ?? ''), stopped || failed, typeof usage?.model === 'string' ? usage.model : undefined, failed);
         if (refused !== undefined) addLine(c, refusedLine(refused)); else if (failed) { if (raw.trim()) keepDetail(turnFailedCode(raw, typeof p['failure_reason'] === 'string' ? p['failure_reason'] : null), raw.trim()); addLine(c, { kind: 'failed', text: turnFailedLine(raw, typeof p['failure_reason'] === 'string' ? p['failure_reason'] : null), action: 'retry' }); }
-        c.once = null;   /* the engine has put the session's model back; the plugin governs the next message again */
-        if (ev.session_id) bindTurn(client, ev.session_id, p['persisted_turn'], { council: finished?.council, children: finished?.children });   /* who answered, and what the turn showed, kept for a resume */
-        if (!modsHost.known(uiId)) void modsHost.attach(uiId);   /* mods load at a session's first prompt */
+        c.once = null;
+        if (ev.session_id) bindTurn(client, ev.session_id, p['persisted_turn'], { council: finished?.council, children: finished?.children });
+        if (!modsHost.known(uiId)) void modsHost.attach(uiId);
         break;
       }
       case 'plugin.boopis.cascade.updated': {
-        /* governed: the tier a task attempt runs on. The turn shows the tiers in order, the last one answered */
         const r = c.running, tier = p['tier'];
         const t = typeof tier === 'string' ? details.model(uiId).cascade?.ladder?.find((x) => x.name === tier) : undefined;
         if (r && t) {
@@ -500,13 +446,12 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       }
       case 'approval.settled': {
         const id = typeof p['prompt_id'] === 'string' ? p['prompt_id'] : '';
-        settle(id, 'approved'); // the gateway settled it (here or elsewhere); who decided is on the ledger
+        settle(id, 'approved');
         break;
       }
       default: break;
     }
   }
-  /* ───────── blanks: the plugin's questions, inline in the turn that asked them and as waits (live/blank-flow.ts) ───────── */
   const blanks = createBlankFlow({
     blanksOf: (uiId) => details.model(uiId).blanks, convo: (uiId) => convos.get(uiId), request: (m, p) => client.requestRaw(m, p),
     addWait: (w, uiId) => { if (waitList.some((x) => x.id === w.id)) return; waitList.push(w); waitsEv.emit({ type: 'added', wait: w }); own(w.id, uiId); },
@@ -525,9 +470,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     waitsEv.emit({ type: 'resolved', id, outcome });
   }
 
-  /* ───────── the link ───────── */
   client.onEvent(onEvent);
-  /* the gateway's own requests: the string prompts (secret, sudo, vault) are forms; anything else is refused, as before */
   client.onServerRequest((r) => formsHost.serverRequest(r));
   const engineState = store<EngineState>({ stopped: false, restarting: false, why: null });
   const engine: EngineSource = {
@@ -538,10 +481,8 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       try { await ask(); } catch (e) { engineState.update((x) => ({ ...x, restarting: false, why: e instanceof Error ? e.message : String(e) })); throw e; }
     } } : {})
   };
-  /** how long a lost link may take to come back before the thread says the engine cannot be reached */
   const LOST_GRACE_MS = 1500;
   let lostTimer: ReturnType<typeof setTimeout> | null = null;
-  /** the engine cannot be reached: the line says so, and the turns it was running end as stopped (no reply of theirs will come) */
   function lost(why: string | null): void {
     const was = engineState.get();
     engineState.set({ stopped: true, restarting: false, why: why ?? was.why });
@@ -551,8 +492,6 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     const was = engineState.get();
     if (s.phase !== 'ready') for (const c of convos.values()) c.lost = c.gwId !== null;
     if (s.phase === 'ready') { if (lostTimer) { clearTimeout(lostTimer); lostTimer = null; } if (was.stopped || was.restarting) engineState.set({ stopped: false, restarting: false, why: null }); }
-    /* said while the engine cannot be reached (QA B16: it restarted silently): at once when the host's first try failed or it gave up,
-       or a turn was running; a loss the host mends within LOST_GRACE_MS (a gateway that idled out) is never said. Gone once it is back */
     else if (s.phase === 'incompatible' || (s.phase === 'degraded' && (s.attempts >= 1 || was.stopped || [...convos.values()].some((c) => c.running)))) lost(s.error?.message ?? null);
     else if (s.phase === 'degraded' && !lostTimer) { const why = s.error?.message ?? null; lostTimer = setTimeout(() => { lostTimer = null; if (client.state().phase !== 'ready') lost(why); }, LOST_GRACE_MS); }
   });
@@ -568,9 +507,6 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   let ledgerTotals: LedgerTotals = { tokens: 0, trips: 0 };
   const ledgerSubs = new Set<(t: LedgerTotals) => void>();
 
-  /* ───────── the Session tab's S0: launch settings, the permission step, rewind (ADR-0057, ADR-0058) ───────── */
-  /** the line a model pick leaves in its thread (session-launch.md 6.4: "Model changed to X"). A new model reads the whole context
-      without the cache on its next reply: the tokens are the session's measured context; dollars need a price, which nothing here holds */
   function modelLine(uiId: string, o: { said: string; deferred: boolean; context: number | null }): void {
     const c = convos.get(uiId); if (!c) return;
     const n = o.context ? o.context.toLocaleString('en-US') : null;
@@ -584,7 +520,6 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     c.events.emit({ type: 'line', line: full });
     return full;
   }
-  /** a later change makes the undo of an earlier rewind meaningless to offer: its line loses Undo */
   function spendUndo(c: Convo, all = false): void {
     for (const [i, l] of c.lines.entries()) {
       if (l.kind !== 'checkpoint' || l.undoShipId === null || (!all && l.rewindShipId === c.head)) continue;
@@ -667,20 +602,16 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
 
   function deliver(c: Convo, user: UserTurn, meta: SendMeta, first = true): void {
     const id = c.uiId, text = user.text, attachments = user.attachments ?? [];
-    c.dropping = false;   /* a new message: what follows is its turn */
+    c.dropping = false;
     details.onSent(id, text);
-    const asked = councilHost.armed(id);   /* a council armed for this message: it goes out below (`councilHost.start`) */
+    const asked = councilHost.armed(id);
     let abortOnce: (() => Promise<void>) | null = null;
-    /* a one-turn switch (an "@" mention, a council) rides on this message's own submit: that admission alone runs it (model-switch.ts) */
     let override: ModelOverride | null = null;
     ensureLive(c)
-      /* who answers is decided now, for this message: Smart's rule or the user's pick, applied through the engine before it goes */
       .then(async (gw) => {
-        /* a council armed for this message: Smart or the pick as usual, then the council's own one-turn switch (next step); a mention does not apply */
         if (asked) { const who = await details.prepareSend(id, text, { attachments: attachments.length }); if (who.model) c.model = who.model; c.why = who.why; return gw; }
-        /* "@model": this message only goes to that model (the engine's one-turn switch); the session's model and the sticky pick stay. Smart does not override it. */
         const keep = c.model;
-        c.once = { model: '', ungoverned: false };   /* the engine reports the switch while it is made: those reports name the mentioned model, not the session's */
+        c.once = { model: '', ungoverned: false };
         let mention: Awaited<ReturnType<typeof details.prepareMention>>;
         try { mention = await details.prepareMention(id, text, { idle: !c.running }); } catch (e) { c.once = null; c.model = keep; throw e; }
         if (mention) { c.model = keep; c.once = { model: mention.model, ungoverned: mention.ungoverned }; c.why = mention.why; abortOnce = mention.abort; override = mention.override; return gw; }
@@ -690,16 +621,16 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       .then(async (gw) => { if (asked) { const choice = await councilHost.start(id); setCouncil(c, choice); if (choice) override = COUNCIL_OVERRIDE; } return gw; })
       .then(async (gw) => {
         const step = c.step ?? (details.model(id).describe?.session?.careful as CarefulStep | null | undefined) ?? null;
-        if (step ? step !== 'full' : details.model(id).describe?.session?.mode === 'governed') await controls.yoloCheck(id, gw);   /* nothing approves the plugin's cards without a person (5.6) */
-        const refs = attachments.length ? await stageAttachments((m, p) => client.requestRaw(m, p), gw, attachments) : [];   /* files, pictures and folders go first (live/attachments.ts) */
-        const sent = withRefs(text, refs);   /* the draft's readings are armed first (feedforward section 7); a failure sends without them */
+        if (step ? step !== 'full' : details.model(id).describe?.session?.mode === 'governed') await controls.yoloCheck(id, gw);
+        const refs = attachments.length ? await stageAttachments((m, p) => client.requestRaw(m, p), gw, attachments) : [];
+        const sent = withRefs(text, refs);
         if (meta.feedforward) await commitReadings((m, p) => client.requestRaw(m, p), gw, sent, meta.feedforward);
-        return client.requestRaw('prompt.submit', { session_id: gw, text: sent, submission_id: 'sub-' + crypto.randomUUID(), ...(override ? { model_override: override } : {}) }); /* the gateway requires submission_id; the vendored contract does not list it yet */
+        return client.requestRaw('prompt.submit', { session_id: gw, text: sent, submission_id: 'sub-' + crypto.randomUUID(), ...(override ? { model_override: override } : {}) });
       })
       .then(() => { c.arm = null; })
       .catch(async (e: unknown) => {
         c.once = null; setCouncil(c, null);
-        await abortOnce?.();   /* nothing started: the one-message exception is taken back (the session's model was never changed) */
+        await abortOnce?.();
         if (first && !asked && c.gwId && !c.lost && notAttached(e)) { c.lost = true; deliver(c, user, meta, false); return; }
         log.error('the message was not accepted', e);
         c.unsent.set(user.id, { user, meta });
@@ -710,15 +641,14 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
 
   const putAway = (id: string, hidden: boolean, title: string): void => { settleIn(client, convos.get(id)?.gwId ?? (id.startsWith('new-') ? null : id), details.model(id), hidden, () => { notifyWhenReady((hidden ? 'Not settled: “' : 'Not restored: “') + title + '”'); refreshList().catch((e: unknown) => { log.warn('could not refresh the session list', e); }); }); };
 
-  /* ───────── the sources ───────── */
   const sessions: SessionsSource = {
     list, archived,
-    draft: () => '', /* the composer starts empty: the mock's draft is invented text */
+    draft: () => '',
     conversation(id) {
       const c = convo(id);
       if (!c.hydrated && !c.gwId) {
         c.hydrated = true;
-        if (!list.get().some((s) => s.id === id)) return feed(() => ({ turns: [...c.turns], lines: [...c.lines] }), c.events); // not a gateway session (the UI's placeholder): nothing to load
+        if (!list.get().some((s) => s.id === id)) return feed(() => ({ turns: [...c.turns], lines: [...c.lines] }), c.events);
         reattach(c).catch((e: unknown) => { c.hydrated = false; log.warn('could not load session ' + id, e); });
       }
       return feed(() => ({ turns: [...c.turns], lines: [...c.lines] }), c.events);
@@ -727,7 +657,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     create(project) {
       const s: SessionSummary = { id: 'new-' + nextId('s'), project: project ?? '', title: 'New session', when: 'now', draft: true };
       const c = convo(s.id);
-      c.hydrated = true; // empty, and not on the gateway until the first message
+      c.hydrated = true;
       list.set([s, ...list.get()]);
       return s;
     },
@@ -751,7 +681,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
           const r = res as { session_id: string; messages?: Parameters<typeof transcriptToTurns>[0]; info?: { model?: string } };
           bind(c, r.session_id);
           details.onHandle(s.id, res);
-          c.turns = transcriptToTurns(r.messages ?? [], s.id + ':');   /* a branch is a new session: nothing recorded who answered its copied turns */
+          c.turns = transcriptToTurns(r.messages ?? [], s.id + ':');
           details.model(s.id).started = true;
           c.events.emit({ type: 'reset' });
           details.onBound(s.id);
@@ -772,7 +702,6 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       putAway(id, false, s?.title ?? '');
     },
     send(id, text, meta: SendMeta) {
-      // governed mode lives in the details source; who answers is decided per message below, and the attachments ride here
       const c = convo(id), attachments = meta.attachments ?? [];
       const user: UserTurn = { id: nextId('t'), role: 'user', at: clock(now()), text, ...(attachments.length ? { attachments } : {}) };
       c.turns.push(user);
@@ -792,12 +721,8 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     stop(id) {
       const c = convos.get(id), gw = c?.gwId;
       if (!c || !gw) return;
-      /* the engine stops only the turn of the generation it is told (QA B2: without it the gateway answered `stale_generation` and
-         Stop did nothing); the vendored contract does not list the field yet */
       const interrupt = (): void => { client.requestRaw('session.interrupt', { session_id: gw, execution_generation: c.generation }).catch((e: unknown) => { log.warn('could not stop', e); }); };
       interrupt();
-      /* Stop ends the turn within about 2 s whatever the provider is doing (QA B2): when the engine has not ended it by then, it is
-         asked again and the turn ends here; what the engine still sends of it is dropped up to its end */
       const turn = c.running?.turn;
       if (!turn) return;
       setTimeout(() => {
@@ -818,7 +743,6 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       const hit = childOf(id, childId);
       if (!hit?.child.childSession) throw new Error('This task has no session of its own to read yet.');
       const res = await (await client.requestRaw('session.transcript', { session_id: hit.child.childSession, limit: 200, order: 'oldest' })) as { rows?: unknown[] };
-      /* every answer in a child's own session is the child's model (the turn book is the parent session's) */
       return transcriptToTurns((res.rows ?? []) as never, childId + ':').map((t) => (t.role === 'assistant' ? { ...t, model: hit.child.model } : t));
     },
     openPullRequest: () => { log.warn('pull requests are not wired yet'); }
@@ -827,27 +751,24 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   const waits: WaitsSource = {
     ...feed(() => [...waitList], waitsEv),
     resolve(id, outcome) {
-      if (formsHost.openIds().includes(id)) return;   /* a form is answered with its values, through `forms` */
+      if (formsHost.openIds().includes(id)) return;
       const blankSession = blanks.owns(id);
       if (blankSession) { blanks.answer(blankSession, outcome, id); return; }
       const route = approvalRoute.get(id);
       if (!route) return;
-      client.requestRaw('approval.respond', { session_id: route.gwSession, execution_generation: route.generation, prompt_id: id, choice: choiceFor(outcome) }) /* canonical shape, verified in S0; the vendored contract lags it */
+      client.requestRaw('approval.respond', { session_id: route.gwSession, execution_generation: route.generation, prompt_id: id, choice: choiceFor(outcome) })
         .then(() => {
           settle(id, outcome);
-          /* "Always allow": the call ran once; the narrowest exception is kept as a draft for the owner to finish (ADR-0060) */
           if (outcome === 'always') keepDraft(rulesDeps, route.gwSession, route.description ?? '').catch((e: unknown) => { log.warn('the exception could not be drafted', e); });
         })
         .catch((e: unknown) => { log.error('the approval was not delivered', e); });
     }
   };
 
-  /* the rules engine's seam (ADR-0060): the dock and a bot's thread keep an "Always allow" draft through it */
   const rulesDeps: RulesDeps = {
     plugin: (method, params) => client.requestRaw('plugin.boopis.' + method, params),
     host: inTauri() ? { get: () => commands.rulesGet(), put: (rule, revision) => commands.rulesPut(rule, revision) } : null
   };
-  /* where bots work (ADR-0067): the host's places, for Settings and a bot's "Works on" row */
   const places = inTauri() ? placesSource({
     list: () => commands.placesList(), connect: (a, pw, k) => commands.serverConnect(a, pw, k), setupState: (id) => commands.serverSetupState(id), cancelSetup: (id) => commands.serverSetupCancel(id), installPlugin: (id) => commands.serverInstallPlugin(id), serverRoster: (id) => commands.serverRoster(id),
     test: (id) => commands.placeTest(id), remove: (id, m) => commands.placeRemove(id, m), setBotPlace: (n, p) => commands.botSetPlace(n, p), setDefault: (id) => commands.placesSetDefault(id), botsOn: (p) => commands.placesBotsOn(p), moveBots: (f, t) => commands.placesMoveBots(f, t), installRuntime: () => commands.placeInstallRuntime(), checkRuntime: () => commands.placeCheckRuntime(), botState: (n) => commands.botPlaceState(n), useDefault: (n) => commands.botUseDefault(n), setProject: (n, f) => commands.botSetProject(n, f), discover: () => commands.placeDiscover(), pair: (a, n) => commands.placePair('start', a, n), pairing: (a) => commands.placePair(a, null, null), lend: (a, c, d) => commands.placeLend(a, c, d), wake: (id) => commands.placeWake(id), tailnet: () => commands.placeTailnet(),
@@ -857,21 +778,17 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   Object.assign(details.unavailable, liveBots.unavailable);
   const liveGroups = createLiveGroups({ client, bots: () => liveBots.source.snapshot().bots, now, bridge: opts.roomsBridge !== undefined ? opts.roomsBridge : inTauri() ? tauriRoomsBridge() : null, ...(opts.botsPollMs !== undefined ? { pollMs: opts.botsPollMs } : {}) });
   const liveStore = createLiveStore({ bridge: opts.storeBridge !== undefined ? opts.storeBridge : inTauri() ? tauriStoreBridge() : null, plugin: (method, params) => client.requestRaw('plugin.boopis.' + method, params) });
-  /* the rules engine (ADR-0060): its standing answers are shown only once the plugin says it has it (host/live/rules.ts) */
   const later = new Set<LaterFeature>();
-  /* the first run's bot part (ADR-0066): only where the desktop host says onboarding-v1; set before the app boots (`ready`) */
   const onboardingReady = inTauri() ? onboardingSource({
     capabilities: () => commands.hostCapabilities(), state: () => commands.onboardingState(), names: () => commands.onboardingNames(), places: () => commands.onboardingPlaces(),
     answer: (step, value) => commands.onboardingAnswer(step, value), propose: (goals) => commands.onboardingPropose(goals), connector: () => commands.onboardingConnector(),
     onPlaceChanged: (cb) => listenHost(events.placeChangedEvent, cb),
     onProposing: (cb) => listenHostWith(events.proposeProgressEvent, cb), addConnector: connectorAdder(tauriConnectorsBridge), installed: connectorState(tauriConnectorsBridge)
   }) : Promise.resolve(null);
-  const ready = Promise.all([refreshList(), details.start().then(() => controls.start()), liveBots.ready, liveGroups.ready, onboardingReady]).then(() => undefined), draftsKnown = enableDrafts(rulesDeps.plugin, later).then(() => undefined), modelsKnown = ready.then(() => Promise.all([details.readModels(), liveBots.readModels()]));   /* `drafts` never holds `ready` */
-  void ready.then(() => { enableRules(rulesDeps, later); keepPrices(rulesDeps.plugin); });   /* prices: asked late and quiet (ADR-0012) */
-  /* what the host holds for the owner (6e): a team change a bot proposed, a step a rule paused; only in the desktop app */
-  /* a bot the host made is in the roster when its action says `made` (and when the plan ends), not at the next poll */
+  const ready = Promise.all([refreshList(), details.start().then(() => controls.start()), liveBots.ready, liveGroups.ready, onboardingReady]).then(() => undefined), draftsKnown = enableDrafts(rulesDeps.plugin, later).then(() => undefined), modelsKnown = ready.then(() => Promise.all([details.readModels(), liveBots.readModels()]));
+  void ready.then(() => { enableRules(rulesDeps, later); keepPrices(rulesDeps.plugin); });
   if (inTauri()) {
-    listenHostWith(events.planProgressEvent, (e) => { if (e.state !== 'made') return; if (e.name) liveBots.made(e.name); void liveBots.refresh(); });   /* made: no longer half-made, at once */
+    listenHostWith(events.planProgressEvent, (e) => { if (e.state !== 'made') return; if (e.name) liveBots.made(e.name); void liveBots.refresh(); });
     listenHost(events.plansChangedEvent, () => { void liveBots.refresh(); });
   }
   const held: HeldDeps | null = inTauri() ? {
@@ -888,8 +805,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     ...(held ? { teamPlans: teamPlansSource(held), parked: parkedSource(held) } : {}),
     ...(places ? { places, screen: liveScreen((m, p) => client.requestRaw(m, p), opts.linkTo) } : {}),
     council: councilHost, files: { pick: (kind) => pickAttachments(kind), drops: dropsFromHost(), complete: (word, id, cwd) => details.files.complete(word, id, cwd), slash: (text, id) => details.files.slash(text, id), paths: hostPaths() },
-    dictation: hostDictation(), // the host hears and writes it down (host/dictation.ts, ADR-0059)
-    /* Settings › Approvals and Models › Voice and speech: the host's rules, its speech model and the voice choice (desktop only) */
+    dictation: hostDictation(),
     ...(inTauri() ? {
       rules: liveRules({ commands, plugin: rulesDeps.plugin, onOutside: (fn) => { let off: (() => void) | null = null, gone = false; void events.rulesChangedOutsideEvent.listen(() => { fn(); }).then((u) => { if (gone) u(); else off = u; }); return () => { gone = true; off?.(); }; } }),
       speech: liveSpeech(commands)

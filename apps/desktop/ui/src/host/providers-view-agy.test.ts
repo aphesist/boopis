@@ -1,5 +1,3 @@
-/* Settings › Models with the user's own agy program (ADR-0071): its row, the command it says and Check again where the host
-   sends its state (Linux and macOS), and no row where it sends none (Windows). */
 import { describe, expect, it } from 'vitest';
 import { way } from '../data/providers';
 import type { ProviderState } from './providers-bridge';

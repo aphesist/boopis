@@ -33,4 +33,11 @@ describe('host paths', () => {
     const c = cmds({ open: () => Promise.reject({ code: 'hx.invalid_params', message: 'boopis does not run programs from a message' }) });
     await expect(hostPaths(c).open('/w/run.sh')).rejects.toThrow('boopis does not run programs');
   });
+  it('asks for the editors again after it could not be answered', async () => {
+    let fail = true;
+    const p = hostPaths(cmds({ editors: () => (fail ? Promise.reject(new Error('busy')) : Promise.resolve([{ id: 'zed', name: 'Zed' }])) }));
+    await expect(p.editors()).rejects.toThrow();
+    fail = false;
+    await expect(p.editors()).resolves.toHaveLength(1);
+  });
 });

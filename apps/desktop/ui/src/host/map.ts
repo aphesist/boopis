@@ -1,6 +1,3 @@
-/* Pure mappings from gateway frames and rows to the UI's entities (`data/types.ts`). No state, no I/O, so each one is
-   tested against recorded frames. A field the gateway does not send is empty or `null` and the UI shows it as
-   unknown (AGENTS.md invariant 5): nothing here invents a model name, a cost or a project. */
 import { cardWords, ruleCard, ruleChoice } from './live/rules';
 import type { SessionListRow, TranscriptMessage } from '../vendor/hermes-shared/gateway-contract.generated';
 import type { AgentTurn, ApprovalWait, ChildTask, SessionSummary, Step, Turn, UserTurn, WaitOutcome } from '../data/types';
@@ -19,7 +16,6 @@ const pad = (n: number): string => String(n).padStart(2, '0');
 export const clock = (d: Date): string => pad(d.getHours()) + ':' + pad(d.getMinutes());
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
-/** "now", "5m", "2h", "yesterday", "mon", or a date: how long ago a session started, as the list shows it */
 export function whenLabel(startedSeconds: number | null | undefined, now: Date): string {
   if (startedSeconds == null || !Number.isFinite(startedSeconds)) return '';
   const then = new Date(startedSeconds * 1000);
@@ -34,16 +30,13 @@ export function whenLabel(startedSeconds: number | null | undefined, now: Date):
 }
 const startOfDay = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
-/** elapsed time as the turn header shows it: "3s", "1m 12s" */
 export function elapsed(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
   return s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + (s % 60) + 's';
 }
 
-/** an engine value, not words: a tool call marker (`@@call name {...}`) or a JSON object or array (R-copy-9) */
 const isEngineText = (t: string): boolean => /^@@\w/.test(t) || /^[{[]\s*"/.test(t);
 export const UNTITLED = 'Untitled session';
-/** the title a session row shows: its title, else its preview, skipping any that is an engine value (the gateway titles a session from its first line) */
 export function sessionTitle(row: Pick<SessionListRow, 'title' | 'preview'>): string {
   for (const t of [row.title, row.preview]) { const w = (t ?? '').trim(); if (w && !isEngineText(w)) return w; }
   return UNTITLED;
@@ -53,8 +46,6 @@ export function sessionRowToSummary(row: SessionListRow, now: Date): SessionSumm
   return { id: row.id, project: '', title: sessionTitle(row), when: whenLabel(row.started_at, now) };
 }
 
-/** an answer's text as paragraphs: split on blank lines, empty ones dropped; a paragraph keeps the indent of its first line (code
-    and nested lists read by the markdown renderer need it) and loses only the blank space around it */
 export function paragraphs(text: string | null | undefined): string[] {
   return (text ?? '').split(/\n{2,}/).map((p) => p.replace(/^\s*\n/, '').trimEnd()).filter((p) => p.trim().length > 0);
 }
@@ -62,7 +53,6 @@ export function paragraphs(text: string | null | undefined): string[] {
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
 
-/** the step a tool call is: its name, and what it was asked to do */
 export function toolStep(payload: Record<string, unknown> | undefined, time = ''): Step {
   const p = obj(payload);
   const name = str(p['name']) || str(p['tool_name']);
@@ -71,24 +61,17 @@ export function toolStep(payload: Record<string, unknown> | undefined, time = ''
   return { title: name, mono: true, ...(meta.length ? { meta } : {}), time };
 }
 
-/** the step that records a tool call that failed: the same tool and what it was asked, so the work line keeps its words ("Ran pnpm test
-    dock") and says the failure beside them */
 export function failedStep(payload: Record<string, unknown> | undefined): Step {
   const seconds = typeof obj(payload)['duration_s'] === 'number' ? elapsed((obj(payload)['duration_s'] as number) * 1000) : '';
   return { ...toolStep(payload, seconds), kind: 'fail' };
 }
 
-/** the step that records a call that never ran (the plugin's `tool.refused`, QA B1): the tool, what it was called on, and why in one line */
 export function refusedStep(payload: Record<string, unknown> | undefined): Step {
   const p = obj(payload);
   const target = str(p['target']);
   return { title: str(p['name']) || 'a tool', mono: true, ...(target ? { meta: [target] } : {}), time: '', kind: 'refused', why: refusalWords(str(p['reason']), str(p['message'])) };
 }
 
-/** the stored transcript as turns: each user message is a turn, and everything the agent did until the next one is a
- *  finished agent turn (its tool rows are its steps). Each agent turn says which model answered it from `book` (what the
- *  plugin recorded, by stored row); a turn the book does not list has an empty `model`: unknown, never the session's
- *  current model (invariant 5). */
 export function transcriptToTurns(rows: readonly TranscriptMessage[], idPrefix: string, book: TurnBook = EMPTY_BOOK): Turn[] {
   const turns: Turn[] = [];
   let agent: { steps: Step[]; texts: string[]; rowIds: number[]; stopped?: boolean; refused?: string; gate?: AgentTurn['gate'] } | null = null, next: AnswerIs = 'said';
@@ -97,7 +80,6 @@ export function transcriptToTurns(rows: readonly TranscriptMessage[], idPrefix: 
     if (!agent) return;
     const rec = [...(userRow !== null ? [userRow] : []), ...agent.rowIds].map((id) => book.get(id)).find((r) => r !== undefined);
     const id = idPrefix + 't' + turns.length;
-    /* a council's turn: the engine named it by its preset ('moa/boopis-council'), which is not a model; the combiner answered */
     const council = rec?.council;
     const combiner = council?.combiner ? valueOfSlot(council.combiner) : '';
     const a: AgentTurn = {
@@ -137,26 +119,20 @@ export function transcriptToTurns(rows: readonly TranscriptMessage[], idPrefix: 
   return turns;
 }
 
-/** an `approval.request` event as a wait the dock shows */
 export function approvalToWait(ev: GatewayEvent): ApprovalWait | null {
   const p = obj(ev.payload);
   const id = str(p['prompt_id']);
   if (!id) return null;
   const why = str(p['description']);
-  /* the real command, never the engine's "<terminal> (plugin approval rule)" (QA D4) */
   const w = cardWords(str(p['command']), why);
-  /* a card the rules engine raised carries its rule and what a standing answer covers (host/live/rules.ts, ADR-0060) */
   const card = ruleCard(why);
   return { id, kind: 'approval', bot: '', who: 'agent', title: w.title, data: { id, title: w.title, quote: w.command, meta: w.meta, from: 'agent', item: [], ...(card ?? {}) } };
 }
 
-/** the gateway's choice for the UI's outcome: approved is "once", "Allow all this turn" (`turn`) is the engine's `session`,
-    "Always allow" (`always`) is "once" with a drafted exception, anything else is a denial (fail closed) */
 export function choiceFor(outcome: WaitOutcome): 'once' | 'session' | 'deny' {
   return ruleChoice(outcome);
 }
 
-/** what a ledger event adds to the running totals the details panel shows; unknown shapes add nothing */
 export interface LedgerTotals { tokens: number; trips: number }
 export function reduceLedger(totals: LedgerTotals, event: { type?: unknown; payload?: unknown }): LedgerTotals {
   if (event.type !== 'usage.recorded') return totals;

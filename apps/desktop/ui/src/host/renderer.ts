@@ -1,6 +1,3 @@
-/* The renderer diagnostics: what the host decided about WebKitGTK's renderer (ADR-0024) and what this page can see of
-   the display. The owner copies the text from Settings > General > Diagnostics and sends it when a machine is slow or
-   blank; `webkit://gpu` (WebKitGTK's own page) says which buffer path is in use. */
 import { engineDetails } from './errors';
 import { commands } from './bindings';
 import { kit, orbState } from '@boopis/ui';
@@ -11,10 +8,8 @@ import type { PlanView } from './free-tier';
 import { summarizeFrames } from './frame-stats';
 import type { FrameStats } from './frame-stats';
 
-/** what only the page knows; the GL strings are the GPU the web process really draws on (WebGL goes through the same EGL display as the page) */
 export interface DisplayFacts { devicePixelRatio: number; innerWidth: number; innerHeight: number; userAgent: string; glRenderer?: string | null; glVendor?: string | null; orbs?: string; motion?: string }
 
-/** the WebGL renderer and vendor strings, or null when the page has no WebGL (never throws) */
 export function glInfo(): { renderer: string | null; vendor: string | null } {
   try {
     const gl = document.createElement('canvas').getContext('webgl');
@@ -34,16 +29,13 @@ export const displayFacts = (): DisplayFacts => {
 
 export { summarizeFrames } from './frame-stats';
 export type { FrameStats } from './frame-stats';
-/** a rate in millihertz as Hz: 120000 -> 120, 59940 -> 59.9 */
 export function hz(millihertz: number | null | undefined): number | null {
   return millihertz && millihertz > 0 ? Math.round(millihertz / 100) / 10 : null;
 }
-/** the measured rate against the display's, for a toast and the report: `118 of 120 fps, p99 9.1 ms` */
 export function describeFrames(f: FrameStats, displayHz?: number | null): string {
   const fps = Math.round(f.fps);
   return `${displayHz ? `${fps} of ${displayHz}` : String(fps)} fps, p99 ${f.p99} ms`;
 }
-/** record `ms` of frames; the person moves the pointer along the dock meanwhile */
 export function measureFrames(ms = 5000): Promise<FrameStats> {
   return new Promise((done) => {
     const deltas: number[] = []; let last = 0; const t0 = performance.now();
@@ -59,7 +51,6 @@ export function measureFrames(ms = 5000): Promise<FrameStats> {
 const GPU_LABELS: Record<GpuPolicy, string> = { auto: 'Automatic', integrated: 'Integrated', dedicated: 'Dedicated' };
 export const gpuLabel = (p: GpuPolicy): string => GPU_LABELS[p];
 
-/** the raw words behind the error sentences of this run (the engine's, ADR-0031, and a failed request's): Diagnostics is the one place they are shown */
 export function errorLines(host: readonly { code: string; detail: string; at: number | null }[], ui: readonly { code: string; detail: string; at: number }[]): string[] {
   const all = [...host.map((e) => ({ ...e, at: (e.at ?? 0) * 1000 })), ...ui].sort((a, b) => a.at - b.at);
   if (!all.length) return ['errors behind the messages shown: none this run'];
@@ -75,8 +66,6 @@ function runLines(label: string, r: Run): string[] {
   const events = r.events.map((e) => `  ${when(e.at)}  ${e.kind}${e.detail ? ` (${e.detail})` : ''}${e.value != null ? ` ${e.value}` : ''}`);
   return [head, ...beat, ...(events.length ? events : ['  no web view events'])];
 }
-/** the web view's health (src-tauri/src/webview_health.rs): web-process ends and why, unresponsive periods, recoveries, the
-    page's longest stall and the outbox peak, this run and the last */
 export function healthLines(h: RendererReport['health']): string[] {
   if (!h) return [];
   return [
@@ -86,8 +75,6 @@ export function healthLines(h: RendererReport['health']): string[] {
   ];
 }
 
-/** the report as plain text, one fact a line, for a message */
-/** the renderer report, with the models plan when the live connection can ask */
 export type Report = RendererReport & { plan?: PlanView | null };
 export function reportText(r: Report, d: DisplayFacts, f?: FrameStats | null): string {
   const gpus = r.gpus.length
@@ -130,8 +117,6 @@ export function reportText(r: Report, d: DisplayFacts, f?: FrameStats | null): s
 }
 
 const switchOn = (r: RendererReport, name: string): boolean => r.environment.some(([k, v]) => k === name && v !== '' && v !== '0');
-/** what the webview's renderer does, in plain words, from the switches in force (the host's or the user's): the acceleration
-    and compositing it kept, and the host's own sentence when the renderer limits motion */
 export function rendererWords(r: RendererReport): { label: string; note: string | null; policy: string } {
   const label = switchOn(r, 'WEBKIT_DISABLE_COMPOSITING_MODE') ? 'Compositing off, the CPU paints'
     : switchOn(r, 'WEBKIT_DISABLE_DMABUF_RENDERER') ? 'DMABUF off, the CPU paints'
@@ -144,21 +129,18 @@ export function rendererWords(r: RendererReport): { label: string; note: string 
 export async function loadReport(): Promise<Report> {
   let report: RendererReport;
   try { report = await commands.rendererReport(); } catch (e) { throw asHostError(e); }
-  return { ...report, plan: await currentPlan() };   /* null where there is no live connection to ask */
+  return { ...report, plan: await currentPlan() };
 }
-/** open WebKitGTK's `webkit://gpu` page in its own window */
 export async function openGpuPage(): Promise<void> {
   try { await commands.rendererOpenGpuPage(); } catch (e) { throw asHostError(e); }
 }
 
-/** the saved GPU choice, and saving it (read at startup: it applies after a restart) */
 export async function loadGpuChoice(): Promise<{ settings: AppSettings; policy: GpuPolicy }> {
   try { const settings = await commands.appSettingsGet(); return { settings, policy: settings.gpu ?? 'auto' }; } catch (e) { throw asHostError(e); }
 }
 export async function saveGpuChoice(settings: AppSettings, policy: GpuPolicy): Promise<void> {
   try { await commands.appSettingsSet({ ...settings, gpu: policy }); } catch (e) { throw asHostError(e); }
 }
-/** restart the app so the GPU choice applies */
 export async function restartApp(): Promise<void> {
   try { await commands.appRestart(); } catch (e) { throw asHostError(e); }
 }

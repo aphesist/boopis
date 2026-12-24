@@ -104,16 +104,16 @@ describe('the live provider: the engine\'s link (board S36)', () => {
     const e = provider.engine;
     if (!e) throw new Error('the live provider has an engine');
     expect(e.state.get()).toEqual({ stopped: false, restarting: false, why: null });
-    host.event('connection.state', '', { state: 'degraded', attempts: 0, error: lost });   /* the loss: the first retry is immediate */
+    host.event('connection.state', '', { state: 'degraded', attempts: 0, error: lost });
     expect(e.state.get().stopped).toBe(false);
     host.event('connection.state', '', { state: 'ready', reconnected: true });
     expect(e.state.get().stopped).toBe(false);
     host.event('connection.state', '', { state: 'degraded', attempts: 0, error: lost });
-    host.event('connection.state', '', { state: 'degraded', attempts: 1, error: lost });   /* the retry failed */
+    host.event('connection.state', '', { state: 'degraded', attempts: 1, error: lost });
     expect(e.state.get()).toEqual({ stopped: true, restarting: false, why: lost.message });
     host.event('connection.state', '', { state: 'ready', reconnected: true });
     expect(e.state.get()).toEqual({ stopped: false, restarting: false, why: null });
-    host.event('connection.state', '', { state: 'incompatible', attempts: 0, error: { code: 'hx.engine.incompatible', message: 'Hermes is too old.' } });   /* the host gave up */
+    host.event('connection.state', '', { state: 'incompatible', attempts: 0, error: { code: 'hx.engine.incompatible', message: 'Hermes is too old.' } });
     expect(e.state.get()).toEqual({ stopped: true, restarting: false, why: 'Hermes is too old.' });
   });
   it('a loss that lasts, or one that cuts a running turn, is said, and the turn ends as stopped (QA B16)', async () => {
@@ -149,9 +149,9 @@ describe('the live provider: the engine\'s link (board S36)', () => {
     await e.restart();
     expect(asked).toBe(1);
     expect(e.state.get()).toMatchObject({ stopped: true, restarting: true });
-    await e.restart();                                   /* a second press while it is asked does nothing */
+    await e.restart();
     expect(asked).toBe(1);
-    host.event('connection.state', '', { state: 'degraded', attempts: 1, error: lost });   /* it failed again */
+    host.event('connection.state', '', { state: 'degraded', attempts: 1, error: lost });
     expect(e.state.get()).toMatchObject({ stopped: true, restarting: false });
     await e.restart();
     host.event('connection.state', '', { state: 'ready', reconnected: true });
@@ -164,7 +164,7 @@ describe('the live provider: the conversation stream, from recorded frames', () 
     const conv = provider.sessions.conversation(SESSION);
     const seen: ConversationEvent[] = [];
     conv.subscribe((e) => seen.push(e));
-    await tick(); // the transcript loads (session.resume)
+    await tick();
     expect(host.last('session.resume')?.['params']).toEqual({ session_id: SESSION });
 
     provider.sessions.send(SESSION, 'echo plain-echo', META);
@@ -188,7 +188,7 @@ describe('the live provider: the conversation stream, from recorded frames', () 
     if (done?.type !== 'turn-finished') throw new Error('no finish');
     expect(done.paragraphs.join(' ')).toContain('DONE fake-a');
     expect(done.stopped).toBe(false);
-    expect(done.cost).toBe(''); // unknown is not shown as a number
+    expect(done.cost).toBe('');
     const snap = conv.snapshot().turns;
     expect(snap.map((t) => t.role)).toEqual(['user', 'assistant']);
     expect(snap[1] && snap[1].role === 'assistant' ? snap[1].status : '').toBe('done');
@@ -334,7 +334,7 @@ describe('the live provider: the conversation stream, from recorded frames', () 
     expect(seen.filter((e) => e.type === 'turn-retrying').map((e) => (e.type === 'turn-retrying' ? e.on : null))).toEqual([true]);
     host.event('message.complete', SESSION, { text: 'Error: HTTP 500 from provider: fake failure', status: 'error', error: 'HTTP 500: fake failure' });
     const done = seen.find((e) => e.type === 'turn-finished');
-    expect(done?.type === 'turn-finished' && done.paragraphs).toEqual([]);   /* the engine's sentence is not the answer */
+    expect(done?.type === 'turn-finished' && done.paragraphs).toEqual([]);
     const line = seen.find((e) => e.type === 'line');
     expect(line?.type === 'line' && line.line).toMatchObject({ kind: 'failed', text: 'The model did not answer.', action: 'retry' });
   });
@@ -359,7 +359,7 @@ describe('the live provider: the conversation stream, from recorded frames', () 
     host.event('message.complete', SESSION, { text: 'late', outcome: 'interrupted' });
     expect(seen.length).toBe(before);
     host.event('message.start', SESSION);
-    expect(seen.length).toBe(before + 1);   /* the next turn is drawn again */
+    expect(seen.length).toBe(before + 1);
   });
 
   it('a session with an approval waiting shows "Needs you" in the list until it is answered (QA B9)', async () => {
@@ -481,7 +481,7 @@ describe('the live provider: the conversation stream, from recorded frames', () 
 
   describe('a new session and its toolsets', () => {
     beforeEach(async () => {
-      localStorage.clear();   /* the last step picked is remembered for the next session: each test starts with none */
+      localStorage.clear();
       host = new FakeHost();
       host.describe = { instance_id: 'inst', capabilities: ['event-replay-v1', 'plugin-rpc-v1'], session_create: { parameters: S0_CREATE_PARAMS } };
       host.autoReply = (f) => { if (f['method'] === 'plugin.boopis.describe') host.result(f['id'], { capabilities: ['blank.list'] }); else if (String(f['method']).startsWith('plugin.boopis.')) host.result(f['id'], {}); else gateway(f); };
@@ -592,12 +592,12 @@ describe('the live provider: the conversation stream, from recorded frames', () 
         else if (method === 'session.resume') host.result(f['id'], { session_id: 'local-new', message_count: 1, messages: [{ role: 'user', content: 'start' }], info: { model: 'fake-a' } });
         else gateway(f);
       };
-      provider.sessions.list.subscribe((rows) => { for (const r of rows) provider.sessions.conversation(r.id); });   // what the shell does with the rows
+      provider.sessions.list.subscribe((rows) => { for (const r of rows) provider.sessions.conversation(r.id); });
       const seen: ConversationEvent[] = [];
       provider.sessions.conversation(id).subscribe((e) => seen.push(e));
       provider.sessions.send(id, 'start', META);
       await tick();
-      host.event('sessions.changed', '');   // while the mode is being set
+      host.event('sessions.changed', '');
       await tick();
       await tick();
       finishMode();
@@ -626,7 +626,7 @@ describe('the live provider: the conversation stream, from recorded frames', () 
       expect(host.last('prompt.submit')).toBeUndefined();
       expect((seen.filter((e) => e.type === 'line' && e.line.kind === 'failed').map((e) => (e.type === 'line' && e.line.kind === 'failed' ? e.line.text : '')).join(' '))).toMatch(/permissions could not be set.*hx\.mode\.locked/i);
 
-      answer((f) => { host.result(f['id'], {}); });   // the plugin answers on the retry: the session starts, governed
+      answer((f) => { host.result(f['id'], {}); });
       provider.sessions.send(id, 'again', META);
       await tick();
       expect(host.sent.filter((s) => s.frame['method'] === 'session.create').length).toBe(2);

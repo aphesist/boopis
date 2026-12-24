@@ -75,4 +75,17 @@ describe('the startup notice', () => {
     expect(root.querySelector('[role="alert"]')?.textContent).toContain('Retry');
     expect(root.querySelector('[data-kit~="Well"]')).toBeNull();
   });
+  it('a host that answers late changes nothing that is already on screen', async () => {
+    vi.useFakeTimers();
+    try {
+      let answer: (f: EngineFacts) => void = () => undefined;
+      const root = showStartupFailure(new Error('x'), { diagnose: () => new Promise<EngineFacts>((r) => { answer = r; }) });
+      await vi.advanceTimersByTimeAsync(2000);
+      const shown = root.querySelector('[role="alert"]');
+      expect(shown).not.toBeNull();
+      answer({ missing: true, command: 'x' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(root.querySelector('[role="alert"]')).toBe(shown);
+    } finally { vi.useRealTimers(); }
+  });
 });

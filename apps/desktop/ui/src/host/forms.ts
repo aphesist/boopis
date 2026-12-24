@@ -1,15 +1,3 @@
-/* Forms (docs/FORMS.md): one model for every request to the user, whoever sends it. The renderer draws a FormModel and
-   knows nothing of where it came from; these adapters turn each source into one and build the reply the source expects.
-   - host: first-run setup (the host's `Form`), answered through `setup_advance`;
-   - plugin: `plugin.boopis.form.opened`, answered with `plugin.boopis.form.submit` / `.cancel`;
-   - hermes: the canonical `approval.request` and `clarify.request` events, answered through Hermes's own
-     `approval.respond` / `clarify.respond` (never through the plugin);
-   - hermes, one-string prompts: the gateway's server requests `secret`, `sudo`, `vault.unlock_prompt`, `vault.save_login`
-     and `vault.code` (`fromServerRequest`), answered with the JSON-RPC response Hermes waits for (`answerFor`).
-   A secret field's value is split off by `splitSecrets` and goes to the host's keychain (`secret_set`), never into a frame
-   to the gateway. Pure functions: no DOM, no host, no timers.
-   Every adapter also builds the `FormSpec` the card draws (`model.spec`): the schema is kept whole (previews, pickers,
-   uploads, sign-in and limits included), so there is one renderer and one adapter per source. */
 import { asReview } from './connector-review';
 import { aboutOf } from './live/form-about';
 import { unlessEngine } from './errors';
@@ -25,13 +13,11 @@ export interface FormField {
   title: string;
   description: string;
   required: boolean;
-  /** option values, when the field is a choice */
   options: readonly string[] | null;
   optionNames: readonly string[];
   multi: boolean;
   other: boolean;
   secret: boolean;
-  /** `secret://<scope>/<name>`: where the host stores a secret field */
   secretRef: string | null;
   default: unknown;
 }
@@ -43,7 +29,6 @@ export type FormSource =
   | { kind: 'plugin'; sessionId: string }
   | { kind: 'free-tier' }
   | { kind: 'hermes'; sessionId: string; method: 'approval.respond' | 'clarify.respond'; promptId: string; generation: number; multi: boolean }
-  /** a server request of the gateway (`secret`, `sudo`, `vault.*`): answered by the response frame with the request's own id */
   | { kind: 'hermes-request'; sessionId: string; requestId: string; method: RequestMethod };
 
 export interface FormModel {
@@ -64,8 +49,6 @@ export interface FormModel {
 
 const KINDS: ReadonlySet<string> = new Set<FormKind>(['credential', 'question', 'approval', 'permission', 'signin', 'setup', 'connector', 'choice', 'plan', 'feedback', 'endpoint']);
 const kindOf = (k: unknown): FormKind => (typeof k === 'string' && KINDS.has(k) ? (k as FormKind) : 'question');
-/** who asks, from the sender's word for it (docs/FORMS.md section 4a); the agent is known by the model the session runs on.
-    A teammate or an MCP server carries no name in the event, so none is shown: nothing is invented. */
 export function originFor(origin: string, model: string): Origin {
   if (origin === 'agent') return { kind: 'agent', model };
   if (origin === 'plugin' || origin === 'hermes' || origin === 'host') return { kind: origin };
@@ -92,7 +75,6 @@ const obj = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : d);
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
-/** the fields of an MCP-elicitation schema with the boopis extensions; a field of an unsupported type is dropped */
 export function fieldsOf(schema: unknown): FormField[] {
   const s = obj(schema);
   const required = new Set(strings(s['required']));
@@ -113,7 +95,6 @@ export function fieldsOf(schema: unknown): FormField[] {
 
 const label = (j: unknown, d: string): string => str(obj(j)['label'], d);
 
-/** the host's own form (first-run setup) */
 export function fromHostForm(f: { form_id: string; kind: string; title: string; body: string; schema: unknown; submit: unknown; cancel: unknown; sensitive: boolean; origin: string; diff: readonly { key: string; from?: unknown; to: unknown }[] }): FormModel {
   return {
     id: f.form_id, kind: f.kind, title: f.title, body: f.body, fields: fieldsOf(f.schema), submitLabel: label(f.submit, 'Continue'),
@@ -123,16 +104,13 @@ export function fromHostForm(f: { form_id: string; kind: string; title: string; 
   };
 }
 
-/** the host's changes as the card's diff well: one line per setting, what it is now and what it becomes */
 function hostDiff(diff: readonly { key: string; from?: unknown; to: unknown }[]): string {
   return diff.flatMap((d) => [...(d.from == null ? [] : ['-' + d.key + ': ' + JSON.stringify(d.from)]), '+' + d.key + ': ' + JSON.stringify(d.to)]).join('\n');
 }
 
-/** `plugin.boopis.form.opened`'s payload; `model` is the model the session runs on (the agent's origin) */
 export function fromPluginEvent(sessionId: string, p: Obj, model = ''): FormModel | null {
   const id = str(p['form_id']);
   if (!id) return null;
-  /* an origin is a word, or an object: a mod's is `{kind: 'mod', plugin}` (a mod's `$.ui.ask` and its permission asks) */
   const raw = p['origin'], mod = obj(raw)['kind'] === 'mod' && str(obj(raw)['plugin']) ? { kind: 'mod' as const, plugin: str(obj(raw)['plugin']) } : null;
   const origin = typeof raw === 'string' ? raw : mod ? 'mod' : 'agent';
   return {
@@ -145,7 +123,6 @@ export function fromPluginEvent(sessionId: string, p: Obj, model = ''): FormMode
 
 const CHOICE_NAMES: Readonly<Record<string, string>> = { once: 'Allow once', session: 'Allow for this session', always: 'Always allow', deny: 'Deny' };
 
-/** Hermes's canonical `approval.request` and `clarify.request` events as forms; anything else is not a form */
 export function fromGatewayEvent(type: string, sessionId: string, p: Obj, model = ''): FormModel | null {
   const promptId = str(p['prompt_id']);
   const generation = typeof p['execution_generation'] === 'number' ? p['execution_generation'] : null;
@@ -183,13 +160,8 @@ export function fromGatewayEvent(type: string, sessionId: string, p: Obj, model 
   return null;
 }
 
-/** the choices a free-tier limit offers: Hermes never switches model on its own, so the person is asked */
 export const LIMIT_CHOICES = ['choose', 'wait'] as const;
 
-/** A turn the free tier refused, as a notice with the other ways on (docs/FORMS.md section 4): Hermes's own sentence and
-    when it says the limit lifts, then "choose another model" (setup's models question, with every choice Hermes can still
-    offer) or "wait". Nothing is invented: no allowance size, no time Hermes did not give. `now` and `key` make the form id
-    unique per refusal, so a limit hit again later is shown again. */
 export function fromFreeTierLimit(limit: LimitView, key: string, now = Date.now()): FormModel {
   const id = 'free-tier-limit:' + key;
   const title = limitTitle(limit.code);
@@ -205,8 +177,6 @@ export function fromFreeTierLimit(limit: LimitView, key: string, now = Date.now(
 
 export interface Reply { method: string; params: Obj }
 
-/** the frame that answers (or cancels) a form of the gateway or the plugin; the host's own forms answer through `setup_advance`, and a
-    server request of the gateway is answered by a response frame (`answerFor`), so none */
 export function replyFor(form: FormModel, outcome: { cancelled: true; note?: string | undefined } | { cancelled: false; values: Obj; provided?: readonly string[] }): Reply | null {
   const src = form.source;
   if (src.kind === 'host' || src.kind === 'free-tier' || src.kind === 'hermes-request') return null;
@@ -226,8 +196,6 @@ export function replyFor(form: FormModel, outcome: { cancelled: true; note?: str
 
 export interface SecretTarget { field: string; service: string; account: string; value: string }
 
-/** Split submitted values into what may go to the agent and what belongs in the keychain. A secret field with no reference
-    is an error (nothing could store it); an empty secret is left out. */
 export function splitSecrets(form: FormModel, values: Obj): { plain: Obj; secrets: SecretTarget[] } {
   const plain: Obj = {};
   const secrets: SecretTarget[] = [];
@@ -243,28 +211,18 @@ export function splitSecrets(form: FormModel, values: Obj): { plain: Obj; secret
   return { plain, secrets };
 }
 
-/* ───────── Hermes's one-string prompts: secret, sudo, vault.* (docs/FORMS.md section 6) ───────── */
-
-/** The gateway's server requests that ask the person for one string (`tui_gateway/contracts/server_requests.py`, Hermes
-    v0.23.2). They are JSON-RPC requests from the gateway with a string id (`srq-...`), not events: the answer is the
-    response frame `{id, result: {value}}`, and an empty `value` is "skipped". The gateway withdraws one with the event
-    `request.cancel {id, method, reason}`. Nothing else asks the person for a string, so nothing else is listed. */
 export const REQUEST_METHODS = ['secret', 'sudo', 'vault.unlock_prompt', 'vault.save_login', 'vault.code'] as const;
 export type RequestMethod = (typeof REQUEST_METHODS)[number];
 export const isRequestMethod = (m: string): m is RequestMethod => (REQUEST_METHODS as readonly string[]).includes(m);
 
-/** the form's own copy and fields for one request */
 interface RequestCopy { title: string; why: string; effect: string; schema: FormSchema; submit: string; cancel: string }
-/** inline code, unless the text holds a backtick (then plain: a code chip could not show it whole) */
 const chip = (s: string): string => (s.includes('`') ? s : '`' + s + '`');
 const secretField = (title: string): FieldSchema => ({ type: 'string', title, 'x-secret': true });
-/** sentences joined into one paragraph; a part Hermes wrote without a full stop gets one */
 const sentence = (...parts: string[]): string => parts.map((x) => x.trim()).filter(Boolean).map((x) => (/[.!?]$/.test(x) ? x : x + '.')).join(' ');
 
 function copyFor(method: RequestMethod, p: Obj): RequestCopy {
   switch (method) {
     case 'secret': {
-      /* `metadata` is what the skill declared: its name, and the `help` and `required_for` it wrote */
       const env = str(p['env_var']), meta = obj(p['metadata']), skill = str(meta['skill_name']), needed = str(meta['required_for']);
       return {
         title: 'boopis needs ' + (env || 'a credential'),
@@ -313,9 +271,6 @@ function copyFor(method: RequestMethod, p: Obj): RequestCopy {
   }
 }
 
-/** A gateway server request that asks for a string, as a `credential` form. The value is for Hermes's own reply and no one
-    else: it is not stored in the keychain (Hermes saves a secret itself) and boopis keeps no record of it, only that the
-    form was answered. `null` for any other method, and for one with no id or session to answer it by. */
 export function fromServerRequest(method: string, id: string | number, p: Obj): FormModel | null {
   if (!isRequestMethod(method)) return null;
   const requestId = String(id), sessionId = str(p['session_id']);
@@ -324,13 +279,10 @@ export function fromServerRequest(method: string, id: string | number, p: Obj): 
   return {
     id: requestId, kind: 'credential', title: c.title, body: c.why, fields: fieldsOf(c.schema), submitLabel: c.submit, cancelLabel: c.cancel,
     hold: false, sensitive: true, origin: 'hermes', diff: [], source: { kind: 'hermes-request', sessionId, requestId, method },
-    /* Hermes gives no deadline on the request (it waits its own 120 or 180 seconds and then withdraws it), so none is drawn */
     spec: { ...buildSpec({ id: requestId, kind: 'credential', title: c.title, body: c.why, schema: c.schema, submit: { label: c.submit }, cancel: { label: c.cancel }, origin: { kind: 'hermes' } }), effect: c.effect, receipt: 'Sent', busyText: 'Sending' }
   };
 }
 
-/** what the gateway's response frame carries for a request (`ValueResult`): the string, or '' for "skipped" (Hermes reads that
-    as declined). `values` are the form's plain fields and `secrets` its masked ones; this is the only place a secret is read. */
 export function answerFor(form: FormModel, outcome: { cancelled: true } | { cancelled: false; values: Obj; secrets: Readonly<Record<string, string>> }): { value: string } | null {
   const src = form.source;
   if (src.kind !== 'hermes-request') return null;
@@ -339,23 +291,17 @@ export function answerFor(form: FormModel, outcome: { cancelled: true } | { canc
   switch (src.method) {
     case 'secret': return { value: secret('value') };
     case 'sudo': case 'vault.unlock_prompt': return { value: secret('password') };
-    /* the pair as one JSON string, as Hermes's own card sends it */
     case 'vault.save_login': {
       const identifier = str(outcome.values['identifier']).trim(), password = secret('password');
       return { value: identifier && password ? JSON.stringify({ identifier, password }) : '' };
     }
-    /* a code is typed with spaces or dashes: Hermes types it into a page, so they go */
     case 'vault.code': return { value: secret('code').replace(/[\s-]/g, '') };
   }
 }
 
-/* ───────── connectors (docs/CONNECTORS.md, docs/FORMS.md): the host's install forms ───────── */
 type HostFormIn = Parameters<typeof fromHostForm>[0];
 export interface ConnectorFormIn extends HostFormIn { contents?: ReadonlyArray<readonly [string, string]>; pinned?: string | null; effect?: string | null }
 
-/** A `connector` form of the host: the card draws what will be added (the rows, the pinned version, the config diff) before its
-    fields. The submit says outright whether it is a hold (the review is; the questions before it are not), so the kind's
-    default never decides it. Answered by the connectors view, which gives the card its own answer sink. */
 export function fromConnectorForm(f: ConnectorFormIn): FormModel {
   const base = fromHostForm(f);
   const hold = obj(f.submit)['hold'] === true;
@@ -367,7 +313,6 @@ export function fromConnectorForm(f: ConnectorFormIn): FormModel {
   return { ...base, hold, spec: hold ? asReview(spec, f.contents ?? [], f.pinned) : { ...spec, ...(f.contents?.length ? { contents: f.contents } : {}), ...(f.pinned ? { pinned: f.pinned } : {}) } };
 }
 
-/** The sign-in card shown after an install that needs one, or from the connector list: one `x-signin` field naming the server. */
 export function connectorSigninForm(server: string, provider: string, host: string): FormModel {
   const id = 'connector.signin.' + server;
   const title = 'Sign in to ' + provider;
@@ -377,14 +322,6 @@ export function connectorSigninForm(server: string, provider: string, host: stri
   return { id, kind: 'signin', title, body, fields: [], submitLabel: 'Sign in', cancelLabel: 'Not now', hold: false, sensitive: false, origin: 'host', diff: [], source: { kind: 'host' }, spec: { ...spec, provider } };
 }
 
-/** The `endpoint` form (ADR-0039, docs/FORMS.md): one card family in two steps. `test` asks the address, the wire and an optional
-    key and its button is Test; `save` follows once Test listed models: it offers exactly those (all ticked, as the schema's
-    `after_test` field says) beside a free-text field for ids by hand, and its button is Save. The key is asked only in the first
-    step: the second never draws the secret field (the flow keeps what was typed in memory until Save). `values` fills the fields
-    the person already typed. */
-/** The endpoint form's words in the copy rules (2c): each label stands alone, defaults and examples are placeholders, an optional
-    field says so in its own tag; the one hint kept is a fact the person needs (where the key goes). The catalogue's descriptions are
-    the host's and the plugin's too, so the form's own words are set here. */
 const ENDPOINT_WORDS: Readonly<Record<string, { title?: string; hint?: string; placeholder?: string }>> = {
   api_mode: { title: 'API' },
   key: { hint: 'Kept on this computer.' },

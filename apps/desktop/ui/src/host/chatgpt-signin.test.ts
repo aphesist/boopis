@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The ChatGPT sign-in card (on OpenAI's Sign in with ChatGPT program) and the sign-ins setup's forms offer (ADR-0030), against
-   fakes of the host. The card's own behaviour is `signin-card.test.ts`; here are ChatGPT's words and its bridge. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mountChatgptSignin, pageText } from './chatgpt-signin';
 import type { ChatgptBridge, ChatgptSigninEvent, ChatgptStatus } from './chatgpt-signin';
@@ -10,7 +8,6 @@ import type { SetupBridge, SetupProgress, SetupStatus } from './setup-bridge';
 import type { ConnectorLogin } from './bindings';
 
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
-/* the program's sign-in has a page and nothing to type */
 const PAGE = { verification_url: 'https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client&state=s', user_code: '', expires_at: Date.now() + 15 * 60000 };
 const OUT: ChatgptStatus = { state: 'signed_out', plan: null, code: null, account: null, notice: null };
 
@@ -72,7 +69,6 @@ describe('the ChatGPT sign-in card', () => {
   });
 });
 
-/* first-run setup: the forms that carry a sign-in or a page */
 const status = (over: Partial<SetupStatus>): SetupStatus => ({ steps: [], form: null, done: false, install_command: null, receipt: null, ...over });
 const form = (id: string, kind: string, extra: Partial<NonNullable<SetupStatus['form']>> = {}): NonNullable<SetupStatus['form']> => ({
   form_id: id, kind, title: 'Title ' + id, body: 'Why', schema: { type: 'object', properties: {} }, submit: { label: 'Check again' }, cancel: { label: 'Choose another model' },

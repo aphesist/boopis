@@ -1,7 +1,3 @@
-/* "@model": one message answered by one model, and who answered each message, against a scripted gateway and plugin.
-   The frames to check: the one-turn switch is `prompt.submit`'s own `model_override` (that admission alone runs the model, as the
-   canonical owner gateway takes it); the session's own model is never set, so nothing is put back; a governed session first arms the
-   plugin's one-turn exception. The fake refuses `config.set {key: "model"}` as the engine does (4001 use_session_mutation_model). */
 import { describe, expect, it } from 'vitest';
 import { createMockProvider } from '../data/mock-provider';
 import type { AgentTurn } from '../data';
@@ -9,6 +5,7 @@ import { GatewayClient } from './gateway';
 import { createLiveProvider } from './live-provider';
 import type { LiveProvider } from './live-provider';
 import { FakeHost, S0_CREATE_PARAMS } from './testing';
+import { prepareOnce } from './live/attribution';
 
 const SESSION = 'local-attrib-1';
 const P = 'claude-subscription-directsdk-experimental';
@@ -50,7 +47,6 @@ async function setup(o: Opts = {}): Promise<{ host: FakeHost; provider: LiveProv
   await tick();
   provider.details.follow(SESSION);
   await tick(); await provider.settled();
-  /* a frame as a line: a submit with the model it overrides for its turn, a model pick with its model, the plugin's arming with its flag */
   const line = (m: string, p: Record<string, unknown>): string => {
     const o = (m === 'prompt.submit' ? p['model_override'] : m === 'session.mutate' ? p['payload'] : null) as { model: string; provider?: string } | null | undefined;
     if (o) return m + ' ' + o.model + (o.provider ? ' --provider ' + o.provider : '');
@@ -60,7 +56,6 @@ async function setup(o: Opts = {}): Promise<{ host: FakeHost; provider: LiveProv
   const frames = (): string[] => host.sent.map((s) => line(String(s.frame['method']), (s.frame['params'] ?? {}) as Record<string, unknown>));
   return { host, provider, frames };
 }
-/** the frames that switch a model, submit a message or arm the plugin's exception */
 const SWITCHES = /^(config\.set|session\.mutate|prompt\.submit|plugin\.boopis\.mode\.once)/;
 const after = (all: string[], from: string): string[] => all.slice(all.findIndex((x) => x.startsWith(from)));
 const failedLine = (p: ReturnType<typeof createLiveProvider>): string => (p.sessions.conversation(SESSION).snapshot().lines ?? []).filter((l) => l.kind === 'failed').map((l) => (l.kind === 'failed' ? l.text : '')).join(' ');
@@ -87,12 +82,11 @@ describe('"@model" on an ungoverned session', () => {
     const before = frames().length;
     provider.sessions.send(SESSION, '@GPT-6 Luna look', META);
     await tick(); await tick(); await tick();
-    host.event('session.info', SESSION, { model: 'gpt-6-luna', provider: 'openai-codex' });   /* the engine names the mentioned model while it answers */
+    host.event('session.info', SESSION, { model: 'gpt-6-luna', provider: 'openai-codex' });
     expect(provider.details.governance.get().model).toBe(P + '/sonnet');
     host.event('message.complete', SESSION, { text: 'done', outcome: 'completed', usage: { model: 'gpt-6-luna' } });
     provider.sessions.send(SESSION, 'and after', META);
     await tick(); await tick(); await tick();
-    /* the sticky pick was made once, before the first message; the mention rode on its own submit; nothing was switched back */
     expect(frames().filter((f) => f.startsWith('session.mutate'))).toEqual(['session.mutate sonnet --provider ' + P]);
     expect(frames().slice(before).filter((f) => SWITCHES.test(f))).toEqual(['prompt.submit gpt-6-luna --provider openai-codex', 'prompt.submit']);
     host.event('message.start', SESSION);
@@ -214,7 +208,7 @@ describe('a council turn: the model chip', () => {
     host.event('session.usage', SESSION, { usage: { model: 'boopis-council' } });
     await tick(); await provider.settled();
     const gov = provider.details.governance.get();
-    expect(gov.model).toBe(P + '/haiku');   /* the session's own model, not the preset */
+    expect(gov.model).toBe(P + '/haiku');
     expect(gov.council).toBe(2);
     expect(JSON.stringify([gov, provider.details.models.get(), provider.details.environment.get()])).not.toMatch(/moa|boopis-council/);
   });
@@ -226,7 +220,7 @@ describe('a council turn: the model chip', () => {
     host.event('message.complete', SESSION, { text: 'combined', outcome: 'completed', usage: { model: 'boopis-council' } });
     await tick(); await provider.settled(); await tick(); await provider.settled();
     expect(provider.details.governance.get().model).toBe(P + '/haiku');
-    expect(provider.details.governance.get().council).toBeUndefined();   /* the turn is over: the chip is the session's model again */
+    expect(provider.details.governance.get().council).toBeUndefined();
   });
   it('a council a slash command started (no armed choice) never makes the preset the session\'s model', async () => {
     const { host, provider } = await setup();
@@ -312,3 +306,14 @@ async function councilTurn(): Promise<Awaited<ReturnType<typeof setup>>> {
   await tick(); await tick(); await tick();
   return s;
 }
+
+describe('a message to another model outside governed mode', () => {
+  it('asks for its exception only when nothing runs, so no other turn can use it', async () => {
+    const asked: string[] = [];
+    const deps = { client: { requestRaw: (m: string) => { asked.push(m); return Promise.resolve({ armed: true }); } }, gw: 'gw', governed: true, pluginOk: true, idle: false, target: { provider: 'p', model: 'm' }, say: 'M' } as unknown as Parameters<typeof prepareOnce>[0];
+    await expect(prepareOnce(deps)).rejects.toThrow(/idle/);
+    expect(asked).toEqual([]);
+    await prepareOnce({ ...deps, idle: true });
+    expect(asked).toHaveLength(1);
+  });
+});

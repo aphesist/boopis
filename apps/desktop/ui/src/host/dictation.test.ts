@@ -1,5 +1,3 @@
-/* The UI's side of dictation against a fake host: the provider's events as the composer gets them, cancel in every order, the
-   host's reasons as sentences, and the host that cannot be asked. The real bridge is checked over a fake Channel and `invoke`. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const invoke = vi.hoisted(() => vi.fn());
@@ -17,7 +15,6 @@ const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 const wire = (kind: DictationKind, over: Partial<WireEvent> = {}): WireEvent => ({ kind, done: 0, total: 0, text: '', reason: '', message: '', retry: false, level: 0, ...over });
 const BOT = { botId: 'nina' };
 
-/** a host that starts when the test says, and remembers what it was asked */
 function fakeHost(): { bridge: () => DictationBridge; calls: string[]; send: (e: WireEvent) => void; answer: (id: number) => void; refuse: (why: string) => void; made: () => number } {
   const calls: string[] = [];
   let to: ((e: WireEvent) => void) | null = null;
@@ -64,8 +61,7 @@ describe('the provider\'s dictation over the host', () => {
     host.send(wire('partial', { text: 'ask not' }));
     cancel();
     expect(host.calls).toEqual(['start', 'stop:4']);
-    expect(got).toHaveLength(7);   /* nothing is said at the stop itself */
-    /* the microphone is closed; the host writes down what was still being said: its last words are handed on, and nothing after */
+    expect(got).toHaveLength(7);
     host.send(wire('partial', { text: 'a partial that was already on its way' }));
     host.send(wire('final', { text: 'ask not what your country can do for you.' }));
     host.send(wire('final', { text: 'a second final' }));
@@ -80,7 +76,7 @@ describe('the provider\'s dictation over the host', () => {
       { kind: 'partial', text: 'ask not' },
       { kind: 'final', text: 'ask not what your country can do for you.' }
     ]);
-    cancel();   /* a second stop asks nothing and says nothing */
+    cancel();
     expect(host.calls).toEqual(['start', 'stop:4']);
   });
 
@@ -94,7 +90,7 @@ describe('the provider\'s dictation over the host', () => {
     host.send(wire('listening'));
     host.send(wire('partial', { text: 'one' }));
     cancel();
-    host.send(wire('ended'));   /* the host heard nothing it could add */
+    host.send(wire('ended'));
     expect(got).toEqual([{ kind: 'listening' }, { kind: 'partial', text: 'one' }, { kind: 'final', text: 'one' }]);
     const again: DictationEvent[] = [];
     const stop = source.start(BOT, (e) => again.push(e));
@@ -103,7 +99,6 @@ describe('the provider\'s dictation over the host', () => {
     stop();
     host.send(wire('ended'));
     expect(again).toEqual([{ kind: 'listening' }, { kind: 'final', text: 'Two.' }]);
-    /* and an error that comes after a stop is still said */
     const failed: DictationEvent[] = [];
     const end = source.start(BOT, (e) => failed.push(e));
     end();
@@ -122,7 +117,7 @@ describe('the provider\'s dictation over the host', () => {
     await tick();
     sends[0]?.(wire('partial', { text: 'one' }));
     cancel();
-    source.start(BOT, (e) => next.push(e));   /* pressed again before the last words came */
+    source.start(BOT, (e) => next.push(e));
     sends[0]?.(wire('final', { text: 'one more thing' }));
     sends[0]?.(wire('ended'));
     sends[1]?.(wire('listening'));
@@ -135,7 +130,7 @@ describe('the provider\'s dictation over the host', () => {
     const host = fakeHost();
     const cancel = hostDictation(host.bridge).start(BOT, () => undefined);
     cancel();
-    expect(host.calls).toEqual(['start']);   /* no id yet: nothing to stop with */
+    expect(host.calls).toEqual(['start']);
     host.answer(9);
     await tick();
     expect(host.calls).toEqual(['start', 'stop:9']);
@@ -153,7 +148,7 @@ describe('the provider\'s dictation over the host', () => {
       host.send(wire('final', { text: 'never shown' }));
       host.send(wire('ended'));
       cancel();
-      expect(host.calls).toEqual(['start']);   /* it ended by itself: there is nothing to stop */
+      expect(host.calls).toEqual(['start']);
       said[reason] = got;
     }
     expect(said).toEqual({
@@ -161,7 +156,7 @@ describe('the provider\'s dictation over the host', () => {
       'permission-denied': [{ kind: 'error', reason: 'Microphone access is off for boopis', retry: false }],
       'model-download-failed': [{ kind: 'error', reason: 'The speech model could not be downloaded' }],
       'busy': [{ kind: 'error', reason: 'Something else is using dictation' }],
-      'too-long': [{ kind: 'error', reason: 'Dictation stops after 5 minutes' }],   /* the cap's minutes are the host's */
+      'too-long': [{ kind: 'error', reason: 'Dictation stops after 5 minutes' }],
       'failed': [{ kind: 'error', reason: 'Dictation failed' }]
     });
   });
@@ -178,7 +173,7 @@ describe('the provider\'s dictation over the host', () => {
     const host = fakeHost();
     const got: DictationEvent[] = [];
     hostDictation(host.bridge).start(BOT, (e) => got.push(e));
-    host.send(wire('preparing', { done: null, total: null }));   /* events may come before the id does */
+    host.send(wire('preparing', { done: null, total: null }));
     expect(got).toEqual([{ kind: 'preparing', done: 0, total: 0 }]);
   });
 
@@ -195,7 +190,7 @@ describe('the provider\'s dictation over the host', () => {
     const none: DictationEvent[] = [];
     const noHost = (): DictationBridge => ({ start: () => { throw new TypeError('window.__TAURI_INTERNALS__ is undefined'); }, stop: () => Promise.resolve() });
     hostDictation(noHost).start(BOT, (e) => none.push(e));
-    expect(none).toEqual([]);   /* the press itself returns; the error comes as an event */
+    expect(none).toEqual([]);
     await tick();
     expect(none).toEqual([{ kind: 'error', reason: 'Dictation failed' }]);
   });
@@ -228,7 +223,7 @@ describe('the real bridge', () => {
     expect(id).toBe(12);
     const [cmd, args] = invoke.mock.calls[0] as [string, { events: { onmessage: (m: unknown) => void } }];
     expect(cmd).toBe('dictation_start');
-    expect(Object.keys(args)).toEqual(['events']);   /* the page sends nothing but where to answer: no audio, no device, no text */
+    expect(Object.keys(args)).toEqual(['events']);
     args.events.onmessage(wire('listening'));
     expect(got).toEqual([wire('listening')]);
     await bridge.stop(12);

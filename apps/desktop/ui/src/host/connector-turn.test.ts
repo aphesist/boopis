@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-/* The engine as build 17 met it: the probe that ends first stops the shared loop under another (`_stop_mcp_loop_if_idle`), which then
-   fails in words naming no cause; a probe alone gets the host's report with the npm code it read from the words (why.rs). */
 const engine = vi.hoisted(() => ({ running: 0, most: 0, tests: [] as string[] }));
 vi.mock('@tauri-apps/api/core', () => ({
   Channel: class {},

@@ -14,8 +14,6 @@ vi.mock('@tauri-apps/api/core', () => ({
 
 import { tauriStoreBridge } from './store-bridge';
 
-/* The generated bindings are the host's own signatures (`cargo test bindings` keeps the file fresh), so they are what the bridge
-   is held to: the command and the argument names the host takes, read from the file, against what actually goes over `invoke`. */
 const GENERATED = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'bindings.ts'), 'utf8');
 const hostSignatures = (): Map<string, string[]> => {
   const out = new Map<string, string[]>();

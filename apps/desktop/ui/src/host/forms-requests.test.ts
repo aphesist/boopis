@@ -1,6 +1,3 @@
-/* Hermes's one-string prompts as forms (docs/FORMS.md section 6): the gateway's server requests `secret`, `sudo`,
-   `vault.unlock_prompt`, `vault.save_login` and `vault.code`, and what each is answered with. The payloads are the ones of
-   Hermes v0.23.2's contract (`tui_gateway/contracts/server_requests.py`). */
 import { describe, expect, it } from 'vitest';
 import { answerFor, fromGatewayEvent, fromServerRequest, isRequestMethod, REQUEST_METHODS, replyFor, splitSecrets } from './forms';
 import type { FormModel } from './forms';
@@ -43,6 +40,8 @@ describe('secret (a skill needs an environment variable)', () => {
     expect(m.spec.submit?.hold).toBeUndefined();
   });
   it('falls back to words of its own when the event carries almost nothing', () => {
+    const named = model('secret', { env_var: 'KEY', prompt: 'Hermes needs KEY to go on' });
+    expect(named.spec.why, 'the engine is not named').not.toMatch(/hermes/i);
     const bare = model('secret', {});
     expect(bare.title).toBe('boopis needs a credential');
     expect(bare.spec.why).toBe('boopis needs a value to continue.');
@@ -63,7 +62,6 @@ describe('sudo', () => {
     expect(answerFor(m, { cancelled: false, values: {}, secrets: { password: SECRET } })).toEqual({ value: SECRET });
     expect(answerFor(m, { cancelled: true })).toEqual({ value: '' });
   });
-  /* DESIGN-SYSTEM.md 14.15: hold to approve is for an approval and nowhere else; a password is typed on purpose, so the submit is an ordinary button */
   it('is not held: hold to approve belongs to approvals, and the command is shown so the person can check it', () => {
     const m = model('sudo', { command: 'sudo rm /tmp/x' });
     expect(m.hold).toBe(false);
@@ -156,9 +154,6 @@ describe('where a request\'s value can go', () => {
   });
 });
 
-/* MCP elicitation: Hermes v0.23.2 sends the gateway no elicitation event and no schema. A form-mode elicitation is asked through the
-   turn's clarify callback, one question per field, as the question text; so it is drawn by the clarify adapter, as a question, and
-   nothing in the event names the server. The adapter must not guess a server from the words, which a model can also write. */
 describe('an MCP elicitation, as Hermes sends it', () => {
   const asked = { kind: 'clarify', prompt_id: 'c1', execution_generation: 2, question: 'linear asks: Which team?\n\nTeam (one of: Core, Web; required)', choices: ['Core', 'Web'], multi_select: false };
   it('arrives as a clarify question and is drawn as one, from the agent, with no MCP origin', () => {

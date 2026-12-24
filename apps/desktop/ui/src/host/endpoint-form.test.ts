@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
-/* The endpoint flow (ADR-0039): Test, then Save; the key is typed once, held in memory only and never in the page's text. */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { card } from '@boopis/ui';
 import '../modules/cards';
 import { setProvider } from '../data';
 import type { FormSpec, FormsSource } from '../data';
 import { createMockProvider } from '../data/mock-provider';
-import { useFormsHost } from '../modules/cards/forms-host';
+import { formsHost, useFormsHost } from '../modules/cards/forms-host';
 import { chosenModels, startEndpointFlow, testProblem } from './endpoint-form';
 import type { FlowHandlers, FlowUi } from './endpoint-form';
 import type { EndpointRequest, EndpointTest, ProvidersBridge } from './providers-bridge';
@@ -17,7 +16,7 @@ const result = (over: Partial<EndpointTest> = {}): EndpointTest => ({ outcome: '
 
 function harness(test: () => Promise<EndpointTest>) {
   const log: { tested: unknown[]; added: EndpointRequest[]; notices: string[]; backs: number } = { tested: [], added: [], notices: [], backs: 0 };
-  const host = document.createElement('div');
+  const host = document.createElement('div'), specs: FormSpec[] = [];
   document.body.append(host);
   const bridge = {
     testEndpoint: (r: unknown) => { log.tested.push(r); return test(); },
@@ -25,6 +24,7 @@ function harness(test: () => Promise<EndpointTest>) {
   } as unknown as ProvidersBridge;
   const flowUi: FlowUi = {
     card(spec: FormSpec, handlers: FlowHandlers) {
+      specs.push(spec);
       const src: FormsSource = { submit: handlers.submit, cancel: handlers.cancel, signin: () => Promise.reject(new Error('no')), can: { signin: false, upload: false, folder: false }, pickerItems: () => [], pickFolder: () => Promise.resolve(null) };
       useFormsHost(src);
       return card('form', spec as unknown as Record<string, unknown>, { size: 'inline' });
@@ -34,11 +34,18 @@ function harness(test: () => Promise<EndpointTest>) {
     later: (fn) => { fn(); },
     notify: (t) => { log.notices.push(t); }
   };
-  return { log, host, flow: startEndpointFlow(flowUi, bridge) };
+  return { log, host, specs, flow: startEndpointFlow(flowUi, bridge) };
 }
 const type = (el: HTMLInputElement | HTMLTextAreaElement, v: string): void => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
 const fill = (host: HTMLElement, name: string, v: string): void => type(host.querySelector(`[data-name="${name}"]`) as HTMLInputElement, v);
 const press = (host: HTMLElement, action: string): void => { (host.querySelector(`[data-action="${action}"]`) as HTMLElement).click(); };
+
+const WITH = { name: 'x', base_url: 'http://127.0.0.1:1/v1' };
+async function throughSave(h: ReturnType<typeof harness>, tested: () => Promise<void>): Promise<EndpointRequest> {
+  await tested();
+  await formsHost().submit('s', { values: WITH, secrets: {} } as never);
+  return h.log.added.at(-1) as EndpointRequest;
+}
 
 beforeAll(() => { setProvider(createMockProvider({ simulate: false })); });
 beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); document.body.replaceChildren(); });
@@ -132,5 +139,25 @@ describe('the endpoint flow\'s helpers', () => {
     expect(testProblem(result({ outcome: 'needs_key', detail: null }))).toContain('asked for a key');
     expect(testProblem(result({ outcome: 'not_a_model_server', detail: null }))).toContain('not a model server');
     expect(testProblem(result({ outcome: 'unreachable', detail: 'x' }))).toBe('x');
+  });
+  it('a test that failed drops the key: the next one is asked with what is typed then', async () => {
+    const answers = [result({ outcome: 'needs_key' }), result()];
+    const h = harness(() => Promise.resolve(answers.shift() as EndpointTest));
+    const saved = await throughSave(h, async () => {
+      await formsHost().submit('t', { values: WITH, secrets: { key: SECRET } } as never).catch(() => undefined);
+      await formsHost().submit('t', { values: WITH, secrets: {} } as never);
+    });
+    expect(saved.key).toBeNull();
+  });
+  it('leaving the flow drops the key, and what one step hands to the next never holds it', async () => {
+    const h = harness(() => Promise.resolve(result()));
+    const typed = JSON.stringify(h.specs);
+    expect(typed).not.toContain(SECRET);
+    const saved = await throughSave(h, async () => {
+      await formsHost().submit('t', { values: WITH, secrets: { key: SECRET } } as never);
+      h.flow.abort();
+    });
+    expect(saved.key).toBeNull();
+    expect(JSON.stringify(h.specs)).not.toContain(SECRET);
   });
 });

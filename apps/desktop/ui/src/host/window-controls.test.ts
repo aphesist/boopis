@@ -60,7 +60,6 @@ describe('one controller for every bar', () => {
     const layer = windowGroup();
     c.attach(shellGroup);
     c.attach(layer);
-    /* before the host answers, nothing is hidden on a guess */
     expect(shown(layer)).toEqual(['min', 'max', 'close']);
     await tick();
     expect(host.asked).toBe(1);

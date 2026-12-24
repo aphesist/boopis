@@ -1,8 +1,3 @@
-/* The ChatGPT sign-in card (ADR-0030, on OpenAI's Sign in with ChatGPT program): boopis's own sign-in with a ChatGPT account.
-   The host opens OpenAI's page in the browser and waits for it to come back; the card (`signin-card.ts`, shared with every
-   host-run sign-in) shows the page as a button for when the browser did not open, says it is waiting, and offers Cancel. This
-   file is ChatGPT's words and its bridge over the `chatgpt_*` commands. The tokens stay in the host and its keychain: nothing
-   here ever holds one. Used by first-run setup and by Settings > Models. */
 import { commands, events } from './bindings';
 import type { ChatgptCode, ChatgptSignedOut, ChatgptSigninEvent, ChatgptStatus_Serialize } from './bindings';
 import { asHostError } from './bridge';
@@ -16,16 +11,11 @@ export type { SigninOptions };
 
 export interface ChatgptBridge {
   status(): Promise<ChatgptStatus>;
-  /** open the sign-in page; the wait runs in the host and ends with an event */
   start(): Promise<ChatgptCode>;
   cancel(): Promise<void>;
-  /** sign out; says whether OpenAI confirmed ending the session */
   signOut(): Promise<ChatgptSignedOut>;
-  /** be told how a sign-in ended; resolves to a function that stops listening */
   onEnd(cb: (e: ChatgptSigninEvent) => void): Promise<() => void>;
-  /** open a page in the system browser */
   open(url: string): Promise<void>;
-  /** put text on the clipboard */
   copy(text: string): Promise<void>;
 }
 
@@ -45,7 +35,6 @@ export function tauriChatgptBridge(): ChatgptBridge {
   };
 }
 
-/** ChatGPT's words: the page does everything, so there is no code to type */
 export const CHATGPT_COPY: SigninCopy = {
   provider: 'chatgpt',
   brand: 'chatgpt',
@@ -69,7 +58,6 @@ const asBridge = (b: ChatgptBridge): SigninBridge => ({
   copy: (text) => b.copy(text)
 });
 
-/** Put the ChatGPT sign-in card into `host` (see `mountSigninCard`). */
 export function mountChatgptSignin(host: HTMLElement, bridge: ChatgptBridge, opts: SigninOptions = {}): { destroy: () => void } {
   return mountSigninCard(host, asBridge(bridge), CHATGPT_COPY, opts);
 }

@@ -24,7 +24,6 @@ describe('the session list', () => {
     const s = sessionRowToSummary({ id: 'local-1', title: '', preview: 'refactor the proration helpers', started_at: secs(NOW) - 120 }, NOW);
     expect(s).toEqual({ id: 'local-1', project: '', title: 'refactor the proration helpers', when: '2m' });
     expect(sessionRowToSummary({ id: 'x', title: 'Named' }, NOW).title).toBe('Named');
-    /* R-copy-9: the gateway titles a session from its first line, which can be a tool call; that never reaches the interface */
     expect(sessionRowToSummary({ id: 'x', title: '@@call todo_list {"todos": [{"id": "1"…', preview: 'round once per invoice' }, NOW).title).toBe('round once per invoice');
     expect(sessionRowToSummary({ id: 'x', title: '{"todos": []}', preview: '' }, NOW).title).toBe('Untitled session');
   });
@@ -34,6 +33,7 @@ describe('the answer text', () => {
   it('splits on blank lines', () => {
     expect(paragraphs('one\n\n\ntwo\nstill two\n\n  ')).toEqual(['one', 'two\nstill two']);
     expect(paragraphs(null)).toEqual([]);
+    expect(paragraphs('\n    indented code\n\nwords'), 'the indent of a first line means code').toEqual(['    indented code', 'words']);
     expect(elapsed(3400)).toBe('3s');
     expect(elapsed(72_000)).toBe('1m 12s');
   });
@@ -73,7 +73,7 @@ describe('the stored transcript', () => {
     expect(a.status).toBe('done');
     expect(a.steps).toEqual([{ title: 'grep', mono: true, meta: ['prorate'], time: '' }]);
     expect(a.paragraphs).toEqual(['Looking.', 'Done.', 'Tests pass.']);
-    expect(a.model).toBe('');   /* nothing recorded who answered: unknown, not the session's current model */
+    expect(a.model).toBe('');
     expect(a.cost).toBe('');
     expect(new Set(turns.map((t) => t.id)).size).toBe(3);
   });
@@ -104,7 +104,6 @@ describe('approvals, from recorded frames', () => {
 
 describe('the ledger', () => {
   it('sums tokens and counts round trips from usage.recorded; other events add nothing', () => {
-    // A synthetic envelope: no recorded ledger frame exists yet (the plugin's stream is another workstream).
     let t = { tokens: 0, trips: 0 };
     t = reduceLedger(t, { type: 'usage.recorded', payload: { model: 'm', input_tokens: 100, output_tokens: 10, cache_read_tokens: 5, cache_write_5m_tokens: 0, cache_write_1h_tokens: 0 } });
     t = reduceLedger(t, { type: 'gate.decided', payload: {} });

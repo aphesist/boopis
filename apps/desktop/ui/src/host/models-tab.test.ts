@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* Settings > Models against fakes: the plan Hermes reports, the ladder the host read, and "Change models". */
 import { kit } from '@boopis/ui';
 import type { RowOpts } from '@boopis/ui';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -152,7 +151,7 @@ describe('Settings > Models: governed mode (ADR-0037)', () => {
     const t = text(governedRows(view(NO)));
     expect(t).toContain('Unavailable');
     expect(t).toContain('tier \'haiku\' runs');
-    expect(t).toContain('GPT-6.2 Astra');   /* the allowed models are listed above the status, so it says how to get one by name */
+    expect(t).toContain('GPT-6.2 Astra');
     const panel = document.createElement('div');
     const d = deps({ ladder: () => Promise.resolve(view(NO, { tiers: NO.tiers.map((x) => ({ name: x.name, model: x.model })) })) });
     await mountModels(panel, d);
@@ -185,7 +184,7 @@ describe('Settings > Models: the heavy models\' switches (ADR-0037)', () => {
   it('lives in the governed section, not the Claude one, and marks the heavy models in the allowed list', () => {
     const d = document.createElement('div');
     d.innerHTML = card(governedRows(fableView(false)));
-    expect(d.textContent?.match(/Only when you turn it on/g)).toHaveLength(3); // Fable, Carbon and Grok
+    expect(d.textContent?.match(/Only when you turn it on/g)).toHaveLength(3);
   });
   it('shows Carbon as a switch like the others once the saved ladder is a Gemini one, with its reason, and no separate row about it', () => {
     const v: ModelsView = { ...SET, heavy: [choice('fable'), choice('grok'), choice('carbon', { applies: true })] };
@@ -194,7 +193,6 @@ describe('Settings > Models: the heavy models\' switches (ADR-0037)', () => {
     expect(t).toContain('costs more per task');
     expect(t).not.toContain('Gemini 4 Carbon on the ladder');
     expect(card(governedRows(v))).toContain('id="hx-heavy-carbon"');
-    // off the Gemini ladder there is no switch to show, and Neon never has one
     expect(text(fableView(false))).not.toContain('Use Gemini 4 Carbon');
     expect(text(v)).not.toMatch(/Neon[^.]*switch/);
   });
@@ -226,13 +224,13 @@ describe('Settings > Models: the heavy models\' switches (ADR-0037)', () => {
     p2.querySelector<HTMLButtonElement>('#hx-heavy-fable')?.click();
     await tick(); await tick();
     expect(d.calls.some((c) => c.includes('2.1.321'))).toBe(true);
+    expect(on(p2.querySelector<HTMLButtonElement>('#hx-heavy-fable')), 'the switch shows what the host has').toBe(false);
   });
   it('is off and cannot be turned on while the host says it cannot (an old Claude Code), with the reason shown', () => {
     const d = document.createElement('div');
     d.innerHTML = card(governedRows(fableView(false, 'Your Claude Code does not serve Fable yet (it needs 2.1.321). Update it with `claude update`.')));
     expect(d.querySelector<HTMLButtonElement>('#hx-heavy-fable')?.disabled).toBe(true);
     expect(d.textContent).toContain('needs 2.1.321');
-    // but one that is on can always be turned off
     d.innerHTML = card(governedRows(fableView(true, 'whatever')));
     expect(d.querySelector<HTMLButtonElement>('#hx-heavy-fable')?.disabled).toBe(false);
   });
@@ -262,7 +260,6 @@ describe('Settings > Models: the heavy models\' switches (ADR-0037)', () => {
 });
 
 
-/* ───────── Providers (ADR-0039) ───────── */
 function fakeProviders(over: Partial<Record<string, unknown>> = {}): ProvidersBridge & { calls: string[]; keys: string[]; added: EndpointRequest[]; list: () => Promise<ProviderState[]> } {
   const calls: string[] = [];
   const keys: string[] = [];

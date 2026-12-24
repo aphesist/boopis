@@ -1,11 +1,7 @@
-/* Paths a message names, from the page's side: the host says which exist (inside the given workspaces, or absolute and there),
-   opens one with the default app or an editor it found, and shows one in the file manager (`paths.rs`). The page never opens a
-   path itself, and the host resolves every path it is asked to open again. */
 import { commands } from './bindings';
 import { asHostError } from './bridge';
 import type { PathEditor, PathsSource, ResolvedPath } from '../data/provider';
 
-/** what the host needs: the four commands (tests pass their own) */
 export interface PathCommands {
   resolve(candidates: string[], roots: string[]): Promise<Array<{ path: string; abs: string; kind: string; rel: string | null } | null>>;
   open(path: string, editor: string | null): Promise<null>;

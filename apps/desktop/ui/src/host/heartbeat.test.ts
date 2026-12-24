@@ -24,7 +24,7 @@ describe('the heartbeat', () => {
     t += TICK_MS; await hb.tick();
     expect(beats).toEqual([[true, 0]]);
     expect(notices).toHaveLength(1);
-    t += TICK_MS + 3000; await hb.tick();            /* a 3 s stall */
+    t += TICK_MS + 3000; await hb.tick();
     for (let i = 2; i < BEAT_EVERY; i++) { t += TICK_MS; await hb.tick(); }
     t += TICK_MS; await hb.tick();
     expect(beats[1]).toEqual([true, 3000]);
@@ -37,9 +37,19 @@ describe('the heartbeat', () => {
     const hb = heartbeat({ now: () => t, visible: () => visible, beat: (_v, s) => { beats.push(s); return Promise.resolve({ notice: null }); }, notice: () => undefined });
     await hb.tick();
     visible = false; hb.flip();
-    t += 120000; await hb.tick();                     /* throttled while hidden */
+    t += 120000; await hb.tick();
     visible = true; hb.flip();
     for (let i = 2; i <= BEAT_EVERY; i++) { t += TICK_MS; await hb.tick(); }
+    expect(beats).toEqual([0, 0]);
+  });
+
+  it('a page hidden and shown again between two ticks is not late either', async () => {
+    let t = 0;
+    const beats: number[] = [];
+    const hb = heartbeat({ now: () => t, visible: () => true, beat: (_v, s) => { beats.push(s); return Promise.resolve({ notice: null }); }, notice: () => undefined });
+    await hb.tick();
+    hb.flip(); t += 60_000; hb.flip();
+    for (let i = 2; i <= BEAT_EVERY + 1; i++) { t += TICK_MS; await hb.tick(); }
     expect(beats).toEqual([0, 0]);
   });
 });

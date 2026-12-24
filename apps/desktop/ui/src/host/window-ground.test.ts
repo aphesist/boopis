@@ -3,7 +3,6 @@ import { groundWriter, windowThemeNow } from './window-ground';
 import type { GroundHost } from './window-ground';
 import type { WindowTheme } from './bindings';
 
-/** a host that keeps one setting, and records what was written */
 function host(saved?: WindowTheme): GroundHost & { writes: WindowTheme[]; gets: number } {
   const h = { writes: [] as WindowTheme[], gets: 0, now: saved,
     get: () => { h.gets++; return Promise.resolve(h.now ? { window_theme: h.now } : {}); },
@@ -52,5 +51,19 @@ describe('the theme the host paints the next launch with', () => {
     fail = false;
     await write();
     expect(writes).toEqual(['light', 'light']);
+  });
+  it('writes one at a time: a choice made while one is being written follows it, so the last one stands', async () => {
+    let want: WindowTheme = 'light', running = 0, most = 0;
+    const open: (() => void)[] = [], writes: string[] = [];
+    const write = groundWriter({ get: () => Promise.resolve({}), set: async (t) => { most = Math.max(most, ++running); await new Promise<void>((r) => { open.push(r); }); writes.push(t); running--; } }, () => want);
+    const settle = async (): Promise<void> => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+    const all = [write()];
+    await settle();
+    want = 'system'; all.push(write());
+    await settle();
+    open.shift()?.(); await settle(); open.shift()?.();
+    await Promise.all(all);
+    expect(most).toBe(1);
+    expect(writes).toEqual(['light', 'system']);
   });
 });

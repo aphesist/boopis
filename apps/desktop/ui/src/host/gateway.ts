@@ -1,9 +1,3 @@
-/* A JSON-RPC client for `hermes-gateway-v1` over the host's proxy. It correlates requests with responses, hands out
-   events, tracks the link's state (`connection.state` frames from the host) and never answers a server request
-   itself without a handler: an unanswered request would hang the agent's turn, so the default is a refusal.
-
-   Types come from Hermes's generated contract (vendor/hermes-shared, MIT): `RpcMethods` maps a method to its params
-   and result. Plugin methods (`plugin.boopis.*`) are not in it and go through `requestRaw`. */
 import { ENGINE_REFUSED, keepDetail, namesEngine, sentenceFor } from './errors';
 import { logger } from '../core/log';
 import type { RpcMethod, RpcMethods } from '../vendor/hermes-shared/gateway-contract.generated';
@@ -14,7 +8,6 @@ const log = logger('gateway');
 
 export type Unsubscribe = () => void;
 
-/** an event as the gateway sends it (`params` of a `method: "event"` notification) */
 export interface GatewayEvent {
   type: string;
   session_id?: string;
@@ -27,22 +20,16 @@ export interface GatewayEvent {
 export type LinkPhase = 'connecting' | 'ready' | 'degraded' | 'incompatible';
 export interface LinkState {
   phase: LinkPhase;
-  /** true on the `ready` that follows a loss: events were replayed */
   reconnected: boolean;
-  /** how many times in a row the host failed to reach the gateway again (0 on the loss itself: the first retry is immediate) */
   attempts: number;
   error: { code: string; message: string } | null;
 }
 
 export interface ServerRequest { id: string | number; method: string; params: unknown }
-/** What a server-request handler returns when a person will answer later: the client sends nothing now and the handler's owner
-    answers with `respond(id, result)` (or `refuse`), so a failed delivery is its to report. */
 export const ANSWER_LATER = Symbol('answer-later');
 
-/** a JSON-RPC error answered by the gateway or the host */
 export class GatewayError extends Error {
   readonly rpcCode: number;
-  /** the stable `hx.*` code when there is one (host errors carry it in `data.code`; plugin errors in the message) */
   readonly code: string;
   readonly data: unknown;
   constructor(rpcCode: number, message: string, data?: unknown) {
@@ -54,9 +41,6 @@ export class GatewayError extends Error {
     this.code = fromData || /\bhx\.[a-z_.]+/.exec(message)?.[0] || '';
   }
 
-  /** an error answered on the link: ours (the host's or the plugin's, with an `hx.*` code) as it is; the engine's own, with
-      no such code, as the catalog's `hx.engine.refused` sentence, its words kept for Diagnostics (ADR-0031). The rpc code and
-      `data` stay, so callers still tell an unknown method from a refusal. */
   static fromFrame(rpcCode: number, message: string, data?: unknown): GatewayError {
     const ours = new GatewayError(rpcCode, message, data);
     if (ours.code.startsWith('hx.') && !namesEngine(message)) return ours;
@@ -85,7 +69,6 @@ export class GatewayClient {
 
   state(): LinkState { return this.current; }
 
-  /** open the connection; resolves when the link is ready (the host waits for the gateway's handshake) */
   async connect(profile: string | null = null): Promise<void> {
     const done = await this.bridge.connect(profile, (frame) => { this.onFrame(frame); });
     this.connectionId = done.connectionId;
@@ -100,12 +83,10 @@ export class GatewayClient {
     if (id !== null) await this.bridge.disconnect(id);
   }
 
-  /** a typed call to a method of the generated contract */
   request<M extends RpcMethod>(method: M, params: RpcMethods[M]['params']): Promise<RpcMethods[M]['result']> {
     return this.requestRaw(method, params) as Promise<RpcMethods[M]['result']>;
   }
 
-  /** a call to any method (plugin RPC, or a method newer than the vendored contract) */
   requestRaw(method: string, params: unknown): Promise<unknown> {
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
@@ -116,11 +97,7 @@ export class GatewayClient {
 
   onEvent(fn: (e: GatewayEvent) => void): Unsubscribe { this.eventSubs.add(fn); return () => { this.eventSubs.delete(fn); }; }
   onState(fn: (s: LinkState) => void): Unsubscribe { this.stateSubs.add(fn); return () => { this.stateSubs.delete(fn); }; }
-  /** answer the gateway's own requests (clarify, secret, ...). Without a handler they are refused. A handler may return
-      `ANSWER_LATER` and answer with `respond` when the person has. */
   onServerRequest(fn: (r: ServerRequest) => Promise<unknown> | unknown): void { this.serverHandler = fn; }
-  /** answer a server request now: the response frame with the request's own id. What a handler that returned `ANSWER_LATER`
-      calls, and what answers a request the gateway handed back in `open_requests` after a resume. Rejects when it was not sent. */
   respond(id: string | number, result: unknown): Promise<void> {
     return this.send({ jsonrpc: '2.0', id, result }).catch((e: unknown) => { throw asHostError(e); });
   }

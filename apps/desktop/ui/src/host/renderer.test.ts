@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { describeFrames, hz, rendererWords, reportText, summarizeFrames } from './renderer';
 import type { RendererReport } from './bindings';
+import { keepDetail } from './errors';
 
 const base: RendererReport = {
   session: 'wayland', hyprland: true, policy: 'auto', rule: 'nvidia_wayland_untouched', set: [], environment: [['XDG_SESSION_TYPE', 'wayland']],
@@ -68,7 +69,6 @@ describe('the frame meter', () => {
     expect(summarizeFrames([])).toEqual({ seconds: 0, frames: 0, fps: 0, p50: 0, p95: 0, p99: 0, max: 0, over33: 0 });
   });
   it('reports the measured rate against the display rate', () => {
-    // 590 frames in 5 s: 118 fps on a 120 Hz panel, with 1 percent of frames slower
     const deltas = [...Array<number>(580).fill(8.47), ...Array<number>(10).fill(9.1)];
     const f = summarizeFrames(deltas);
     expect(describeFrames(f, 120)).toMatch(/^118 of 120 fps, p99 9\.1 ms$/);
@@ -110,5 +110,14 @@ describe('the renderer in plain words', () => {
   it('carries the host sentence and the policy, and a switch set to 0 is off', () => {
     expect(rendererWords({ ...base, note: 'a sentence' })).toMatchObject({ note: 'a sentence', policy: 'auto' });
     expect(rendererWords({ ...base, environment: [['WEBKIT_DISABLE_DMABUF_RENDERER', '0']] }).label).toBe('WebKit default');
+  });
+});
+
+describe('the errors behind the messages shown', () => {
+  it('are one list in the order they happened, the host\'s and the page\'s together', () => {
+    keepDetail('ui.middle', 'the page\'s');
+    const now = Date.now() / 1000;
+    const text = reportText({ ...base, errors: [{ code: 'h.late', detail: 'x', at: now + 60 }, { code: 'h.early', detail: 'x', at: now - 60 }] } as RendererReport, display);
+    expect(text.match(/\b(?:h\.early|ui\.middle|h\.late)\b/g)).toEqual(['h.early', 'ui.middle', 'h.late']);
   });
 });

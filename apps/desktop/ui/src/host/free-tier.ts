@@ -1,33 +1,22 @@
-/* The free tier as the person sees it: what plan they are on, which model, what Hermes says about limits and when they
-   lift. Everything is what Hermes reports (`free_tier.status`, `model.options`, a turn's `error_surface`) and nothing is
-   invented: for the anonymous free tier Hermes sends no usage figures (its gauges belong to paid window plans), and the view
-   says so instead of drawing a bar. Pure functions plus one loader; no DOM (plan-view.ts draws). */
 import type { ErrorSurface, FreeTierStatusResult, ModelOptionsResult, PlanUsageGauge } from '../vendor/hermes-shared/gateway-contract.generated';
 import type { GatewayClient } from './gateway';
 
-/** one gauge as Hermes sends it, in the server's order: how much is used and when it resets */
 export interface GaugeView { provider: string; title: string; usedPercent: number; resetsAtMs: number | null }
-/** a limit Hermes named after a refused turn */
 export interface LimitView { code: string; message: string; resetsAtMs: number | null }
 export type PlanKind = 'free' | 'none' | 'unknown';
 export type PlanState = 'ready' | 'claimable' | 'unavailable' | 'failed' | 'unknown';
 export interface PlanView {
   kind: PlanKind;
   state: PlanState;
-  /** Hermes's name for the plan ("Nous · free tier"), '' when it named none */
   label: string;
   model: string | null;
-  /** one honest sentence about where things stand */
   detail: string;
   gauges: readonly GaugeView[];
-  /** said when there are no gauges, so an empty space is not read as "unlimited" */
   gaugesNote: string | null;
   limit: LimitView | null;
-  /** a browser check the account service is waiting on */
   checking: boolean;
 }
 
-/** "in about 5 minutes", "in about 2 hours": a wait in words, never a raw count of seconds */
 export function inWords(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
   if (s < 60) return 'in under a minute';
@@ -36,7 +25,6 @@ export function inWords(ms: number): string {
   return h <= 1 ? 'in about an hour' : h < 48 ? `in about ${String(h)} hours` : `in about ${String(Math.round(h / 24))} days`;
 }
 const clock = (ms: number): string => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-/** when a limit lifts, as Hermes said it; '' when Hermes did not say */
 export function resetText(resetsAtMs: number | null, now: number): string {
   return resetsAtMs === null ? '' : resetsAtMs <= now ? 'Lifts shortly.' : `Lifts ${inWords(resetsAtMs - now)}, at ${clock(resetsAtMs)}.`;
 }
@@ -51,7 +39,6 @@ const FREE_TITLES: Readonly<Record<string, string>> = {
 };
 export const limitTitle = (code: string): string => FREE_TITLES[code] ?? (code.startsWith('usage_') ? 'A usage limit was reached' : 'The free tier stopped this turn');
 
-/** the limit a refused turn names, from its `error_surface`; null for any other failure. Epoch seconds become milliseconds. */
 export function limitFromSurface(s: ErrorSurface | null | undefined): LimitView | null {
   if (!s) return null;
   const message = typeof s['message'] === 'string' ? s['message'] : '';
@@ -74,7 +61,6 @@ export function gaugesOf(options: ModelOptionsResult | null | undefined): GaugeV
 
 export interface PlanInput { status: FreeTierStatusResult | null; options: ModelOptionsResult | null; limit: LimitView | null }
 
-/** what to say about the plan: Hermes's own words and numbers, and where it said nothing, that it said nothing */
 export function planView({ status, options, limit }: PlanInput, _now = Date.now()): PlanView {
   const gauges = gaugesOf(options);
   const note = gauges.length ? null : 'Limits show here when one is reached.';
@@ -89,20 +75,17 @@ export function planView({ status, options, limit }: PlanInput, _now = Date.now(
   return { ...base, kind: 'none', state: 'unavailable', detail: '', gaugesNote: null };
 }
 
-/** the last limit a turn named, kept so Settings and Diagnostics can show it after the notice is gone */
 let last: LimitView | null = null;
 export const rememberLimit = (l: LimitView | null): void => { if (l) last = l; };
 export const lastLimit = (): LimitView | null => last;
 export const resetLimitMemory = (): void => { last = null; };
 
 type Asker = Pick<GatewayClient, 'request'>;
-/** ask Hermes; a question it cannot answer leaves that part out (it is shown as unknown, not guessed) */
 export async function loadPlan(client: Asker, now = Date.now()): Promise<PlanView> {
   const [status, options] = await Promise.allSettled([client.request('free_tier.status', {}), client.request('model.options', {})]);
   return planView({ status: status.status === 'fulfilled' ? status.value : null, options: options.status === 'fulfilled' ? options.value : null, limit: last }, now);
 }
 
-/** the plan lines of the Diagnostics report: one fact a line */
 export function planLines(p: PlanView, now = Date.now()): string[] {
   const out = [`models plan: ${p.kind}${p.state === 'unknown' ? '' : ` (${p.state})`}${p.label ? `, ${p.label}` : ''}${p.model ? `, model ${p.model}` : ''}`, ...(p.detail ? [`  ${p.detail}`] : [])];
   if (p.checking) out.push('  a browser check from the account service is running');
@@ -112,7 +95,6 @@ export function planLines(p: PlanView, now = Date.now()): string[] {
   return out;
 }
 
-/** where the live connection says how to ask Hermes about the plan (registered when it connects) */
 let source: (() => Promise<PlanView>) | null = null;
 export const registerPlanSource = (fn: (() => Promise<PlanView>) | null): void => { source = fn; };
 export async function currentPlan(): Promise<PlanView | null> {

@@ -1,17 +1,10 @@
-/* The SuperGrok sign-in card (ADR-0039): boopis's own sign-in with an X or xAI account. It is the shared sign-in card
-   (`signin-card.ts`, the one ChatGPT's and Copilot's use too) with xAI's words: the host asks xAI for a one-time code and
-   waits; the card shows xAI's page as a button that opens the system browser (the code is already in the page's address) and the
-   code in large mono with a copy button, says that it is waiting, and offers Cancel. The tokens stay in the host and its keychain:
-   nothing here ever holds one. Used by first-run setup and, through `registerSigninCard`, by Settings > Models. */
 import { mountSigninCard, providerSigninBridge } from './signin-card';
 import type { SigninBridge, SigninCopy, SigninEnd, SigninOptions, SigninPage } from './signin-card';
 
 export type { SigninBridge, SigninEnd, SigninOptions, SigninPage };
 
-/** the catalogue's way for this sign-in (`apps/shared/data/providers.json`) */
 export const XAI_WAY = 'xai.signin';
 
-/** xAI's words, as `SigninCopy` (the mapping `signin-card.ts` documents for a lab that wrote them as start, open, warning and done) */
 export const XAI_COPY: SigninCopy = {
   provider: 'xai',
   brand: 'xai',
@@ -22,9 +15,7 @@ export const XAI_COPY: SigninCopy = {
   gave: 'xAI gave no code.'
 };
 
-/** the card's bridge over the host's `provider_signin_*` commands for `xai.signin` */
 export const tauriXaiBridge = (): SigninBridge => providerSigninBridge(XAI_WAY);
 
-/** Put the SuperGrok sign-in card into `host`. */
 export const mountXaiSignin = (host: HTMLElement, bridge: SigninBridge, opts: SigninOptions = {}): { destroy: () => void } =>
   mountSigninCard(host, bridge, XAI_COPY, opts);

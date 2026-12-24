@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { GatewayClient, GatewayError } from './gateway';
 import type { GatewayEvent, LinkState } from './gateway';
 import { FakeHost } from './testing';
+import { connectLive } from './connect';
+import { ENGINE_REFUSED, engineDetails, keepDetail, sentenceFor } from './errors';
 
 async function connected(): Promise<{ host: FakeHost; client: GatewayClient }> {
   const host = new FakeHost();
@@ -36,7 +38,7 @@ describe('the gateway client', () => {
     await expect(p).rejects.toMatchObject({ name: 'GatewayError', code: 'hx.mode.locked' });
     const q = client.requestRaw('plugin.boopis.mode.set', {});
     host.error(host.sent[1]?.frame['id'], -32000, 'HxError: hx.mode.locked: the first prompt was sent');
-    await expect(q).rejects.toMatchObject({ code: 'hx.mode.locked' }); // plugin errors carry the code first in the message
+    await expect(q).rejects.toMatchObject({ code: 'hx.mode.locked' });
     expect(new GatewayError(1, 'plain').code).toBe('');
   });
 
@@ -101,5 +103,34 @@ describe('the engine\'s own refusals (ADR-0031)', () => {
     const ours = GatewayError.fromFrame(-32000, 'The ledger could not be opened.', { code: 'hx.ledger.unavailable' });
     expect(ours.message).toBe('The ledger could not be opened.');
     expect(GatewayError.fromFrame(-32601, 'unknown method', { reason: 'unknown_method' }).rpcCode).toBe(-32601);
+  });
+});
+
+describe('what can go wrong between the engine and the page', () => {
+  it('an error of ours that names the engine is said in our words, its own kept for Diagnostics', () => {
+    const e = GatewayError.fromFrame(-32000, 'Hermes could not lock it', { code: 'hx.mode.locked' });
+    expect(e.code).toBe('hx.mode.locked');
+    expect(e.message).toBe(sentenceFor('hx.mode.locked'));
+    expect(e.message).not.toMatch(/hermes/i);
+    expect(engineDetails().at(-1)).toMatchObject({ code: 'hx.mode.locked', detail: 'Hermes could not lock it' });
+  });
+  it('a listener that throws keeps no other from the event', async () => {
+    const { host, client } = await connected();
+    const heard: string[] = [];
+    client.onEvent(() => { throw new Error('broken'); });
+    client.onEvent((e) => { heard.push(e.type); });
+    host.event('message.start', 's1');
+    expect(heard).toEqual(['message.start']);
+  });
+  it('a code nobody wrote a sentence for reads as a refusal, never as the code', () => {
+    expect(sentenceFor('hx.nobody.knows')).toBe(sentenceFor(ENGINE_REFUSED));
+  });
+  it('what is kept for Diagnostics stays short, the newest last', () => {
+    for (let i = 0; i < 500; i++) keepDetail('hx.test', String(i));
+    expect(engineDetails().length).toBeLessThan(100);
+    expect(engineDetails().at(-1)?.detail).toBe('499');
+  });
+  it('outside the desktop app there is no live provider and no quiet stand-in for one', async () => {
+    await expect(connectLive()).rejects.toThrow(/desktop app/);
   });
 });

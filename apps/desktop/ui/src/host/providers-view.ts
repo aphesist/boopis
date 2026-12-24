@@ -1,16 +1,3 @@
-/* The Providers section of Settings > Models (ADR-0039, report section 9). Everything it lists is drawn from the catalogue
-   (`data/providers.ts`, one file) and the host's `ProviderState` per way; it holds no list of labs of its own.
-
-   Shape: a search field and a filter (All, Connected, Sign in, API key, On this computer, Custom); "Found on this computer" at the
-   top when a probe answered; one head per lab, led by the lab's own mark (`labMark`), with one row per way (a status word and the
-   buttons it needs); the labs with a plan to sign in to first (Claude, ChatGPT, SuperGrok, GitHub Copilot), then the labs of a key;
-   the labs under "More providers" collapsed, which search and any filter still reach. A status is always a word, never colour alone.
-   2c (the copy rules): a lab's terms are behind the info button on its head, not lines under its rows; a row says only the host's
-   words about its state, and its catalogue hint only where that is a cost the label cannot say (free, a subscription). A button
-   opens a form card in place of the list (as Connectors does), with a way back.
-
-   Built from the v7 kit only (step 7a): a section head and a settings Card of rows per lab, the search Field, filter Chips, Buttons and
-   StatusWords, and the one form card family. A lab's own sign-in button keeps its brand (ADR-0040). No CSS of its own. */
 import { card as hostCard, kit, labMark, signinButton } from '@boopis/ui';
 import type { RowOpts } from '@boopis/ui';
 import '../modules/cards';
@@ -37,71 +24,48 @@ export const FILTERS: ReadonlyArray<{ value: Filter; label: string }> = [
   { value: 'key', label: 'API key' }, { value: 'local', label: 'On this computer' }, { value: 'custom', label: 'Custom' }
 ];
 
-/** what a row's button does */
 export type Do = 'key' | 'check' | 'remove' | 'signin' | 'signout' | 'continue' | 'recheck' | 'use' | 'endpoint' | 'copy' | 'guide';
 export interface Action { do: Do; label: string; primary?: boolean; ghost?: boolean }
 
-/** A sign-in card a stream other than this one draws (xAI, Copilot): mounted in place of the list for its way. */
 export type SigninMount = (host: HTMLElement, done: () => void) => { destroy: () => void };
 const SIGNIN_CARDS = new Map<string, SigninMount>();
-/** register the card for a sign-in way (`xai.signin`); the row offers Sign in once there is one */
 export function registerSigninCard(way: string, mount: SigninMount): void { SIGNIN_CARDS.set(way, mount); }
 
 export interface ProvidersDeps {
   bridge: ProvidersBridge;
-  /** the host's sign-in for a provider id in its table (Claude Code's own login) */
   login?: (provider: string) => Promise<ConnectorLogin>;
-  /** boopis's own ChatGPT sign-in, whose card mounts for `openai.signin` */
   chatgpt?: ChatgptBridge;
   notify: (text: string) => void;
-  /** how long a card's receipt shows before the list is drawn again (ms) */
   settle?: number;
-  /** cards for other sign-ins, by way id; the registry's are used when absent */
   signinCards?: Readonly<Record<string, SigninMount>>;
-  /** another arrangement of the same list (none today: the first run's hub went at step 8); the section's own when absent. The rows keep
-      their `data-do` and `data-way` buttons, so every action below is the section's own. */
   layout?: ProvidersLayout;
-  /** told after every read with what the host said (the hub counts what is connected) */
   onStates?: (states: ReadonlyMap<string, ProviderState>) => void;
-  /** open a page in the system browser (the program's install guide); the host's opener when absent */
   open?: (url: string) => Promise<void>;
-  /** put text on the clipboard (the install command); the browser's clipboard when absent */
   copy?: (text: string) => Promise<void>;
 }
 
-/** How the list is arranged: the heading, the markup of a plan, and the words of the way back from a form card. */
 export interface ProvidersLayout {
   title: string;
-  /** the level of every heading in the section (first run's title is the h1; Settings' headings sit under its dialog's) */
   level?: 2 | 3;
-  /** no search field and no filter: the page lists everything it has room for (first run) */
   bare?: boolean;
   planHtml: (p: Plan, canSignin: (w: Way) => boolean, tailOpen: boolean) => string;
   back: string;
 }
 
-/* ───────── what to say and what to offer: pure, tested ───────── */
 const CODE_WORDS: Readonly<Record<string, string>> = {
   'hx.provider.not_installed': 'Not installed', 'hx.provider.cli_failed': 'Did not start', 'hx.provider.needs_update': 'Needs an update', 'hx.provider.metered': 'Not your subscription',
   'hx.provider.key_rejected': 'Key refused', 'hx.provider.unreachable': 'Not reachable', 'hx.setup.subscription_unavailable': 'Unavailable'
 };
 
-/** Problems a person fixes with an ordinary step (update the program, sign in with the right account): said calmly, never as a
-    failure. Everything else in `error` is a real failure. */
 export const CALM_CODES: ReadonlySet<string> = new Set(['hx.provider.needs_update', 'hx.provider.metered', 'hx.setup.subscription_unavailable']);
-/** whether a state is a real failure (drawn as one), not a calm step to take */
 export const failed = (state: ProviderState | null | undefined): boolean => state?.status === 'error' && !CALM_CODES.has(state.code ?? '');
 
-/** the two buttons an install or update hint adds: copy its command, open the maker's guide */
 export const installActions = (hint: InstallHint): Action[] => [
   { do: 'copy', label: 'Copy command' }, { do: 'guide', label: hint.kind === 'update' ? 'Update guide' : 'Install guide', ghost: true }
 ];
-/** the command line under a row or on a plate: where to paste it, then the command as the kit's code (on a line of its own where
-    the column is narrow, so it wraps at its spaces and not after the first word) */
 export const installLineHtml = (hint: InstallHint, cls: string, ownLine = false): string =>
   `<p class="${cls}" data-install>In ${esc(hint.shell)}: ${ownLine ? '<br>' : ''}${kit.html.inlineChip({ kind: 'code', text: hint.command })}</p>`;
 
-/** the word a way's state gets (text, never colour alone) */
 export function statusWord(state: ProviderState | null | undefined): string {
   if (!state) return 'Not read';
   if (state.status === 'connected') return state.plan ? `${STATUS_WORDS.connected} (${state.plan})` : STATUS_WORDS.connected;
@@ -110,22 +74,16 @@ export function statusWord(state: ProviderState | null | undefined): string {
   return STATUS_WORDS[state.status];
 }
 
-/** the catalogue hint a row keeps (2c): its first sentence, only for a key whose cost the label cannot say (a free key, a subscription);
-    every other way's label stands alone */
 export function costHint(way: Way): string {
   if (way.kind !== 'key' || !/\bfree\b|subscription/i.test(way.hint)) return '';
   return /^[^.]*\./.exec(way.hint)?.[0] ?? way.hint;
 }
-/** the line under a way's label: the host's words about its state (the reason it is not working, what it found on this computer),
-    else the cost hint, else nothing */
 export function hintOf(way: Way, state: ProviderState | null | undefined): string {
   if (way.kind === 'key' && state && state.status !== 'needs_key') return keyHint(state);
   return state?.detail ?? costHint(way);
 }
 
-/** which buttons a row has, from the way and its state; `canSignin` says whether this build can run that sign-in */
 export function actionsFor(way: Way, state: ProviderState | null | undefined, canSignin: boolean): Action[] {
-  /* the host lists the endpoints made, not the catalogue's add-one row: that row always offers the form */
   if (way.kind === 'custom') return [{ do: 'endpoint', label: 'Add endpoint', primary: true }];
   if (!state) return [];
   const s = state.status;
@@ -137,7 +95,6 @@ export function actionsFor(way: Way, state: ProviderState | null | undefined, ca
       return s === 'found_local' ? [{ do: 'use', label: 'Use', primary: true }] : [{ do: 'recheck', label: 'Check again' }];
     case 'signin': {
       const flow = way.signin?.flow;
-      /* the engine cannot run it (QA F2): nothing to press */
       if (s === 'error' && state.code === 'hx.setup.subscription_unavailable') return [];
       if (s === 'connected') return flow === 'device_code' || flow === 'official_program' ? [{ do: 'signout', label: 'Sign out', ghost: true }] : [];
       if (flow === 'cli') {
@@ -159,31 +116,23 @@ const matchesFilter = (f: Filter, way: Way, state: ProviderState | null | undefi
 
 export interface Row { entry: Entry; way: Way; state: ProviderState | null }
 export interface Block {
-  id: string; head: string; rows: Row[]; /** endpoints the person added, which no catalogue way describes */ endpoints?: ProviderState[];
-  /** the catalogue entry a lab's block is, for its mark */ entry?: string;
-  /** the lab's terms, behind the info button on its head */ info?: string;
+  id: string; head: string; rows: Row[]; endpoints?: ProviderState[];
+  entry?: string;
+  info?: string;
 }
 export interface Plan { found: Row[]; main: Block[]; more: Block[]; flat: boolean; empty: boolean }
 
-/** terms and what a row says in its own word are the lab's note (the info on its head); limits and plain information are in the form */
 export const rowNote = (n: Way['notes'][number]): boolean => n.where === 'row' || n.kind === 'terms';
-/** a lab's note: the terms of its ways, one after the other */
 export const infoOf = (rows: readonly Row[]): string => rows.flatMap((r) => r.way.notes.filter(rowNote).map((n) => n.text)).join(' ');
-/** a lab with a plan to sign in to here (Claude, ChatGPT, SuperGrok, GitHub Copilot): listed first, and never folded */
 export const isPlanLab = (e: Entry): boolean => e.ways.some((w) => w.kind === 'signin' && !w.hidden && w.signin?.flow !== 'cli_drive' && w.signin?.flow !== 'external_token');
-/** the plan labs first, each group in the catalogue's order */
 const plansFirst = (list: readonly Entry[]): Entry[] => [...list.filter(isPlanLab), ...list.filter((e) => !isPlanLab(e))];
 
-/** an endpoint the person added is a state whose way is `custom.<slug>` and no catalogue way */
 const isAddedEndpoint = (s: ProviderState): boolean => s.way.startsWith('custom.') && s.way !== 'custom.endpoint';
 
-/** Lay out what to show. With a search or a filter everything is listed in one run, the "More providers" labs included: a
-    collapsed tail is only for the unfiltered page. */
 export function plan(states: ReadonlyMap<string, ProviderState>, filter: Filter, query: string): Plan {
   const q = query.trim();
   const flat = q !== '' || filter !== 'all';
   const pool: Entry[] = q ? searchEntries(q) : flat ? [...listed('default'), ...listed('more')] : [];
-  /* a way offered only while its entry's sign-in is unused (xAI's program) or only on Linux and macOS (agy: the host sends its state there) */
   const offered = (e: Entry, w: Way): boolean => w.offered_when === 'linux_macos' ? states.has(w.id) : w.offered_when !== 'signin_unused' || !e.ways.some((x) => x.kind === 'signin' && x.offered_when === 'always' && states.get(x.id)?.status === 'connected');
   const rowsOf = (e: Entry): Row[] => e.ways.filter((w) => !w.hidden && offered(e, w)).map((w) => ({ entry: e, way: w, state: states.get(w.id) ?? null })).filter((r) => matchesFilter(filter, r.way, r.state));
   const blocks = (list: readonly Entry[], bucket: Block[]): void => {
@@ -191,7 +140,6 @@ export function plan(states: ReadonlyMap<string, ProviderState>, filter: Filter,
       let rows = rowsOf(e);
       if (!rows.length && e.group !== 'custom') continue;
       if (e.group === 'local') {
-        /* a runtime that answered is in "Found on this computer", not twice */
         rows = rows.filter((r) => r.state?.status !== 'found_local');
         if (!rows.length) continue;
         const last = bucket[bucket.length - 1];
@@ -223,9 +171,7 @@ export function plan(states: ReadonlyMap<string, ProviderState>, filter: Filter,
   return { found, main, more, flat, empty: !found.length && !main.length && !more.length };
 }
 
-/* ───────── drawing ───────── */
 const button = (a: Action, way: string, label: string, calm = false): string => {
-  /* a sign-in button of a lab with a brand is that lab's own (ADR-0040); its name is its words, so it needs no label of ours */
   const brand = a.do === 'signin' ? brandOf(way) : null;
   if (brand) return signinButton({ brand, size: 28, variant: 'tint', attrs: { 'data-do': a.do, 'data-way': way } });
   return plainButton(calm ? { ...a, primary: false } : a, way, label);
@@ -234,37 +180,28 @@ const plainButton = (a: Action, way: string, label: string): string => kit.html.
   label: a.label, size: 28, variant: a.primary ? 'primary' : a.ghost ? 'ghost' : 'tint',
   attrs: { 'data-do': a.do, 'data-way': way, 'aria-label': `${a.label}, ${label}` }
 });
-/** a state's word at the row's end (a word, never colour alone): a real failure in red, a calm step in amber */
 const word = (state: ProviderState | null | undefined): string => kit.html.statusWord({ text: statusWord(state), tone: failed(state) ? 'red' : state?.status === 'connected' ? 'ok' : state?.status === 'error' ? 'owe' : 'neutral', attrs: { 'data-status': state?.status ?? 'unread' } });
-/** the host's words with `a command` as the kit's inline code, never raw backticks */
 export const withCode = (text: string): string => text.split('`').map((part, i) => (i % 2 ? kit.html.inlineChip({ kind: 'code', text: part }) : esc(part))).join('');
 const acts = (lead: string, buttons: string): string => '<span class="hx-set__acts">' + lead + (buttons ? kit.html.actions({ buttonsHTML: buttons }) : '') + '</span>';
-/** the command line under a row: where to paste it, then the command as the kit's inline code */
 const installLine = (hint: InstallHint): string => `<p class="k7-page__note" data-install>In ${esc(hint.shell)}: <span class="k7-mono">${esc(hint.command)}</span></p>`;
 
-/** a way's row; `calm`: no row action is the primary one */
 export function rowOpts(r: Row, canSignin: (w: Way) => boolean, calm = false): RowOpts {
   const actions = actionsFor(r.way, r.state, canSignin(r.way));
-  /* the add-an-endpoint row is an action, not a state: it says no word */
   const control = acts(r.way.kind === 'custom' ? '' : word(r.state), actions.map((a) => button(a, r.way.id, r.way.label, calm)).join(''));
   const sub = hintOf(r.way, r.state);
   return { label: r.way.label, ...(sub ? { subHTML: withCode(sub) } : {}), control, attrs: { 'data-row-way': r.way.id } };
 }
-/** what stays in view under a row: the install command (a lab's terms are its head's info) */
 const rowNotes = (r: Row): string => (r.state?.install ? installLine(r.state.install) : '');
 function endpointRow(s: ProviderState, calm = false): RowOpts {
   const slug = s.way.slice('custom.'.length);
   const sub = [s.base_url, s.detail].filter(Boolean).join(' ');
   return { label: slug, ...(sub ? { sub } : {}), control: acts(word(s), button({ do: 'remove', label: 'Remove', ghost: true }, s.way, slug, calm)), attrs: { 'data-row-way': s.way } };
 }
-/** a lab's section: its head (the lab's mark, its name, its terms behind the info button), a card of its ways, then an install line */
 export const blockHtml = (b: Block, canSignin: (w: Way) => boolean, calm = false): string =>
   kit.section(b.head, kit.html.card({ variant: 'settings', rows: [...b.rows.map((r) => rowOpts(r, canSignin, calm)), ...(b.endpoints ?? []).map((e) => endpointRow(e, calm))], attrs: { 'data-block': b.id } }) + b.rows.map(rowNotes).join(''),
     { strong: true, ...(b.entry && labMark(b.entry) ? { leadHTML: labMark(b.entry, { size: 18 }) } : {}), ...(b.info ? { info: b.info } : {}) });
-/** a single row's markup in its own card (the lab draws one way at a time) */
 export const rowHtml = (r: Row, canSignin: (w: Way) => boolean, calm = false): string => kit.html.card({ variant: 'settings', rows: [rowOpts(r, canSignin, calm)] }) + rowNotes(r);
 
-/** the list's markup for a plan; `tailOpen` says whether "More providers" is expanded */
 export function planHtml(p: Plan, canSignin: (w: Way) => boolean, tailOpen: boolean): string {
   if (p.empty) return '<p class="k7-page__note" role="status" data-prov-none>No provider matches.</p>';
   const out: string[] = [];
@@ -286,16 +223,13 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<Record
   return n;
 };
 
-/** the sink a form card answers into while it is on screen */
 const sink = (h: FlowHandlers): FormsSource => ({
   submit: h.submit, cancel: h.cancel, signin: () => Promise.reject(new Error('There is nothing to sign in to here.')),
   can: { signin: false, upload: false, folder: false }, pickerItems: () => [], pickFolder: () => Promise.resolve(null)
 });
 
-export interface ProvidersView { refresh: (opts?: { probe?: boolean }) => Promise<void>; destroy: () => void; /** the first read of the host (and the probe) has been drawn */ ready: Promise<void> }
+export interface ProvidersView { refresh: (opts?: { probe?: boolean }) => Promise<void>; destroy: () => void; ready: Promise<void> }
 
-/** Draw the section into `host` (a `<section class="ui-set">`). It reads the host once now, and asks the runtimes on this computer
-    once now; `refresh({probe: true})` does both again (the tab being shown, "Check again"). It never polls. */
 export function mountProviders(host: HTMLElement, deps: ProvidersDeps): ProvidersView {
   const { bridge } = deps;
   const settle = deps.settle ?? 700;
@@ -349,7 +283,6 @@ export function mountProviders(host: HTMLElement, deps: ProvidersDeps): Provider
     draw();
   };
 
-  /* ───────── a form card in place of the list ───────── */
   const closeFlow = (): void => {
     abort(); abort = () => undefined;
     card?.destroy(); card = null;
@@ -416,8 +349,6 @@ export function mountProviders(host: HTMLElement, deps: ProvidersDeps): Provider
       return read(false);
     }, (e: unknown) => { deps.notify(message(e)); btn.disabled = false; });
   };
-  /** Use a runtime that answered (`local-runtime.ts`): LM Studio through the engine's own provider, the others as endpoints under the
-      catalogue's own name; the first model it listed becomes the person's model. */
   const useLocal = async (r: Row): Promise<void> => {
     try {
       const use = await useLocalRuntime(bridge, r.way, r.state?.base_url ?? r.way.base_url?.default ?? '');
@@ -460,7 +391,6 @@ export function mountProviders(host: HTMLElement, deps: ProvidersDeps): Provider
     }
   });
   host.querySelector<HTMLInputElement>('#hx-prov-q')?.addEventListener('input', (e) => { query = (e.target as HTMLInputElement).value; draw(); });
-  /* the filter is one choice of the Chips: the pressed one is the only one pressed */
   bar.addEventListener('ui:change', (e) => {
     const c = (e.target as Element).closest<HTMLElement>('[data-kit~="Chip"]'); if (!c) return;
     e.preventDefault();

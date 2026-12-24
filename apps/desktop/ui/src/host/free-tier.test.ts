@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* The free tier on the UI side: what Hermes reports becomes the plan view and the limit notice, and nothing else does. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ErrorSurface, FreeTierStatusResult, ModelOptionsResult } from '../vendor/hermes-shared/gateway-contract.generated';
 import { currentPlan, inWords, limitFromSurface, loadPlan, planLines, planView, registerPlanSource, rememberLimit, resetLimitMemory, resetText } from './free-tier';
@@ -96,7 +95,7 @@ describe('the notice and its choices', () => {
     expect(chosen).toEqual(['choose']);
     host.handle(turn(3, surface()), { gwSession: 'g1', model: 'm' });
     await host.source.submit(opened[1]?.spec.id ?? '', { values: { choice: 'wait' }, secrets: {} });
-    expect(chosen).toEqual(['choose', 'wait']);   // the host's handler decides that 'wait' is nothing
+    expect(chosen).toEqual(['choose', 'wait']);
     expect(host.openIds()).toEqual([]);
   });
 });
@@ -149,5 +148,16 @@ describe('where it is shown', () => {
     await mounted.refresh();
     expect(panel.querySelectorAll('section')).toHaveLength(1);
     expect(panel.textContent).toContain('Nous · free tier');
+  });
+});
+
+describe('a limit in the plan', () => {
+  it('is said with when it lifts', () => {
+    const limit = { code: 'free_tier_rate_limited', message: 'The allowance is used up.', resetsAtMs: NOW + 5 * 60_000 };
+    const view = { ...planView({ status: status(), options: null, limit: null }, NOW), limit } as Parameters<typeof planRows>[0];
+    const row = planRows(view, NOW).find((r) => r.label === 'Limit');
+    expect(row?.sub).toContain(limit.message);
+    expect(row?.sub).toContain(resetText(limit.resetsAtMs, NOW));
+    expect(resetText(limit.resetsAtMs, NOW)).toBeTruthy();
   });
 });

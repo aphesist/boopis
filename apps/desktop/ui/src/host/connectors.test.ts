@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* Settings > Connectors against a fake host: the list as Hermes reports it, switching, testing and removing, and the three forms of
-   an install (inputs, review, sign-in) with what each sends. The fake records every call, so a test reads what reached the host. */
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../data';
 import { createMockProvider } from '../data/mock-provider';
@@ -8,59 +6,9 @@ import { formsHost, useFormsHost } from '../modules/cards/forms-host';
 import { kit } from '@boopis/ui';
 import { describeConnector, installLines, mountConnectors, textValues } from './connectors';
 import { engineDetails } from './errors';
-import type { ConnectorInfo, ConnectorInstall, ConnectorRequest, ConnectorReview, ConnectorsBridge } from './connectors-bridge';
+import { info, tick, SECRET, installed, fake, mount, inMore, click } from '../test/fake-connectors';
+import type { Fake } from '../test/fake-connectors';
 
-const info = (o: Partial<ConnectorInfo> = {}): ConnectorInfo => ({ name: 'fakemcp', transport: 'stdio', url: null, command: 'python3', args: ['server.py'], env: [], auth: null, oauth_tokens_present: null, enabled: true, plugin: null, status: 'connected', tools: 2, needs_auth: false, secrets: [], ...o });
-const tick = (n = 3): Promise<void> => new Promise((r) => { let i = 0; const go = (): void => { if (++i >= n) r(); else setTimeout(go, 0); }; setTimeout(go, 0); });
-const SECRET = 'fc-live-SECRET-0123456789';
-
-const reviewFor = (name: string, secretField?: string): ConnectorReview => ({
-  name, plan_hash: 'h-' + name,
-  form: {
-    form_id: 'connector.review', kind: 'connector', title: 'Install ' + name, body: 'You asked for it.', sensitive: !!secretField, origin: 'host',
-    schema: { type: 'object', properties: secretField ? { [secretField]: { type: 'string', title: 'API key', 'x-secret': true, 'x-secret-ref': 'secret://connector.' + name + '/' + secretField } } : {}, required: secretField ? [secretField] : [] },
-    submit: { label: 'Install', hold: true }, cancel: { label: 'Not now' },
-    diff: [{ key: 'mcp_servers.' + name + '.command', from: null, to: 'npx' }], contents: [['Command', 'npx'], ['Reaches', 'api.example.com'], ['Version', 'Not pinned']], pinned: 'foo@1.2.3', effect: 'Adds it through Hermes.'
-  }
-} as unknown as ConnectorReview);
-
-const installed = (o: Partial<ConnectorInstall> = {}): ConnectorInstall => ({ name: 'acme', steps: [{ id: 'add', title: 'Added', state: 'done', detail: 'as acme, with boopis\'s connectors', code: null }], test: { ok: true, tools: [{ name: 'echo', description: '' }], error: null, prompts: 0, resources: 0, oauth_needed: false, signin_needed: false }, signin_needed: false, restarted: false, notes: ['New sessions use it.'], ...o }) as unknown as ConnectorInstall;
-
-interface Fake extends ConnectorsBridge { calls: string[]; servers: ConnectorInfo[]; installs: { request: ConnectorRequest; hash: string; secrets: Record<string, string>; restart: string | undefined }[]; reviews: ConnectorRequest[]; failReview: string | null; failInstall: string | null; report: ConnectorInstall }
-function fake(servers: ConnectorInfo[] = []): Fake {
-  const f: Fake = {
-    calls: [], servers, installs: [], reviews: [], failReview: null, failInstall: null, report: installed(),
-    catalog: () => Promise.resolve([{ id: 'firecrawl', name: 'Firecrawl', publisher: 'Firecrawl', description: 'Scrape the web.', license: 'MIT', verified: '2026-11-19', variants: [
-      { id: 'local', label: 'Local', summary: 'Runs on your machine.', reaches: 'Only this computer (127.0.0.1)', pinned: 'firecrawl-mcp@3.40.0', default: true },
-      { id: 'hosted', label: 'Hosted', summary: 'Firecrawl runs it.', reaches: 'mcp.firecrawl.dev', pinned: null, default: false }] }]),
-    inputs: (source, connector, variant) => { f.calls.push(`inputs:${source}:${connector ?? ''}:${variant ?? ''}`); return Promise.resolve({ form_id: 'connector.' + source, kind: 'connector', title: 'Add a connector by ' + source, body: 'Inputs.', sensitive: false, origin: 'host', schema: { type: 'object', properties: { name: { type: 'string', title: 'Name' }, url: { type: 'string', title: 'URL' } }, required: ['name'] }, submit: { label: 'Review', hold: false }, cancel: { label: 'Not now' }, diff: [], contents: [], pinned: null, effect: null } as never); },
-    review: (request) => { f.reviews.push(request); return f.failReview ? Promise.reject(new Error(f.failReview)) : Promise.resolve(reviewFor(request.values['name'] ?? 'x', request.values['name'] === 'keyed' ? 'key' : undefined)); },
-    install: (request, hash, secrets, restart) => { f.installs.push({ request, hash, secrets: { ...secrets }, restart }); return f.failInstall ? Promise.reject(new Error(f.failInstall)) : Promise.resolve(f.report); },
-    list: () => { f.calls.push('list'); return Promise.resolve(f.servers); },
-    test: (name) => { f.calls.push('test:' + name); return Promise.resolve({ ok: true, tools: [{ name: 'echo', description: '' }, { name: 'ping', description: '' }], error: null, prompts: 0, resources: 0, oauth_needed: false, signin_needed: false } as never); },
-    setEnabled: (name, on) => { f.calls.push(`enable:${name}:${String(on)}`); return Promise.resolve(null); },
-    remove: (name, del) => { f.calls.push(`remove:${name}:${String(del)}`); return Promise.resolve({ name, deleted_credentials: [], kept_credentials: [], notes: ['Open sessions keep their tools.'] } as never); },
-    signin: (name) => { f.calls.push('signin:' + name); return Promise.resolve({ name, stored: "Hermes's own token store", tools: [], test: null } as never); },
-    cancelSignin: (name) => { f.calls.push('cancel:' + name); return Promise.resolve(); },
-    login: () => Promise.reject(new Error('not used'))
-  };
-  return f;
-}
-async function mount(f: Fake): Promise<{ panel: HTMLElement; notices: string[] }> {
-  const panel = document.createElement('div');
-  document.body.append(panel);
-  const notices: string[] = [];
-  await mountConnectors(panel, { bridge: f, notify: (t) => { notices.push(t); }, settle: 0 });
-  return { panel, notices };
-}
-/* Test and Remove are in a connector's More menu: a press on either opens it first */
-const inMore = (root: Element, sel: string): HTMLElement | null => {
-  const m = /^\[data-conn-(?:test|remove)="([^"]+)"\]$/.exec(sel);
-  if (!m) return null;
-  root.querySelector<HTMLElement>('[data-conn-more="' + (m[1] ?? '') + '"]')?.click();
-  return document.querySelector<HTMLElement>(sel);
-};
-const click = (root: Element, sel: string): void => { const b = root.querySelector<HTMLElement>(sel) ?? inMore(root, sel); if (!b) throw new Error('no ' + sel); b.click(); };
 function fill(root: Element, name: string, value: string): void {
   const input = root.querySelector<HTMLInputElement>(`[data-name="${name}"]`);
   if (!input) throw new Error('no field ' + name);
@@ -143,11 +91,10 @@ describe('the Connectors tab', () => {
     f.catalog = () => Promise.resolve([{ id: 'exa', name: 'Exa', publisher: 'Exa', description: 'Web search.', license: 'MIT', verified: '2026-11-19', variants: [{ id: 'hosted', label: 'Hosted', summary: 'Exa runs it.', reaches: 'mcp.exa.ai', pinned: null, default: true }] },
       { id: 'firecrawl', name: 'Firecrawl', publisher: 'Firecrawl', description: 'Scrape.', license: 'MIT', verified: '2026-11-19', variants: [{ id: 'local', label: 'Local', summary: 'Here.', reaches: 'x', pinned: null, default: true }] }]);
     const { panel } = await mount(f);
-    /* one already added shows its state, not the action */
     const fire = [...panel.querySelectorAll('[data-kit~="ListRow"]:not([data-conn-row])')].find((r) => r.textContent?.includes('Firecrawl'));
     expect(fire?.textContent).toContain('added');
     expect(panel.querySelector('[data-add-entry="firecrawl"]')).toBeNull();
-    expect(panel.querySelector('[data-add-entry="exa"]')?.closest('[data-kit~="ListRow"]')?.textContent).not.toContain('Exa ·');   /* the publisher is the name: said once */
+    expect(panel.querySelector('[data-add-entry="exa"]')?.closest('[data-kit~="ListRow"]')?.textContent).not.toContain('Exa ·');
     click(panel, '[data-add-entry="exa"]');
     await tick();
     expect(f.calls).toContain('inputs:catalog:exa:hosted');
@@ -406,7 +353,7 @@ describe('connectors for one bot', () => {
     document.body.append(panel);
     const asked: string[] = [];
     await mountConnectors(panel, {
-      bridge: main, notify: () => { /* not read here */ }, settle: 0,
+      bridge: main, notify: () => { }, settle: 0,
       bots: () => Object.keys(bots).map((id) => ({ id, name: id[0]?.toUpperCase() + id.slice(1) })),
       bridgeFor: (bot) => { asked.push(bot); return bots[bot] as Fake; }
     });
@@ -463,7 +410,7 @@ describe('connectors for one bot', () => {
     const bots: Record<string, Fake> = { kai };
     const panel = document.createElement('div');
     document.body.append(panel);
-    const m = await mountConnectors(panel, { bridge: main, notify: () => { /* unused */ }, settle: 0, bots: () => Object.keys(bots).map((id) => ({ id, name: id })), bridgeFor: (b) => bots[b] as Fake });
+    const m = await mountConnectors(panel, { bridge: main, notify: () => { }, settle: 0, bots: () => Object.keys(bots).map((id) => ({ id, name: id })), bridgeFor: (b) => bots[b] as Fake });
     await choose(panel, 'kai');
     expect(panel.textContent).toContain('kaimcp');
     delete bots['kai'];

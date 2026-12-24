@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* The shared sign-in card (`signin-card.ts`): every state, the code flow and the page-only flow, against a fake of the host. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { minutesLeft, mountSigninCard, offSite, onSite, openOnSite, pageOf, pageText, safetyLine } from './signin-card';
 import type { SigninBridge, SigninCopy, SigninEnd, SigninPage } from './signin-card';

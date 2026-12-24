@@ -66,6 +66,8 @@ describe('the sources', () => {
     const yes = replyFor(m!, { cancelled: false, values: { choice: 'session' } });
     expect(yes).toEqual({ method: 'approval.respond', params: { session_id: p?.session_id, execution_generation: p?.payload?.['execution_generation'], prompt_id: p?.payload?.['prompt_id'], choice: 'session' } });
     expect(replyFor(m!, { cancelled: true })?.params['choice']).toBe('deny');
+    expect(replyFor(m!, { cancelled: false, values: {} })?.params['choice'], 'an answer with no choice in it').toBe('deny');
+    expect(replyFor(m!, { cancelled: false, values: { choice: 7 } })?.params['choice']).toBe('deny');
   });
 
   it('adapts clarify.request, joins several answers and treats cancel as an empty answer', () => {
@@ -130,5 +132,13 @@ describe('the order of a host form', () => {
     const field = (title: string, order: number): object => ({ type: 'string', title, 'x-order': order });
     const f = fromConnectorForm({ form_id: 'connector.command', kind: 'connector', title: 'Add', body: '', sensitive: false, origin: 'host', schema: { properties: { args: field('Arguments', 2), command: field('Command', 1), name: field('Name', 0) }, required: ['name'] }, submit: { label: 'Review' }, cancel: { label: 'Not now' }, diff: [], contents: [], pinned: null, effect: null } as never);
     expect([Object.keys(f.spec.schema?.properties ?? {}), f.fields.map((x) => x.name)]).toEqual([['name', 'command', 'args'], ['name', 'command', 'args']]);
+  });
+});
+
+describe('who asks', () => {
+  it('is only what was said: a server or a teammate with no name is shown with none', () => {
+    const from = (origin: string): unknown => fromPluginEvent('s', { form_id: 'f', kind: 'question', title: 't', origin, schema: { type: 'object', properties: {} } }, 'm')?.spec.origin;
+    expect(from('mcp')).toEqual({ kind: 'mcp' });
+    expect(from('somebody')).toEqual({ kind: 'teammate', ids: [] });
   });
 });

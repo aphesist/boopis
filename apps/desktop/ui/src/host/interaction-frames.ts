@@ -1,8 +1,5 @@
-/* The frame times of the last interaction, for Settings > Diagnostics. Off until the person switches it on (no listener, no loop);
-   then a click or a key starts one rAF loop that ends a second later, and at rest nothing runs (G4, R8). In memory only. */
 import { summarizeFrames } from './frame-stats';
 
-/** what the last interaction's frames came to */
 export interface InteractionFrames { p95: number; max: number; over20: number; frames: number }
 
 const WINDOW_MS = 1000;
@@ -15,12 +12,9 @@ export interface ProbeDeps {
 }
 
 export interface Probe {
-  /** an input happened: measure the next second (a newer input starts the window again) */
   input(): void;
-  /** the page was hidden: drop a window in progress, its frames would be stale */
   hide(): void;
   last(): InteractionFrames | null;
-  /** called when a window ends; returns the way to stop listening */
   onDone(fn: (f: InteractionFrames) => void): () => void;
 }
 
@@ -55,7 +49,6 @@ export function createProbe(deps: ProbeDeps): Probe {
 
 let shared: { probe: Probe; off: () => void } | null = null;
 const done = new Set<() => void>();
-/** switch the measuring on: the probe listens for a pointer press or a key (passive, capture: it never delays an input) */
 export function startInteractionProbe(): void {
   if (shared) return;
   const p = createProbe({ raf: (cb) => requestAnimationFrame(cb), cancel: (i) => { cancelAnimationFrame(i); }, hidden: () => document.hidden });
@@ -66,9 +59,7 @@ export function startInteractionProbe(): void {
   const un = p.onDone(() => { done.forEach((fn) => { fn(); }); });
   shared = { probe: p, off: () => { removeEventListener('pointerdown', down, o); removeEventListener('keydown', key, o); document.removeEventListener('visibilitychange', vis); un(); p.hide(); } };
 }
-/** switch it off: no listener stays, and what was measured is dropped */
 export function stopInteractionProbe(): void { shared?.off(); shared = null; }
 export const interactionOn = (): boolean => shared !== null;
 export const lastInteraction = (): InteractionFrames | null => shared?.probe.last() ?? null;
-/** a call whenever a window ends (kept across off and on); returns how to stop */
 export function onInteractionDone(fn: () => void): () => void { done.add(fn); return () => { done.delete(fn); }; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rebaseClock } from './replay';
+import { ReplayHost, rebaseClock } from './replay';
 import type { RecordedFrame } from './replay';
 
 const frame = (params: Record<string, unknown>): RecordedFrame => ({ dir: 'in', frame: { jsonrpc: '2.0', method: 'event', params } });
@@ -31,5 +31,28 @@ describe('rebaseClock', () => {
   it('leaves numbers that are not times alone, and never mutates the recording', () => {
     expect(params(1)['payload']['usage']['input_tokens']).toBe(1_900_000_000);
     expect((recorded[1]!.frame['params'] as Record<string, any>)['payload']['expires_at']).toBe('2026-11-19T02:35:44.382Z');
+  });
+});
+
+describe('a request to a recording', () => {
+  const recording: RecordedFrame[] = [
+    { dir: 'out', frame: { jsonrpc: '2.0', id: 1, method: 'session.resume', params: { session_id: 'a' } } },
+    { dir: 'in', frame: { jsonrpc: '2.0', id: 1, result: { session_id: 'a' } } }
+  ];
+  const ask = async (method: string, params: unknown): Promise<Record<string, any>> => {
+    const host = new ReplayHost(recording), got: Record<string, any>[] = [];
+    await host.connect(null, (f) => { got.push(f as Record<string, any>); });
+    await host.send(1, { jsonrpc: '2.0', id: 9, method, params });
+    await Promise.resolve();
+    return got.at(-1) ?? {};
+  };
+  it('gets what was recorded, and never another session\'s answer or a made-up one', async () => {
+    expect((await ask('session.resume', { session_id: 'a' }))['result']).toEqual({ session_id: 'a' });
+    const other = await ask('session.resume', { session_id: 'b' });
+    expect(other['result']).toBeUndefined();
+    expect(other['error'].message).toMatch(/not found/);
+    const never = await ask('model.options', {});
+    expect(never['error'].data.reason).toBe('unknown_method');
+    expect(never['error'].message).toContain('model.options');
   });
 });

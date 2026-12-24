@@ -1,4 +1,3 @@
-/* The table of sign-in commands the UI checks a form against: the same file the host reads. */
 import { describe, expect, it } from 'vitest';
 import { knownLogins, loginFor, signinKnown } from './logins';
 

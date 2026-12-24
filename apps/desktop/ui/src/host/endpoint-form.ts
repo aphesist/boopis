@@ -1,9 +1,3 @@
-/* The endpoint form's flow (ADR-0039): the card of kind `endpoint` in its two steps, and what each step asks of the host.
-     1. Test: the name, address, wire and an optional key go to `provider_test_endpoint`, which saves nothing and lists the models.
-     2. Save: the ticked models (and ids typed by hand) go to `provider_add_endpoint`.
-   The key is typed once. The card hands it to the sink and drops it from its own memory; the flow keeps it in a closure variable
-   (never the DOM, never an event, never a log) until Save, Cancel or a failed step, then overwrites it. The pages around it
-   (`FlowUi`) are the Providers section's: this file draws nothing of its own but the two cards. */
 import type { FormOutcome, FormSpec } from '../data';
 import type { EndpointValues } from '../data/providers';
 import { endpointForm } from './forms';
@@ -13,15 +7,10 @@ export interface FlowHandlers {
   submit(formId: string, outcome: FormOutcome): Promise<void>;
   cancel(formId: string): Promise<void>;
 }
-/** what the flow needs of the place it is drawn in */
 export interface FlowUi {
-  /** draw a form card for `spec`, answered by `handlers` */
   card(spec: FormSpec, handlers: FlowHandlers): HTMLElement;
-  /** replace what is shown with these nodes (the card, and a way back) */
   show(...kids: Node[]): void;
-  /** leave the flow: the list is drawn again */
   back(): void;
-  /** run `fn` once the card's receipt has shown */
   later(fn: () => void): void;
   notify(text: string): void;
 }
@@ -29,7 +18,6 @@ export interface FlowUi {
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 const lines = (v: unknown): string[] => text(v).split('\n').map((l) => l.trim()).filter(Boolean);
 
-/** what a failed Test says, in the host's own one line (it never carries the server's text or the key) */
 export function testProblem(t: EndpointTest): string {
   switch (t.outcome) {
     case 'needs_key': return t.detail ?? 'The server asked for a key.';
@@ -39,20 +27,16 @@ export function testProblem(t: EndpointTest): string {
   }
 }
 
-/** the ids Save sends: the ticked ones, then the typed ones, each once, in that order */
 export function chosenModels(values: Readonly<Record<string, unknown>>): string[] {
   const picks = Array.isArray(values['picks']) ? (values['picks'] as unknown[]).filter((x): x is string => typeof x === 'string') : [];
   return [...new Set([...picks, ...lines(values['extra_models'])])];
 }
 
 export interface EndpointFlowOptions {
-  /** fill the first step (a runtime found on this computer: its address and wire) */
   prefill?: Partial<EndpointValues>;
-  /** called with the saved way once Save succeeded (after the receipt) */
   saved?: (state: ProviderState) => void;
 }
 
-/** Start the flow in `view`. Returns what stops it early (the section is closed): the typed key is dropped. */
 export function startEndpointFlow(view: FlowUi, bridge: ProvidersBridge, opts: EndpointFlowOptions = {}): { abort: () => void } {
   let key = '';
   const forget = (): void => { key = ''; };

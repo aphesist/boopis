@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The SuperGrok sign-in card (ADR-0039) against fakes of the host: the code and the page, the wait, each way it ends, a card drawn
-   again while a code waits, and the first-run form that offers it. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mountXaiSignin, tauriXaiBridge, XAI_COPY, XAI_WAY } from './xai-signin';
 import { mountSigninCard } from './signin-card';

@@ -1,13 +1,9 @@
-/* The GitHub Copilot sign-in card (ADR-0039): boopis's own GitHub device sign-in. The card (`signin-card.ts`) shows GitHub's
-   page as a button and the one-time code to type there; the host waits for the approval and keeps the GitHub token in the OS
-   keychain. This file is Copilot's words and its bridge over the generic `provider_*` commands. */
 import { commands } from './bindings';
 import type { ProviderState } from './bindings';
 import { asHostError } from './bridge';
 import { mountSigninCard, providerSigninBridge } from './signin-card';
 import type { SigninBridge, SigninCopy, SigninOptions } from './signin-card';
 
-/** the catalogue's id of Copilot's sign-in way */
 export const COPILOT_WAY = 'github-copilot.signin';
 
 export const COPILOT_COPY: SigninCopy = {
@@ -23,7 +19,6 @@ export const COPILOT_COPY: SigninCopy = {
 export type CopilotBridge = SigninBridge & { signOut(): Promise<ProviderState> };
 export const tauriCopilotBridge = (): CopilotBridge => providerSigninBridge(COPILOT_WAY);
 
-/** What Settings needs of Copilot's sign-in: where it stands, and the card's bridge. */
 export interface CopilotHandle {
   state(): Promise<ProviderState>;
   bridge: CopilotBridge;
@@ -33,7 +28,6 @@ export const tauriCopilot = (): CopilotHandle => ({
   bridge: tauriCopilotBridge()
 });
 
-/** Put the Copilot sign-in card into `host`. */
 export function mountCopilotSignin(host: HTMLElement, bridge: SigninBridge, opts: SigninOptions = {}): { destroy: () => void } {
   return mountSigninCard(host, bridge, COPILOT_COPY, opts);
 }
