@@ -8,7 +8,9 @@ use crate::{Refusal, rfc3339, write_private};
 
 pub const KEEP_MS: u64 = 7 * 24 * 3600 * 1000;
 pub const MAX_KEYS: usize = 10_000;
+pub const MAX_DAMAGED: usize = 5;
 const EIO: i32 = 5;
+const DAMAGED: &str = ".damaged-";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Seen {
@@ -30,6 +32,24 @@ fn entries(bytes: &[u8]) -> Option<Map<String, Value>> {
         .values()
         .all(|e| e.get("at").is_some_and(Value::is_u64))
         .then(|| entries.clone())
+}
+
+fn damaged_order(table: &str, name: &str) -> Option<(String, u32)> {
+    let rest = name.strip_prefix(table)?.strip_prefix(DAMAGED)?;
+    let (stamp, n) = match rest.split_once('-') {
+        Some((stamp, n)) => (
+            stamp,
+            n.parse()
+                .ok()
+                .filter(|v: &u32| *v > 0 && v.to_string() == n)?,
+        ),
+        None => (rest, 0),
+    };
+    let shape: String = stamp
+        .chars()
+        .map(|c| if c.is_ascii_digit() { '0' } else { c })
+        .collect();
+    (shape == "00000000T000000.000Z").then(|| (stamp.to_owned(), n))
 }
 
 impl RunTable {
@@ -67,16 +87,23 @@ impl RunTable {
         let stamp = rfc3339(now).replace(['-', ':'], "");
         let name = |n: u32| {
             let mut name = self.path.as_os_str().to_owned();
-            name.push(format!(".damaged-{stamp}"));
+            name.push(format!("{DAMAGED}{stamp}"));
             if n > 0 {
                 name.push(format!("-{n}"));
             }
             PathBuf::from(name)
         };
-        let kept = (0..u32::MAX)
+        let older = self.damaged();
+        let next = older
+            .iter()
+            .filter(|((at, _), _)| *at == stamp)
+            .map(|((_, n), _)| n.saturating_add(1))
+            .max()
+            .unwrap_or(0);
+        let kept = (next..u32::MAX)
             .map(name)
             .find(|p| std::fs::symlink_metadata(p).is_err())
-            .unwrap_or_else(|| name(0));
+            .unwrap_or_else(|| name(next));
         if let Err(e) = std::fs::rename(&self.path, &kept) {
             tracing::warn!(path = %self.path.display(), error = %e, "the host-ops run table is damaged and could not be set aside");
             return Err(Refusal::new(
@@ -84,12 +111,38 @@ impl RunTable {
                 "boopis could not set aside its damaged record of earlier calls. Nothing was done.",
             ));
         }
+        let too_many = (older.len() + 1).saturating_sub(MAX_DAMAGED);
+        let removed: Vec<String> = older
+            .into_iter()
+            .take(too_many)
+            .filter(|(_, p)| std::fs::remove_file(p).is_ok())
+            .map(|(_, p)| p.display().to_string())
+            .collect();
         tracing::warn!(
             path = %self.path.display(),
             kept = %kept.display(),
+            removed_older = (!removed.is_empty()).then(|| removed.join(", ")),
             "the host-ops run table was damaged; it was set aside and a new one started, so an earlier call that is repeated can act again"
         );
         Ok(Map::new())
+    }
+
+    fn damaged(&self) -> Vec<((String, u32), PathBuf)> {
+        let (Some(dir), Some(table)) = (
+            self.path.parent(),
+            self.path.file_name().and_then(|n| n.to_str()),
+        ) else {
+            return Vec::new();
+        };
+        let mut found: Vec<_> = std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|e| e.file_type().is_ok_and(|t| !t.is_dir()))
+            .filter_map(|e| Some((damaged_order(table, e.file_name().to_str()?)?, e.path())))
+            .collect();
+        found.sort();
+        found
     }
 
     fn write(&self, mut entries: Map<String, Value>, now: u64) -> Result<(), Refusal> {

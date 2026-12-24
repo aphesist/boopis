@@ -171,3 +171,78 @@ async fn a_stop_goes_through_when_the_run_table_is_damaged_in_a_read_only_folder
     assert_eq!((refused.as_str(), w.calls()), ("hx.host.store_failed", 2));
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "damaged");
 }
+
+#[test]
+fn only_the_newest_damaged_tables_are_kept_and_nothing_else_is_removed() {
+    use crate::runtable::{MAX_DAMAGED, RunTable, Seen};
+    let log = Log::default();
+    let sink = log.clone();
+    let _guard = tracing::subscriber::set_default(
+        tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_writer(move || sink.clone())
+            .finish(),
+    );
+    let said = || String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("ops.json");
+    let others = [
+        "ops.json.damaged-",
+        "ops.json.damaged-20200101",
+        "ops.json.damaged-20200101T000000.000Z.bak",
+        "ops.json.damaged-20200101T000000.000Z-01",
+        "ops.json.damaged-20200101T000000.000Z-x",
+        "ops.json.damaged-20200101T000000.000Z-1-2",
+        "jobs.jsonl.damaged-20200101T000000.000Z",
+        "ops.json.bak",
+    ];
+    for name in others {
+        std::fs::write(dir.path().join(name), name).unwrap();
+    }
+    let folder = dir.path().join("ops.json.damaged-20200101T000000.000Z");
+    std::fs::create_dir(&folder).unwrap();
+    let table = RunTable::at(&path);
+    let damage = |i: usize, now: u64| {
+        std::fs::write(&path, format!("damaged {i}")).unwrap();
+        assert_eq!(table.seen("k", "room.run", now).unwrap(), Seen::New);
+    };
+    let kept = || {
+        let mut found: Vec<String> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.is_file())
+            .map(|p| std::fs::read_to_string(p).unwrap())
+            .filter(|text| text.starts_with("damaged "))
+            .collect();
+        found.sort();
+        found
+    };
+    let newest = |from: usize| -> Vec<String> {
+        (from..from + MAX_DAMAGED)
+            .map(|i| format!("damaged {i}"))
+            .collect()
+    };
+    for i in 0..MAX_DAMAGED {
+        damage(i, NOW + i as u64 / 2);
+    }
+    assert_eq!(kept(), newest(0));
+    assert!(!said().contains("removed_older"), "{}", said());
+    damage(MAX_DAMAGED, NOW + 9);
+    assert_eq!(kept(), newest(1));
+    let line = said().lines().last().unwrap().to_owned();
+    assert!(
+        line.contains("removed_older") && line.contains("ops.json.damaged-20260921T141320.000Z"),
+        "{line}"
+    );
+    for i in MAX_DAMAGED + 1..9 {
+        damage(i, NOW + 9);
+    }
+    assert_eq!(kept(), newest(9 - MAX_DAMAGED));
+    damage(9, NOW - 1);
+    assert!(kept().contains(&"damaged 9".to_owned()), "{:?}", kept());
+    assert_eq!(kept().len(), MAX_DAMAGED);
+    for name in others {
+        assert!(dir.path().join(name).is_file(), "{name}");
+    }
+    assert!(folder.is_dir());
+}
