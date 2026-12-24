@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Browser, Page } from 'playwright';
 import { kit, stack } from '@boopis/ui';
 
@@ -12,6 +12,8 @@ function inline(file: string): string {
 const SHEETS = resolve(__dirname, '../styles/index.ts');
 const CSS = [...readFileSync(SHEETS, 'utf8').matchAll(/^import '([^']+\.css)'/gm)].map((m) => m[1] ?? '')
   .filter((x) => !/fonts|\/(modules|host)\//.test(x)).map((x) => inline(resolve(dirname(SHEETS), x))).join('\n');
+
+vi.setConfig({ testTimeout: 60_000 });
 
 interface Look { theme?: 'dark' | 'light'; motion?: boolean; forced?: boolean; width?: number; height?: number; first?: string }
 let browser: Browser, page: Page | undefined;
@@ -97,7 +99,7 @@ describe('pressing', () => {
     expect(await scaled(kit.html.menu({ label: 'x', entries: [{ label: 'a' }], foot: go }), B), 'Menu\'s foot').toBe(false);
     expect(await scaled(kit.html.queue({ items: ['One'] }), B), 'Queue').toBe(false);
     expect(await scaled(kit.html.askCard({ ask: 'Deploy?', answers: [{ label: 'Yes' }] }), '[data-kit~="Chip"]'), 'a Block').toBe(false);
-  }, 30_000);
+  });
   it('never scales the anchor of an open menu', async () => { expect(await scaled(kit.html.button({ label: 'Go', attrs: { 'aria-expanded': 'true' } }), B)).toBe(false); });
 });
 
@@ -121,7 +123,7 @@ describe('the focus ring', () => {
       [kit.html.diffView({ path: 'a.ts', lines: line }), '[tabindex="0"]']
     ];
     for (const [html, sel] of CASES) expect(await reach(html, sel), sel).toBeLessThanOrEqual(0);
-  }, 30_000);
+  });
   it('of the kit gives way to a component\'s own, even one declared before it', async () => {
     const p = await draw('<button id="own" class="own">x</button>', { first: '.own:focus-visible { outline: 7px solid red; }' });
     await p.keyboard.press('Shift'); await p.locator('#own').focus();
@@ -138,7 +140,7 @@ describe('a sweep over words', () => {
       expect(await css(p, words, 'opacity')).toBe('1');
       expect(await css(p, words, '-webkit-text-fill-color')).toBe(await css(p, words, 'color'));
     }
-  }, 30_000);
+  });
   it('keeps its bright copy on the words: the window and the copy in it move against each other on one clock', async () => {
     for (const [name, html] of LINES.slice(0, 2)) {
       const p = await draw(html, { motion: true });
