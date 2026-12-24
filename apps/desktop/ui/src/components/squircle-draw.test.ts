@@ -5,8 +5,8 @@ type Entry = { target: Element; borderBoxSize: { inlineSize: number; blockSize: 
 let report: ((e: Entry[]) => void) | null = null;
 let sq: typeof squircle, radius = '12px', declared = '';
 const entry = (el: Element, w: number, h: number): Entry => ({ target: el, borderBoxSize: [{ inlineSize: w, blockSize: h }] });
-const bound = (tag: string, cls = ''): HTMLElement => {
-  const el = document.createElement(tag); if (cls) el.className = cls; else el.setAttribute('data-sq', '');
+const bound = (tag: string): HTMLElement => {
+  const el = document.createElement(tag); el.setAttribute('data-sq', '');
   document.body.append(el); sq.bind(el); return el;
 };
 const startAt = (el: Element, x: number, y: number): void => { el.getBoundingClientRect = () => ({ left: x, top: y }) as DOMRect; };
@@ -17,7 +17,8 @@ beforeEach(async () => {
   radius = '12px'; declared = '';
   vi.stubGlobal('ResizeObserver', class { constructor(fn: (e: Entry[]) => void) { report = fn; } observe(): void { } unobserve(): void { } disconnect(): void { } });
   vi.spyOn(window, 'getComputedStyle').mockImplementation(() => ({ borderTopLeftRadius: radius, borderTopRightRadius: radius, borderBottomRightRadius: radius, borderBottomLeftRadius: radius, getPropertyValue: (p: string) => (p === '--r-outer' ? declared : '0.6') }) as unknown as CSSStyleDeclaration);
-  ({ squircle: sq } = await import('./squircle')); sq.start();
+  const { squircle: fresh } = await import('./squircle');
+  sq = fresh; sq.start();
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.replaceChildren(); });
 
@@ -77,7 +78,7 @@ describe('drawing a corner', () => {
     expect((edge[1] ?? 0) - (edge[0] ?? 0)).toBeCloseTo(0.5, 5);
   });
   it('the focus ring\'s band is built when the element takes the focus, not before', () => {
-    const b = bound('button', 'ui-btn');
+    const b = bound('button');
     report?.([entry(b, 100, 40)]);
     expect(b.style.getPropertyValue('--sq-ring')).toBe('');
     b.focus();

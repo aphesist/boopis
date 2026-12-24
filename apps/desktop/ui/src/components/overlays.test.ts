@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { kit } from '@boopis/ui';
 import { closeLayer, layer, popover } from './layer';
-import { placeAt } from './place';
+import { FLOAT, placeAt } from './place';
 import { tooltip } from './tooltip';
 
 const el = (html: string): HTMLElement => { document.body.innerHTML = '<div id="hx-app">' + html + '</div>'; return document.querySelector('[data-anchor]') as HTMLElement; };
 const box = (left: number, top: number, width: number, height: number): DOMRect => ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
-const tip = (): HTMLElement | null => document.querySelector('.k7-tip');
+const tip = (): HTMLElement | null => document.querySelector('[data-kit~="Tooltip"]');
+const shown = (): boolean => tip()?.classList.contains('is-in') ?? false;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -25,7 +27,7 @@ describe('placing a surface', () => {
     node.style.left = '980px';
     a.getBoundingClientRect = () => box(900, 100, 40, 28);
     placeAt(node, a, { side: 'bottom', align: 'start' });
-    expect(parseFloat(node.style.left) + 300 + 8).toBe(innerWidth);
+    expect(parseFloat(node.style.left) + 300 + FLOAT.margin).toBe(innerWidth);
   });
   it('taller than the room on either side, it takes the roomier side and is given that room to scroll in', () => {
     const a = el('<button data-anchor>a</button>'), node = document.createElement('div');
@@ -34,7 +36,7 @@ describe('placing a surface', () => {
     Object.defineProperty(node, 'offsetHeight', { get: () => Math.min(2000, parseFloat(node.style.getPropertyValue('--float-room')) || 2000) });
     const p = placeAt(node, a, { side: 'top' });
     expect(p.side).toBe('bottom');
-    expect(node.style.getPropertyValue('--float-room')).toBe(innerHeight - 8 - (228 + 8) + 'px');
+    expect(node.style.getPropertyValue('--float-room')).toBe(innerHeight - FLOAT.margin - (228 + FLOAT.gap) + 'px');
   });
 });
 
@@ -54,6 +56,41 @@ describe('a layer over a dialog', () => {
   });
 });
 
+describe('one floating layer at a time', () => {
+  it('opening one closes the one before, and says so on its anchor', () => {
+    const a = el('<button data-anchor>a</button><button id="b">b</button>'), b = document.getElementById('b') as HTMLElement, closed = vi.fn();
+    layer.open(a, document.createElement('div'), { onClose: closed });
+    layer.open(b, document.createElement('div'));
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect([a, b].map((x) => x.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
+  });
+  it('a press outside closes it; a press in it or on its anchor does not', () => {
+    const a = el('<button data-anchor>a</button><p id="out">x</p>'), node = document.createElement('div'), closed = vi.fn();
+    layer.open(a, node, { onClose: closed });
+    const press = (t: Element): void => { t.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); };
+    press(node); press(a); expect(closed).not.toHaveBeenCalled();
+    press(document.getElementById('out') as Element); expect(closed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('what the pointer only passes over opens nothing', () => {
+  const over = (t: Element): void => { t.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); };
+  it('a tooltip waits for a pointer that rests', () => {
+    const a = el('<button data-anchor data-tip="Name">a</button>'); tooltip.enable();
+    vi.advanceTimersByTime(5000);
+    over(a); vi.advanceTimersByTime(150); expect(shown()).toBe(false);
+    vi.advanceTimersByTime(2000); expect(shown()).toBe(true);
+  });
+  it('and so does an info label\'s explanation', () => {
+    const card = kit.card({ rows: [{ label: 'Smart', explain: 'Picks a model for each turn' }] });
+    document.body.append(card);
+    const label = card.querySelector('[data-explain]') as HTMLElement, open = (): boolean => label.getAttribute('aria-expanded') === 'true';
+    label.dispatchEvent(new PointerEvent('pointerenter')); vi.advanceTimersByTime(100); expect(open()).toBe(false);
+    label.dispatchEvent(new PointerEvent('pointerleave')); vi.advanceTimersByTime(3000); expect(open()).toBe(false);
+    label.dispatchEvent(new PointerEvent('pointerenter')); vi.advanceTimersByTime(3000); expect(open()).toBe(true);
+  });
+});
+
 describe('the focus and a floating surface', () => {
   it('a card shown on hover leaves the focus where it was', () => {
     const a = el('<input id="typing"><button data-anchor>a</button>'), typing = document.getElementById('typing') as HTMLElement;
@@ -65,18 +102,18 @@ describe('the focus and a floating surface', () => {
   it('a script\'s focus after a click opens no tooltip; the keyboard\'s does', () => {
     const a = el('<button data-anchor data-tip="Name">a</button>'); tooltip.enable();
     document.documentElement.dataset['modality'] = 'pointer';
-    a.focus(); vi.advanceTimersByTime(700);
-    expect(tip()?.classList.contains('is-in') ?? false).toBe(false);
+    a.focus(); vi.advanceTimersByTime(5000);
+    expect(shown()).toBe(false);
     a.blur(); delete document.documentElement.dataset['modality'];
     a.focus(); vi.advanceTimersByTime(50);
-    expect(tip()?.classList.contains('is-in')).toBe(true);
+    expect(shown()).toBe(true);
   });
   it('Esc closes the tooltip though a menu takes the key for itself', () => {
     const a = el('<button data-anchor data-tip="Name">a</button>'); tooltip.enable();
     a.addEventListener('keydown', (e) => { e.stopPropagation(); });
     a.focus(); vi.advanceTimersByTime(50);
     a.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(tip()?.classList.contains('is-in')).toBe(false);
+    expect(shown()).toBe(false);
   });
   it('a tooltip is placed once more before it shows, when its words have their real width', () => {
     const a = el('<button data-anchor data-tip="Name">a</button>');
@@ -87,7 +124,7 @@ describe('the focus and a floating surface', () => {
     try {
       tooltip.show(a); vi.advanceTimersToNextTimer();
       w = 120; vi.advanceTimersByTime(20);
-      expect(parseFloat(tip()?.style.left ?? '')).toBe(innerWidth - 120 - 8);
+      expect(parseFloat(tip()?.style.left ?? '')).toBe(innerWidth - 120 - FLOAT.margin);
     } finally { if (real) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', real); }
   });
 });

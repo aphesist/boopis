@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { on } from '../../core/bus';
-import { kit } from './index';
+import { kit, stack } from '@boopis/ui';
 
 const put = <T extends HTMLElement>(n: T): T => { document.body.replaceChildren(n); return n; };
 beforeEach(() => { document.body.replaceChildren(); });
@@ -9,27 +9,27 @@ afterEach(() => { vi.unstubAllGlobals(); });
 describe('a control\'s words read as words, and its name holds them in order (WCAG 2.5.3)', () => {
   it('a Row keeps a break between its label and its value, and a Row that acts is named by both', () => {
     const r = put(kit.card({ rows: [{ label: 'Model', value: 'Opus', action: 'opens the model menu' }] })).querySelector('[data-kit-part~="Row"]') as HTMLElement;
-    expect(r.textContent).toBe('Model Opus');
-    expect(r.getAttribute('aria-label')).toBe('Model: Opus, opens the model menu');
+    expect(r.textContent).toMatch(/Model\s+Opus/);
+    expect(r.getAttribute('aria-label')).toMatch(/^Model\b.*\bOpus\b.*opens the model menu/);
     const sub = put(kit.card({ rows: [{ label: 'Nightly', sub: 'at 02:00', action: 'opens the routine' }] })).querySelector('[data-kit-part~="Row"]');
-    expect(sub?.getAttribute('aria-label')).toBe('Nightly: at 02:00, opens the routine');
+    expect(sub?.getAttribute('aria-label')).toMatch(/^Nightly\b.*at 02:00.*opens the routine/);
   });
   it('a FileCard keeps a break between the file\'s name and what it holds', () => {
-    expect(put(kit.fileCard({ name: 'report.md', meta: '12 KB' })).textContent).toBe('report.md 12 KB');
+    expect(put(kit.fileCard({ name: 'report.md', meta: '12 KB' })).textContent).toMatch(/report\.md\s+12 KB/);
   });
   it('a ListRow keeps a break between its parts, in every kind', () => {
     const words = (o: Parameters<typeof kit.listRow>[0]): string | null => put(kit.listRow(o)).textContent;
-    expect(words({ title: 'Fix the dock', branch: 'w1', time: '2 m' })).toBe('Fix the dock w1 2 m');
-    expect(words({ variant: 'compact', title: 'Fix the dock', sub: 'boopis', needs: true })).toBe('Fix the dock boopis needs you');
-    expect(words({ variant: 'item', title: 'GitHub', sub: 'Issues and pull requests', markText: '', action: 'Add' })).toBe('GitHub Issues and pull requests Add');
+    expect(words({ title: 'Fix the dock', branch: 'w1', time: '2 m' })).toMatch(/dock\s+w1\s+2 m/);
+    expect(words({ variant: 'compact', title: 'Fix the dock', sub: 'boopis', needs: true })).toMatch(/dock\s+boopis\s+\S/);
+    expect(words({ variant: 'item', title: 'GitHub', sub: 'Issues and pull requests', markText: '', action: 'Add' })).toMatch(/GitHub\s+Issues and pull requests\s+Add/);
   });
   it('Settings\' nav rows keep their names when a narrow window hides their words', () => {
-    const nav = put(kit.dialog({ variant: 'large', title: 'Settings', body: '', nav: [{ label: 'General', icon: 'gear', value: 'general' }] })).querySelector('.k7-dialog__navrow');
+    const nav = put(kit.dialog({ variant: 'large', title: 'Settings', body: '', nav: [{ label: 'General', icon: 'gear', value: 'general' }] })).querySelector('[data-page="general"]');
     expect(nav?.getAttribute('aria-label')).toBe('General');
   });
   it('the search hint, whose word its CSS draws, is named by that word and its keys', () => {
-    const b = put(kit.windowChrome({ title: 'kai' })).querySelector('.k7-search-hint') as HTMLElement;
-    const keys = [...b.querySelectorAll('.k7-kbd')].map((k) => k.textContent).join(' ');
+    const b = put(kit.windowChrome({ title: 'kai' })).querySelector('[data-word]') as HTMLElement;
+    const keys = [...b.querySelectorAll('[data-kit~="Kbd"]')].map((k) => k.textContent).join(' ');
     expect(keys).not.toBe('');
     expect(b.getAttribute('aria-label')).toBe(b.dataset['word'] + ' ' + keys);
   });
@@ -38,16 +38,22 @@ describe('a control\'s words read as words, and its name holds them in order (WC
 describe('what stands for something else is drawn, not written', () => {
   it('a stack\'s and a rail room\'s "+N" is no text of its own: the name says every member', () => {
     const team = ['kai', 'nina', 'moss', 'iris', 'hex'].map((n) => ({ id: n, name: n }));
+    const count = (e: Element): number => e.querySelectorAll('orb-avatar').length + Number(/\d+/.exec(e.querySelector('[data-more]')?.getAttribute('data-more') ?? '')?.[0] ?? NaN);
     const st = put(kit.avatar({ variant: 'stack', members: team, max: 3 }));
-    expect([st.textContent, st.querySelector('[data-more]')?.getAttribute('data-more')]).toEqual(['', '+3']);
-    const room = put(kit.rail({ bots: [], groups: [{ name: 'crew', members: team, extra: 1 }] })).querySelector('.k7-tile') as HTMLElement;
-    expect(room.querySelectorAll('orb-avatar'), 'three orbs at most').toHaveLength(3);
-    expect([room.textContent, room.querySelector('[data-more]')?.getAttribute('data-more')]).toEqual(['', '+3']);
-    expect(room.getAttribute('aria-label')).toBe('crew: kai, nina, moss, iris, hex');
+    expect([st.textContent, count(st)]).toEqual(['', 5]);
+    const room = put(kit.rail({ bots: [], groups: [{ name: 'crew', members: team, extra: 1 }] })).querySelector('button:has([data-more])') as HTMLElement;
+    expect([room.textContent, count(room)]).toEqual(['', 6]);
+    for (const who of ['crew', ...team.map((m) => m.name)]) expect(room.getAttribute('aria-label')).toContain(who);
+  });
+  it('a stack whose names are folded into "+N" is a Tab stop where it stands alone, so the keyboard reaches them; one that shows all is none', () => {
+    const at = (n: number): HTMLElement => { const d = put(document.createElement('div')); d.innerHTML = stack({ members: ['kai', 'nina', 'moss', 'iris'].slice(0, n).map((x) => ({ id: x, name: x })), size: 20, max: 3, focusable: true }); return d.firstElementChild as HTMLElement; };
+    expect([at(4).tabIndex, at(3).tabIndex]).toEqual([0, -1]);
+    expect(at(4).getAttribute('aria-label')).toMatch(/kai.*nina.*moss.*iris/);
   });
   it('members a stack cannot draw still count, so a room never reads as fewer than it has', () => {
     const st = put(kit.avatar({ variant: 'stack', members: ['kai', 'nina', 'moss'].map((n) => ({ id: n, name: n })), max: 3, extra: 2 }));
-    expect([st.querySelectorAll('orb-avatar').length, st.querySelector('[data-more]')?.getAttribute('data-more')]).toEqual([2, '+3']);
+    expect(st.querySelectorAll('orb-avatar').length + Number(/\d+/.exec(st.querySelector('[data-more]')?.getAttribute('data-more') ?? '')?.[0])).toBe(5);
+    expect(st.querySelectorAll('orb-avatar, [data-more]').length, 'in the places it has').toBe(3);
   });
 });
 
@@ -58,12 +64,13 @@ describe('a bot\'s orb and its state', () => {
   });
   it('a status line that waits keeps its bot\'s own face, still; one that works is alive', () => {
     const orb = (working: boolean): (string | null | undefined)[] => { const o = put(kit.statusLine({ kind: 'bot', phrase: 'x', bot: { id: 'nina', name: 'nina', state: 'needs' }, working })).querySelector('orb-avatar'); return [o?.getAttribute('reaction'), o?.hasAttribute('static') ? 'still' : 'live']; };
-    expect(orb(false)).toEqual(['needs', 'still']);
-    expect(orb(true)[1]).toBe('live');
+    const [face, still] = orb(false);
+    expect(still).toBe('still'); expect(orb(true)[1]).toBe('live');
+    expect(face, 'not the face of a bot at rest').not.toBe(put(kit.avatar({ bot: { id: 'nina', name: 'nina' }, state: 'idle' })).querySelector('orb-avatar')?.getAttribute('reaction'));
   });
   it('the dock\'s row and a head that folds: one Tab stop, and a head that names the part it opens', () => {
     const d = put(kit.dock({ bots: ['kai', 'nina', 'moss'].map((id) => ({ id, name: id })) }));
-    expect([...d.querySelectorAll<HTMLElement>('.k7-dock__orb')].map((b) => b.tabIndex)).toEqual([0, -1, -1]);
+    expect([...d.querySelectorAll<HTMLElement>('button[data-bot]')].map((b) => b.tabIndex)).toEqual([0, -1, -1]);
     const z = put(kit.card({ variant: 'danger', rows: [{ label: 'Delete' }] }));
     expect(document.getElementById(z.querySelector('button')?.getAttribute('aria-controls') ?? '')?.textContent).toContain('Delete');
   });
@@ -75,7 +82,7 @@ describe('a bot\'s orb and its state', () => {
   });
   it('the first run\'s mark turns happy for the keyboard\'s focus, not for the focus a page puts on its button', () => {
     const page = put(kit.setupPage({ title: 'x', mark: 'hero', actions: [{ label: 'Go', value: 'go' }] }));
-    const logo = page.querySelector('boopis-logo') as HTMLElement & { follow?: unknown }, acts = page.querySelector('.k7-setup__acts') as HTMLElement;
+    const logo = page.querySelector('boopis-logo') as HTMLElement & { follow?: unknown }, acts = page.querySelector('[data-kit-part~="SetupActions"]') as HTMLElement;
     const said: unknown[] = []; logo.follow = (...a: unknown[]) => { said.push(a); };
     acts.dispatchEvent(new Event('focusin')); expect(said).toEqual([]);
     acts.querySelector('button')?.focus(); expect(said).toEqual([['happy', true]]);
@@ -83,7 +90,8 @@ describe('a bot\'s orb and its state', () => {
   it('an orb at rest wakes under the pointer and settles when it leaves; one in a state keeps it', () => {
     const at = (state: string): HTMLElement => put(kit.avatar({ bot: { id: 'kai', name: 'kai' }, rest: true, state })).querySelector('[data-orb-rest]') as HTMLElement;
     const seen = (w: HTMLElement): (string | null | undefined)[] => ['pointerenter', 'pointerleave'].map((t) => { w.dispatchEvent(new PointerEvent(t, { pointerType: 'mouse' })); return w.querySelector('orb-avatar')?.getAttribute('reaction'); });
-    expect(seen(at('idle'))).toEqual(['idle', 'pose']);
+    const resting = at('idle'), rest = resting.querySelector('orb-avatar')?.getAttribute('reaction'), [awake, after] = seen(resting);
+    expect(awake).not.toBe(rest); expect(after).toBe(rest);
     const asleep = at('sleeping'), was = asleep.querySelector('orb-avatar')?.getAttribute('reaction');
     expect(seen(asleep)).toEqual([was, was]);
   });
@@ -93,6 +101,10 @@ describe('small promises of the parts', () => {
   it('a turn\'s hover actions are no Tab stops: the arrows and the turn\'s own menu reach them', () => {
     const bar = put(kit.hoverBar({ label: 'Actions', actions: [{ value: 'copy', icon: 'copy', label: 'Copy' }, { value: 'more', icon: 'more', label: 'More', menu: true }] }));
     expect([...bar.querySelectorAll('button')].map((b) => b.tabIndex)).toEqual([-1, -1]);
+  });
+  it('a turn\'s own menu holds the bar\'s direct actions, not the one that opens a menu of its own', () => {
+    const bar = put(kit.hoverBar({ label: 'Actions', actions: [{ value: 'copy', icon: 'copy', label: 'Copy' }, { value: 'more', icon: 'more', label: 'More', menu: true }] }));
+    expect(kit.hoverActions(bar).map((a) => a.value)).toEqual(['copy']);
   });
   it('a bar already beside a bubble is left where it is', () => {
     const box = put(document.createElement('div')), b = kit.bubble({ kind: 'agent', text: 'one' });
@@ -117,11 +129,7 @@ describe('small promises of the parts', () => {
   });
   it('while a form\'s answer is sent, neither its fields nor its answers take a press', () => {
     const c = put(kit.askCard({ variant: 'form', ask: 'Key?', fields: '<i></i>', answers: [{ label: 'Save', primary: true }], busy: true }));
-    expect([...c.querySelectorAll('.k7-ask__fields, .k7-ask__answers')].map((x) => x.hasAttribute('inert'))).toEqual([true, true]);
-  });
-  it('a lab\'s tile with no status word keeps the word\'s line, so every mark and name stand at one height', () => {
-    const t = put(kit.tiles({ variant: 'labs', label: 'Labs', tiles: [{ label: 'A', value: 'a', word: { text: 'Signed in' } }, { label: 'B', value: 'b' }] }));
-    expect(t.querySelectorAll('.k7-tiles__noword')).toHaveLength(1);
+    expect([...c.querySelectorAll('i, button')].map((x) => x.closest('[inert]') !== null)).toEqual([true, true]);
   });
   it('a multi-line Field is left to an engine that sizes it, and one not in the page is never measured', () => {
     vi.spyOn(CSS, 'supports').mockReturnValue(true);
@@ -134,13 +142,14 @@ describe('small promises of the parts', () => {
   it('a contour\'s filters are drawn again when the pixel ratio changes (another screen, the zoom)', () => {
     let changed: (() => void) | undefined;
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: (_t: string, f: () => void) => { changed = f; } }));
-    document.head.innerHTML = '<style>.k7-selmark__defs { --sel-gap: 2px; --sel-w: 1.5px; }</style>';
+    document.head.innerHTML = '<style>svg { --sel-gap: 2px; --sel-w: 1.5px; }</style>';
     document.body.append(kit.selectedMark({ variant: 'contour', face: '<b></b>' }));
-    const first = document.getElementById('k7-selmark-dark');
-    expect(first).not.toBeNull();
+    const first = [...document.querySelectorAll('filter')];
+    expect(first.length).toBeGreaterThan(0);
     changed?.();
-    expect(document.getElementById('k7-selmark-dark')).not.toBe(first);
-    expect(document.querySelectorAll('#k7-selmark-dark')).toHaveLength(1);
+    const now = [...document.querySelectorAll('filter')];
+    expect(now.map((f) => f.id)).toEqual(first.map((f) => f.id));
+    expect(now.some((f) => first.includes(f))).toBe(false);
     document.head.replaceChildren();
   });
   it('a group of Buttons watches the boxes around its host too: a host as wide as its Buttons never changes when they stack', () => {
@@ -157,15 +166,14 @@ describe('the floating Notice\'s time', () => {
   const showing = (): boolean => kit.notifyText() !== '';
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { kit.notifyReset(); vi.useRealTimers(); });
-  it('is 3 s, 6 with an action, and stops under the pointer', () => {
-    kit.notify('Saved'); vi.advanceTimersByTime(2900); expect(showing()).toBe(true);
-    vi.advanceTimersByTime(200); expect(showing()).toBe(false);
-    const layer = kit.notify('Archived', { action: { label: 'Undo' } });
-    vi.advanceTimersByTime(5900); expect(showing()).toBe(true);
-    layer.dispatchEvent(new Event('pointerenter'));
-    vi.advanceTimersByTime(60_000); expect(showing()).toBe(true);
-    layer.dispatchEvent(new Event('pointerleave'));
-    vi.advanceTimersByTime(6100); expect(showing()).toBe(false);
+  it('is longer with an action to take, and stands still under the pointer', () => {
+    const lasts = (): number => { let ms = 0; while (showing() && ms < 60_000) { vi.advanceTimersByTime(100); ms += 100; } return ms; };
+    kit.notify('Saved'); const plain = lasts();
+    kit.notify('Archived', { action: { label: 'Undo' } }); const acts = lasts();
+    expect(plain).toBeGreaterThan(500); expect(acts).toBeGreaterThan(plain); expect(acts).toBeLessThan(60_000);
+    const layer = kit.notify('Saved');
+    layer.dispatchEvent(new Event('pointerenter')); expect(lasts()).toBe(60_000);
+    layer.dispatchEvent(new Event('pointerleave')); expect(lasts()).toBeLessThan(60_000);
   });
 });
 

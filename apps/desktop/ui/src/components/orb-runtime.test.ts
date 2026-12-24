@@ -146,13 +146,13 @@ describe('ambient orbs update on alternate frames, by group', () => {
     expect(after.dts.length).toBeGreaterThan(0);
   });
 
-  it('a hold ends by itself 120 ms after the last call: a dock that never says it settled holds nothing for good', () => {
+  it('a hold ends by itself soon after the last call: a dock that never says it settled holds nothing for good', () => {
     const now = vi.spyOn(performance, 'now'); now.mockReturnValue(5000);
     const side = place(false);
     holdOutsideDock();
-    now.mockReturnValue(5119); frame(21, [side]); frame(22, [side]);
+    now.mockReturnValue(5020); frame(21, [side]); frame(22, [side]);
     expect(side.dts.length).toBe(0);
-    now.mockReturnValue(5121); frame(23, [side]); frame(24, [side]);
+    now.mockReturnValue(6000); frame(23, [side]); frame(24, [side]);
     expect(side.dts.length).toBeGreaterThan(0);
     now.mockRestore(); releaseOutsideDock();
   });

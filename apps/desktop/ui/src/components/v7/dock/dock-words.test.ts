@@ -17,7 +17,7 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); fonts(null); });
 
 describe('how many bots fit', () => {
   it('is counted from the words alone, never from the fonts: the same whether or not they have arrived', () => {
-    const shown = (): number => { const d = document.createElement('div'); d.innerHTML = dock({ bots: BOTS, room: 700 }); return d.querySelectorAll('.k7-dock__orb').length; };
+    const shown = (): number => { const d = document.createElement('div'); d.innerHTML = dock({ bots: BOTS, room: 700 }); return d.querySelectorAll('[data-bot]:is(button)').length; };
     const first = shown();
     wide = 40; measureIn(document.body);
     expect(textWidth('nina', 13)).toBeGreaterThan(100);
@@ -51,7 +51,7 @@ describe('the dock\'s shape', () => {
 });
 
 describe('the dock\'s ground', () => {
-  it('its inside is the dark theme whatever the app\'s: the dock is black in both', () => { expect(dock({ bots: BOTS.slice(0, 2) })).toMatch(/^<div class="k7-dock"[^>]* data-theme="dark"/); });
+  it('its inside is the dark theme whatever the app\'s: the dock is black in both', () => { const d = document.createElement('div'); d.innerHTML = dock({ bots: BOTS.slice(0, 2) }); expect(d.querySelector('[data-kit~="Dock"]')?.getAttribute('data-theme')).toBe('dark'); });
   it('a shape written again changes nothing: only what differs is written', async () => {
     const { placeDock } = await import('./behaviour'), { notchShape } = await import('./shape');
     const d = document.createElement('div'); d.innerHTML = '<div class="k7-dock__row"></div>';
