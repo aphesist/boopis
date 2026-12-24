@@ -1,26 +1,8 @@
-//! The cards the plugin raises for a rule, read back on the host's side (`docs/specs/rules-engine.md` sections 8 and 10;
-//! the window's twin is `apps/desktop/ui/src/host/live/rules.ts`, `ruleCard`).
-//!
-//! A rules card reads, in the engine's `description`:
-//!
-//! ```text
-//! kai asks: Run a command · git push
-//! git push --force origin main
-//! Rule: “Ask before a git force-push …”
-//! (Asked for by @nina, …)
-//! ```
-//!
-//! Only such a card may be answered `session` or `always` from outside the window (`host-protections.md` H6), and
-//! `always` there only keeps a **draft** exception ([`card_draft`]): nothing standing becomes active without the owner.
-
 use serde_json::{Map, Value};
 
-/// What a rules card says.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RuleCard {
-    /// The rule's words, verbatim (several joined by ` · `); `None` on a card the reviewer could not check.
     pub rule: Option<String>,
-    /// What a standing answer covers: the words after ` · ` on the first line.
     pub scope: Option<String>,
 }
 
@@ -34,7 +16,6 @@ fn head(line: &str) -> Option<&str> {
     (ok && !rest.is_empty()).then_some(rest)
 }
 
-/// The rule and the scope of a card the rules engine raised, or `None` for any other approval.
 #[must_use]
 pub fn rule_card(description: &str) -> Option<RuleCard> {
     let lines: Vec<&str> = description
@@ -62,8 +43,6 @@ pub fn rule_card(description: &str) -> Option<RuleCard> {
     })
 }
 
-/// The exception the plugin drafted (`rules.draft`) as the rule the host keeps for an "Always" answer: always a draft
-/// (`state: draft`), from a card (`source: card`). `None` when the draft names no rule to except or has no text.
 #[must_use]
 pub fn card_draft(draft: &Value) -> Option<Value> {
     let d = draft.as_object()?;

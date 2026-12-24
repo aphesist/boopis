@@ -146,7 +146,6 @@ fn a_removed_default_stays_removed_and_undo_puts_it_back() {
     let (doc, _) = s.read().unwrap().unwrap();
     assert!(!ids(&doc).contains(&"default.messages".to_owned()));
     assert_eq!(doc["removed_defaults"], json!(["default.messages"]));
-    // a newer defaults version does not bring it back
     let mut bumped = doc.clone();
     bumped["defaults_version"] = json!(0);
     std::fs::write(s.path(), serde_json::to_vec(&bumped).unwrap()).unwrap();

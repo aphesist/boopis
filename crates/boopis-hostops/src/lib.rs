@@ -1,17 +1,3 @@
-//! The host-ops channel (`hx-host-ops-v1`, `docs/specs/team-ops.md` section 4, ADR-0061): how the plugin, running in the
-//! gateway, asks the desktop host for team operations it may not do itself. It holds every part that does not need the app:
-//!
-//! - [`listen`]: the one local-socket listener both host channels use (the secret channel and this one): a `0600` socket in a
-//!   `0700` folder, the kernel's peer check taken before the request is read, one line in and one out, caps and timeouts;
-//! - [`protocol`]: the verbs (the whole list, pinned by a test), the request envelope and each verb's parameters;
-//! - [`dispatch`]: one request line to one answer: the token, the verb, the idempotency key, the rate limit, the run table,
-//!   the audit line, and the verbs this crate answers itself (`jobs.*`, `grant.redeem`); the rest go to the host's [`Ops`];
-//! - [`runtable`], [`limits`], [`audit`], [`grants`], [`jobs`]: the stores and checks behind it;
-//! - [`plans`]: team plans as files (`house/plans/<plan_hash>.json`): the fragment's merge, the hashes, the states, the checks
-//!   an apply runs before anything is changed, and the snapshot.
-//!
-//! Nothing here applies, undoes, approves or answers anything: those are the owner's, in the window (section 3.2).
-
 pub mod audit;
 pub mod dispatch;
 pub mod grants;
@@ -34,17 +20,13 @@ use sha2::{Digest, Sha256};
 pub use dispatch::{Call, Dispatcher, OpFuture, Ops};
 pub use protocol::{PROTOCOL, SOCKET_ENV, TOKEN_ENV};
 
-/// A refusal: an `hx.*` code and a sentence that says what to do and never echoes the input.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refusal {
-    /// The code (`crates/hx-proto/errors.json`).
     pub code: &'static str,
-    /// What to do, in words.
     pub message: String,
 }
 
 impl Refusal {
-    /// A refusal with `code` and `message`.
     #[must_use]
     pub fn new(code: &'static str, message: &str) -> Self {
         Self {
@@ -60,7 +42,6 @@ impl std::fmt::Display for Refusal {
     }
 }
 
-/// The JSON of `v` with every object's keys sorted and no whitespace (contraprova's `canonical_json` rules).
 #[must_use]
 pub fn canonical(v: &Value) -> String {
     fn go(v: &Value, out: &mut String) {
@@ -97,22 +78,16 @@ pub fn canonical(v: &Value) -> String {
     s
 }
 
-/// SHA-256 of `bytes`, in lowercase hex.
 #[must_use]
 pub fn sha256_hex(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
 }
 
-/// The first 12 hex of SHA-256 of an idempotency key: what the audit trail and event ids carry instead of the key.
 #[must_use]
 pub fn key_digest(key: &str) -> String {
     sha256_hex(key.as_bytes())[..12].to_owned()
 }
 
-/// A fresh 256-bit token, hex (a channel's per-launch token, an owner grant).
-///
-/// # Errors
-/// When the system has no random bytes.
 pub fn token() -> Result<String, Refusal> {
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes)
@@ -120,7 +95,6 @@ pub fn token() -> Result<String, Refusal> {
     Ok(hex::encode(bytes))
 }
 
-/// Milliseconds since the Unix epoch, now.
 #[must_use]
 pub fn now_ms() -> u64 {
     std::time::SystemTime::now()
@@ -128,13 +102,11 @@ pub fn now_ms() -> u64 {
         .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
 }
 
-/// `ms` since the epoch as an RFC 3339 UTC time with milliseconds (`2026-11-26T09:30:00.000Z`).
 #[must_use]
 pub fn rfc3339(ms: u64) -> String {
     let secs = ms / 1000;
     let days = i64::try_from(secs / 86_400).unwrap_or(0);
     let rem = secs % 86_400;
-    // Howard Hinnant's civil_from_days.
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);
@@ -153,11 +125,6 @@ pub fn rfc3339(ms: u64) -> String {
     )
 }
 
-/// Write `bytes` to `path` atomically and privately: a temporary file beside it (mode `0600`), fsync, rename, then the
-/// folder's fsync. The folder is made (`0700`) when missing.
-///
-/// # Errors
-/// `hx.host.store_failed` when any step fails; nothing is half written.
 pub fn write_private(path: &Path, bytes: &[u8]) -> Result<(), Refusal> {
     use std::io::Write;
     let failed = |_| {
@@ -195,10 +162,6 @@ pub fn write_private(path: &Path, bytes: &[u8]) -> Result<(), Refusal> {
     Ok(())
 }
 
-/// Append one line to `path` (made `0600` when new), rotating it to `<path>.1` past `cap` bytes.
-///
-/// # Errors
-/// `hx.host.store_failed` when the line cannot be written.
 pub fn append_private(path: &Path, line: &str, cap: u64) -> Result<(), Refusal> {
     use std::io::Write;
     let failed = |_| {

@@ -1,11 +1,3 @@
-//! The house bot's jobs, `<app data>/house/jobs.jsonl` (section 7): one line per change, `{schema_version, job_id, at,
-//! kind, …}`. The plugin writes only through `jobs.put` (kinds `opened`, `step`, `note`, `state`); the host adds `started`
-//! lines for the sessions and runs it began for a job, which is how `bot.say` knows a session is this job's, and how a
-//! job's stop knows what to stop.
-//!
-//! A job that spent money is never closed by a bot (Part C 2.5): `state: done` on it is written `done_suggested`, and only
-//! the owner closes it.
-
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -13,16 +5,11 @@ use serde_json::{Map, Value, json};
 
 use crate::{Refusal, append_private, rfc3339};
 
-/// The kinds `jobs.put` takes.
 pub const PUT_KINDS: &[&str] = &["opened", "step", "note", "state"];
-/// The states a job may be put in.
 pub const STATES: &[&str] = &["open", "waiting", "done", "failed", "cancelled"];
-/// The longest line `jobs.put` takes.
 pub const MAX_LINE: usize = 4096;
-/// The states that end a job (`jobs.get` without an id lists the others).
 const ENDED: &[&str] = &["done", "failed", "cancelled", "closed"];
 
-/// The jobs file.
 #[derive(Debug)]
 pub struct Jobs {
     path: PathBuf,
@@ -34,7 +21,6 @@ fn bad(what: &str) -> Refusal {
 }
 
 impl Jobs {
-    /// The file at `path`.
     #[must_use]
     pub fn at(path: &Path) -> Self {
         Self {
@@ -58,10 +44,6 @@ impl Jobs {
         append_private(&self.path, &Value::Object(line).to_string(), u64::MAX)
     }
 
-    /// Add the plugin's `line` to `job_id` and answer the job as it is after it.
-    ///
-    /// # Errors
-    /// `hx.invalid_params` for a line of another kind, an unknown state or one too long; `hx.host.store_failed`.
     pub fn put(&self, job_id: &str, line: &Value, now: u64) -> Result<Value, Refusal> {
         let mut line = line
             .as_object()
@@ -110,10 +92,6 @@ impl Jobs {
         Ok(self.job_locked(job_id).unwrap_or(Value::Null))
     }
 
-    /// Note that the host began `what` (`{session_id, bot}` or `{run_id, …}`) for `job_id`.
-    ///
-    /// # Errors
-    /// `hx.host.store_failed`.
     pub fn started(&self, job_id: &str, what: &Value, now: u64) -> Result<(), Refusal> {
         let mut line = Map::new();
         line.insert("kind".into(), "started".into());
@@ -125,7 +103,6 @@ impl Jobs {
         self.append(job_id, line, now)
     }
 
-    /// Whether `session_id` of `bot` is one the host began for `job_id`.
     #[must_use]
     pub fn owns_session(&self, job_id: &str, bot: &str, session_id: &str) -> bool {
         self.job(job_id).is_some_and(|j| {
@@ -138,7 +115,6 @@ impl Jobs {
         })
     }
 
-    /// One job, folded from its lines.
     #[must_use]
     pub fn job(&self, job_id: &str) -> Option<Value> {
         let _g = self
@@ -155,7 +131,6 @@ impl Jobs {
         )
     }
 
-    /// `job_id`'s job, or every job not ended.
     #[must_use]
     pub fn get(&self, job_id: Option<&str>) -> Vec<Value> {
         let _g = self

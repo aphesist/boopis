@@ -1,46 +1,25 @@
-//! The one listener both host channels use (STANDARDS rule 1): the secret channel (`hx-host-secrets-v1`) and host-ops
-//! (`hx-host-ops-v1`) are handlers on it.
-//!
-//! * A Unix socket in a `0700` folder, mode `0600`. A leftover socket from a crashed run is removed; one a live host still
-//!   answers is not taken.
-//! * Each connection: the kernel's `SO_PEERCRED` uid must be the folder's owner (else the connection is closed unanswered);
-//!   the peer's pid goes to `admit`, **before** the request is read, and the handler is told the verdict, so a refused peer
-//!   can be given the same answer as a wrong token and neither factor can be probed apart.
-//! * One line in (at most `max_line` bytes), one line out, then close; the whole exchange within `timeout`; at most `conns`
-//!   connections at once.
-//! * Windows has no named-pipe server yet: [`serve`] answers `Unsupported` there.
-
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// A connection's limits.
 #[derive(Debug, Clone, Copy)]
 pub struct Opts {
-    /// The longest request line read.
     pub max_line: usize,
-    /// The whole exchange's time.
     pub timeout: Duration,
-    /// Connections served at once.
     pub conns: usize,
 }
 
-/// How long a new host waits for the one before it to finish leaving (its exit takes seconds) before it gives up.
 #[cfg(not(test))]
 pub const LEAVE_WAIT: Duration = Duration::from_secs(15);
-/// The same, short in this crate's own tests (a live host is refused after it).
 #[cfg(test)]
 pub const LEAVE_WAIT: Duration = Duration::from_secs(1);
 
-/// Decides, from the peer's pid (the kernel's word, `None` when it gave none), whether the peer may be served.
 pub type Admit = Arc<dyn Fn(Option<u32>) -> bool + Send + Sync>;
-/// Answers one line, told whether the peer was admitted. The answer is written as it is (it ends with a newline).
 pub type Handle =
     Arc<dyn Fn(String, bool) -> Pin<Box<dyn Future<Output = String> + Send>> + Send + Sync>;
 
-/// A running listener. Dropping it stops it and removes the socket.
 #[derive(Debug)]
 pub struct Listener {
     socket: PathBuf,
@@ -48,7 +27,6 @@ pub struct Listener {
 }
 
 impl Listener {
-    /// The socket's path.
     #[must_use]
     pub fn socket(&self) -> &Path {
         &self.socket
@@ -62,10 +40,6 @@ impl Drop for Listener {
     }
 }
 
-/// Listen on `socket` (its folder is made `0700`).
-///
-/// # Errors
-/// When the folder or the socket cannot be made, or another live host answers on it.
 #[cfg(unix)]
 pub async fn serve(
     socket: &Path,
@@ -85,7 +59,6 @@ pub async fn serve(
         .create(dir)?;
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
     let owner = std::fs::metadata(dir)?.uid();
-    // a host that is still leaving (the app quit moments ago) is waited for, never fought: its socket goes with it
     let leaving = tokio::time::Instant::now() + LEAVE_WAIT;
     while socket.exists() && tokio::net::UnixStream::connect(socket).await.is_ok() {
         if tokio::time::Instant::now() >= leaving {
@@ -130,7 +103,6 @@ pub async fn serve(
                         buf.extend_from_slice(&chunk[..n]);
                     }
                     let first = buf.split(|b| *b == b'\n').next().unwrap_or_default();
-                    // A line past the cap is cut, so it is no request: the handler refuses it as one.
                     let line = if first.len() > opts.max_line {
                         String::new()
                     } else {
@@ -152,10 +124,6 @@ pub async fn serve(
     })
 }
 
-/// Windows needs a named pipe with a user-only ACL, not written yet.
-///
-/// # Errors
-/// Always `Unsupported`.
 #[cfg(not(unix))]
 #[allow(clippy::unused_async, reason = "the same signature as on Unix")]
 pub async fn serve(
@@ -211,5 +179,31 @@ mod leaving_tests {
             .expect("the new host listens once the old one left");
         assert!(tokio::net::UnixStream::connect(&socket).await.is_ok());
         drop(new);
+    }
+
+    #[tokio::test]
+    async fn the_peer_is_judged_before_its_request_is_read_and_only_so_many_are_served_at_once() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let dir = tempfile::tempdir().unwrap();
+        let socket = dir.path().join("run").join("host.sock");
+        let (_, handle) = quiet();
+        let (tell, mut judged) = tokio::sync::mpsc::unbounded_channel();
+        let admit: Admit = Arc::new(move |_| tell.send(()).is_ok());
+        let _l = serve(&socket, opts(), admit, handle).await.unwrap();
+        let wait = Duration::from_millis(500);
+        let mut silent = Vec::new();
+        for _ in 0..opts().conns {
+            silent.push(tokio::net::UnixStream::connect(&socket).await.unwrap());
+            tokio::time::timeout(wait, judged.recv())
+                .await
+                .expect("judged before it said anything");
+        }
+        let mut third = tokio::net::UnixStream::connect(&socket).await.unwrap();
+        third.write_all(b"x\n").await.unwrap();
+        assert!(tokio::time::timeout(wait, judged.recv()).await.is_err());
+        drop(silent);
+        let mut out = String::new();
+        third.read_to_string(&mut out).await.unwrap();
+        assert_eq!(out, "ok\n");
     }
 }

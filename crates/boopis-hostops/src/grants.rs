@@ -1,7 +1,3 @@
-//! Owner grants (`host-protections.md` H5): a one-time permission the window asks the host for (`owner_grant {purpose}`)
-//! and passes in a plugin RPC that loosens a rule; the plugin redeems it over host-ops (`grant.redeem`). A grant lives 60
-//! seconds, serves one purpose, and is used once. They are kept in memory only: a restart forgets them.
-
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -9,10 +5,8 @@ use subtle::ConstantTimeEq;
 
 use crate::Refusal;
 
-/// How long a grant lives.
 pub const TTL_MS: u64 = 60_000;
 
-/// What a grant may be for: the plugin RPCs that loosen a rule.
 pub const PURPOSES: &[&str] = &[
     "bots.write.approvals",
     "bots.write.cap",
@@ -20,17 +14,12 @@ pub const PURPOSES: &[&str] = &[
     "rules.grant",
 ];
 
-/// The grants not yet used.
 #[derive(Debug, Default)]
 pub struct Grants {
     open: Mutex<HashMap<String, (String, u64)>>,
 }
 
 impl Grants {
-    /// A new grant for `purpose` at `now`.
-    ///
-    /// # Errors
-    /// `hx.invalid_params` for a purpose that takes no grant; `hx.host.store_failed` with no random bytes.
     pub fn mint(&self, purpose: &str, now: u64) -> Result<String, Refusal> {
         if !PURPOSES.contains(&purpose) {
             return Err(Refusal::new(
@@ -48,7 +37,6 @@ impl Grants {
         Ok(grant)
     }
 
-    /// Use `grant` for `purpose` at `now`. A grant is gone after its first use, also when the purpose was wrong.
     #[must_use]
     pub fn redeem(&self, grant: &str, purpose: &str, now: u64) -> bool {
         let mut open = self

@@ -19,6 +19,8 @@ use crate::plans::{self, PlanStore, Proposal};
 use crate::protocol::{self, VERBS};
 use crate::{Call, Dispatcher, OpFuture, Ops, Refusal};
 
+mod stored;
+
 const TOKEN: &str = "t0k3n";
 const NOW: u64 = 1_790_000_000_000;
 
@@ -80,7 +82,6 @@ fn world() -> World {
 }
 
 impl World {
-    /// Ask with fresh rate-limit buckets (each call a second later on the monotonic clock).
     async fn ask(&mut self, req: Value) -> Value {
         self.mono += Duration::from_secs(6);
         self.ask_at(req, self.mono).await
@@ -249,7 +250,6 @@ async fn a_bot_is_never_given_the_owners_open_thread() {
         "hx.invalid_params",
         "a session this job did not start"
     );
-    // A job opens, starts a session, and may then speak in it again.
     w.d.jobs()
         .put("j1", &json!({"kind": "opened", "title": "t"}), NOW)
         .unwrap();
@@ -538,8 +538,6 @@ fn the_label_and_the_ids_are_the_hosts() {
     assert!(protocol::submission_id("k").starts_with("ops-"));
 }
 
-// ───────────────────────── plans ─────────────────────────
-
 fn export() -> Value {
     json!({"version": 1, "bots": {"mira": {"role": "writer", "model": "opus"}}, "rooms": {}, "cron": [
         {"bot": "mira", "name": "daily", "schedule": "every 1d", "prompt": "a"}]})
@@ -633,7 +631,6 @@ fn apply_checks_expiry_staleness_and_tampering_before_anything() {
             .unwrap();
         (a["plan_hash"].as_str().unwrap().to_owned(), op)
     };
-    // stale: the team changed
     let (h, o) = make("kai");
     let r = store
         .begin_apply(&h, "other", &[o.clone()], NOW)
@@ -644,7 +641,6 @@ fn apply_checks_expiry_staleness_and_tampering_before_anything() {
         store.begin_apply(&h, &base, &[o], NOW).unwrap_err().code,
         "hx.team.plan_not_open"
     );
-    // expired
     let (h, o) = make("ana");
     assert_eq!(
         store
@@ -653,7 +649,6 @@ fn apply_checks_expiry_staleness_and_tampering_before_anything() {
             .code,
         "hx.team.plan_expired"
     );
-    // tampered: an action edited on disk
     let (h, o) = make("bo");
     let path = dir.path().join("plans").join(format!("{h}.json"));
     let edited = std::fs::read_to_string(&path)
@@ -665,7 +660,6 @@ fn apply_checks_expiry_staleness_and_tampering_before_anything() {
         "hx.team.plan_tampered"
     );
     assert_eq!(store.get(&h).unwrap()["state"], "failed");
-    // good: snapshot first, then the report
     let (h, o) = make("cy");
     let doc = store.begin_apply(&h, &base, &[o], NOW).unwrap();
     assert_eq!(doc["state"], "proposed");
@@ -733,7 +727,6 @@ fn every_planned_bot_shows_its_name_and_its_look_before_it_exists() {
             NOW,
         )
         .unwrap();
-    // the model reads the same fields the window does
     let said = made["plan"]["actions"].as_array().unwrap();
     assert_eq!(
         said[0]["look"],
@@ -756,7 +749,6 @@ fn every_planned_bot_shows_its_name_and_its_look_before_it_exists() {
         acts[0]["look"],
         json!({"shape": "star", "color": "#4fc9a8"})
     );
-    // an action that is not a bot's making has no look of its own
     assert_eq!(acts[1]["name"], "kai");
     assert!(acts[1].get("look").is_none());
     assert_eq!(acts[2]["name"], "pixel");
@@ -764,7 +756,6 @@ fn every_planned_bot_shows_its_name_and_its_look_before_it_exists() {
         acts[2]["look"],
         json!({"shape": "drop", "color": "#f23b5a"})
     );
-    // a bot made without a look says none: the planner gives one before it gets here
     let plain = store
         .propose(&proposal("c", vec![make_bot("sage", None)]), NOW)
         .unwrap();
@@ -783,7 +774,6 @@ fn an_apply_reports_each_action_and_the_plan_shows_it() {
     let live: Vec<Value> = ops.iter().map(|a| a["op"].clone()).collect();
     let made = store.propose(&proposal(&base, ops.to_vec()), NOW).unwrap();
     let h = made["plan_hash"].as_str().unwrap();
-    // nothing is said of progress before the hold
     assert!(
         store.public(h, NOW).unwrap()["actions"][0]
             .get("state")
@@ -808,7 +798,6 @@ fn an_apply_reports_each_action_and_the_plan_shows_it() {
     assert!(acts[0].get("reason").is_none());
     assert_eq!(acts[1]["state"], "failed");
     assert_eq!(acts[1]["reason"], "A folder for pixel was in the way.");
-    // an action that is not in the plan is not invented
     store.progress(h, "a9", "made", None).unwrap();
     assert_eq!(
         store.get(h).unwrap()["progress"].as_array().unwrap().len(),
@@ -833,7 +822,6 @@ fn a_failed_plan_is_opened_again_by_a_retry_that_plans_the_same_and_followed_by_
     store
         .finish(&a, &json!({"done": []}), false, "gui", NOW)
         .unwrap();
-    // kai was made; what is left is sage alone, over the team as it is now
     let rest = proposal("after", vec![make_bot("sage", None)]);
     let retry = Proposal {
         retry_of: Some(a.clone()),
@@ -847,7 +835,6 @@ fn a_failed_plan_is_opened_again_by_a_retry_that_plans_the_same_and_followed_by_
     let shown = store.public(&a, NOW).unwrap();
     assert_eq!(shown["successor"], b.as_str());
     assert_eq!(store.public(&b, NOW).unwrap()["retry_of"], a.as_str());
-    // it fails again, the same way: asking again opens that same plan, with the earlier try's report gone
     store.start_progress(&b).unwrap();
     store
         .finish(&b, &json!({"done": [], "summary": "x"}), false, "gui", NOW)
@@ -858,7 +845,6 @@ fn a_failed_plan_is_opened_again_by_a_retry_that_plans_the_same_and_followed_by_
     let doc = store.get(&b).unwrap();
     assert!(doc.get("report").is_none() && doc.get("progress").is_none());
     assert_eq!(doc["attempts"], 2);
-    // a plan that is not a retry never reopens a failed plan
     store
         .finish(&b, &json!({"done": []}), false, "gui", NOW)
         .unwrap();
@@ -920,8 +906,6 @@ fn times_are_written_in_utc() {
     );
 }
 
-// ───────────────────────── the listener ─────────────────────────
-
 #[cfg(unix)]
 #[tokio::test]
 async fn the_listener_serves_one_line_and_tells_the_handler_the_verdict() {
@@ -968,7 +952,6 @@ async fn the_listener_serves_one_line_and_tells_the_handler_the_verdict() {
     );
     *admit_me.lock().unwrap() = false;
     assert_eq!(ask("hello\n".into()).await, "false:hello\n");
-    // A second host does not take a live socket.
     let again = serve(
         &socket,
         Opts {

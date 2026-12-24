@@ -1,11 +1,3 @@
-//! One request line to one answer line (section 4.2 to 4.4 and 9), in this order: the envelope, the peer's verdict, the
-//! version and the token (all three answered alike, `hx.host.unauthorized`), the verb (`hx.method_not_found`), the line's
-//! size for that verb, the idempotency key, the parameters, the rate limit, then the run table (a repeated key answers the
-//! first answer and acts once), the verb, and the audit line. Every refusal is decided before anything changes.
-//!
-//! The verbs that need the app (rooms, bots, sessions, `team.plan`) go to the host's [`Ops`]; `jobs.*` and `grant.redeem`
-//! are answered here.
-
 use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
@@ -24,29 +16,20 @@ use crate::plans::{OPEN_PER_JOB, PlanStore};
 use crate::protocol::{self, Request};
 use crate::runtable::{RunTable, Seen};
 
-/// One verb for the host to do, its parameters checked already.
 #[derive(Debug, Clone, Copy)]
 pub struct Call<'a> {
-    /// The verb.
     pub op: &'a str,
-    /// The idempotency key (present for every changing verb).
     pub key: Option<&'a str>,
-    /// Answer `{would: …}` and change nothing.
     pub dry_run: bool,
-    /// The parameters.
     pub params: &'a Value,
 }
 
-/// The future a verb answers with.
 pub type OpFuture<'a> = Pin<Box<dyn Future<Output = Result<Value, Refusal>> + Send + 'a>>;
 
-/// What the host does for the verbs that need the app: `team.plan`, `room.*`, `bot.*`, `session.stop`.
 pub trait Ops: Send + Sync {
-    /// Do `call`.
     fn call<'a>(&'a self, call: Call<'a>) -> OpFuture<'a>;
 }
 
-/// The channel's state: its token and its stores.
 #[derive(Debug)]
 pub struct Dispatcher {
     token: String,
@@ -59,8 +42,6 @@ pub struct Dispatcher {
 }
 
 impl Dispatcher {
-    /// A dispatcher for a channel whose token is `token`, its files under `house` (`<app data>/house`), its audit trail at
-    /// `audit`, and the owner grants the window mints in `grants`.
     #[must_use]
     pub fn new(token: String, house: &Path, audit: Audit, grants: Arc<Grants>) -> Self {
         Self {
@@ -74,20 +55,16 @@ impl Dispatcher {
         }
     }
 
-    /// The jobs file.
     #[must_use]
     pub fn jobs(&self) -> &Jobs {
         &self.jobs
     }
 
-    /// The plans folder.
     #[must_use]
     pub fn plans(&self) -> &PlanStore {
         &self.plans
     }
 
-    /// Answer one request line. `admitted` is the peer check's verdict, taken before the line was read; `mono` and `now`
-    /// (milliseconds since the epoch) are the clocks.
     pub async fn handle(
         &self,
         ops: &dyn Ops,
@@ -137,7 +114,7 @@ impl Dispatcher {
         }
     }
 
-    #[allow(clippy::too_many_lines)] // the checks in their order, one place
+    #[allow(clippy::too_many_lines)]
     async fn answer(
         &self,
         ops: &dyn Ops,
@@ -179,7 +156,6 @@ impl Dispatcher {
             )));
         }
         let job = r.params.get("job_id").and_then(Value::as_str);
-        // The checks that read the host's own files.
         match r.op.as_str() {
             "bot.say" => {
                 let session = r.params["session"].as_str().unwrap_or_default();
@@ -278,7 +254,7 @@ impl Dispatcher {
             _ => return,
         };
         if self.jobs.job(job).is_none() {
-            return; // a job the plugin never opened has no file to note in
+            return;
         }
         if self.jobs.started(job, &what, now).is_err() {
             tracing::warn!(op, "the host could not note what it started for a job");

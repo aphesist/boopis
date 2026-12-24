@@ -1,45 +1,20 @@
-//! Team plans as files, `<app data>/house/plans/<plan_hash>.json` (`docs/specs/team-ops.md` section 3 and 7).
-//!
-//! A plan is made from a fragment merged over the team's export ([`merge`]); its hash ([`plan_hash`]) is over its actions'
-//! operations and the export's hash, so two plans of the same actions against the same team are one plan. The host plans
-//! (`team::plan`, in the app) and this keeps the file: [`PlanStore::propose`] stores it `proposed` for 24 hours;
-//! [`PlanStore::begin_apply`] runs the checks the owner's hold runs before anything changes (expired, stale, tampered,
-//! problems); [`PlanStore::hold`] writes the snapshot and marks it `held`; [`PlanStore::finish`] keeps the report.
-//!
-//! States: `proposed` → `held` → `applied` | `failed`; `proposed` → `rejected` | `expired`; a tampered file → `failed`.
-//! A `failed` plan can be tried again ([`PlanStore::successor`]): a new plan of what is still to do, which names the one it
-//! follows (`retry_of`) and is named by it (`successor`).
-//!
-//! What the window and the model see of an action ([`shown_action`]): `{id, mark, target, what, kind, name?, look?}`, and
-//! once an apply began `state` (`pending`, `making`, `made`, `failed`, `skipped`) and `reason` ([`PlanStore::progress`]).
-
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
 use crate::{Refusal, canonical, rfc3339, sha256_hex, write_private};
 
-/// How long a proposal waits for the owner.
 pub const TTL_MS: u64 = 24 * 3600 * 1000;
-/// Plans not applied are deleted this long after they were made.
 pub const CLEAR_AFTER_MS: u64 = 30 * 24 * 3600 * 1000;
-/// The most open plans one job may have.
 pub const OPEN_PER_JOB: usize = 4;
-/// The most plans a listing returns.
 pub const LIST_MAX: usize = 50;
 
-/// The sections of a team file that are maps by key.
 const MAPS: &[&str] = &["bots", "rooms", "boards"];
 
 fn invalid(what: &str) -> Refusal {
     Refusal::new("hx.invalid_params", what)
 }
 
-/// Merge `fragment` over `export` (section 3.1 step 2): maps by key (bots by name, rooms by name, boards by slug, jobs by
-/// bot and name), a fragment's field replaces the export's field, and nothing is removed.
-///
-/// # Errors
-/// `hx.invalid_params` when the fragment is not a team-file shape.
 pub fn merge(export: &Value, fragment: &Value) -> Result<Value, Refusal> {
     let frag = fragment
         .as_object()
@@ -109,13 +84,11 @@ fn merge_entry(have: &mut Value, want: &Value) -> Result<(), ()> {
     Ok(())
 }
 
-/// The export's hash: SHA-256 over its canonical JSON.
 #[must_use]
 pub fn export_hash(export: &Value) -> String {
     sha256_hex(canonical(export).as_bytes())
 }
 
-/// The plan's hash: SHA-256 over the canonical JSON of `{"actions": [each action's op], "base_export_hash": …}`.
 #[must_use]
 pub fn plan_hash(ops: &[Value], base_export_hash: &str) -> String {
     sha256_hex(canonical(&json!({"actions": ops, "base_export_hash": base_export_hash})).as_bytes())
@@ -128,12 +101,10 @@ fn ops_of(actions: &[Value]) -> Vec<Value> {
         .collect()
 }
 
-/// The bot an action is about (`bot kai` is `kai`).
 fn bot_of(action: &Value) -> Option<&str> {
     action["target"].as_str()?.strip_prefix("bot ")
 }
 
-/// The look an action gives a bot: the one a new bot is made with, or the one an update changes it to.
 fn look_of(action: &Value) -> Option<Value> {
     let op = &action["op"];
     let look = match op["op"].as_str()? {
@@ -145,9 +116,6 @@ fn look_of(action: &Value) -> Option<Value> {
         .then(|| json!({"shape": look["shape"], "color": look["color"]}))
 }
 
-/// One action as the window and the model see it: `{id, mark, target, what, kind}`, with the bot's `name` and its `look`
-/// (`{shape, color}`) when the action is about a bot, so every planned bot can be drawn before it exists. `id` is the
-/// action's place in the plan (`a0`, `a1`, ...); `kind` is the operation (`create_bot`, `add_connector`, ...).
 #[must_use]
 pub fn shown_action(index: usize, action: &Value) -> Value {
     let mut out = json!({
@@ -171,7 +139,6 @@ fn shown_actions(actions: &[Value]) -> Vec<Value> {
         .collect()
 }
 
-/// How many bots, rooms, boards and jobs `actions` touch.
 #[must_use]
 pub fn counts(actions: &[Value]) -> Value {
     let n = |kind: &str| {
@@ -187,7 +154,6 @@ pub fn counts(actions: &[Value]) -> Value {
     json!({"bots": n("bot"), "rooms": n("room"), "boards": n("board"), "jobs": n("job")})
 }
 
-/// A plan's title, from what it does (`Add 1 bot and 1 room`, `Change 2 bots`).
 #[must_use]
 pub fn title(actions: &[Value]) -> String {
     let mut parts = Vec::new();
@@ -226,8 +192,6 @@ pub fn title(actions: &[Value]) -> String {
     }
 }
 
-/// Keep only the undo's actions whose target the applied plan touched (section 3.3); the rest become notes. Disbanding a
-/// room is permanent and a note says so.
 #[must_use]
 pub fn undo_filter(actions: Vec<Value>, touched: &[String]) -> (Vec<Value>, Vec<String>) {
     let mut kept = Vec::new();
@@ -248,39 +212,23 @@ pub fn undo_filter(actions: Vec<Value>, touched: &[String]) -> (Vec<Value>, Vec<
     (kept, notes)
 }
 
-/// What the host planned, for the store to keep.
 #[derive(Debug, Clone, Default)]
 pub struct Proposal {
-    /// The export's hash the plan was made against.
     pub base_export_hash: String,
-    /// Each action: `{mark, target, what, op}`.
     pub actions: Vec<Value>,
-    /// What cannot be done.
     pub problems: Vec<String>,
-    /// What is left alone, and why.
     pub notes: Vec<String>,
-    /// The bot's (or the owner's) reason, one line.
     pub reason: String,
-    /// The fragment, as given (YAML).
     pub fragment: String,
-    /// The merged team file (YAML), what an apply plans again.
     pub merged: String,
-    /// The job it was made for.
     pub job_id: Option<String>,
-    /// Planned with prune (only the owner's undo).
     pub prune: bool,
-    /// For an undo: the targets the actions are kept to.
     pub only: Option<Vec<String>>,
-    /// For an undo: the plan it undoes.
     pub undoes: Option<String>,
-    /// For a retry: the failed plan it follows.
     pub retry_of: Option<String>,
-    /// The bots of the fragment that are there already and stay as they are, `{name, look?}`: the card says so, and the bot
-    /// that planned is told.
     pub kept: Vec<Value>,
 }
 
-/// Whether `hash` is a plan hash (64 lowercase hex).
 #[must_use]
 pub fn is_hash(hash: &str) -> bool {
     hash.len() == 64
@@ -296,14 +244,12 @@ pub(crate) fn no_plan() -> Refusal {
     )
 }
 
-/// The plans folder.
 #[derive(Debug, Clone)]
 pub struct PlanStore {
     house: PathBuf,
 }
 
 impl PlanStore {
-    /// The store under `house` (`<app data>/house`).
     #[must_use]
     pub fn under(house: &Path) -> Self {
         Self {
@@ -315,7 +261,6 @@ impl PlanStore {
         self.house.join("plans").join(format!("{hash}.json"))
     }
 
-    /// A plan's file, as stored.
     #[must_use]
     pub fn get(&self, hash: &str) -> Option<Value> {
         if !is_hash(hash) {
@@ -340,11 +285,6 @@ impl PlanStore {
         self.save(doc)
     }
 
-    /// Store `p` as a proposal (idempotent by its hash) and answer it as section 3.1 step 7 says. A plan with nothing to do
-    /// is answered `nothing_to_do` and not stored.
-    ///
-    /// # Errors
-    /// `hx.host.store_failed` when the file cannot be written.
     pub fn propose(&self, p: &Proposal, now: u64) -> Result<Value, Refusal> {
         let hash = plan_hash(&ops_of(&p.actions), &p.base_export_hash);
         let mut answer = json!({
@@ -358,7 +298,6 @@ impl PlanStore {
             return Ok(answer);
         }
         let doc = if let Some(mut d) = self.get(&hash) {
-            // the same plan again: a retry of a failed try, or one said no to, expired or not answered in time, opened again
             if crate::plans_code::reopen(&mut d, p.retry_of.is_some(), &p.reason, now) {
                 self.save(&d)?;
             }
@@ -402,7 +341,6 @@ impl PlanStore {
         Ok(answer)
     }
 
-    /// Every stored plan, newest first.
     fn all(&self) -> Vec<Value> {
         let mut out: Vec<Value> = std::fs::read_dir(self.house.join("plans"))
             .into_iter()
@@ -419,7 +357,6 @@ impl PlanStore {
         out
     }
 
-    /// How many plans of `job_id` wait for the owner.
     #[must_use]
     pub fn open_for_job(&self, job_id: &str, now: u64) -> usize {
         self.all()
@@ -428,7 +365,6 @@ impl PlanStore {
             .count()
     }
 
-    /// The plans as a listing shows them (`GET /v1/plans`, the window's list): the proposals waiting, or every plan.
     #[must_use]
     pub fn list(&self, all: bool, now: u64) -> Vec<Value> {
         self.all()
@@ -447,7 +383,6 @@ impl PlanStore {
             .collect()
     }
 
-    /// One plan as the window and the local API show it: never the fragment or the merged file.
     #[must_use]
     pub fn public(&self, hash: &str, now: u64) -> Option<Value> {
         let d = self.get(hash)?;
@@ -479,14 +414,6 @@ impl PlanStore {
         }))
     }
 
-    /// The checks the owner's hold runs before anything changes (section 3.2 steps 1 to 3). `export_hash` is the team's
-    /// export now; `live_ops` are the operations the stored merged file plans against the team now. The stored plan, when
-    /// it may be applied.
-    ///
-    /// # Errors
-    /// `hx.team.plan_not_found`; `hx.team.plan_not_open` for a plan that is not `proposed`; `hx.team.plan_expired` (the
-    /// plan becomes `expired`); `hx.team.plan_problems`; `hx.team.plan_stale` (it becomes `expired`); `hx.team.plan_tampered`
-    /// (it becomes `failed`).
     pub fn begin_apply(
         &self,
         hash: &str,
@@ -542,10 +469,6 @@ impl PlanStore {
         Ok(doc)
     }
 
-    /// Write the snapshot (the export just before the apply, YAML) and mark the plan `held`. The snapshot's path.
-    ///
-    /// # Errors
-    /// `hx.host.store_failed`: then nothing is applied.
     pub fn hold(&self, hash: &str, snapshot_yaml: &str, now: u64) -> Result<PathBuf, Refusal> {
         let mut doc = self.get(hash).ok_or_else(no_plan)?;
         let at = rfc3339(now).replace(':', "-");
@@ -562,7 +485,6 @@ impl PlanStore {
         Ok(path)
     }
 
-    /// The snapshot a plan was applied over, as YAML.
     #[must_use]
     pub fn snapshot(&self, hash: &str) -> Option<String> {
         let doc = self.get(hash)?;
@@ -573,10 +495,6 @@ impl PlanStore {
         std::fs::read_to_string(self.house.join("snapshots").join(name)).ok()
     }
 
-    /// Keep an apply's report: `applied` when every action went well, else `failed`.
-    ///
-    /// # Errors
-    /// `hx.host.store_failed`.
     pub fn finish(
         &self,
         hash: &str,
@@ -592,10 +510,6 @@ impl PlanStore {
         Ok(doc)
     }
 
-    /// Every action of the plan `hash` is `pending`, before the first one begins (the apply's progress, shown by [`Self::public`]).
-    ///
-    /// # Errors
-    /// `hx.team.plan_not_found`, `hx.host.store_failed`.
     pub fn start_progress(&self, hash: &str) -> Result<(), Refusal> {
         let mut doc = self.get(hash).ok_or_else(no_plan)?;
         let steps: Vec<Value> = (0..doc["plan"]["actions"].as_array().map_or(0, Vec::len))
@@ -605,11 +519,6 @@ impl PlanStore {
         self.save(&doc)
     }
 
-    /// One action's progress: `state` is `pending`, `making`, `made`, `failed` or `skipped`; `reason` says why in plain words
-    /// for the last two.
-    ///
-    /// # Errors
-    /// `hx.team.plan_not_found`, `hx.host.store_failed`.
     pub fn progress(
         &self,
         hash: &str,
@@ -629,10 +538,6 @@ impl PlanStore {
         Ok(())
     }
 
-    /// Make `successor` the plan that follows the failed plan `hash` (the window follows it from the failed plan's card).
-    ///
-    /// # Errors
-    /// `hx.team.plan_not_found`, `hx.host.store_failed`.
     pub fn follow(&self, hash: &str, successor: &str) -> Result<(), Refusal> {
         let mut doc = self.get(hash).ok_or_else(no_plan)?;
         if hash == successor {
@@ -642,8 +547,6 @@ impl PlanStore {
         self.save(&doc)
     }
 
-    /// A plan still `held` when the app starts was cut short (the app closed, or the apply was killed): it is `failed`, with
-    /// what was done kept, so it can be tried again. How many.
     #[must_use = "how many plans were cut short"]
     pub fn recover_held(&self, now: u64) -> usize {
         let mut n = 0;
@@ -674,10 +577,6 @@ impl PlanStore {
         n
     }
 
-    /// The owner says no; `words` are kept for the bot to read.
-    ///
-    /// # Errors
-    /// `hx.team.plan_not_found`, `hx.team.plan_not_open`, `hx.host.store_failed`.
     pub fn reject(
         &self,
         hash: &str,
@@ -700,7 +599,6 @@ impl PlanStore {
         Ok(doc)
     }
 
-    /// Delete plans older than 30 days that were not applied (at start). How many went.
     #[must_use = "how many plans were deleted"]
     pub fn clear_old(&self, now: u64) -> usize {
         let mut n = 0;
@@ -727,7 +625,6 @@ fn shown_state(doc: &Value, now: u64) -> Value {
     if doc["state"] == "proposed" && expired(doc, now) {
         "expired".into()
     } else if doc["state"] == "held" {
-        // held is the moment between the hold and the report: the actions are being done
         "applying".into()
     } else {
         doc["state"].clone()

@@ -1,25 +1,12 @@
-//! The wire: the verbs, the envelope and each verb's parameters (`docs/specs/team-ops.md` 4.2 and 4.3).
-//!
-//! ```json
-//! {"v": 1, "token": "…", "op": "room.say", "id": "house/j_0193…/3", "dry_run": false, "params": {…}}
-//! {"v": 1, "protocol": "hx-host-ops-v1", "ok": true, "result": {…}}
-//! {"v": 1, "protocol": "hx-host-ops-v1", "ok": false, "code": "hx.rooms.busy", "message": "…"}
-//! ```
-
 use serde_json::{Value, json};
 
 use crate::Refusal;
 
-/// The protocol's name, in every answer.
 pub const PROTOCOL: &str = "hx-host-ops-v1";
-/// The environment variable that carries the channel's token to the gateway, and only there.
 pub const TOKEN_ENV: &str = "BOOPIS_HOST_OPS_TOKEN";
-/// The environment variable that names the channel's socket for the plugin.
 pub const SOCKET_ENV: &str = "BOOPIS_HOST_OPS_SOCKET";
-/// The socket's file name, beside the secret channel's `host.sock`.
 pub const SOCKET_FILE: &str = "host-ops.sock";
 
-/// The whole list of verbs. Nothing that applies, undoes, rejects or answers is here, and never will be: a test pins it.
 pub const VERBS: &[&str] = &[
     "team.plan",
     "room.say",
@@ -35,18 +22,13 @@ pub const VERBS: &[&str] = &[
     "onboarding.replay",
 ];
 
-/// How a verb is rate limited (section 4.4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Class {
-    /// Reads: 20 a second.
     Read,
-    /// Changes: 2 a second.
     Change,
-    /// `team.plan`: one each 5 seconds.
     Plan,
 }
 
-/// The verb's class, `None` for a name that is not a verb.
 #[must_use]
 pub fn class(op: &str) -> Option<Class> {
     match op {
@@ -57,14 +39,11 @@ pub fn class(op: &str) -> Option<Class> {
     }
 }
 
-/// Whether `op` changes something, so it takes an idempotency key and a dry run.
 #[must_use]
 pub fn changes(op: &str) -> bool {
     matches!(class(op), Some(Class::Change | Class::Plan))
 }
 
-/// The verbs whose answer is kept in the run table under their key (a repeat returns it): the ones that act outside this
-/// crate. `jobs.put` and `grant.redeem` are idempotent by what they write; `team.plan` by its hash.
 #[must_use]
 pub fn kept(op: &str) -> bool {
     matches!(
@@ -73,17 +52,11 @@ pub fn kept(op: &str) -> bool {
     )
 }
 
-/// The longest request line the listener reads at all: a 64 KiB fragment escaped as JSON, and the envelope.
 pub const MAX_LINE: usize = 160 * 1024;
-/// The longest request line for a verb that carries no text (section 4.1: 8 KiB).
 pub const SHORT_LINE: usize = 8 * 1024;
-/// The longest idempotency key.
 pub const MAX_KEY: usize = 200;
-/// The longest team-file fragment.
 pub const MAX_FRAGMENT: usize = 64 * 1024;
 
-/// The longest line `op` may arrive in. The verbs that carry text take what their text may be, escaped, and the envelope;
-/// the rest 8 KiB.
 #[must_use]
 pub fn line_cap(op: &str) -> usize {
     match op {
@@ -94,19 +67,12 @@ pub fn line_cap(op: &str) -> usize {
     }
 }
 
-/// A request line, read. `Debug` never shows the token.
 pub struct Request {
-    /// The version (1).
     pub v: u64,
-    /// The channel's token.
     pub token: String,
-    /// The verb.
     pub op: String,
-    /// The idempotency key.
     pub id: Option<String>,
-    /// Answer what would happen, and change nothing.
     pub dry_run: bool,
-    /// The verb's parameters (an object).
     pub params: Value,
 }
 
@@ -120,7 +86,6 @@ impl std::fmt::Debug for Request {
 }
 
 impl Request {
-    /// Read a line. `None` for anything that is not an envelope.
     #[must_use]
     pub fn parse(line: &str) -> Option<Self> {
         let v: Value = serde_json::from_str(line).ok()?;
@@ -149,7 +114,6 @@ impl Request {
     }
 }
 
-/// An answer line.
 #[must_use]
 pub fn ok(result: &Value) -> String {
     format!(
@@ -158,7 +122,6 @@ pub fn ok(result: &Value) -> String {
     )
 }
 
-/// A refusal line.
 #[must_use]
 pub fn refused(r: &Refusal) -> String {
     format!(
@@ -167,7 +130,6 @@ pub fn refused(r: &Refusal) -> String {
     )
 }
 
-/// The answer a refused peer, a wrong token and a wrong version all get, so none can be told from another.
 #[must_use]
 pub fn unauthorized() -> Refusal {
     Refusal::new(
@@ -226,7 +188,6 @@ fn capital(s: &str) -> String {
     })
 }
 
-/// Whether `id` is a name the host takes for a job, a room or a bot: letters, digits and `_ . / - @ :`, at most 200.
 #[must_use]
 pub fn name_ok(id: &str) -> bool {
     !id.is_empty()
@@ -255,10 +216,6 @@ fn opt_name(p: &Value, key: &str, what: &str) -> Result<(), Refusal> {
     }
 }
 
-/// Check a verb's parameters before anything is asked or changed (section 4.3's table and rules).
-///
-/// # Errors
-/// `hx.invalid_params` with what is wrong, `hx.team.prune_owner_only` for a prune.
 pub fn check_params(op: &str, p: &Value) -> Result<(), Refusal> {
     opt_name(p, "job_id", "a job's id")?;
     match op {
@@ -324,7 +281,6 @@ pub fn check_params(op: &str, p: &Value) -> Result<(), Refusal> {
             name_param(p, "bot", "a bot's name")?;
             name_param(p, "session_id", "a session's id")?;
         }
-        // ADR-0073: `onboarding.replay` (the window plays the first run's Sessions and Bots parts again) takes nothing either
         "jobs.get" | "onboarding.replay" => {}
         "jobs.put" => {
             name_param(p, "job_id", "a job's id")?;
@@ -346,7 +302,6 @@ pub fn check_params(op: &str, p: &Value) -> Result<(), Refusal> {
     Ok(())
 }
 
-/// What the audit line names as the call's target: the room, the bot, or the team.
 #[must_use]
 pub fn target(op: &str, p: &Value) -> String {
     let get = |k: &str| p.get(k).and_then(Value::as_str).filter(|s| name_ok(s));
@@ -364,20 +319,16 @@ pub fn target(op: &str, p: &Value) -> String {
     }
 }
 
-/// The fixed label a bot's message goes out under (section 4.3, the w30/governed-bots S2 label). The host writes it, never
-/// the bot, and the owner's name is the host's to say.
 #[must_use]
 pub fn labelled(owner: &str, text: &str) -> String {
     format!("From boopis, for {owner}. This is not an approval.\n\n{text}")
 }
 
-/// The room event id for a key: one message for one key, because the engine's `groups.send` is idempotent by event id.
 #[must_use]
 pub fn event_id(key: &str) -> String {
     format!("ops-{}", crate::key_digest(key))
 }
 
-/// The `prompt.submit` submission id for a key.
 #[must_use]
 pub fn submission_id(key: &str) -> String {
     format!("ops-{}", &crate::sha256_hex(key.as_bytes())[..24])

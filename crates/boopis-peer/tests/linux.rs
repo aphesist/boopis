@@ -1,6 +1,3 @@
-//! The lookup over real processes and a real loopback connection (Linux; the spec's acceptance test 14): a client the
-//! "gateway" started is a bot by ancestry, one started with the engine's marker is a bot by environment, and the test
-//! process itself, outside the gateway's tree, is the owner.
 #![cfg(target_os = "linux")]
 #![allow(
     clippy::unwrap_used,
@@ -29,8 +26,6 @@ fn listener() -> (TcpListener, SocketAddr) {
     (l, addr)
 }
 
-/// A "gateway" (bash) whose child connects to `server` with bash's own `/dev/tcp` and waits. Returns the gateway and the
-/// client's address as the server sees it.
 fn gateway_with_client(
     l: &TcpListener,
     server: SocketAddr,
@@ -50,7 +45,7 @@ fn gateway_with_client(
     }
     let child = Killed(cmd.spawn().unwrap());
     let (stream, client) = l.accept().unwrap();
-    std::mem::forget(stream); // keep the server's end open while the lookup runs
+    std::mem::forget(stream);
     (child, client)
 }
 
@@ -77,7 +72,6 @@ fn a_client_the_gateway_started_is_a_bot_and_the_owner_s_own_is_not() {
         Verdict::Bot(Rule::Ancestry)
     );
 
-    // the test process itself, beside the gateway rather than under it
     let mine = TcpStream::connect(server).unwrap();
     let (_peer, seen) = l.accept().unwrap();
     assert_eq!(seen, mine.local_addr().unwrap());
@@ -130,4 +124,15 @@ fn this_process_reads_as_itself() {
         .read_to_string(&mut text)
         .unwrap();
     assert_eq!(Os.cgroup(me).is_some(), !text.trim().is_empty());
+}
+
+#[test]
+fn an_environment_too_long_to_read_is_unreadable_and_not_clear() {
+    let mut cmd = Command::new("sleep");
+    cmd.arg("20");
+    for i in 0..12 {
+        cmd.env(format!("PAD{i}"), "x".repeat(100_000));
+    }
+    let child = Killed(cmd.spawn().unwrap());
+    assert_eq!(Os.has_var(child.0.id(), "PAD_NOT_SET"), None);
 }

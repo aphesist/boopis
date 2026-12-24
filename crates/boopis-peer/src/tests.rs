@@ -1,5 +1,3 @@
-//! The rules over a made-up process table (the spec's acceptance tests 7 to 12).
-
 use std::collections::HashMap;
 use std::net::SocketAddr;
 
@@ -49,7 +47,6 @@ fn proc(parent: u32, start: u64) -> P {
     }
 }
 
-/// init, the host, a gateway (started at 10) with a tool (200) and its child (201), and an owner's client (300).
 fn table() -> Fake {
     let mut procs = HashMap::new();
     procs.insert(1, proc(0, 1));
@@ -119,7 +116,6 @@ fn a_process_re_parented_to_init_but_started_with_the_marker_is_a_bot() {
     t.procs.insert(400, orphan);
     t.holders = Ok(vec![400]);
     assert_eq!(run(&t, &gateway()), Verdict::Bot(Rule::Environment));
-    // any value: a child of an earlier run's gateway carries an earlier nonce
     t.procs.get_mut(&400).unwrap().env = Some(vec![format!("{ENGINE_LAUNCH_ENV}=")]);
     assert_eq!(run(&t, &gateway()), Verdict::Bot(Rule::Environment));
 }
@@ -140,7 +136,6 @@ fn a_process_in_the_gateway_s_own_cgroup_is_a_bot() {
 #[test]
 fn a_cgroup_shared_with_the_host_or_a_login_session_says_nothing() {
     let mut t = table();
-    // the gateway and the owner's client share the login session's scope (the fixture), and the host's own group
     assert_eq!(run(&t, &gateway()), Verdict::Owner);
     let shared = "/user.slice/user-1000.slice/user@1000.service/app.slice/boopis.scope".to_owned();
     for pid in [HOST, GATEWAY, 300] {
@@ -177,7 +172,7 @@ fn a_holder_that_cannot_be_read_is_refused() {
     t.procs.get_mut(&300).unwrap().parent = None;
     assert_eq!(run(&t, &gateway()), Verdict::Unproven(Unproven::Unreadable));
     let mut t = table();
-    t.holders = Ok(vec![999]); // gone between the table and the look
+    t.holders = Ok(vec![999]);
     assert_eq!(run(&t, &gateway()), Verdict::Unproven(Unproven::Unreadable));
 }
 
@@ -195,11 +190,9 @@ fn an_owner_only_command_knows_a_bot_caller_by_its_marker_or_an_ancestor_s() {
     let mut t = table();
     assert_eq!(bot_caller(&t, false, 300), None, "the owner's terminal");
     assert_eq!(bot_caller(&t, true, 300), Some(Rule::Environment));
-    // the gateway was launched with the marker; its tool cleared its own environment (env -i)
     t.procs.get_mut(&GATEWAY).unwrap().env = Some(vec![format!("{ENGINE_LAUNCH_ENV}=n0nce")]);
     assert_eq!(bot_caller(&t, false, 201), Some(Rule::Ancestry));
     assert_eq!(bot_caller(&t, false, 300), None);
-    // an ancestor that cannot be read says nothing either way
     t.procs.get_mut(&200).unwrap().parent = None;
     assert_eq!(bot_caller(&t, false, 201), None);
 }

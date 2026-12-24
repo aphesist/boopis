@@ -1,17 +1,3 @@
-//! The owner's rules list for every bot, `<root>/boopis/rules.json`, as the desktop host writes it
-//! (`docs/specs/rules-engine.md` section 11, ADR-0060).
-//!
-//! The host is the **only writer**: the plugin reads the file (`plugins/boopis/rules/store.py`), and a bot's session
-//! cannot write it (B47, H2). Every change here is checked against the revision the caller read (a stale one is
-//! [`RulesError::Conflict`]), validated (one line of at most 200 characters, a known type, known kinds), written
-//! atomically (a private temporary file, fsync, rename, mode `0600`) under `rules.json.lock`, and bumps the revision.
-//! Unknown keys are kept, at the top and in each rule.
-//!
-//! The owner's defaults are `apps/shared/data/default-rules.json` (the plugin reads a copy). A default the owner removed
-//! stays removed (`removed_defaults`); one whose text the owner changed is `edited` (its patterns stop applying in the
-//! plugin). A file this boopis cannot read is never overwritten by a guess: every change is refused until the owner
-//! restores it.
-
 use std::fmt;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -24,34 +10,20 @@ use sha2::{Digest, Sha256};
 pub mod cards;
 pub use cards::{RuleCard, card_draft, rule_card};
 
-/// The owner's default rules, shared with the plugin.
 pub const DEFAULTS_JSON: &str = include_str!("../../../apps/shared/data/default-rules.json");
-/// The file's schema this build writes and reads.
 pub const SCHEMA_VERSION: u64 = 1;
-/// The longest rule text.
 pub const MAX_TEXT: usize = 200;
-/// A lock left by a writer that died is taken over after this long.
 const STALE_LOCK: Duration = Duration::from_secs(10);
 const MAX_LIST: usize = 64;
 const MAX_MATCH: usize = 512;
 
-/// Why a change was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RulesError {
-    /// The revision the caller read is not the file's (another window, the CLI, or an outside change wrote since).
-    Conflict {
-        /// The file's revision now.
-        current: u64,
-    },
-    /// The change is not a rule this list can hold; the words say why.
+    Conflict { current: u64 },
     Invalid(String),
-    /// No rule has that id.
     NotFound,
-    /// The file cannot be read, is not a rules file, or a newer boopis wrote it: nothing is changed until it is fixed.
     Unreadable(String),
-    /// Another writer holds the lock.
     Busy,
-    /// The file system refused.
     Io(String),
 }
 
@@ -73,10 +45,6 @@ impl fmt::Display for RulesError {
 
 impl std::error::Error for RulesError {}
 
-/// The shipped defaults: `(defaults_version, kinds, rules)`.
-///
-/// # Errors
-/// [`RulesError::Unreadable`] when the embedded file is not the defaults (a build mistake, caught by the tests).
 pub fn shipped() -> Result<(u64, Vec<String>, Vec<Value>), RulesError> {
     let doc: Value = serde_json::from_str(DEFAULTS_JSON)
         .map_err(|e| RulesError::Unreadable(format!("the defaults: {e}")))?;
@@ -102,7 +70,6 @@ fn default_rule(d: &Value, now: &str) -> Value {
     })
 }
 
-/// The time as the file writes it (RFC 3339, UTC, milliseconds).
 #[must_use]
 pub fn now_text() -> String {
     let d = SystemTime::now()
@@ -120,12 +87,10 @@ pub fn now_text() -> String {
     )
 }
 
-/// A route's part: trimmed, not empty, not too long.
 fn clean(v: Option<&str>) -> Option<&str> {
     v.map(str::trim).filter(|s| !s.is_empty() && s.len() <= 200)
 }
 
-/// Days since 1970-01-01 to a civil date (Howard Hinnant's algorithm).
 fn civil(days: i64) -> (i64, u32, u32) {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
@@ -140,7 +105,6 @@ fn civil(days: i64) -> (i64, u32, u32) {
 
 static COUNTER: AtomicU64 = AtomicU64::new(0);
 
-/// A new id: `r_` for a rule, `x_` for an exception, then the time and a counter (unique within a file; checked).
 fn mint(kind: &str) -> String {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -154,14 +118,12 @@ fn mint(kind: &str) -> String {
     )
 }
 
-/// The rules file of one engine root.
 #[derive(Debug, Clone)]
 pub struct Store {
     path: PathBuf,
 }
 
 impl Store {
-    /// `<root>/boopis/rules.json`.
     #[must_use]
     pub fn under(root: &Path) -> Self {
         Self {
@@ -169,17 +131,11 @@ impl Store {
         }
     }
 
-    /// The file's path.
     #[must_use]
     pub fn path(&self) -> &Path {
         &self.path
     }
 
-    /// The file as it is, and the SHA-256 of its bytes (the host compares it with what it last wrote to see a change from
-    /// outside). `None` when there is no file yet.
-    ///
-    /// # Errors
-    /// [`RulesError::Unreadable`].
     pub fn read(&self) -> Result<Option<(Value, String)>, RulesError> {
         let bytes = match std::fs::read(&self.path) {
             Ok(b) => b,
@@ -192,11 +148,6 @@ impl Store {
         Ok(Some((doc, hex::encode(Sha256::digest(&bytes)))))
     }
 
-    /// The file, made with the owner's defaults when there is none, and given any default a newer boopis ships that the
-    /// owner did not remove. Returns the content and its digest.
-    ///
-    /// # Errors
-    /// As [`Store::read`], and the write's.
     pub fn ensure(&self, now: &str) -> Result<(Value, String), RulesError> {
         self.change(None, now, |doc| {
             let (version, _, defaults) = shipped()?;
@@ -219,11 +170,6 @@ impl Store {
         })
     }
 
-    /// Add a rule or change one (by `id`): its text, whether it is on, who it applies to, its kinds, and for an exception
-    /// what it excepts, its `match` and its state. Returns the new revision and the rule's id.
-    ///
-    /// # Errors
-    /// [`RulesError::Conflict`] on a stale revision, [`RulesError::Invalid`] for a rule this list cannot hold.
     pub fn put(
         &self,
         rule: &Value,
@@ -290,10 +236,6 @@ impl Store {
         Ok((revision(&doc), id_out))
     }
 
-    /// Switch a rule on or off.
-    ///
-    /// # Errors
-    /// As [`Store::put`]; [`RulesError::NotFound`].
     pub fn set_enabled(
         &self,
         id: &str,
@@ -313,11 +255,6 @@ impl Store {
         Ok(revision(&doc))
     }
 
-    /// Remove a rule; a default is remembered in `removed_defaults` so a newer boopis does not bring it back. Returns the
-    /// new revision and the rule as it was (the host keeps it a while for Undo, [`Store::reinsert`]).
-    ///
-    /// # Errors
-    /// As [`Store::put`]; [`RulesError::NotFound`].
     pub fn remove(
         &self,
         id: &str,
@@ -344,10 +281,6 @@ impl Store {
         Ok((revision(&doc), removed))
     }
 
-    /// Put back a rule [`Store::remove`] took out (Undo). A rule with that id already there is left as it is.
-    ///
-    /// # Errors
-    /// As [`Store::put`].
     pub fn reinsert(&self, rule: &Value, now: &str) -> Result<u64, RulesError> {
         let (_, kinds, _) = shipped()?;
         let checked = validate(rule.clone(), &kinds)?;
@@ -370,11 +303,6 @@ impl Store {
         Ok(revision(&doc))
     }
 
-    /// Put defaults back to their shipped text, on, for every bot; removed ones are added again. `ids` names some; `None`
-    /// is all of them.
-    ///
-    /// # Errors
-    /// As [`Store::put`].
     pub fn restore_defaults(&self, ids: Option<&[String]>, now: &str) -> Result<u64, RulesError> {
         let (_, _, defaults) = shipped()?;
         let (doc, _) = self.change(None, now, |doc| {
@@ -401,10 +329,6 @@ impl Store {
         Ok(revision(&doc))
     }
 
-    /// Choose the reviewer: `auto` (the cheapest connected model, chosen by the caller) or `pinned`, with its route.
-    ///
-    /// # Errors
-    /// [`RulesError::Invalid`] for another mode or a route that is half given.
     pub fn set_reviewer(
         &self,
         mode: &str,
@@ -430,11 +354,6 @@ impl Store {
         Ok(reviewer)
     }
 
-    /// Write `doc` back in place of the file's content (the owner discarded a change made outside boopis), with the
-    /// revision one past the file's, so a window that read either must read again. Returns the new revision.
-    ///
-    /// # Errors
-    /// [`RulesError::Unreadable`] when `doc` is not a rules file this boopis can hold; the write's.
     pub fn replace(&self, doc: &Value, now: &str) -> Result<u64, RulesError> {
         check_doc(doc)?;
         let (out, _) = self.change(None, now, |current| {
@@ -446,8 +365,6 @@ impl Store {
         Ok(revision(&out))
     }
 
-    /// Read, change under the lock and write back. `edit` returns whether it changed anything (the revision goes up only
-    /// then). A missing file starts from the defaults.
     fn change<F>(
         &self,
         expected: Option<u64>,
@@ -561,7 +478,6 @@ fn list_of(v: Option<&Value>, what: &str, limit: usize) -> Result<Vec<String>, R
         .collect()
 }
 
-/// A rule as the list holds it, or why not.
 fn validate(rule: Value, kinds: &[String]) -> Result<Value, RulesError> {
     let Value::Object(mut r) = rule else {
         return Err(RulesError::Invalid("a rule is an object".into()));
@@ -655,7 +571,6 @@ fn validate(rule: Value, kinds: &[String]) -> Result<Value, RulesError> {
     Ok(Value::Object(r))
 }
 
-/// `rules.json.lock`, held while a change is read and written. A lock older than [`STALE_LOCK`] is a dead writer's.
 struct Lock(PathBuf);
 
 impl Lock {
@@ -691,7 +606,6 @@ impl Drop for Lock {
     }
 }
 
-/// Write `doc` beside `path` in a private temporary file, fsync it, rename it into place; returns the digest of the bytes.
 fn write_atomic(path: &Path, doc: &Value) -> Result<String, RulesError> {
     let io = |e: std::io::Error| RulesError::Io(e.to_string());
     let mut bytes = serde_json::to_vec_pretty(doc).map_err(|e| RulesError::Io(e.to_string()))?;
