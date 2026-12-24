@@ -1,13 +1,4 @@
 // @vitest-environment jsdom
-/* One look, everywhere: a bot is drawn with the same shape and colour in every place an orb of it appears (the roster, its
-   room's header, the dock, a group's row and header, a card's origin, the palette), from real-shaped data: the live
-   provider over a fake gateway that answers `profiles.list` and the plugin's `bots.read` the way they answer, with the
-   owner's six records (`<profile>/boopis/bot.json`, 22 November 2026) and a profile made outside boopis (no record).
-
-   The owner's bug: the six profiles were made first and their records written afterwards, while the app ran, so the app
-   drew each bot with the look its name gives (kai a blue star) and then read the saved look (kai a teal circle). The room
-   drew the saved look; the roster row kept the orb it had drawn and the dock copied only the state, so both kept the
-   name's look. The test walks that sequence. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kit, lookAttrs, lookFor } from '@boopis/ui';
 import { data, setProvider } from '../../data';
@@ -27,11 +18,10 @@ import './index';
 import { S } from './model';
 import { openGroup } from './group-room';
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>;
 const HOME = '/home/owner/.local/share/dev.aphesist.boopis/engine';
 const NOW = new Date('2026-11-22T23:58:00Z');
 
-/** the owner's records, as the plugin's `bots.read` returns them (look, settings, approvals, schema_version) */
 const LOOKS: Record<string, { color: string; shape: string }> = {
   kai: { color: '#4fc9a8', shape: 'circle' },
   nina: { color: '#f23b5a', shape: 'triangle' },
@@ -47,7 +37,6 @@ const record = (name: string): Json => ({
   approvals: { deploys: true, push: true, network: true, spend: true, people: true, outside: true }
 });
 const TEAM = Object.keys(LOOKS);
-/** a profile made with the hermes command that boopis never saved anything for */
 const OUTSIDE = 'vox';
 
 class FakeLink {
@@ -60,7 +49,6 @@ class FakeLink {
   close(): Promise<void> { return Promise.resolve(); }
   emit(ev: GatewayEvent): void { for (const f of this.subs) f(ev); }
 }
-/** profiles and the plugin's records, the way the gateway and the plugin answer */
 class FakeEngine {
   own: Record<string, Json> = {};
   profiles: Json[] = [{ name: 'default', path: HOME, is_default: true, description: '' }, ...[...TEAM, OUTSIDE].map((name) => ({ name, path: HOME + '/profiles/' + name, description: name + ' of the Paper Past team' }))];
@@ -86,17 +74,13 @@ const PAPER_PAST: Group = { id: 'g-paper-past-', name: 'paper past', members: TE
 const tick = async (): Promise<void> => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 const flush = async (ms = 20): Promise<void> => { await vi.advanceTimersByTimeAsync(ms); await tick(); };
 
-/** every orb of `id` on the page: its wrapper is ``orb``'s, marked with the bot's id */
 const orbsOf = (id: string, root: ParentNode = document): Element[] => [...root.querySelectorAll('.ui-orb[data-bot="' + id + '"] > orb-avatar')];
 const lookOn = (o: Element): string => o.getAttribute('shape') + ' ' + o.getAttribute('color');
-/* the colour an orb carries: Bone and Ink as their theme draws them (`lookAttrs`), every other swatch as it is */
 const want = (l: { shape: string; color: string }): string => l.shape + ' ' + lookAttrs(l).color;
-/** the places that must agree, each found on its own so a place that draws nothing fails too */
 function places(id: string): Record<string, Element[]> {
   const card = document.getElementById('one-look-card') as HTMLElement;
   return {
     roster: orbsOf(id, S.rows.get(id)?.li ?? document.createElement('i')),
-    /* the dock's own orb of the bot (in its row or kept aside while another page shows), and any copy on the dock */
     dock: orbsOf(id, document.querySelector('.dk') ?? document.createElement('i')),
     'group row': orbsOf(id, document.querySelector('.bt-groups') ?? document.createElement('i')),
     'card origin': orbsOf(id, card),
@@ -124,17 +108,15 @@ async function mount(): Promise<void> {
   registered('dock')?.mount(document.getElementById('dock') as HTMLElement);
   await flush();
 }
-/** what the page shows now in every other place (redrawn each time, as they are when they open) */
 function drawTransient(): void {
   const card = document.getElementById('one-look-card') as HTMLElement;
-  /* an ask's lead, as the form's AskCard draws it (form.ts askerLead): one asker's orb, several askers' stack */
   const bots = data().bots.snapshot().bots, one = (id: string) => bots.find((b) => b.id === id) ?? { id, name: id };
   card.innerHTML = [...TEAM, OUTSIDE].map((id) => kit.html.avatar({ bot: one(id), size: 16 })).join('') + kit.html.avatar({ variant: 'stack', members: TEAM.map(one), size: 16, max: 6 });
   openPalette({ scope: 'bots' });
 }
 
 beforeEach(() => {
-  vi.stubGlobal('ResizeObserver', class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } });
+  vi.stubGlobal('ResizeObserver', class { observe(): void { } unobserve(): void { } disconnect(): void { } });
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined }));
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   Element.prototype.scrollIntoView = (): void => undefined;
@@ -149,25 +131,22 @@ describe('a bot looks the same in every place', () => {
   it('before its record is written, everywhere wears the look its name gives; once it is written, everywhere wears the saved look', async () => {
     await mount();
 
-    /* 1. the profiles exist, boopis has no record of them yet: the look each name gives, the same in every place */
     drawTransient();
     for (const id of [...TEAM, OUTSIDE]) {
       for (const [where, orbs] of Object.entries(places(id))) {
-        if (where === 'group row') continue;   /* a group row draws a member that is a bot of the user, checked below */
+        if (where === 'group row') continue;
         expect(orbs.length, id + ' in the ' + where).toBeGreaterThan(0);
         for (const o of orbs) expect(lookOn(o), id + ' in the ' + where).toBe(want(lookFor(id)));
       }
     }
 
-    /* 2. the records are written from elsewhere (the team was set up through the plugin while the app ran) and the roster
-          is read again: the six are drawn with the saved look in every place, the profile made outside keeps its name's */
     for (const id of TEAM) engine.own[id] = record(id);
     engine.main.emit({ type: 'profiles.changed', payload: {} } as unknown as GatewayEvent);
     await flush(500); await live.settled(); await flush();
     drawTransient();
     for (const id of TEAM) {
       for (const [where, orbs] of Object.entries(places(id))) {
-        if (where === 'group row' && !orbs.length) continue;   /* folded into "+N" */
+        if (where === 'group row' && !orbs.length) continue;
         expect(orbs.length, id + ' in the ' + where).toBeGreaterThan(0);
         for (const o of orbs) expect(lookOn(o), id + ' in the ' + where).toBe(want(LOOKS[id]!));
       }
@@ -178,8 +157,6 @@ describe('a bot looks the same in every place', () => {
     }
     expect(places('kai')['group row']!.length, 'the group row shows its first members').toBeGreaterThan(0);
 
-    /* 3. a bot's room (it has no header of its own since board 11: the chrome's title pill and the details pane carry its orb; whatever
-       orb of it the room draws, an ask's or the status line's, wears the same look), and the group's row: the same looks */
     for (const id of TEAM) {
       emit('hx:bot-select', { id, from: 'test' });
       await flush();
@@ -187,7 +164,6 @@ describe('a bot looks the same in every place', () => {
     }
     openGroup(PAPER_PAST.id);
     await flush();
-    /* a room has no header of its own (board 12): its members' stack is its row's in the sidebar (and the title pill's) */
     const gh = document.querySelector('.bt-group-rows [data-gid="' + PAPER_PAST.id + '"]') as HTMLElement;
     for (const id of TEAM.slice(0, 3)) {
       const orbs = orbsOf(id, gh);
@@ -196,7 +172,6 @@ describe('a bot looks the same in every place', () => {
     }
     expect(gh.querySelector('.ui-stack__more')?.getAttribute('data-more')).toBe('+3');
 
-    /* 4. nothing anywhere on the page draws one of the six in another look */
     for (const id of TEAM) for (const o of orbsOf(id)) expect(lookOn(o), id).toBe(want(LOOKS[id]!));
-  }, 30_000);   /* it mounts the whole Bots tab and the dock and walks six rooms */
+  }, 30_000);
 });

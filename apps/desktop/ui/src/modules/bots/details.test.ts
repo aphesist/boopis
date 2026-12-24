@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* A bot's details pane (board 11): only what exists, each row a way into the bot's settings, a routine's switch the provider's. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setState } from '../../core/state';
 import { registered } from '../../core/registry';
@@ -28,7 +27,7 @@ function mount(): void {
   setState({ tab: 'bots', right: 'open' });
 }
 beforeEach(() => {
-  vi.stubGlobal('ResizeObserver', class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } });
+  vi.stubGlobal('ResizeObserver', class { observe(): void { } unobserve(): void { } disconnect(): void { } });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => setTimeout(() => { fn(0); }, 0));
   localStorage.clear();
@@ -65,7 +64,7 @@ describe('a bot\'s details pane', () => {
   it('a routine\'s switch pauses and resumes it through the provider', () => {
     mount(); openBot('kai');
     const sw = document.querySelector<HTMLElement>('#hx-right-shell [data-schedule]');
-    if (!sw) { expect(document.querySelector('#hx-right-shell .k7-pane__sec')?.textContent).toBe('Work'); return; }   /* the mock gives kai no routine: nothing is drawn for it */
+    if (!sw) { expect(document.querySelector('#hx-right-shell .k7-pane__sec')?.textContent).toBe('Work'); return; }
     const was = sw.getAttribute('aria-checked') === 'true';
     sw.click();
     expect(paused).toEqual([[sw.dataset['schedule'], was]]);

@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* A bot's ask for its screen, in its chat (stories v7/bots-computer 1a to 1d). */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import type { Bot, ScreenSession, ScreenSource } from '../../data';
@@ -69,7 +68,7 @@ describe('the ask card', () => {
       expect(row.textContent).toContain(words);
       expect(row.querySelector('[data-value]')).toBeNull();
     }
-    expect(log.released).toBe(1);   /* the one it looked at to see whether the person has the screen, let go at once */
+    expect(log.released).toBe(1);
   });
   it('keeps its in-control card when the question ended meanwhile, and folds when the screen is handed back', async () => {
     const { log, control } = mount();

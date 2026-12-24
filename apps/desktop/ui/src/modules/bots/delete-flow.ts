@@ -1,6 +1,3 @@
-/* Deleting a bot, one flow for its sheet and Settings › Bots (the sheet's, moved here on the kit at the 7a follow-ups): say what goes
-   (the provider's removal note, counted on disk), offer Archive first, and delete only on a second press of "Delete permanently"; the
-   name is the confirmation the plugin asks for (`remove(id, confirm)`). Drawn into the host the caller gives, as a kit Block. */
 import { kit } from '@boopis/ui';
 import type { BotsAdmin } from '../../data';
 import { fill } from '../settings/page';
@@ -8,10 +5,10 @@ import { actionsHTML, buttonHTML, esc, said } from '../settings/rows';
 
 export interface DeleteFlow {
   id: string; name: string; admin: BotsAdmin;
-  /** Cancel: the flow is closed */ onCancel(): void;
-  /** "Archive instead" */ onArchive(): void;
-  /** deleted (the provider has said so) */ onDone(name: string): void;
-  /** still wanted (the sheet or the page it is drawn in is still open) */ live?(): boolean;
+  onCancel(): void;
+  onArchive(): void;
+  onDone(name: string): void;
+  live?(): boolean;
 }
 const head = (name: string): string => kit.html.sectionHead({ title: 'Delete ' + name + ' for good?' });
 

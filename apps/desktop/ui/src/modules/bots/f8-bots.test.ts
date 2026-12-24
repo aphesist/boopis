@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The Bots tab's answers to F8 (bots/index.ts): its stops from the store, the boopis bot first as the sidebar shows it; a stop opens through
-   the bus; its parts are the open bot's holds, then its form cards; its row is the bot's list row. */
 import { describe, expect, it, vi } from 'vitest';
 import { on, resetBus } from '../../core/bus';
 import { needsOf, registered } from '../../core/registry';
@@ -19,7 +17,6 @@ describe('F8 over the Bots tab', () => {
     const snap = base.bots.snapshot();
     const first = snap.bots.find((b) => b.attention);
     expect(first).toBeTruthy();
-    /* the boopis bot, needing you, listed after the others in the store */
     const bots = [...snap.bots, { ...(first as NonNullable<typeof first>), id: BOOPIS_ID, name: 'boopis', attention: 'question' }];
     setProvider({ ...base, bots: { ...base.bots, snapshot: () => ({ ...snap, bots }) } } as DataProvider);
     const want = bots.filter((b) => b.attention && b.id !== BOOPIS_ID).map((b) => b.id);
@@ -36,7 +33,7 @@ describe('F8 over the Bots tab', () => {
       + '<hx-card data-wait-key="c"><button data-hx-attention>card</button></hx-card><div data-kit="AskCard" data-state="needs" data-wait-key="a"><button data-hold>hold</button></div>'
       + '<div data-kit="AskCard" data-state="done"><button data-hold>old</button></div></div>';
     const src = needsOf('bots');
-    expect(src?.parts('nina')).toEqual([]);   /* not drawn: another bot's chat, or none */
+    expect(src?.parts('nina')).toEqual([]);
     Object.assign(S, { view: 'bot', sel: 'nina' });
     expect(src?.parts('nina').map((b) => b.textContent)).toEqual(['hold', 'card']);
     expect(src?.row('nina')?.getAttribute('data-value')).toBe('nina');
@@ -46,7 +43,7 @@ describe('F8 over the Bots tab', () => {
 describe('F8 over a bot whose thread is drawn again', () => {
   it('a second approval arriving redraws the whole thread: F8 goes on to it, not back to the first, nor to the next bot', async () => {
     vi.useFakeTimers();
-    vi.stubGlobal('ResizeObserver', class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } });
+    vi.stubGlobal('ResizeObserver', class { observe(): void { } unobserve(): void { } disconnect(): void { } });
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     Element.prototype.scrollIntoView = (): void => undefined;
     const base = createMockProvider({ simulate: false });

@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* A team plan's card as the host tells its build (ADR-0069): its bots in their own looks and the ones it keeps, each action where the
-   apply is, the report as the host gave it, a failed build tried again and followed to the plan that tries it, in place. */
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { data, setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -31,7 +29,7 @@ describe('the rows', () => {
     expect([orbOf(rows[0])?.getAttribute('shape'), orbOf(rows[0])?.getAttribute('color')]).toEqual(['star', '#f2a65a']);
     expect(orbOf(rows[2])).toBeNull();
     expect([rows[3]?.dataset['mark'], rows[3]?.textContent]).toEqual(['kept', 'keeps kai already there']);
-    expect(rows.some((r) => r.dataset['state'])).toBe(false);   /* nothing is said of an apply before one began */
+    expect(rows.some((r) => r.dataset['state'])).toBe(false);
   });
   it('follows the host\'s steps: made with its time, making live at work, waiting; the count at the head', () => {
     const p = plan({ state: 'applying' });
@@ -62,7 +60,7 @@ describe('the rows', () => {
   });
   it('a plan tried again is drawn as the plan that tries it, keyed by the first of the chain', () => {
     const a = plan({ state: 'failed' }), b = plan({ state: 'applying', retryOf: a.hash });
-    expect(followed([a, b]).map((x) => x.hash)).toEqual([a.hash, b.hash]);   /* the successor is not known yet */
+    expect(followed([a, b]).map((x) => x.hash)).toEqual([a.hash, b.hash]);
     noteSuccessor(a.hash, b.hash);
     expect(followed([a, b]).map((x) => x.hash)).toEqual([b.hash]);
     expect([rootOf(b, [a, b]), latestOf(a.hash, [a, b])]).toEqual([a.hash, b.hash]);

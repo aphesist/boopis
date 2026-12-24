@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The held strip after the first run's way out (the owner's pass: "Remove 1 bot · kai archive" waited there, kai long gone): a plan whose every
-   action takes away a bot that is not there is never offered; any other still is. */
 import { describe, expect, it } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';

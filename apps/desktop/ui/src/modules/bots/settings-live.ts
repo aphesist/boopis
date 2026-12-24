@@ -1,12 +1,3 @@
-/* The settings sheet of a bot that is a real Hermes profile (`bots.admin`). Same sheet, same sections and keys as the mock's
-   (settings.ts), with three differences that follow from the bot being real:
-   - what Hermes keeps (role, SOUL.md, model, routines) is edited here and written only when you have seen the diff of each
-     file and said save (the config diff card's rule, FORMS.md "setup"); routines pause and resume at once, like a switch;
-   - what boopis keeps (its look, governance, cap, workspace, what it asks first) is saved at once, in the bot's own store;
-   - archive keeps everything and is undone from the floating Notice; delete says what goes, and asks twice.
-   Nothing is shown that Hermes did not report: a list it did not answer says so. The sheet is the kit's (settings.ts, step 2a): the
-   Pane as a sheet, folding SectionHeads, Fields, Card rows with Switches, Segmenteds, the model's Menu, a review of each file's diff
-   as the kit's DiffView, and the foot's Buttons. */
 import { cap1, el, esc } from '../../core/dom';
 import { kit } from '@boopis/ui';
 import type { DiffLine, RowOpts } from '@boopis/ui';
@@ -32,7 +23,6 @@ const log = logger('bots.sheet');
 const on = (list: readonly BotCapability[] | null): BotCapability[] => (list ?? []).filter((c) => c.enabled);
 const count = (n: number, one: string, many: string): string => n + ' ' + (n === 1 ? one : many);
 
-/** the line that says what a capability list holds: "3 skills on of 5", or that Hermes has not said */
 export function inventoryLine(label: string, one: string, many: string, list: readonly BotCapability[] | null, note: string | undefined): string {
   if (list === null) return label + ': unknown' + (note ? '. ' + note : '');
   if (!list.length) return label + ': none';
@@ -40,11 +30,8 @@ export function inventoryLine(label: string, one: string, many: string, list: re
   return label + ': ' + (names.length < list.length ? names.length + ' of ' + list.length + ' on' : count(names.length, one, many) + ' on') + (names.length && names.length <= 6 ? ' (' + names.join(', ') + ')' : '');
 }
 
-
 const sentence = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-/** what the cap per run means, said where it is set (ADR-0050) */
 export const CAP_HINT = 'Pauses and asks you when it’s reached.';
-/** the cap's placeholder: no cap is the default (copy rule 5) */
 export const CAP_PLACEHOLDER = 'No cap';
 
 export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | null, keepFocus: boolean): void {
@@ -64,21 +51,17 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
   const live = (): boolean => S.sheetOpen && S.sheetFor === b.id;
   const k = (key: string): string => 'bt-' + key + '-' + b.id;
   const btn = (label: string, act: string, variant: 'secondary' | 'primary' | 'tint' | 'ghost' = 'ghost', more: Record<string, string> = {}): string => kit.html.button({ label, variant, attrs: { 'data-act': act, ...more } });
-  /* the boopis bot is never archived or deleted (the plugin refuses both, QA D21): its sheet offers neither */
   const main = b.id === BOOPIS_ID;
   const { body, foot } = sheetFrame(b, sh, (main ? '' : btn('Archive', 'archive', 'ghost', { 'aria-label': 'Archive ' + b.name }) + btn('Delete…', 'delete', undefined, { 'aria-label': 'Delete ' + b.name })) + btn('Review changes', 'review', 'primary', { hidden: '' }) + btn('Done', 'done'));
 
-  /* the two parts that stand in for the sections while they are needed: the diff to review, and the question before a delete */
   const review = el('section', { class: 'bt-review', 'aria-label': 'Review before saving', hidden: true });
   const gone = el('section', { class: 'bt-review', 'aria-label': 'Delete ' + b.name, hidden: true });
 
-  /* ───────── role and instructions: profile.yaml and SOUL.md ───────── */
   const roleF = fieldOf({ id: k('role'), label: 'Role, shown under its name', value: pend.role, hint: 'Other bots read it too.' });
   inputOf(roleF).addEventListener('input', (e) => { pend.role = (e.target as HTMLInputElement).value; paintDirty(); });
   const instrF = fieldOf({ id: k('instructions'), kind: 'multiline', rows: 4, label: 'Instructions', placeholder: loaded ? 'How it should work, what to avoid, who to tell' : 'Reading…', value: pend.instructions, disabled: !loaded, hint: loaded ? 'Applies from its next session.' : (info.notes.detail ?? 'It has not been read yet.') });
   inputOf(instrF).addEventListener('input', (e) => { pend.instructions = (e.target as HTMLTextAreaElement).value; paintDirty(); });
 
-  /* ───────── model: config.yaml ───────── */
   const models = [...admin.models()];
   if (info.model && !models.includes(info.model)) models.unshift(info.model);
   const modelHint = info.model ? null : info.notes.detail ?? (models.length ? 'None pinned yet.' : 'Connect a model provider first.');
@@ -86,11 +69,9 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
   const modelField = modelCard.querySelector<HTMLElement>('[data-model-pick]') as HTMLElement;
   wireModelField(modelField, () => { openModelMenu(modelField, { label: 'Model', models, value: modelField.dataset['value'] ?? '', onPick: (v) => { pend.model = v; paintDirty(); } }); });
 
-  /* ───────── routines: Hermes's cron store, this profile's ───────── */
   const routines = el('div', { class: 'bt-routines', role: 'list', 'aria-label': 'Routines' });
   const routineErr = errorOf();
   const jobsKnown = info.jobs !== null;
-  /* where a routine's result goes, in words, with a link to the room when it posts to one of the groups */
   function deliveryLine(deliver: string): HTMLElement | null {
     const rooms = data().groups.snapshot().groups;
     const parts = deliveryParts(deliver, rooms, (p) => bot(p)?.name ?? p);
@@ -159,7 +140,6 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
     paintRoutines(); paintDirty();
   });
 
-  /* ───────── what boopis keeps for it: its own store, saved at once ───────── */
   const c = b.cfg;
   const ownErr = errorOf();
   const own = (p: Partial<Pick<BotConfig, 'gov' | 'cap'>>, then?: () => void, undo?: () => void): void => {
@@ -167,15 +147,13 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
     admin.saveOwn(b.id, { cfg: p }).then(() => { if (p.gov) c.gov = p.gov; then?.(); }).catch((e: unknown) => { undo?.(); sayError(ownErr, 'boopis did not save it: ' + sentence(e)); });
   };
   const gov = segFieldOf(k('gov'), 'Governance', [{ value: 'governed', label: 'Governed' }, { value: 'ungoverned', label: 'Ungoverned' }], c.gov);
-  /* refused (governed mode needs a frontier model): the choice goes back to what is saved, and the reason shows below */
   gov.addEventListener('ui:change', (e) => { const v = (e as CustomEvent<{ value: string }>).detail.value as BotConfig['gov']; own({ gov: v }, undefined, () => { setSeg(gov.querySelector('.k7-seg'), c.gov); }); });
   const capCard = cardOf([{ label: 'Cap per run', sub: CAP_HINT, control: kit.html.field({ id: k('cap'), ariaLabel: 'Cap per run', value: c.cap, mono: true, placeholder: CAP_PLACEHOLDER, attrs: { inputmode: 'decimal', spellcheck: 'false' } }) }]);
   const capIn = capCard.querySelector<HTMLInputElement>('#' + CSS.escape(k('cap'))) as HTMLInputElement;
   capIn.classList.add('bt-cap');
   let capTimer = 0;
-  capIn.addEventListener('input', () => { const v = capIn.value.trim(); window.clearTimeout(capTimer); capTimer = window.setTimeout(() => { if (v === '' || /^\d{1,4}(\.\d{1,4})?$/.test(v)) own({ cap: v }); }, 500); });   /* empty: no cap */
+  capIn.addEventListener('input', () => { const v = capIn.value.trim(); window.clearTimeout(capTimer); capTimer = window.setTimeout(() => { if (v === '' || /^\d{1,4}(\.\d{1,4})?$/.test(v)) own({ cap: v }); }, 500); });
 
-  /* ───────── what it has: skills and servers read only; its toolsets switch here (ADR-0048), and its project folder (ADR-0049) ───────── */
   const caps = el('div', { class: 'bt-caps' }, [
     hintOf(inventoryLine('Skills', 'skill', 'skills', info.skills, info.notes.detail)),
     hintOf(inventoryLine('Connectors', 'connector', 'connectors', info.mcpServers, info.notes.detail))
@@ -210,7 +188,7 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
   }
 
   const jobsMeta = info.jobs ? (info.jobs.filter((j) => j.enabled).length ? info.jobs.filter((j) => j.enabled).length + ' on' : 'none') : 'unknown';
-  const modelSec = sectionOf('model', 'Model', info.model ? modelName(info.model) : 'not set', [modelCard]);   /* one name for the model, the row's (QA D20) */
+  const modelSec = sectionOf('model', 'Model', info.model ? modelName(info.model) : 'not set', [modelCard]);
   body.append(
     whoOf(b), review, gone,
     lookSection(b),
@@ -225,7 +203,6 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
   paintRoutines();
   const heads = wireSectionKeys(body);
 
-  /* ───────── the foot: archive, delete, review, done ───────── */
   const act = (a: string): HTMLButtonElement => foot.querySelector<HTMLButtonElement>('[data-act="' + a + '"]') as HTMLButtonElement;
   const archive = foot.querySelector<HTMLButtonElement>('[data-act="archive"]'), del = foot.querySelector<HTMLButtonElement>('[data-act="delete"]'), reviewBtn = act('review');
   if (archive) armArchive(archive, b.name, () => { void archiveBot(); });
@@ -241,7 +218,6 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
     if (!n) review.hidden = true;
   };
 
-  /* what each change would write, as the kit's DiffView draws a file, then save */
   const linesOf = (diff: string): DiffLine[] => diff.split('\n').map((l) => ({ sign: l.startsWith('+') ? '+' : l.startsWith('-') ? '-' : ' ', text: l.replace(/^[+\- ]/, '') }));
   function showReview(confirmModel = false, ask: string | null = null): void {
     const planned = writes();
@@ -270,12 +246,10 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
     requestAnimationFrame(() => { review.scrollIntoView({ block: 'nearest' }); save.focus({ preventScroll: true }); });
   }
 
-  /* delete: say what goes, archive is the first answer, the second is two clicks away (delete-flow.ts, shared with Settings › Bots) */
   async function askDelete(): Promise<void> {
     review.hidden = true;
     await deleteFlow(gone, { id: b.id, name: b.name, admin, live, onCancel: () => { del?.focus(); }, onArchive: () => { void archiveBot(); }, onDone: (name) => { afterGone(); kit.notify('Deleted ' + name); } });
   }
-  /** archive (QA D21): the sheet closes at once, nothing stands disabled, and the archive ends in one notice: done with Undo, or not done */
   async function archiveBot(): Promise<void> {
     const name = b.name, id = b.id;
     closeSettings(true); focusConversation();
@@ -288,7 +262,6 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
       kit.notify(name + ' wasn’t archived.');
     }
   }
-  /** the bot is gone from the list (the provider said so); open the next one, or the new-bot form when there is none */
   function afterGone(): void {
     closeSettings(true);
     const next = S.bots[0];

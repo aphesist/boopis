@@ -35,7 +35,6 @@ export const memberBot = (m: GroupMember): BotLike => bot(m.profile) ?? { id: m.
 export const namesOf = (members: readonly GroupMember[]): string => namesText(members.map((m) => m.name));
 const memberOf = (g: Group, idOrProfile: string): GroupMember | undefined => g.members.find((m) => m.id === idOrProfile || m.profile === idOrProfile);
 
-/* ───────── view ───────── */
 interface RoomComposer { readonly value: string; setValue(t: string): void; insert(t: string): void; focus(): void; paint(g: Group): void }
 const G = {
   scroll: null as HTMLElement | null, log: null as HTMLElement | null, zone: null as HTMLElement | null, hint: null as HTMLElement | null, queue: null as HTMLElement | null, place: null as import('@boopis/ui').KeepPlace | null,
@@ -49,7 +48,7 @@ export function mountGroupPane(root: HTMLElement): HTMLElement {
   const log = el('div', { class: 'bt-log', role: 'log', 'aria-label': 'Group messages' });
   const boardEl = el('section', { class: 'bt-board', 'aria-label': 'Kanban board', hidden: true });
   col.append(log, boardEl);
-  followEngine(() => col);   /* derived from board S36, as in a bot's chat */
+  followEngine(() => col);
   scroll.append(col);
   const zone = el('div', { class: 'bt-composer-zone' });
   const hint = el('div', { class: 'bt-zone-slot', hidden: true }), queue = el('div', { class: 'bt-zone-slot', hidden: true }), slot = el('div', { class: 'bt-composer' });
@@ -61,7 +60,6 @@ export function mountGroupPane(root: HTMLElement): HTMLElement {
     bot: (id) => { const b = bot(id); const g = group(S.groupSel); const m = g ? memberOf(g, id) : undefined; if (!b && !m) return null; return { bot: b ? { ...b, id: b.id, name: b.name } : mdBot(m as GroupMember), state: b?.state ?? 'idle', model: b?.info?.model ?? null, where: g?.name ?? null }; },
     ask: (id) => { const g = group(S.groupSel); if (g) { const m = memberOf(g, id); if (m) replyTo(g, m.id); } }
   });
-  /* a paused discussion's line carries "Let them continue" (the SystemLine's action) */
   log.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('[data-kit~="SystemLine"] [data-line]'), g = group(S.groupSel);
     const more = b?.closest<HTMLElement>('[data-more]')?.dataset['more'];
@@ -86,7 +84,7 @@ export function openGroup(id: string | null): void {
   leaveFresh();
   const shown = S.view === 'group' && DRAWN === g.id && !S.groupPane?.hidden;
   S.groupSel = g.id; S.view = 'group';
-  if (state.tab !== 'bots' && !S.quiet) setState({ tab: 'bots' });   /* a background event never navigates (QA A3) */
+  if (state.tab !== 'bots' && !S.quiet) setState({ tab: 'bots' });
   closeSettings(true);
   if (S.room) S.room.hidden = true;
   if (S.newPane) S.newPane.hidden = true;
@@ -98,18 +96,14 @@ export function openGroup(id: string | null): void {
   paintComposer(g);
   paintDetails();
   emit('hx:title', { tab: 'bots', title: g.name, members: g.members.map((m) => m.profile) });
-  /* the room's messages are read as it opens; a thread that arrives is drawn in place */
   void groups().open(g.id).catch((e: unknown) => { kit.notify('This group could not be read: ' + sentence(e)); });
 }
 
-/* ───────── what the details pane does to the open room (group-details.ts draws the controls) ───────── */
 export function renameGroup(g: Group, name: string): void {
   const next = name.trim();
   if (!next || next === g.name) return;
   groups().rename(g.id, next).catch((e: unknown) => { kit.notify('It was not renamed: ' + sentence(e)); paintDetails(); });
 }
-/** The most rounds `boopis run --group` lets one discussion take in this group. The engine pauses a discussion at its own limit and has
- *  none per room, so this is boopis's cap, kept by the host and read by the command line; the app's own Continue button is unchanged. */
 export function openRoundLimit(g: Group, anchor: HTMLElement): void {
   groups().roundLimit(g.id).then((cur) => {
     openLimitMenu(anchor, {
@@ -119,7 +113,6 @@ export function openRoundLimit(g: Group, anchor: HTMLElement): void {
   }).catch((e: unknown) => { kit.notify('The limit could not be read: ' + sentence(e)); });
 }
 export const boardShown = (): boolean => G.boardOpen;
-/** the group's kanban board takes the thread's place in the column (and the composer's), or gives it back */
 export function showBoard(open: boolean, g?: Group): void {
   if (open === G.boardOpen && !(open && g)) return;
   G.boardOpen = open;
@@ -135,28 +128,18 @@ export function archiveGroup(g: Group): void {
   }).catch((e: unknown) => { kit.notify('It was not archived: ' + sentence(e)); });
 }
 
-/* ───────── the thread ───────── */
 const ENTRY = new WeakMap<HTMLElement, { msgs: GroupText[]; who: string }>();
-/** the last message the user has seen in each group (this run), and how many arrived below the fold since */
 const SEEN = new Map<string, string>();
-/* `you`: how many of the unread messages address the person: the jump button says so */
 const U = { unread: 0, you: 0, away: false, divider: null as HTMLElement | null };
 
 const mdBot = (m: GroupMember): MdBot => { const b = bot(m.profile); return { ...memberBot(m), id: m.profile || m.id, name: m.name, handle: m.handle, ...(b?.role ? { role: b.role } : {}) }; };
-/** the bots that exist and are not in the room: a mention of one is a muted chip, and the composer says so before sending */
 const outsiders = (g: Group): Array<MdBot & { handle: string }> => S.bots.filter((b) => !g.members.some((m) => m.profile === b.id)).map((b) => ({ ...b, id: b.id, name: b.name, handle: b.id }));
-/* `you`: in what a member writes, `@user` is the person (the engine's handle for them in a room): their own capsule, and the message
-   marked for them. What the person writes (their messages, their draft) addresses nobody by it */
 const ctxOf = (g: Group, you = true): MarkdownCtx => ({ ...mentionCtx(g.members.map(mdBot), { everyone: true, outside: outsiders(g) }), ...(you ? { you } : {}) });
-/** a member's message that addresses the person by the engine's handle for them (`@user`, markdown.ts) */
 const toYou = (g: Group) => (m: GroupMessage): boolean => m.kind === 'text' && m.who !== 'you' && markdown.toYou(m.text, ctxOf(g));
-/** the hint over a draft that names a bot that is not here: "nimbus isn't in this room: send it to their chat, or send without them" */
 export function outsideHint(g: Group, text: string): string {
   const out = markdown.outsiders(text, g.members, outsiders(g));
   return out.length ? listWords(out.map((b) => b.name)) + (out.length === 1 ? " isn't" : " aren't") + ' in this room: send it to ' + (out.length === 1 ? 'their' : 'their own') + ' chat, or send without them' : '';
 }
-/** "@kai." names nobody: the engine reads a full stop (or a colon, a hyphen, an underscore) right after a handle as part of it. The
-    hint says so for a draft whose handle would name a member or the room without that mark (the composer leaves it as text) */
 export function nearMissHint(g: Group, text: string): string {
   const handles = new Set([...g.members.map((m) => m.handle.toLowerCase()), ...EVERYONE_HANDLES]);
   const said: string[] = [];
@@ -167,13 +150,11 @@ export function nearMissHint(g: Group, text: string): string {
   }
   return said.slice(0, 2).join(' ');
 }
-/** a message of this room opened in a bot's own chat, as a draft the owner sends (nothing is forwarded by itself; rosters are frozen, so the bot cannot join) */
 export function sendToBot(b: { id: string }, text: string): void {
   emit('hx:bot-select', { id: b.id, from: 'group' });
   const c = S.composer; if (!c) return;
   c.setValue(text); c.focus();
 }
-/** under a member's message that names a bot that is not in the room: the kit's Notice says so, and offers the message in that bot's own chat */
 function outsideNote(g: Group, m: GroupText): HTMLElement | null {
   const out = markdown.outsiders(m.text, g.members, outsiders(g));
   if (!out.length) return null;
@@ -185,13 +166,9 @@ function outsideNote(g: Group, m: GroupText): HTMLElement | null {
   });
   return note;
 }
-/** other parts of the room's composer can hold a message back (a running turn it would cancel): a guard returns false to stop the send */
 const GUARDS: Array<(g: Group, text: string) => boolean> = [];
 export const addSendGuard = (fn: (g: Group, text: string) => boolean): void => { GUARDS.push(fn); };
-/** the folders a member's paths resolve in: the folder the engine said its bot works in (none known: absolute paths only) */
 const rootsOf = (g: Group, who: string): string[] => { const m = memberOf(g, who); const ws = m ? data().bots.workspace?.(m.profile) : null; return ws ? [ws] : []; };
-/** whom a message is for, in words (its turn's accessible name says it; board 12 draws the name alone): round 0 answers the user; a
-    later round goes to the members the room names, or its mentions name, and to the person when it addresses them (`@user`) */
 function recipients(g: Group, m: GroupText): string[] {
   if (m.who === 'you') return [];
   if (m.round === 0) return ['you'];
@@ -203,9 +180,7 @@ function replyTo(g: Group, who: string): void {
   const m = memberOf(g, who), c = G.composer; if (!m || !c) return;
   const v = c.value; c.insert((v && !/\s$/.test(v) ? ' ' : '') + '@' + m.handle + ' '); c.focus();
 }
-/** a node goes before who is replying: a reply lands above the status line */
 function placeInLog(n: Node): void { const log = G.log as HTMLElement; if (G.status && G.status.isConnected) G.status.before(n); else log.append(n); }
-/** the "NEW" line before the first message the user has not seen (the kit's TimeSeparator, in the accent) */
 const unreadDivider = (): HTMLElement => { const d = kit.timeSeparator({ text: 'NEW', unread: true }); d.setAttribute('aria-label', 'New messages since you last looked'); d.classList.add('bt-unread'); return d; };
 
 let DRAWN: string | null = null;
@@ -240,7 +215,6 @@ function drawLog(g: Group): void {
     const seen = SEEN.get(g.id);
     const at = seen ? msgs.findIndex((x) => x.id === seen) : -1;
     const firstNew = at >= 0 ? msgs.slice(at + 1).find((x) => !(x.kind === 'text' && x.who === 'you')) : undefined;
-    /* a time separator heads the thread (12 --text-dim, centred); there is no other on a gap the data can tell */
     const first = msgs.find((m) => m.t);
     if (first) log.append(kit.timeSeparator({ text: first.t }));
     let prev: GroupMessage | null = null, entry: HTMLElement | null = null;
@@ -253,17 +227,13 @@ function drawLog(g: Group): void {
   paintAsks(g);
   paintStatus(g);
 }
-/** the lead handing the user's message to other members (board K02-12's line, COVERAGE conflict 4): the lead's orb, a chevron, then the
-    member it went to, or the members stacked; the words name them all */
 function handoffLine(g: Group, text: string, h: NonNullable<GroupNote['handoff']>): HTMLElement {
   const bot = (id: string): BotLike | null => { const m = memberOf(g, id); return m ? memberBot(m) : null; };
   const from = bot(h.from), to = h.to.map(bot).filter((b): b is BotLike => !!b);
   return kit.systemLine({ variant: 'handoff', text, ...(from ? { from } : {}), ...(to.length ? { to: to.length === 1 ? to[0] as BotLike : to } : {}), attrs: { 'data-handoff': '' } });
 }
-/** a message into the thread; returns the turn it is in (the previous one, when the same member wrote it) or null for a line */
 function renderMsg(g: Group, m: GroupMessage, prev: GroupMessage | null, prevEntry: HTMLElement | null): HTMLElement | null {
   if (m.kind === 'note') {
-    /* what the room says: a routine a member made leads with the clock; a discussion paused at its limit offers to let it run on */
     const line = m.handoff ? handoffLine(g, m.text, m.handoff)
       : kit.systemLine({ text: m.text, ...(m.about === 'routine' ? { icon: 'clock' } : {}), ...(m.more ? { action: 'Let them continue', attrs: { 'data-more': m.more } } : {}) });
     line.setAttribute('role', 'status');
@@ -277,8 +247,6 @@ function renderMsg(g: Group, m: GroupMessage, prev: GroupMessage | null, prevEnt
   else node = markdown(m.text, ctxOf(g));
   NODE.set(m.id, node);
   const away = you ? null : outsideNote(g, m);
-  /* the kit's Bubble: yours in ink (a room is not one bot's chat, 18.1), a member's on --bubble-agent; a message to you gets the
-     amber wash; the first of a member's run carries its name in its colour and its orb in the gutter (19) */
   const member = you ? undefined : memberOf(g, m.who);
   const wrap = (byline: boolean): HTMLElement => bubbleOf(node, you ? { kind: 'user' } : { kind: 'agent', toYou: toYou(g)(m), gutter: true, byline: byline && member ? { bot: memberBot(member), colour: memberBot(member).color || '' } : null });
   if (prev && prev.kind === 'text' && prev.who === m.who && prevEntry && prevEntry.isConnected && ENTRY.has(prevEntry)) {
@@ -315,7 +283,6 @@ function appendMsg(g: Group, m: GroupMessage): void {
   const log = G.log as HTMLElement;
   log.querySelector('.bt-empty')?.remove();
   if (!log.querySelector('[data-kit~="TimeSeparator"]') && m.t) log.prepend(kit.timeSeparator({ text: m.t }));
-  /* the turn this message can join: the last thing in the thread before who is replying, unless an approval or a line came between */
   const lastEl = G.status && G.status.isConnected ? G.status.previousElementSibling : log.lastElementChild;
   const lastEntry = lastEl && lastEl.matches('[data-hx-turn]') ? (lastEl as HTMLElement) : null;
   const entry = renderMsg(g, m, lastEntry ? prev : null, lastEntry);
@@ -333,21 +300,15 @@ function appendMsg(g: Group, m: GroupMessage): void {
     setJump(U.unread, U.you);
   }
 }
-/** how many messages arrived below the fold, and how many of them address the person (`@user`): the button says so */
 function setJump(n: number, you = 0): void {
   G.below?.news(n <= 0 ? null : (n === 1 ? '1 new message' : n + ' new messages') + (you > 0 ? (n === 1 ? ', for you' : ', ' + you + ' for you') : ''));
 }
-/** the user has seen the end of the thread: remember its last message, and the jump goes */
 function markSeen(g: Group): void {
   const msgs = groupThread(g.id), last = msgs[msgs.length - 1];
   if (last) SEEN.set(g.id, last.id);
   U.unread = 0; U.you = 0; setJump(0);
 }
 
-/* ───────── a member's approval, in the room (board 12): the bot's own approval that waits on you, as the kit's AskCard in the gutter
-   under what that member last said here (at the thread's tail when it has said nothing). It is the same approval the bot's chat and
-   the dock show: deciding it anywhere takes it away here. Drawn again only when which approvals wait, or where, changes, so a hold
-   under way is never interrupted ───────── */
 let ASKS = '';
 function pendingAsks(g: Group): Array<{ b: Bot; m: ApprovalMessage; after: HTMLElement | null }> {
   const log = G.log as HTMLElement, out: Array<{ b: Bot; m: ApprovalMessage; after: HTMLElement | null }> = [];
@@ -372,12 +333,10 @@ function paintAsks(g: Group): void {
   livenIn(log);
 }
 
-/* ───────── who is replying: the kit's StatusLine at the thread's tail (board 12: the members' stack and "kai and moss are replying") ───────── */
 function activityOf(g: Group): MemberActivity[] {
   if (g.activity?.length) return [...g.activity];
   return g.working.map((id) => ({ member: id, status: 'running' as const, round: null, startedAt: null, tool: null }));
 }
-/** who is at work, in one phrase: those replying; when all that is left is a member waiting its turn, who is next */
 export function replyingWords(names: readonly string[], next: readonly string[], stopping: readonly string[] = []): string {
   if (names.length) return listWords(names) + (names.length === 1 ? ' is replying' : ' are replying');
   if (stopping.length) return listWords(stopping) + (stopping.length === 1 ? ' is stopping' : ' are stopping');
@@ -392,7 +351,7 @@ function paintStatus(g: Group): void {
   const sig = phrase + '|' + shown.map((x) => x.m.id).join();
   if (!phrase) { G.status?.remove(); G.status = null; return; }
   if (G.status && G.status.isConnected && G.status.dataset['sig'] === sig) return;
-  /* written into the page as markup: an orb made in a template and moved in is not painted by its worker */
+  // HAZARD: an orb made in a template and moved into the page is not painted by its worker, so it is written in place as markup.
   G.status?.remove();
   log.querySelector('.bt-empty')?.remove();
   const members = shown.map((x) => ({ ...memberBot(x.m), name: x.m.name }));
@@ -401,10 +360,6 @@ function paintStatus(g: Group): void {
   G.end?.grew();
 }
 
-/* ───────── the composer: the kit's one-row pill and the line under it (board 12) ─────────
-   "+", the text, the mic, then the voice button that becomes send once there is text (ink: a room is nobody's own chat). While
-   members reply and nothing is typed the button is Stop; a message sent then is held by the provider. The line: "@" and how many
-   members (it opens the list of them, as typing "@" does) and, at the end, what the talk has cost when the room says it. */
 function buildComposer(slot: HTMLElement): void {
   let running = false, gid = '', sig = '';
   const text = (): HTMLElement => slot.querySelector<HTMLElement>('.k7-composer__text') as HTMLElement;
@@ -412,14 +367,12 @@ function buildComposer(slot: HTMLElement): void {
     { label: 'Members', value: g.members.length + (g.members.length === 1 ? ' member' : ' members'), icon: 'at', plain: true, attrs: { 'data-line': 'members', 'aria-haspopup': 'menu' } },
     ...(g.spent ? [{ label: 'Spend', value: '$' + g.spent, mono: true, end: true }] : [])
   ];
-  /* each room keeps its own draft across switches (QA on 0.1.10, D2) */
   const drafts = new Map<string, string>();
   const draw = (g: Group): void => {
     const here = slot.firstElementChild ? api.value : '';
     if (gid && gid !== g.id) { if (here.trim()) drafts.set(gid, here); else drafts.delete(gid); }
     const keep = gid === g.id ? here : drafts.get(g.id) ?? '';
     const line = lineOf(g);
-    /* a room that routes through a lead says who answers first (the engine's rule; the "@" list's foot says what a name does) */
     const lead = g.lead ? g.members.find((m) => m.id === g.lead) : undefined;
     const hadFocus = slot.contains(document.activeElement); slot.replaceChildren(kit.composer({ kind: 'room', placeholder: 'Message ' + g.name, label: 'Message ' + g.name, running: g.busy, line, voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), ...(lead ? { hint: lead.name + ' answers first' } : {}), ...(keep ? { text: keep } : {}) }));
     tools.drawn();
@@ -434,7 +387,6 @@ function buildComposer(slot: HTMLElement): void {
     focus() { text().focus(); },
     paint(g) { if (g.id === gid && g.busy !== running) { running = g.busy; kit.composerRunning(slot, running); } if (g.id !== gid || JSON.stringify(lineOf(g)) + ((g.lead ? g.members.find((m) => m.id === g.lead)?.name : '') ?? '') !== sig) draw(g); }
   };
-  /* "@" names a member, or the room: the engine reads the handle; a finished mention is its chip in the text */
   const members = (): Array<MdBot & { handle: string }> => group(S.groupSel)?.members.map((m) => ({ ...mdBot(m), handle: m.handle })) ?? [];
   const tools = composeTools(slot, {
     botId: () => null,
@@ -447,7 +399,7 @@ function buildComposer(slot: HTMLElement): void {
   });
   const sendText = (e: Event): void => { send((e as CustomEvent<{ text: string }>).detail.text); window.setTimeout(paintHint, 0); };
   slot.addEventListener('ui:send', sendText);
-  slot.addEventListener('ui:steer', sendText);   /* ctrl Enter sends as Enter does until the keys get their own pass (owner, 25 November) */
+  slot.addEventListener('ui:steer', sendText);
   slot.addEventListener('ui:stop', () => { stopTalk(); });
   slot.addEventListener('input', paintHint);
   slot.addEventListener('click', (e) => {
@@ -459,7 +411,6 @@ function buildComposer(slot: HTMLElement): void {
 }
 function paintComposer(g: Group): void { G.composer?.paint(g); paintQueue(g); paintHint(); }
 
-/* ───────── above the composer: the hint about a draft, and the messages held back ───────── */
 function wireZone(hint: HTMLElement, queue: HTMLElement): void {
   hint.addEventListener('click', (e) => {
     const id = (e.target as Element).closest<HTMLElement>('[data-kit~="Notice"] [data-value]')?.dataset['value'], c = G.composer;
@@ -470,15 +421,11 @@ function wireZone(hint: HTMLElement, queue: HTMLElement): void {
     const g = group(S.groupSel), act = (e.target as Element).closest<HTMLElement>('[data-queue]')?.dataset['queue'], c = G.composer;
     if (!g || !act || !g.queued.length || !c) return;
     if (act === 'now') { const first = g.queued[0]; if (first) groups().sendNow(g.id, first.id).catch((err: unknown) => { kit.notify('It was not sent: ' + sentence(err)); }); return; }
-    /* Edit: the newest held message comes back into the composer, and is held no longer */
     const last = g.queued[g.queued.length - 1]; if (!last) return;
     const t = groups().unqueue(g.id, last.id);
     if (t) { c.setValue(c.value ? t + '\n' + c.value : t); c.focus(); }
   });
 }
-/** The one line over the composer (the kit's Notice): why group chat cannot run; else what is wrong with the draft (it names a bot
-    that is not here, or a handle the engine will not read), with the way out; else that a member is also running a kanban card
-    (two sessions of one bot at once: the engine does not tie them together, so the room says it) */
 function paintHint(): void {
   const host = G.hint, g = group(S.groupSel), c = G.composer; if (!host) return;
   const value = c?.value ?? '', why = groups().note();
@@ -491,13 +438,11 @@ function paintHint(): void {
   host.hidden = !t;
   host.replaceChildren(...(t ? [kit.notice({ place: 'composer', text: t, actions: out.slice(0, 2).map((b) => ({ label: 'Send to ' + b.name, ghost: true, value: b.id })) })] : []));
 }
-/** who the held messages wait for, in the words Send now's tip says before it is pressed */
 export function waitingFor(names: readonly string[]): string {
   const who = names.length === 0 ? 'the conversation' : listWords(names);
   const stops = names.length === 0 ? 'it' : names.length === 1 ? 'that turn' : 'those turns';
   return 'Waiting for ' + who + ', and Send now stops ' + stops + '.';
 }
-/** the messages held back while members reply (`Group.queued`): the kit's Queue, held (board K02), over the composer */
 function paintQueue(g: Group): void {
   const host = G.queue; if (!host) return;
   const n = g.queued.length;
@@ -511,9 +456,7 @@ function paintQueue(g: Group): void {
   host.replaceChildren(kit.queue({ variant: 'held', held: (n === 1 ? '1 message waits' : n + ' messages wait') + ' until the discussion ends', edit: 'Take back: ' + (last?.text ?? ''), sendTip: waitingFor(names) }));
 }
 
-/** the roster moved (a bot started or finished a kanban card, an approval came or went): the open room follows */
 export function repaintRoom(): void { const g = group(S.groupSel); if (g && S.view === 'group') { paintAsks(g); paintHint(); paintDetails(); } }
-/** a message while members are working is held and sent when they are done (it never stops them); "Send now" stops them */
 function send(text: string): void {
   const g = group(S.groupSel); if (!g || !text.trim() || !GUARDS.every((f) => f(g, text))) return;
   void groups().send(g.id, text.trim(), 'when-done').then((how) => { if (how === 'queued') announce('Message held until the group has finished'); });
@@ -526,7 +469,6 @@ export function stopTalk(): boolean {
   return was;
 }
 
-/* ───────── what the provider tells us ───────── */
 export function onGroupsEvent(ev: GroupsEvent): void {
   switch (ev.type) {
     case 'group': {
@@ -542,7 +484,7 @@ export function onGroupsEvent(ev: GroupsEvent): void {
       break;
     }
     case 'message': {
-      const g = group(ev.groupId); if (g) { appendMsg(g, ev.message); drawGroups(); }   /* the row's last words follow (QA D18) */
+      const g = group(ev.groupId); if (g) { appendMsg(g, ev.message); drawGroups(); }
       break;
     }
     case 'thread': {

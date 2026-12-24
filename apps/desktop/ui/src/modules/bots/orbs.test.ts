@@ -4,7 +4,7 @@ import { capLook, gentleFollow } from './orbs';
 
 type Look = [number, number] | [];
 function fakeOrb(width = 128): HTMLElement & { _hover?: boolean; looks: Look[] } {
-  const o = Object.assign(document.createElement('div'), { looks: [] as Look[], lookAt: (_x?: number, _y?: number): void => { /* replaced below */ } }) as HTMLElement & { _hover?: boolean; looks: Look[] };
+  const o = Object.assign(document.createElement('div'), { looks: [] as Look[], lookAt: (_x?: number, _y?: number): void => { } }) as HTMLElement & { _hover?: boolean; looks: Look[] };
   (o as unknown as { lookAt: (x?: number, y?: number) => void }).lookAt = (x?: number, y?: number) => { o.looks.push(x === undefined || y === undefined ? [] : [x, y]); };
   o.getBoundingClientRect = () => ({ left: 100, top: 100, width, height: width, right: 100 + width, bottom: 100 + width, x: 100, y: 100, toJSON: () => ({}) }) as DOMRect;
   document.body.append(o);
@@ -17,7 +17,7 @@ describe('the gaze is capped (the preview\'s eyes never leave its body)', () => 
     expect(capLook(10, 5, 128)).toEqual({ x: 10, y: 5 });
     const far = capLook(0, 400, 128);
     expect(far.x).toBe(0);
-    expect(far.y).toBeCloseTo(0.3 * 250);                    // about 20 degrees of a 250px reference
+    expect(far.y).toBeCloseTo(0.3 * 250);
     const diag = capLook(300, 400, 128);
     expect(Math.hypot(diag.x, diag.y)).toBeCloseTo(75);
     expect(diag.y / diag.x).toBeCloseTo(4 / 3);
@@ -28,7 +28,7 @@ describe('the gaze is capped (the preview\'s eyes never leave its body)', () => 
   it('a look at a control far below the orb is capped when it holds', () => {
     const o = fakeOrb(128);
     const f = gentleFollow(() => o, 0.55);
-    f.hold(164, 164 + 400);                                  // a tile 400px below the centre
+    f.hold(164, 164 + 400);
     const [x, y] = o.looks[0] as [number, number];
     expect(x).toBeCloseTo(164);
     expect(y - 164).toBeCloseTo(75);
@@ -47,7 +47,7 @@ describe('one pointer listener serves every follower', () => {
     expect(add.mock.calls.filter((c) => c[0] === 'pointermove').length).toBeLessThanOrEqual(1);
     window.dispatchEvent(new PointerEvent('pointermove', { clientX: 180, clientY: 180 }));
     window.dispatchEvent(new PointerEvent('pointermove', { clientX: 181, clientY: 181 }));
-    expect(frames).toHaveLength(1);                           // coalesced into one frame
+    expect(frames).toHaveLength(1);
     frames[0]?.(0);
     expect(a.looks.length).toBeGreaterThan(0);
     expect(b.looks.length).toBeGreaterThan(0);
@@ -78,13 +78,13 @@ describe('face-on while the shape morphs', () => {
     const o = fakeOrb(128);
     const f = gentleFollow(() => o, 0.55);
     f.faceOn(560);
-    expect(o.looks[0]).toEqual([164, 164]);                   // the orb's own centre
+    expect(o.looks[0]).toEqual([164, 164]);
     window.dispatchEvent(new PointerEvent('pointermove', { clientX: 400, clientY: 400 }));
     frames.forEach((fr) => fr(0));
     f.hold(400, 400); f.glance(400, 400);
-    expect(o.looks).toHaveLength(1);                          // nothing pulled the face away
+    expect(o.looks).toHaveLength(1);
     vi.advanceTimersByTime(561);
-    expect(o.looks[1]).toEqual([]);                           // released: the orb looks where it likes again
+    expect(o.looks[1]).toEqual([]);
     f.hold(300, 164);
     expect(o.looks).toHaveLength(3);
     f.dispose();

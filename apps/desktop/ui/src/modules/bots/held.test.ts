@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* What the host holds for the owner in a bot's thread (REPASS.md 6e): a proposed team plan, a parked step, and the approval card's
-   Edit and receipts. */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { data, setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -21,7 +19,7 @@ describe('a team plan', () => {
     expect(c.querySelector('[data-kit~="TeamPlan"]')).not.toBeNull();
     expect(c.querySelector('[data-permanent]')?.textContent).toBe(PERMANENT_NOTE);
     expect([...c.querySelectorAll('.k7-ask__answers .k7-chip')].map((x) => x.textContent?.trim())).toEqual(['Hold to apply', 'Change it', 'Later']);
-    expect(c.querySelector('[data-kit-part~="PlanRow"] orb-avatar, [data-kit-part~="PlanRow"] .ui-orb')).not.toBeNull();   /* kai is on the team: its orb leads */
+    expect(c.querySelector('[data-kit-part~="PlanRow"] orb-avatar, [data-kit-part~="PlanRow"] .ui-orb')).not.toBeNull();
   });
   it('with problems, the hold cannot be taken and says why', () => {
     const c = planCard({ ...PLAN, problems: ['no model'] }, null, []);

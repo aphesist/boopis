@@ -1,13 +1,3 @@
-/* The look editor: a bot's colour and shape, changed after it exists (the owner, 22 November 2026: "there should be a way to
-   edit their visual"). It is the "Look" section of the bot's settings sheet, with the new-bot sheet's Colour and Shape tabs
-   and its dice (here the dice rolls a colour and a shape, never a name and never the eyes).
-
-   A choice shows at once on every orb of the bot (the sheet's own orb, the room's header, the roster, the dock, a group's
-   members: the kit's `repaintLook`) and is saved a moment later, when the choosing stops, through the same command the
-   new-bot sheet saves a look with: the plugin's `bots.write` on a live bot (`admin.saveOwn`), the provider's `update` on
-   the mock. The provider then sends the bot with its new look and every place keeps it. A bot made outside boopis gets its
-   store on that first save, and its "made outside" mark goes. A save that fails puts the saved look back everywhere and
-   says why under the picker. */
 import { el } from '../../core/dom';
 import { announce, kit, lookOf, repaintLook, rollLook } from '@boopis/ui';
 import { data } from '../../data';
@@ -19,7 +9,6 @@ import { bot, S } from './model';
 const SAVE_AFTER = 400;
 const sentence = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-/** saves a look through the provider: resolves when it is kept */
 export function saveLook(id: string, look: LookValue): Promise<void> {
   const admin = data().bots.admin;
   if (admin) return admin.saveOwn(id, { look: { shape: look.shape, color: look.color } });
@@ -28,7 +17,6 @@ export function saveLook(id: string, look: LookValue): Promise<void> {
 }
 
 export interface LookEditor { kids: HTMLElement[]; meta: string }
-/** the parts of the Look section for `b`; `onMeta` is told the section's new words ("mint circle") */
 export function lookEditor(b: Bot, onMeta: (words: string) => void): LookEditor {
   const saved = (): LookValue => lookOf(bot(b.id) ?? b);
   const dice = kit.iconButton({ icon: 'dice', label: 'Surprise me with a colour and shape', tip: 'Surprise me', variant: 'ghost', attrs: { 'data-look-dice': '' } });
@@ -47,7 +35,6 @@ export function lookEditor(b: Bot, onMeta: (words: string) => void): LookEditor 
       err.textContent = 'boopis did not save its look: ' + sentence(e); err.hidden = false;
     });
   }
-  /** a choice: shown everywhere now, saved when the choosing stops (arrow keys choose as they move) */
   function choose(look: LookValue): void {
     show(look);
     wanted = look; err.hidden = true;

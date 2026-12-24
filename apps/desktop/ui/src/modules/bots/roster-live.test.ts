@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-/* The sidebar's orbs under live updates. An orb draws on a canvas a worker owns: a node that is taken out of the page and put back, or
-   drawn anew, shows nothing until the worker paints it again. That was the owner's flicker (22 November 2026): every state change
-   of a bot redrew its row, and every change of a group redrew every group's orbs. A live update writes to the node it has. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import type { BotsEvent, DataProvider, Group, GroupsEvent } from '../../data';
@@ -26,7 +23,7 @@ const pushGroup = (patch: Partial<Group>): void => { const g = S.groups[0]!; for
 
 beforeEach(() => {
   bus.bots.clear(); bus.groups.clear();
-  vi.stubGlobal('ResizeObserver', class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } });
+  vi.stubGlobal('ResizeObserver', class { observe(): void { } unobserve(): void { } disconnect(): void { } });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => setTimeout(() => { fn(0); }, 0));
   p = provider(); setProvider(p);
@@ -41,7 +38,6 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-/** every orb that leaves the list's DOM, however briefly */
 function watchOrbs(): { gone(): string[]; stop(): void } {
   const nav = document.querySelector('.bt-list') as HTMLElement, left: string[] = [];
   const mo = new MutationObserver((rs) => { for (const r of rs) for (const n of r.removedNodes) if (n instanceof Element) for (const o of n.matches('orb-avatar') ? [n] : n.querySelectorAll('orb-avatar')) left.push(o.getAttribute('label') ?? ''); });
@@ -58,7 +54,7 @@ describe('a bot changes state while the sidebar shows it', () => {
     expect(row.li).toBe(row.btn);
     expect(row.li.querySelector('orb-avatar')).toBe(orb);
     expect(row.li.querySelector('.ui-orb')).toBe(wrap);
-    expect(orb.getAttribute('reaction')).toBe('work');   /* the working face (orb-states.ts) */
+    expect(orb.getAttribute('reaction')).toBe('work');
     expect(row.btn.textContent).toContain('reading the diff');
     expect(row.btn.getAttribute('aria-label')).toMatch(/working$/);
     expect(w.gone()).toEqual([]);
@@ -69,12 +65,12 @@ describe('a bot changes state while the sidebar shows it', () => {
     const w = watchOrbs();
     pushBot('atlas', { state: 'needs', attention: 'approval' });
     expect(row.li.querySelector('.k7-dot[data-tone="owe"]')).not.toBeNull();
-    expect(row.li.querySelector('.ui-dot--flag')).toBeNull();   /* board K02: the dot is the row's, the orb carries no flag */
+    expect(row.li.querySelector('.ui-dot--flag')).toBeNull();
     expect(row.li.querySelector('.k7-lrow__sub')?.getAttribute('data-tone')).toBe('owe');
     expect(orb.getAttribute('reaction')).toBe('needs');
     pushBot('atlas', { state: 'idle', attention: null });
     expect(row.li.querySelector('.k7-dot')).toBeNull();
-    expect(orb.getAttribute('reaction')).toBe('pose');   /* at rest on the sidebar: the rest pose (ORBS.md section 23) */
+    expect(orb.getAttribute('reaction')).toBe('pose');
     expect(row.li.querySelector('orb-avatar')).toBe(orb);
     expect(w.gone()).toEqual([]);
     w.stop();

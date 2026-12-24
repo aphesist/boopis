@@ -1,7 +1,3 @@
-/* A room's details pane. No board draws one (an owner question): it follows a bot's (board 11: the kit's Pane, its head, sections of
-   pane cards) and holds what the v6 room kept in its header, so nothing a room could do is lost: its members (each row opens that
-   bot's chat), and under "Room" its name (a field: Enter or leaving it renames), who is in it (Change opens the members form:
-   a different set is a new room), the most rounds a run may take, its kanban board in the thread's place, and Archive. */
 import { emit } from '../../core/bus';
 import { esc } from '../../core/dom';
 import { kit, orbHtml } from '@boopis/ui';
@@ -13,7 +9,6 @@ import { archiveGroup, boardShown, memberBot, openRoundLimit, renameGroup, showB
 import { openNewGroup } from './new-group';
 import { limitWords } from './run-limit';
 
-/** the room's limit as last read (the provider keeps it; the pane asks once per room and after a change) */
 const LIMIT = new Map<string, string>();
 function readLimit(g: Group, then: () => void): void {
   if (LIMIT.has(g.id)) return;
@@ -40,7 +35,6 @@ export function roomPaneHTML(g: Group, repaint: () => void): string {
   const body = '<h3 class="k7-pane__sec">Members</h3>' + kit.html.card({ variant: 'pane', rows }) + '<h3 class="k7-pane__sec">Room</h3>' + kit.html.card({ variant: 'pane', rows: room });
   return kit.html.pane({ variant: 'details', members, title: g.name, body, label: g.name + ', details' });
 }
-/** what the pane's key says of the room: drawn again when any of it changes */
 export const roomPaneSig = (g: Group): string => ['room', g.id, g.name, g.members.map((m) => m.profile + (bot(m.profile)?.color ?? '') + (bot(m.profile)?.role ?? '')).join(), LIMIT.get(g.id) ?? '', boardShown()].join('\u0000');
 
 export function onRoomPaneClick(e: Event, repaint: () => void): void {
@@ -56,7 +50,6 @@ export function onRoomPaneClick(e: Event, repaint: () => void): void {
     default: break;
   }
 }
-/** the name field: Enter or leaving it renames; Esc puts the name back */
 export function onRoomPaneKey(e: KeyboardEvent): void {
   const input = (e.target as Element).closest<HTMLInputElement>('input[data-room="name"]'), g = group(S.groupSel);
   if (!input || !g) return;

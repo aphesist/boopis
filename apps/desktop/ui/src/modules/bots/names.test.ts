@@ -5,7 +5,7 @@ import { createMockProvider } from '../../data/mock-provider';
 import { S } from './model';
 import { NAME_POOL, availableNames, botNames, isExhausted, isTaken, namesInUse, normaliseNames, numbered, pickName } from './names';
 
-const first = (seed: number) => () => seed;   // a "random" that always answers the same
+const first = (seed: number) => () => seed;
 const bot = (id: string, name = id): { id: string; name: string } => ({ id, name });
 
 describe('the curated list (apps/shared/data/bot-names.json)', () => {
@@ -30,12 +30,12 @@ describe('availability is derived from the bots that exist, never stored', () =>
   it('a name comes back when its bot is gone, because nothing remembers it', () => {
     const bots = [bot('atlas'), bot('nina')];
     expect(availableNames(pool, namesInUse(bots))).toEqual(['kai', 'iris']);
-    bots.splice(1, 1);                                       // nina is archived or deleted
+    bots.splice(1, 1);
     expect(availableNames(pool, namesInUse(bots))).toEqual(['nina', 'kai', 'iris']);
   });
   it('does the same through the provider: a created bot takes its name, an archived one gives it back', () => {
     setProvider(createMockProvider({ simulate: false }));
-    S.bots = [];                                             // not initialised: the provider's own list is read
+    S.bots = [];
     const name = botNames.pick();
     expect(botNames.available()).toContain(name);
     const made = data().bots.create({ name, role: '', shape: 'circle', color: '#3b82f6', instructions: '' });
@@ -48,7 +48,7 @@ describe('availability is derived from the bots that exist, never stored', () =>
   it('a typed name holds its place like a picked one, and the provider numbers a duplicate', () => {
     setProvider(createMockProvider({ simulate: false }));
     S.bots = [];
-    expect(botNames.taken('atlas')).toBe(true);              // one of the sample bots
+    expect(botNames.taken('atlas')).toBe(true);
     expect(botNames.next('atlas')).toBe('atlas-2');
     expect(botNames.next('Not A Name!')).toBe('not-a-name-2');
   });
@@ -76,6 +76,5 @@ describe('picking a name', () => {
     expect(NAME_POOL).toContain(name.replace(/-2$/, ''));
   });
 });
-
 
 beforeEach(() => { S.bots = []; });

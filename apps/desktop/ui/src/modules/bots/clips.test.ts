@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { S } from './model';
 import { checkClips, isClipped, tipIfClipped } from './clips';
 
-/* jsdom has no layout: say how wide the text is and how much room it has */
 function layout(el: HTMLElement, o: { scrollW: number; clientW: number; scrollH?: number; clientH?: number }): void {
   Object.defineProperty(el, 'scrollWidth', { configurable: true, value: o.scrollW });
   Object.defineProperty(el, 'clientWidth', { configurable: true, value: o.clientW });

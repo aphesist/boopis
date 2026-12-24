@@ -1,5 +1,3 @@
-/* A bot asking for the person at its screen, in its chat (stories v7/bots-computer 1a to 1d): the AskCard's form with the live screen.
-   Take over opens the full view in control and the card stays; "I'm done" and Skip answer the bot; answered or over, it folds to one row. */
 import { icon, kit } from '@boopis/ui';
 import type { AskAnswer } from '@boopis/ui';
 import { frag } from '../../core/dom';
@@ -12,7 +10,6 @@ const EVERY = 2000;
 const tile = '<span class="k7-ask__tile">' + icon('computer', { size: 'm', class: 'k7-ic' }) + '</span>';
 const ROW = { done: { ask: 'You handed the computer back', word: 'done' }, skipped: { ask: 'You skipped this step', word: 'skipped' }, ended: { ask: 'This step is over', word: 'done' } } as const;
 
-/** the answers: before taking over, and while the person is in control (1d) */
 export const askAnswers = (control: boolean, canTake: boolean): AskAnswer[] => control
   ? [{ label: 'Open', value: 'open', primary: true }, { label: 'I\'m done', value: 'done' }]
   : [...(canTake ? [{ label: 'Take over', value: 'take', primary: true }] : []), { label: 'I\'m done', value: 'done', ...(canTake ? {} : { primary: true }) }, { label: 'Skip', value: 'skip', keys: 'esc', outline: true, end: true }];
@@ -25,7 +22,6 @@ const folded = (m: AskMessage): HTMLElement => {
   return slot;
 };
 
-/** the card of a question that is still open, or that ended while the person has the screen: it stays until they hand it back */
 export function askRow(b: Bot, m: AskMessage): HTMLElement {
   if (m.state === 'done' || m.state === 'skipped') return folded(m);
   const src = data().screen;
@@ -38,7 +34,7 @@ export function askRow(b: Bot, m: AskMessage): HTMLElement {
   const view = (): void => { openScreenView(b, document.getElementById('hx-view-bots') ?? document.body); };
   const draw = (): void => {
     const control = session?.control.get() ?? false, shows = session?.shows.get() ?? 'off';
-    if (m.state === 'ended' && !control) { over = true; slot.replaceWith(folded(m)); return; }   /* handed back: the question is over, the card folds */
+    if (m.state === 'ended' && !control) { over = true; slot.replaceWith(folded(m)); return; }
     const look = shows === 'live' && picture ? { shows: 'live' as const, src: picture } : { shows: shows === 'live' ? ('connecting' as const) : shows };
     const card = frag(kit.html.askCard({
       variant: 'form', state: 'needs', lead: tile, who: 'Computer', ...(control ? { word: { text: 'you\'re in control' } } : {}), ask: m.ask,

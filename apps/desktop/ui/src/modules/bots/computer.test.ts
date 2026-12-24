@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* A bot's Computer section: "Uses the default" until a place of its own is chosen; a refusal is said and nothing changes. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { setProvider } from '../../data';
 import type { Bot, BotPlace, Place, PlacesSource } from '../../data';

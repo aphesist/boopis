@@ -1,11 +1,3 @@
-/* The New bot popup (the owner, 4 December 2026: "there's no bot creation popup anymore ... i can't name it, i can't choose its shape, color,
-   nothing"; earlier: "more like grokbot, less going on"): a small centred kit Dialog that every way into New bot opens first. Three things
-   and no more: the bot's orb, its Name (a rolled one is there) and its Look (the look picker, a rolled look no other bot wears is chosen),
-   each changed by hand (owner, 4 December). No description (boopis writes it from the interview) and no model (the default, as before).
-
-   The orb at the top is the one orb of the dialog: a look change writes the orb's own attributes, so it morphs and is never drawn again.
-   Create keeps its size while the bot is made (`setBusy`), the fields locked; on failure the dialog stays, with one red line and "Try again".
-   This file draws and answers the dialog; making the bot and handing over to its chat are new-bot.ts's. */
 import { kit, oc, paintLook } from '@boopis/ui';
 import { el, frag } from '../../core/dom';
 import { gentleFollow, orbEl, orbWork } from './orbs';
@@ -13,33 +5,25 @@ import { lookPicker } from './look-picker';
 import type { LookValue } from './look-picker';
 import { botNames } from './names';
 
-/** a bot's name stops here (the old form's limit) */
 export const NAME_MAX = 60;
 const ORB = 96;
 
 export interface NewBotChoice extends LookValue { name: string }
 export interface NewBotDialogOpts {
-  /** the name and look the dialog opens with */
   name: string;
   look: LookValue;
-  /** Create was pressed: the dialog is locked until `fail` or `close` */
   onCreate(choice: NewBotChoice): void;
-  /** Cancel, Esc, the close button or a press outside */
   onCancel(): void;
 }
 export interface NewBotDialog {
   readonly isOpen: boolean;
-  /** where the orb stands now, for the hand-off's FLIP */
   rect(): DOMRect;
-  /** the bot could not be made: the dialog opens up again with `why` under the fields and Create as "Try again" */
   fail(why: string): void;
-  /** the dialog leaves (no animation: the chat's orb takes over the preview's place) */
   close(): void;
 }
 
 const kept = new WeakSet<HTMLElement>();
 const tabs = (d: HTMLElement): void => { if (!kept.has(d)) { kept.add(d); kit.keepTab(d); } };
-/** the dialog's own `<dialog>` (index.html has one; a page without it gets one) */
 function host(): HTMLDialogElement {
   const have = document.getElementById('hx-new-bot');
   if (have instanceof HTMLDialogElement) { tabs(have); return have; }
@@ -58,7 +42,6 @@ export function openNewBotDialog(o: NewBotDialogOpts): NewBotDialog {
   const look: LookValue = { shape: o.look.shape, color: o.look.color };
   let busy = false, open = true;
 
-  /* the one orb: calm (a lively idle swings a narrow or pointy body's face out of it), looking a little toward what is in use */
   const stage = el('div', { class: 'bt-nb__orb' });
   const orbWrap = orbEl({ name: 'New bot', ...look } as never, ORB, { motion: 'calm' } as never);
   const preview = orbWrap.querySelector('orb-avatar') as HTMLElement;
@@ -86,18 +69,16 @@ export function openNewBotDialog(o: NewBotDialogOpts): NewBotDialog {
     actions: [{ label: 'Cancel', variant: 'ghost' }, { label: 'Create', variant: 'primary' }],
     attrs: { 'data-new-bot': '' }
   });
-  dlg.classList.add('ui-scroll');   /* a short window or the largest text scrolls the card, the kit's scroller */
+  dlg.classList.add('ui-scroll');
   dlg.querySelector('.k7-dialog__body')?.append(stage, nameF, picker.el, fail);
   const close = dlg.querySelector<HTMLElement>('[data-dialog-close]');
   const [cancel, create] = [...dlg.querySelectorAll<HTMLButtonElement>('.k7-dialog__foot .k7-btn')] as [HTMLButtonElement, HTMLButtonElement];
   create.setAttribute('data-go', ''); cancel.setAttribute('data-cancel', '');
   const createLabel = create.querySelector('.k7-btn__label') as HTMLElement;
 
-  /* the look, shown on the orb: only what changed is written, so orb2 morphs */
   function show(now: LookValue): void { look.shape = now.shape; look.color = now.color; paintLook(preview, look); }
   const nameNow = (): string => nameIn.value.trim();
   const off = (b: HTMLElement, on: boolean): void => { if (on) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('data-disabled', ''); } else { b.removeAttribute('aria-disabled'); b.removeAttribute('data-disabled'); } };
-  /* Create cannot be pressed with no name or a taken one; the taken name says so under the field (a disabled Button keeps its size) */
   function check(): boolean {
     const n = nameNow(), dupe = !!n && takenName(n);
     taken.hidden = !dupe;
@@ -111,8 +92,8 @@ export function openNewBotDialog(o: NewBotDialogOpts): NewBotDialog {
   function lock(on: boolean): void {
     busy = on;
     kit.setBusy(create, on);
-    orbWork(preview, on ? 'compute' : null);   /* the bot is being made: its orb works (grid eyes and a spin) */
-    if (on) create.focus({ preventScroll: true });   /* the Button keeps the focus while the fields lock */
+    orbWork(preview, on ? 'compute' : null);
+    if (on) create.focus({ preventScroll: true });
     nameIn.readOnly = on; nameIn.toggleAttribute('data-locked', on);
     picker.el.toggleAttribute('inert', on);
     off(cancel, on); if (close) { if (on) close.setAttribute('disabled', ''); else close.removeAttribute('disabled'); }
@@ -139,8 +120,8 @@ export function openNewBotDialog(o: NewBotDialogOpts): NewBotDialog {
     if (d.open) { try { d.close(); } catch { d.removeAttribute('open'); } }
     d.replaceChildren();
   }
-  const onCancel = (e: Event): void => { e.preventDefault(); leave(); };   /* Esc: the dialog leaves through `leave`, never by itself */
-  const onClick = (e: MouseEvent): void => { if (e.target === d) leave(); };   /* a press on the backdrop */
+  const onCancel = (e: Event): void => { e.preventDefault(); leave(); };
+  const onClick = (e: MouseEvent): void => { if (e.target === d) leave(); };
   function onKey(e: KeyboardEvent): void {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); leave(); return; }
     const t = e.target as HTMLElement;
@@ -160,8 +141,7 @@ export function openNewBotDialog(o: NewBotDialogOpts): NewBotDialog {
   d.replaceChildren(dlg);
   check();
   if (!d.open) { try { d.showModal(); } catch { d.setAttribute('open', ''); } }
-  /* orb2 reads the eye colour's var() when the orb is drawn, and the dialog was closed (display: none) then: the eyes came out the body's own
-     colour, so the preview had none (seen in the app). Saying it again, now that the dialog is shown, draws them */
+  // HAZARD: an orb reads its eye colour's var() as it is drawn, and in a closed dialog that has no value, so it is set again once open.
   const eyes = preview.getAttribute('eye-color');
   if (eyes) preview.setAttribute('eye-color', eyes);
   nameIn.focus({ preventScroll: true }); nameIn.select();

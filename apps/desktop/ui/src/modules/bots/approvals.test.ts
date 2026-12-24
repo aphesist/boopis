@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* A bot sheet's Approvals (7a follow-ups): a bot's own rules read from its tiers and the rules list (`own-rules.ts`), what Settings › Bots
-   says of a bot, where "Open" on a receipt goes, and the section driven as a person drives it against a scripted rules list. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { on } from '../../core/bus';
 import { setProvider } from '../../data';

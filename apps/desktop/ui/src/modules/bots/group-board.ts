@@ -1,13 +1,3 @@
-/* A group's kanban board, read only: the engine's board for the group, as its columns and their tasks, each with its assignee (the
-   bot's orb and name) and its times. It is reached from the group room's header and takes the thread's place in the same column; it
-   is never a part of the message list. Nothing here moves or edits a task: the engine's agents and its own command do that.
-   The view asks the provider's `kanban` source, shows what it says (loading, an empty board, no board, an error) and reads again
-   every few seconds while it is open, drawing again only when something changed. Which board belongs to a group is the engine's
-   convention, not a link: a board whose name is the group's name, said as a slug (`paper past` is `paper-past`); another can be chosen,
-   and the choice is remembered for the group.
-   On the kit (the repass's step 2a; no board draws it, the lead's decision): one read-only Card column per state, its name and count
-   over it, its tasks as ListRow items each carrying its assignee's orb at 20; nothing drags. The board's chooser is the kit's
-   SelectorItem opening the kit's Menu; what the board cannot show is one quiet EmptyState line. */
 import { el, frag } from '../../core/dom';
 import { loadBoardChoice, saveBoardChoice } from '../../core/settings';
 import { kit } from '@boopis/ui';
@@ -18,16 +8,13 @@ import { bot } from './model';
 import { livenIn } from './orbs';
 import { openSelect } from '../settings/rows';
 
-/** the columns of the engine's board, in its order; a state it adds later is drawn after these under its own name */
 export const COLUMNS: ReadonlyArray<readonly [key: string, label: string]> = [
   ['triage', 'Triage'], ['todo', 'Todo'], ['scheduled', 'Scheduled'], ['ready', 'Ready'], ['running', 'Running'], ['blocked', 'Blocked'], ['review', 'Review'], ['done', 'Done']
 ];
 export const POLL_MS = 6000;
 
-/** a name as the engine writes a board's slug: `Paper Past!` is `paper-past` */
 export const slugOf = (name: string): string => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
-/** the board that belongs to a group: the one that was chosen for it and still exists, else the one named like it, else none */
 export function boardFor(groupName: string, boards: readonly KanbanBoardInfo[], chosen: string | null): string | null {
   const live = boards.filter((b) => !b.archived || b.slug === chosen);
   if (chosen && live.some((b) => b.slug === chosen)) return chosen;
@@ -36,7 +23,6 @@ export function boardFor(groupName: string, boards: readonly KanbanBoardInfo[], 
 }
 
 export interface Column { key: string; label: string; tasks: KanbanTask[] }
-/** the columns that hold tasks, in the board's order, each with its tasks newest first (the host sorts them already) */
 export function columnsOf(tasks: readonly KanbanTask[]): Column[] {
   const known = COLUMNS.map(([key, label]): Column => ({ key, label, tasks: [] }));
   const extra: Column[] = [];
@@ -49,7 +35,6 @@ export function columnsOf(tasks: readonly KanbanTask[]): Column[] {
   return [...known, ...extra].filter((c) => c.tasks.length);
 }
 
-/** "just now", "5 min ago", "3 h ago", "2 days ago", then the date */
 export function ago(seconds: number, now: Date): string {
   const mins = Math.round((now.getTime() - seconds * 1000) / 60_000);
   if (mins < 1) return 'just now';
@@ -59,7 +44,6 @@ export function ago(seconds: number, now: Date): string {
   if (days < 14) return days + (days === 1 ? ' day ago' : ' days ago');
   return new Date(seconds * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
-/** the line under a task: when it was made, started and finished, as far as the engine says */
 export function timeline(t: KanbanTask, now: Date): string {
   return [
     t.createdAt !== null ? 'added ' + ago(t.createdAt, now) : '',
@@ -68,23 +52,16 @@ export function timeline(t: KanbanTask, now: Date): string {
   ].filter(Boolean).join(' · ');
 }
 
-/** the look an assignee's orb has: the bot it is when the user has it, else the look its name gives */
 const assigneeBot = (profile: string): BotLike => bot(profile) ?? { id: profile, name: profile, ...lookFor(profile), state: 'idle' };
 
-
 export interface BoardDeps {
-  /** asked each time the board reads, so a provider that changes is followed */
   source: () => KanbanSource | undefined;
   now?: () => Date;
-  /** how often an open board is read again; null: never (tests) */
   pollMs?: number | null;
 }
 export interface BoardView {
-  /** shows the board of this group (its id and name) */
   show(group: { id: string; name: string }): void;
-  /** stops reading; the element stays as it is */
   stop(): void;
-  /** the last read has been drawn (tests) */
   settled(): Promise<void>;
 }
 

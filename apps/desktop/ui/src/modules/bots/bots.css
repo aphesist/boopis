@@ -1,88 +1,65 @@
-/* boopis · bots tab. A bot's chat, a room, the Bots sidebar, the settings sheet, the new-bot and new-group forms and a group's board are
-   the v7 kit's (docs/design/v7/REPASS.md; the sheet, the forms and the board since step 2a): this file holds placement only. */
-
 .bt-list { font-family: var(--sans); font-size: var(--fs-s); line-height: var(--lh-ui); color: var(--text); }
-.bt-view { color: var(--text); }   /* the Bots view takes the v7 root's own type (14/20, 0.01em): a board's thread inherits them */
+.bt-view { color: var(--text); }
 .bt-preview { margin: 0 0 var(--sp-2); font-size: var(--fs-xs); line-height: 1.5; color: var(--text-quiet); }
 .bt-view [hidden], .bt-list[hidden] { display: none !important; }
 
-/* ================================================================ sidebar list (v7: the kit's ListRows; the rail is the kit's Rail, list.ts) */
-/* board K02 (kit.css `.sb-open`): the rows 10 in from the sidebar's sides, one under the other with nothing between; "Groups" and the rooms' rows after the bots' */
 .bt-groups:not(:has(.k7-lrow)) { display: none; }
 .bt-list { padding: 0 var(--gap-row) var(--sp-3); }
 .bt-rows, .bt-group-rows { display: flex; flex-direction: column; }
-/* the Archived group, set off from the rows above it (no board draws it) */
 .bt-archived { margin-top: var(--sp-3); }
 .bt-archived[hidden], .bt-archived-rows[hidden] { display: none; }
 
-
-/* ================================================================ view */
 .bt-view { overflow: hidden; }
 .bt-room, .bt-new { position: absolute; inset: 0; }
-.bt-scroll, .bt-new-scroll { position: absolute; inset: 0; }   /* scroll areas (.ui-scroll) */
+.bt-scroll, .bt-new-scroll { position: absolute; inset: 0; }
 .bt-scroll { --hx-dock-space: var(--hx-dock-space-to); padding-bottom: calc(var(--bt-composer-h, 96px) + var(--hx-dock-space, 0px) + var(--composer-gap) + var(--sp-5) + var(--hx-notify-room, 0px)); }
 .bt-col, .bt-new-col {
   width: var(--hx-col-w, var(--col-w)); max-width: 100%;
   margin-left: calc(var(--hx-col-left, 0px) - var(--hx-view-left, 0px));
 }
 
-/* the thread: each turn is a focus stop (the ring comes from the root) */
 .bt-log { display: flex; flex-direction: column; }
 .bt-empty { justify-items: start; text-align: left; padding: 0; }
-/* a group's kanban board takes the thread's place: the board's chooser and its state line, then a read-only Card column for each state
-   (step 2a), as many side by side as the column holds */
 .bt-board { display: grid; gap: var(--sp-3); padding-bottom: var(--sp-6); }
 .bt-board-bar { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .bt-board-status { margin: 0; }
 .bt-states { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); align-items: start; gap: var(--sp-3); }
 .bt-state { display: flex; flex-direction: column; min-width: 0; }
 .bt-state .k7-list { display: flex; flex-direction: column; }
-.bt-state .k7-card { padding: calc(var(--r-card) - var(--r-tile)); }   /* the tasks' rows sit concentric in their column's card */
-/* ================================================================ the new-bot and new-group forms (step 2a: the kit's Dialog in its form
-   shape, drawn in the view in place of the room): placement only */
+.bt-state .k7-card { padding: calc(var(--r-card) - var(--r-tile)); }
 .bt-new-scroll { --hx-dock-space: var(--hx-dock-space-to); padding-bottom: calc(var(--hx-dock-space, 0px) + var(--sp-6)); }
 .bt-new-col { position: relative; display: flex; justify-content: center; padding: var(--sp-6) 0; }
 .bt-new-col > .k7-dialog { width: min(var(--dialog-form), 100%); }
-/* a new bot's interview (new-bot.ts): the first run's exchange (onboarding.css `.hx-ob`) in the bot's own chat; its head's orb is a button
-   that rolls another look (the orb's own morph), its ring the kit's focus ring */
 .bt-iv-orb { display: inline-grid; place-items: center; width: var(--chat-head-orb-w); height: var(--chat-head-orb-h); border-radius: var(--r-pill); cursor: pointer; }
 .bt-iv-orb:focus-visible { outline: var(--focus-w) solid var(--accent); outline-offset: var(--gap-hair); }
-/* the bots to pick from, two to a row (QA D19: twelve bots made a column taller than the window); a role stands under its bot's name, not under its orb */
 .bt-members { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-hair); }
 .bt-members .k7-orow__meaning { margin-inline-start: calc(var(--icon-s) + var(--sp-2)); }
 .bt-members .k7-orow__label { white-space: nowrap; }
-.bt-new .k7-dialog .k7-pane__note { margin-inline: 0; }   /* the notes start where the title and the fields do */
+.bt-new .k7-dialog .k7-pane__note { margin-inline: 0; }
 .bt-review__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
 
-/* the New bot popup (new-bot-dialog.ts): the kit's form Dialog in a modal <dialog>, centred; a short window or the largest text scrolls it
-   inside; its orb stands centred over the Name and the Look */
+/* HAZARD: a modal dialog stands at top and bottom 0, so height: auto stretches it to the window. */
 .hx-dialog.hx-newbot { padding: 0; border: 0; background: transparent; color: inherit; overflow: visible; margin: auto; max-width: none; max-height: none;
-  width: min(var(--dialog-form), calc(100% - 2 * var(--sp-4))); height: fit-content; }   /* not `auto`: a modal dialog is placed at top and bottom 0, and `auto` would stretch it to the window, the card at its top */
+  width: min(var(--dialog-form), calc(100% - 2 * var(--sp-4))); height: fit-content; }
 .hx-dialog.hx-newbot::backdrop { background: var(--scrim); }
-.hx-newbot > .k7-dialog { width: 100%; max-height: calc(100dvh - 2 * var(--sp-4)); }   /* the kit's scroller (.ui-scroll) */
+.hx-newbot > .k7-dialog { width: 100%; max-height: calc(100dvh - 2 * var(--sp-4)); }
 .bt-nb__orb { display: flex; justify-content: center; padding-top: var(--sp-1); }
 
-/* the look picker (look-picker.ts): the kit's Segmented tabs, the dice at their end in the sheet, the Swatches under them */
 .bt-look { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
 .bt-look__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
-.bt-look__panel > .k7-swatches { display: grid; grid-template-columns: repeat(var(--sw-cols, 6), var(--ctl-s)); justify-content: center; }   /* even rows (look-picker.ts) */
+.bt-look__panel > .k7-swatches { display: grid; grid-template-columns: repeat(var(--sw-cols, 6), var(--ctl-s)); justify-content: center; }
 .bt-look--sheet, .bt-look--dialog { align-items: stretch; }
 .bt-look--sheet .bt-look__panel, .bt-look--dialog .bt-look__panel { display: flex; }
-.bt-look--dialog .bt-look__panel { flex-direction: column; gap: var(--sp-6); }   /* the shapes over the colours, no tabs */
-/* the popup's selector, measured on the reference against its dialog's width and scaled to ours (--dialog-form): each shape 8% of it (36,
-   --ctl) and 13% apart (a --sp-5 gap, room for the contour ring), centred rows of five; the colours a --sp-3 apart in two centred rows */
+.bt-look--dialog .bt-look__panel { flex-direction: column; gap: var(--sp-6); }
 .bt-look--dialog [data-look-kind="shape"] { grid-template-columns: repeat(var(--sw-cols, 5), var(--ctl)); gap: var(--sp-5); }
 .bt-look--dialog [data-look-kind="shape"] :is(.k7-swatches__item, .k7-swatches__face) { width: var(--ctl); height: var(--ctl); }
 .bt-look--dialog [data-look-kind="colour"] { gap: var(--sp-3); }
 
-/* ================================================================ a bot's settings sheet (settings.ts, step 2a): the kit's Pane as a sheet,
-   placed flush right in the view, --right-w wide; it slides in */
 .bt-sheet {
   position: absolute; top: 0; right: 0; bottom: 0; z-index: 5; width: var(--right-w); max-width: 100%;
   transform: translateX(100%); transition: transform var(--dur-3) var(--spring);
 }
 .bt-sheet.is-open { transform: none; }
-/* the sheet's scrim over the room, and the room ends where the sheet starts, so the composer is never under it (QA D20) */
 .bt-sheet-scrim { position: absolute; inset: 0; z-index: 4; background: var(--scrim); opacity: 0; transition: opacity var(--dur-3) var(--spring); }
 .bt-sheet-scrim.is-on { opacity: 1; }
 .bt-sheet-scrim[hidden] { display: none; }
@@ -103,7 +80,6 @@
 .bt-review__flow { display: flex; flex-direction: column; gap: var(--sp-2); }
 .bt-sheet [data-clip-label] .k7-btn__label { display: block; max-width: 15ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* every live orb answers the pointer */
 orb-avatar.is-live { cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -114,26 +90,16 @@ orb-avatar.is-live { cursor: pointer; }
   .bt-view[data-sheet] > .bt-room { right: 0; }
 }
 
-/* ================================================================ groups (team chat) */
 .bt-groups { display: flex; flex-direction: column; }
 
-/* ================================================================ boards 11, 17 and 12: a bot's chat and a room (docs/design/v7/boards:
-   botscreens.js bot11, work17, room12; kit.css). Placement only: every look here is the kit's.
-   The thread is the 640 column, centred in the view, its first line 72 under the window's top: a time separator, then turns (each
-   one focus stop). In a bot's chat: 16 between you and the bot, 6 between its pieces (bubbles, tool rows, file cards), its AskCard
-   14 under what it follows. In a room: a member's name 14 under what it follows, a line the room says 12 over and under it, a
-   member's approval in the gutter 14 under what that member said. The status line is 12 under the last of them. The composer is
-   720 wide (600 beside the open details pane), centred, 24 over the window's foot; what is said about it (a hint, held messages)
-   sits over it, 8 apart. */
-#hx-view-bots { background: var(--bg-2); }   /* the Bots view's ground runs up under the floating chrome (shell.css) */
-.bt-room .bt-scroll { --hx-dock-space: var(--hx-dock-space-to); padding-bottom: calc(var(--bt-composer-h, 68px) + var(--composer-bottom) + var(--sp-5) + var(--hx-notify-room, 0px)); }   /* a Notice that shows takes its own room (notices.ts) */
+#hx-view-bots { background: var(--bg-2); }
+.bt-room .bt-scroll { --hx-dock-space: var(--hx-dock-space-to); padding-bottom: calc(var(--bt-composer-h, 68px) + var(--composer-bottom) + var(--sp-5) + var(--hx-notify-room, 0px)); }
 .bt-room .bt-col { width: var(--col-w); max-width: calc(100% - 2 * var(--sp-5)); margin: 0 auto; padding-top: calc(var(--thread-top) - var(--drag-h)); }
 .bt-log > .k7-time { align-self: center; }
 .bt-log > .k7-time[data-unread] { align-self: stretch; }
 .bt-log > :is([data-hx-turn], .hx-ob) + [data-hx-turn], .bt-log > .bt-ask + [data-hx-turn][data-kind="user"] { margin-top: var(--sp-4); }
 .bt-log > .k7-sys { margin-block: var(--sp-3); }
 .bt-log > .k7-status { margin-top: var(--sp-3); }
-/* derived from board S36: the line under a thread while the engine is stopped, 12 from what is over it (kit.css `.sysline`) */
 .bt-col > .k7-sys { display: flex; width: fit-content; margin: var(--sp-3) auto; }
 .bt-turn { position: relative; display: flex; flex-direction: column; min-width: 0; }
 .bt-turn:focus-visible { outline-offset: var(--focus-off); }
@@ -143,57 +109,44 @@ orb-avatar.is-live { cursor: pointer; }
 .bt-turn .k7-bubble > .ui-md { font-size: var(--fs-l); line-height: var(--lh-l); }
 .bt-turn .k7-bubble > .ui-md > :first-child { margin-top: 0; }
 .bt-turn .k7-bubble > .ui-md > :last-child { margin-bottom: 0; }
-/* a bubble never runs past its turn: up to 560, and never wider than the column (a long path or name wraps or ellipsizes inside) */
 .bt-turn .k7-bubble { min-width: 0; max-width: min(var(--bubble-max), 100%); }
 .bt-cardslot { width: 100%; max-width: var(--bubble-max); min-width: 0; }
 .bt-resolved { display: block; }
 .bt-room .bt-empty { padding: var(--sp-6) 0; }
 .bt-ideas { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
-/* a room (board 12) */
-.bt-group .bt-log > [data-hx-turn] + [data-hx-turn][data-kind="bot"] { margin-top: 0; }   /* the member's name keeps its own 14 (the kit's gutter) */
+.bt-group .bt-log > [data-hx-turn] + [data-hx-turn][data-kind="bot"] { margin-top: 0; }
 .bt-group .bt-turn .k7-gutter { align-self: stretch; }
 .bt-group .bt-log > .bt-ask { margin-top: var(--gap-s); align-self: stretch; }
 .bt-group .bt-ask > .bt-cardslot { margin-top: var(--sp-2); }
 .bt-room [data-outside] { align-self: flex-start; margin-left: var(--gutter); }
-.k7-lrow > [data-outside] { align-self: center; margin-left: 0; }   /* in a roster row the mark sits on the row's centre line, never on its top edge (6f) */
-/* the composer and what sits over it */
+.k7-lrow > [data-outside] { align-self: center; margin-left: 0; }
 .bt-composer-zone { position: absolute; z-index: 3; left: 50%; width: var(--composer-w); max-width: calc(100% - 2 * var(--sp-5)); bottom: var(--composer-bottom); transform: translateX(-50%); display: flex; flex-direction: column; }
 .hx[data-right="open"] .bt-composer-zone { width: var(--composer-w-pane); }
 .bt-zone-slot { margin-bottom: var(--sp-2); }
 .bt-zone-slot[hidden] { display: none; }
-/* the conversation's foot lies under the composer: a strip of the room's ground lies over everything from the top of the composer's
-   zone to the window's foot, faded in over --scroll-fade above it, so nothing shows behind the composer or its lines (R-scroll-9) */
 .bt-room::after {
   content: ''; position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; pointer-events: none;
   height: calc(var(--bt-composer-h, 68px) + var(--composer-bottom) + var(--scroll-fade));
   background: linear-gradient(to bottom, transparent, var(--bg-2) var(--scroll-fade));
 }
-/* the details pane (details.ts, group-details.ts): the kit's Pane fills the window's pane */
 .bt-details { position: absolute; inset: 0; }
 .bt-details > .k7-pane { width: 100%; height: 100%; }
 .bt-details .k7-row > .k7-field { flex: 0 1 60%; min-width: 0; }
-/* the line over the thread for what no board places yet (the made-outside mark, New session with a live bot); nothing when there is neither */
 .bt-topline { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--ctl-s); margin-bottom: var(--sp-2); }
 
-/* what the host holds for the owner (held.ts, 6e): a bot's proposed team change and its paused steps, after the thread's messages, as
-   wide as an AskCard may be, 10 apart and 10 under what they follow */
 .bt-held { display: flex; flex-direction: column; gap: var(--gap-row); margin-top: var(--gap-row); min-width: 0; }
 .bt-held[hidden] { display: none; }
 .bt-held > .k7-ask { width: min(100%, var(--bubble-max)); }
 
-/* a bot sheet's Approvals (7a follow-ups): the kit's rules list (Settings › Approvals' parts) in the sheet's section, the page's gaps */
 .bt-approvals { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); min-width: 0; }
 .bt-approvals > * { min-width: 0; }
 .bt-approvals > .hx-set__acts { justify-content: flex-start; }
 .bt-approvals .k7-page__note { margin: 0; }
-/* the sheet is narrow: a rule's words take the room its switch and its end leave, on one row (the card's own rule wraps at 10em) */
 .bt-approvals .k7-card[data-variant="settings"] .k7-row { flex-wrap: nowrap; }
 .bt-approvals .k7-card[data-variant="settings"] .k7-row > .k7-row__label { flex-basis: 0; }
 
-/* ================================================================ a bot's screen (docs/specs/bots-computer.md 2b; stories v7/bots-computer 3a, 3b) */
 .bt-screenview { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: 0 var(--gutter) var(--sp-4); background: inherit; outline: none; }
 .bt-screenview__stage { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; justify-content: center; }
 .bt-screenview__pill { display: flex; align-items: center; gap: var(--sp-2); max-width: 100%; min-width: 0; }
-/* noVNC draws its canvas into this, scaled to the frame; the frame's own corners clip it */
 .bt-screen-holder { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
 .bt-screenview__control { display: contents; }

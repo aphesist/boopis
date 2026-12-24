@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* A group's kanban board: which board belongs to a group, the columns and what a task shows, and what the view says while it
-   reads, when there is nothing, no board or an error. Read only: the source has no call that changes a task. */
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import type { KanbanBoardInfo, KanbanSource, KanbanTask, KanbanView } from '../../data';
@@ -64,7 +62,7 @@ function mount(src: KanbanSource | undefined, poll: number | null = null): { hos
 }
 
 beforeAll(() => { setProvider(createMockProvider({ simulate: false })); });
-beforeEach(() => { document.body.replaceChildren(); try { localStorage.clear(); } catch { /* none */ } vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); });
+beforeEach(() => { document.body.replaceChildren(); try { localStorage.clear(); } catch { } vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); });
 
 describe('the board view', () => {
   it('draws the columns with each task\'s assignee, times and state', async () => {
@@ -85,7 +83,7 @@ describe('the board view', () => {
     expect(host.querySelector('[data-task="b"]')?.textContent).toContain('stopped: no key');
     expect(host.querySelector('[data-task="c"]')?.textContent).toContain('nobody yet');
     expect(host.querySelector('[data-task="b"] [data-kit~="StatusWord"]')?.textContent).toContain('blocked');
-    expect([...host.querySelectorAll('.bt-state')].every((s) => s.querySelector('[data-kit~="Card"] [data-kit~="ListRow"][data-variant="item"]'))).toBe(true);   /* a read-only Card column per state, its tasks ListRow items */
+    expect([...host.querySelectorAll('.bt-state')].every((s) => s.querySelector('[data-kit~="Card"] [data-kit~="ListRow"][data-variant="item"]'))).toBe(true);
     expect(src.reads).toEqual(['paper-past']);
   });
 
@@ -110,7 +108,7 @@ describe('the board view', () => {
     const src = source({ default: v('default', [task({ id: 'd1', title: 'Default task' })]), other: v('other', [task({ id: 'o1', title: 'Other task', status: 'done' })]) });
     const { host, view } = mount(src);
     view.show({ id: 'g9', name: 'zzz' }); await view.settled(); await tick();
-    (host.querySelector('#hx-board-pick') as HTMLElement).click();   /* the kit's Menu of boards */
+    (host.querySelector('#hx-board-pick') as HTMLElement).click();
     [...document.querySelectorAll<HTMLElement>('.k7-menu[data-floating] [data-kit~="MenuRow"]')].find((r) => r.dataset['value'] === 'other')!.click();
     await view.settled(); await tick();
     expect(host.textContent).toContain('Other task');

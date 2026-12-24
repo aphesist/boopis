@@ -1,10 +1,3 @@
-/* A bot sheet's Approvals (7a follow-ups; the lead's design, the parts Settings › Approvals draws: `settings/rule-parts.ts`). It reads
-   "Follows your approval rules" (a link to Settings › Approvals where that page exists), then "Only for <bot>": the bot's own rules
-   (`own-rules.ts`), each a row led by its Switch, its words, the quiet word of where it came from, Edit and Remove under the pointer or
-   the focus; its drafts from "Always allow" first, each a Field with "Save rule" and Discard; "Add a rule". A bot with none says so in
-   one quiet line. Writes go where each rule lives: a kind's tier through the bot's own store (`saveTier`: `saveOwn` for a real profile,
-   the provider's `update` on the mock), a rule through the rules list (`data().rules`), against the revision read. The last change is a
-   SystemLine with Undo (S33's line). The section keeps only how it is arranged (which row is open, the kinds switched off here). */
 import { kit } from '@boopis/ui';
 import { emit } from '../../core/bus';
 import { data } from '../../data';
@@ -18,15 +11,11 @@ import { canAllow, ownRules, tierOfSense, tierWords } from './own-rules';
 import type { OwnRule } from './own-rules';
 
 export interface ApprovalsDeps {
-  /** writes one kind's tier to the bot's own store; rejects with a sentence */
   saveTier(kind: string, tier: ApprovalTier): Promise<void>;
 }
 type Change = { what: string; undo: () => Promise<unknown> };
-/** the section's head: only what differs from every bot's, how many rules of its own (the line under it says it follows yours: the
-    owner's review of 2a, the copy rules' "do not restate") */
 const metaOf = (n: number): string => (n ? n + ' of its own' : '');
 
-/** the rules list where it exists for Settings (the rules engine, `rules-settings`); else the bot's kinds alone */
 const rulesHere = (): RulesSource | null => (data().rules && later('rules-settings') ? data().rules ?? null : null);
 
 export function approvalsSection(start: Bot, deps: ApprovalsDeps): { el: HTMLElement; meta: string } {
@@ -47,7 +36,6 @@ export function approvalsSection(start: Bot, deps: ApprovalsDeps): { el: HTMLEle
     try { view = await src.get(); readError = ''; } catch (e) { view = null; readError = said(e); }
   };
   const rowOf = (r: OwnRule): RuleRowOpts => ({ key: r.key, text: r.text, enabled: r.enabled, ...(r.rule ? { origin: originWord(r.rule) } : {}), open: open === r.key });
-  /** an opened row: a rule's words in a Field; a kind's choice between asking first and never (its words are the kind's) */
   const editorOf = (r: OwnRule): string => r.from === 'rule' && r.rule
     ? ruleEditor({ key: r.key, text: r.text, hint: catches(r.rule.kinds), removable: true })
     : ruleEditor({ key: r.key, text: r.text, wordsFixed: true, hint: '', removable: true, extra: senseField(r.key, r.sense === 'never' ? 'never' : 'ask', canAllow(r.kind as Choice)) });
@@ -71,14 +59,12 @@ export function approvalsSection(start: Bot, deps: ApprovalsDeps): { el: HTMLEle
       (drafts.length ? sectionOf('Drafts', drafts.map((r) => draftBlock(r.rule as Rule, view, { forWhom: false })).join(''), { 'data-part': 'drafts' }) : '') +
       own + (adding ? newEditor() : '<div class="hx-set__acts">' + buttonHTML('Add a rule', { attrs: { 'data-rule-add': '' } }) + '</div>') + unknownKinds + change);
     if (keepKey) el.querySelector<HTMLElement>(keepKey)?.focus({ preventScroll: true });
-    /* the head's value: written, changed, or taken away when the bot has no rules of its own again */
     const head = el.closest('.bt-sec')?.querySelector('.k7-shead__btn'), want = metaOf(rows.length);
     let meta = head?.querySelector('.k7-shead__value');
     if (head && want && !meta) { meta = document.createElement('span'); meta.className = 'k7-shead__value'; head.querySelector('.k7-grow')?.before(meta); }
     if (meta) { if (want) meta.textContent = want; else meta.remove(); }
   }
 
-  /** one change; a refusal is said, and the list read again */
   const run = (fn: () => Promise<unknown>, done: Change | null): void => {
     if (busy) return;
     busy = true;
@@ -128,7 +114,6 @@ export function approvalsSection(start: Bot, deps: ApprovalsDeps): { el: HTMLEle
     if (t.closest('[data-rule-cancel]')) { open = null; adding = false; draw(); el.querySelector<HTMLElement>('[data-rule-add]')?.focus(); return; }
     if (t.closest('[data-rule-add]')) {
       if (src) { adding = true; open = null; draw(); el.querySelector<HTMLInputElement>('[data-rule-editor="new"] [data-rule-input]')?.focus(); return; }
-      /* no rules list here: a rule is a kind of action that asks first */
       const free = kinds.filter((k) => tiers[k.id] === 'allow');
       if (!free.length) { kit.notify(start.name + ' already asks before every kind of action'); return; }
       openSelect(t.closest<HTMLElement>('[data-rule-add]') as HTMLElement, { label: 'A new rule for ' + start.name, heading: 'Asks first', value: '', choices: free.map((k) => ({ value: k.id, label: tierWords(k, 'ask') })),
@@ -175,7 +160,6 @@ export function approvalsSection(start: Bot, deps: ApprovalsDeps): { el: HTMLEle
   return { el, meta: metaOf(list().filter((r) => !r.draft).length) };
 }
 
-/** a kind's tier as a bot's own store keeps it, for a real profile (`saveOwn`) or the mock's (`update`) */
 export function tierSaver(b: Bot): ApprovalsDeps['saveTier'] {
   const admin = data().bots.admin;
   if (b.info && admin) return (kind, tier) => admin.saveOwn(b.id, { cfg: { approvals: { [kind]: tier } } });

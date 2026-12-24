@@ -31,7 +31,7 @@ import { mentionCtx, resolvePaths, wireRefs } from '../chat/refs';
 
 const bots = () => data().bots;
 const NODE = new Map<string, HTMLElement>(), ENTRY = new WeakMap<HTMLElement, { msgs: ThreadMessage[]; who: string }>();
-const notify = (t: string): void => { kit.notify(t); };   /* what happened, in a word: the kit's floating Notice */
+const notify = (t: string): void => { kit.notify(t); };
 function newSession(): void {
   const b = bot(S.sel), sessions = bots().sessions; if (!b || !sessions) return;
   sessions.fresh(b.id);
@@ -56,7 +56,7 @@ export function mountView(root: HTMLElement): void {
   root.classList.add('bt-view');
   const room = el('section', { class: 'bt-room', 'aria-label': 'Bot conversation' });
   const nb = el('section', { class: 'bt-new', 'aria-label': 'New bot', hidden: true });
-  const sheet = el('div', { class: 'bt-sheet', 'data-hx-panel': '', hidden: true });   /* the kit's Pane (sheet) is drawn in it (settings.ts) */
+  const sheet = el('div', { class: 'bt-sheet', 'data-hx-panel': '', hidden: true });
   const scrim = el('div', { class: 'bt-sheet-scrim', 'aria-hidden': 'true', hidden: true });
   root.append(room, nb, scrim, sheet);
   S.room = room; S.newPane = nb; S.sheet = sheet;
@@ -89,7 +89,7 @@ function buildRoom(): void {
   if (data().info.preview.has('bots')) col.append(el('p', { class: 'bt-preview', role: 'note', text: 'Preview with sample bots.' }));
   const top = el('div', { class: 'bt-topline', hidden: true });
   col.append(top, log);
-  followEngine(() => col);   /* derived from board S36: the engine stopped: the line that says so, and starts it again, under the thread */
+  followEngine(() => col);
   S.pActs = top;
   scroll.append(col);
   const zone = el('div', { class: 'bt-composer-zone' });
@@ -100,23 +100,22 @@ function buildRoom(): void {
   S.place = keepPlace(scroll, { end: true, hold: () => end.following() && !held() });
   S.below = belowPointer({ scroll, end: () => end, held, then: () => { S.composer?.focus(); } });
   zone.append(S.below.el);
-  log.addEventListener('keydown', turnKeys); wireHistory(log, scroll);   /* Ask again, and the page before as it scrolls up (history.ts) */
+  log.addEventListener('keydown', turnKeys); wireHistory(log, scroll);
   wireRefs(log, { bot: (id) => { const x = bot(id); return x ? { bot: { ...x, id: x.id, name: x.name }, state: x.state, model: x.info?.model ?? null } : null; } });
   log.addEventListener('focusin', (e) => { const t = (e.target as Element).closest<HTMLElement>('[data-hx-turn]'); if (t) rove(t); });
   buildComposer(zone);
-  /* a live bot cannot be messaged yet: no composer, rather than one that sends nowhere */
   zone.hidden = !!data().info.unavailable['bots.send'];
   followZone(zone, () => S.viewRoot, '--bt-composer-h', () => { S.end?.grew(); })();
 }
 export function openBot(id: string | null): void {
   initModel();
-  leaveFresh(id);   /* a new bot's interview ends when its chat is left (new-bot.ts) */
+  leaveFresh(id);
   const b = bot(id) ?? S.bots[0]; if (!b) { showNoBots(); return; }
   S.sel = b.id; S.view = 'bot'; S.transient = null;
-  if (state.tab !== 'bots' && !S.quiet) setState({ tab: 'bots' });   /* a background event never navigates (QA A3) */
+  if (state.tab !== 'bots' && !S.quiet) setState({ tab: 'bots' });
   markSelected();
   if (!S.room) return;
-  const again = RENDERED === b.id && !S.room.hidden;   /* the open bot chosen again: its thread is already drawn (owner test 1, 15) */
+  const again = RENDERED === b.id && !S.room.hidden;
   S.room.hidden = false; (S.newPane as HTMLElement).hidden = true;
   if (S.groupPane) S.groupPane.hidden = true;
   if (S.newGroupPane) S.newGroupPane.hidden = true;
@@ -125,10 +124,9 @@ export function openBot(id: string | null): void {
   paintNewSession();
   S.composer?.setRunning(S.runs.has(b.id));
   emit('hx:title', { tab: 'bots', title: b.name, bot: b.id });
-  if (b.info) void data().bots.admin?.open(b.id).catch(() => undefined); readLatest(b.id, () => { const x = bot(b.id); if (x) renderThread(x); });   /* its model, routines and sessions are read as it opens; its latest conversation once a run */
+  if (b.info) void data().bots.admin?.open(b.id).catch(() => undefined); readLatest(b.id, () => { const x = bot(b.id); if (x) renderThread(x); });
   if (S.sheetOpen && S.sheetFor !== b.id) openSettings(b.id, null, { keepFocus: true });
 }
-/** what the room says about the open bot outside the thread: the composer's line, the status line and the details pane */
 export function refreshPresence(): void {
   const b = bot(S.sel); if (!b) return;
   paintToolbar(b);
@@ -136,11 +134,8 @@ export function refreshPresence(): void {
   paintNewSession();
 }
 
-/* ───────── thread ───────── */
-/** the bot whose thread the log shows now; a thread drawn again is never redrawn just for being chosen again (its orbs stay) */
-let RENDERED: string | null = null, PART = false, DRAWS = 0;   /* PART: the first run's part was drawn in it; DRAWS: threads drawn */
-/** the ledger moved (hx:onboarding), or `run` starts the part over: the open chat is drawn again only where what it shows changed */
-export function syncFirstRun(run?: () => void): void { const n = DRAWS, b = (run?.(), bot(S.sel)); if (b && S.view === 'bot' && RENDERED === b.id && DRAWS === n && (run || botsPartShown(b) !== PART)) { RENDERED = null; openBot(b.id); } else if (b && S.view === 'bot') paintComposer(b); }   /* met (O-X04): the live composer */
+let RENDERED: string | null = null, PART = false, DRAWS = 0;
+export function syncFirstRun(run?: () => void): void { const n = DRAWS, b = (run?.(), bot(S.sel)); if (b && S.view === 'bot' && RENDERED === b.id && DRAWS === n && (run || botsPartShown(b) !== PART)) { RENDERED = null; openBot(b.id); } else if (b && S.view === 'bot') paintComposer(b); }
 function renderThread(b: Bot, opened = false): void {
   const draw = (): void => { drawThread(b); };
   if (!opened && RENDERED === b.id && S.end) S.end.redraw(draw); else { S.below?.news(null); draw(); S.end?.toEnd(); }
@@ -149,13 +144,11 @@ function renderThread(b: Bot, opened = false): void {
 function drawThread(b: Bot): void {
   RENDERED = b.id; PART = botsPartShown(b); DRAWS++;
   const log = S.log as HTMLElement;
-  /* the same bot's status line stays (its orb is on screen across a redraw, owner test 1, 15); the rest is drawn again */
   const keep = STATUS && STATUS.isConnected && STATUS.dataset['key'] === 'status:' + b.id ? STATUS : null;
   for (const c of [...log.childNodes]) if (c !== keep) c.remove();
   NODE.clear(); STATUS = keep;
   const fresh = freshOf(b.id);
   const msgs = (fresh?.kick ? thread(b.id).filter((m) => !(m.who === 'you' && m.kind === 'text' && m.text.trim() === fresh.kick?.trim())) : thread(b.id)).filter((m) => !blank(m));
-  /* a new bot's interview (new-bot.ts): its head, its greeting and its cards, then the conversation that follows them */
   if (fresh) {
     const box = el('div');
     placeInLog(box);
@@ -163,17 +156,13 @@ function drawThread(b: Bot): void {
     let prev: ThreadMessage | null = null, entry: HTMLElement | null = null;
     for (const m of msgs) { entry = renderMsg(b, m, prev, entry); prev = m; }
   } else
-  /* the first run's part in the boopis bot's chat (onboarding/bots.ts): its exchanges kept, each added at the thread's end, then the chat */
   if (botsPartShown(b) || botsThreadKept(b)) {
     const box = el('div', { class: 'hx-ob' }), first = botsPartAt(msgs.length - pagesAbove());
     let prev: ThreadMessage | null = null, entry: HTMLElement | null = null; for (const m of msgs) { entry = renderMsg(b, m, prev, entry); prev = m; }
-    const at = (k?: number): Node | null => {   /* an exchange drawn again stands after the `k` messages said before it */ const m = k === undefined ? undefined : msgs[k + pagesAbove()], n = m && NODE.get(m.id), e = n?.closest<HTMLElement>('[data-hx-turn]') ?? n; return !m || !e?.isConnected ? null : ENTRY.get(e)?.msgs[0]?.id === m.id || !ENTRY.has(e) ? e : e.nextSibling; };
+    const at = (k?: number): Node | null => {   const m = k === undefined ? undefined : msgs[k + pagesAbove()], n = m && NODE.get(m.id), e = n?.closest<HTMLElement>('[data-hx-turn]') ?? n; return !m || !e?.isConnected ? null : ENTRY.get(e)?.msgs[0]?.id === m.id || !ENTRY.has(e) ? e : e.nextSibling; };
     const put = (n: HTMLElement, k?: number): void => { const x = at(k); if (x) x.parentNode?.insertBefore(n, x); else placeInLog(n); }; put(box, first);
     mountBotsPart(box, { ask: () => { paintComposer(b); S.composer?.focus(); }, redraw: () => { RENDERED = null; openBot(b.id); }, place: put, count: () => thread(b.id).filter((m) => !blank(m)).length - pagesAbove() });
-  } else if (!msgs.length && reading(b.id)) placeInLog(readingLine(b)); else if (!msgs.length) {   /* while its conversation is read, never the empty state */
-    /* EmptyState: one line where the conversation would be (why it cannot be messaged, when it cannot); the bot's own ideas as answer
-       chips (the AskCard's) to start from. A live bot's earlier sessions are in its details, under Library (no board draws an empty
-       chat: an owner question) */
+  } else if (!msgs.length && reading(b.id)) placeInLog(readingLine(b)); else if (!msgs.length) {
     const e = kit.emptyState({ text: data().info.unavailable['bots.send'] ?? 'Ask ' + b.name + ' anything.' });
     if (b.ideas.length) {
       const ideas = el('div', { class: 'bt-ideas' }, b.ideas.map((t) => { const btn = kit.chip({ label: t, variant: 'answer' }); btn.addEventListener('click', () => setDraft(t)); return btn; }));
@@ -183,29 +172,23 @@ function drawThread(b: Bot): void {
     placeInLog(e);
   } else {
     let prev: ThreadMessage | null = null, entry: HTMLElement | null = null;
-    /* a time separator heads the thread (12 --text-dim, centred); there is no other on a gap the data can tell */
     const first = msgs.find((m) => m.t);
     if (first) placeInLog(kit.timeSeparator({ text: first.t }));
     for (const m of msgs) { entry = renderMsg(b, m, prev, entry); prev = m; }
   }
-  /* what the host holds for the owner in this bot's thread (6e): the team changes it proposed, its steps a rule paused */
   HELD = el('div', { class: 'bt-held', hidden: true });
   if (STATUS) STATUS.before(HELD); else log.append(HELD);
-  if (!botsPartShown(b)) mountHeld(HELD, b, () => S.bots, notify);   /* the first run's plan is its own card while the part runs */
+  if (!botsPartShown(b)) mountHeld(HELD, b, () => S.bots, notify);
   syncTurns();
   paintStatus(b.id);
 }
-/* what the bot writes: the kit's markdown; its mentions of teammates open their chats, its paths open where the bot works */
 const ctx = (): MarkdownCtx => ({ ...mentionCtx(S.bots.map((x) => ({ ...x, id: x.id, name: x.name }))) });
 const rootsOf = (id: string): string[] => { const w = data().bots.workspace?.(id); return w ? [w] : []; };
 function msgContent(b: Bot, m: ThreadMessage): HTMLElement {
-  if (m.kind === 'note') { const line = kit.systemLine({ text: m.text, ...(m.again ? { variant: 'error' as const, action: 'Ask again', attrs: { 'data-again': m.again } } : {}) }); line.setAttribute('role', 'status'); line.classList.add('bt-note'); return line; }   /* what the app says in the thread: the kit's SystemLine */
-  if (m.kind === 'approval') return renderCard(b, m); if (m.kind === 'ask') return askRow(b, m);   /* a bot asking for its screen: ask.ts */
-  /* what the bot did, one row each: a tool call (its name, what it was called on) and a file it wrote or handed over */
+  if (m.kind === 'note') { const line = kit.systemLine({ text: m.text, ...(m.again ? { variant: 'error' as const, action: 'Ask again', attrs: { 'data-again': m.again } } : {}) }); line.setAttribute('role', 'status'); line.classList.add('bt-note'); return line; }
+  if (m.kind === 'approval') return renderCard(b, m); if (m.kind === 'ask') return askRow(b, m);
   if (m.kind === 'tool') return kit.toolRow({ variant: 'bot', tool: m.tool, target: m.target, ...(m.shell ? { icon: 'terminal' } : {}), ...(m.steps ? { steps: m.steps, open: m.steps.some((x) => x.state === 'now') } : {}),
-    /* running, done, or what became of a call that failed or never ran, with why (QA B1, D3) */
     ...(m.state === 'running' ? { state: 'running' as const } : m.state === 'failed' ? { state: 'failed' as const } : m.state === 'refused' ? { state: 'failed' as const, word: 'refused', wordTone: 'red' as const } : {}), ...(m.why ? { why: m.why } : {}) });
-  /* a file opens on this computer when the host can open paths (the desktop app): found in the bot's workspace, opened with its default app */
   if (m.kind === 'file') {
     const paths = data().files.paths;
     const card = kit.fileCard({ name: m.name, meta: m.meta, opens: !!paths });
@@ -216,7 +199,6 @@ function msgContent(b: Bot, m: ThreadMessage): HTMLElement {
   const md = markdown(m.text, ctx()); void resolvePaths(md, rootsOf(m.who === 'you' ? b.id : (bot(m.who)?.id ?? b.id)));
   return md;
 }
-/** a text message in the kit's Bubble: yours in this bot's derived fill (its own chat, 18.1), the bot's on --bubble-agent */
 function wrapMsg(b: Bot, m: ThreadMessage, node: HTMLElement): HTMLElement {
   if (m.kind !== 'text') return node;
   return m.who === 'you' ? bubbleOf(node, { kind: 'user', fill: b.color ? kit.botFill(b.color) : null }) : bubbleOf(node, { kind: 'agent' });
@@ -233,17 +215,14 @@ function renderMsg(b: Bot, m: ThreadMessage, prev: ThreadMessage | null, prevEnt
     return prevEntry;
   }
   const you = m.who === 'you', who = you ? null : (bot(m.who) ?? b);
-  /* no avatar per message in a 1:1 (19): the turn is its bubbles; its name and time are in its accessible name */
   const entry = turnEntry({ kind: you ? 'user' : 'bot', label: (you ? 'You' : (who as Bot).name) + (m.t ? ', ' + m.t : '') });
   turnBody(entry).append(wrapMsg(b, m, node));
   ENTRY.set(entry, { msgs: [m], who: m.who });
   if (!you) {
     const name = (who as Bot).name;
-    /* board 11 draws two hover actions, copy and "more": more holds what else exists (QA B11): the words as they read and as Markdown */
     turnActs(entry, { name, copy: () => turnText(entry), more: (a) => { kit.openMenu(a, { label: 'More', place: 'below', align: 'start', entries: [{ label: 'Copy text', icon: 'copy', value: 'text' }, { label: 'Copy as Markdown', icon: 'copy', value: 'md' }], onSelect: (v) => { void copyToClipboard(v === 'md' ? '**' + name + '**\n\n' + turnText(entry) : turnText(entry)); notify('Copied'); } }); } });
     placeActs(entry);
   } else {
-    /* your message (QA B11): Copy, and Edit, which loads it into the composer as a new message */
     turnActs(entry, { name: 'you', mine: true, copy: () => turnText(entry), edit: () => { if (S.composer) { S.composer.setValue(turnText(entry)); S.composer.focus(); } } });
     placeActs(entry);
   }
@@ -252,18 +231,17 @@ function renderMsg(b: Bot, m: ThreadMessage, prev: ThreadMessage | null, prevEnt
   checkClips();
   return entry;
 }
-/** a reply that has begun and has no words yet: no bubble stands for it, the status line says the bot is at work (QA D7: an empty capsule) */
 const blank = (m: ThreadMessage): boolean => m.kind === 'text' && m.who !== 'you' && !m.text.trim();
 function appendMsg(id: string, m: ThreadMessage, streaming: boolean): void {
   const list = thread(id), prev = list[list.length - 1] ?? null;
   list.push(m);
   if (id !== S.sel || S.view !== 'bot') return;
-  const fresh = freshOf(id);   /* the new bot's first message is the cards' answers, drawn by them already */
+  const fresh = freshOf(id);
   if (fresh?.kick && m.who === 'you' && m.kind === 'text' && m.text.trim() === fresh.kick.trim()) return;
   paintNewSession();
   const log = S.log as HTMLElement;
   log.querySelector('.bt-empty')?.remove();
-  if (blank(m)) { if (streaming) log.setAttribute('aria-busy', 'true'); paintStatus(id); return; }   /* drawn with its first words (`message-text`) */
+  if (blank(m)) { if (streaming) log.setAttribute('aria-busy', 'true'); paintStatus(id); return; }
   const lastEl = STATUS && STATUS.isConnected ? STATUS.previousElementSibling : log.lastElementChild;
   const lastEntry = lastEl && lastEl.matches('[data-hx-turn]') ? (lastEl as HTMLElement) : null;
   renderMsg(bot(id) as Bot, m, prev, lastEntry);
@@ -274,12 +252,8 @@ function appendMsg(id: string, m: ThreadMessage, streaming: boolean): void {
   paintStatus(id);
   if (m.who === 'you') S.end?.toEnd(); else { S.below?.news(NEWS); S.end?.grew(); }
 }
-/* ───────── the status line (board 11 "Waiting for you", board 17 "Running the tests"): the kit's StatusLine at the thread's tail,
-   the bot's 16 px orb and one phrase, while it works on a reply (the sweep) or waits for your answer (at rest) ───────── */
 let STATUS: HTMLElement | null = null;
-/** a node goes before the status line: replies land above it */
 function placeInLog(n: Node): void { const log = S.log as HTMLElement; if (HELD && HELD.isConnected) HELD.before(n); else if (STATUS && STATUS.isConnected) STATUS.before(n); else log.append(n); }
-/** the host's held asks for the open bot (held.ts), kept after the messages */
 let HELD: HTMLElement | null = null;
 function paintStatus(id: string): void { drawStatus(id); if (id === S.sel && S.view === 'bot') S.end?.grew(); }
 function drawStatus(id: string): void {
@@ -294,16 +268,14 @@ function drawStatus(id: string): void {
   if (!phrase || !b) { STATUS?.remove(); STATUS = null; return; }
   if (STATUS && STATUS.isConnected && STATUS.dataset['sig'] === sig) return;
   const html = kit.html.statusLine({ kind: 'bot', bot: waits ? { ...b, state: 'needs' } : b, phrase, working: !waits, attrs: { 'data-sig': sig, 'data-key': 'status:' + b.id } });
-  /* a new phrase is written into the line in place: its orb stays the same element, never drawn again (owner test 1, 15) */
   if (STATUS && STATUS.isConnected && STATUS.dataset['key'] === 'status:' + b.id && morphEl(STATUS, html)) return;
-  /* written into the page as markup: an orb made in a template and moved in is not painted by its worker */
+  // HAZARD: an orb made in a template and moved into the page is not painted by its worker, so it is written in place as markup.
   STATUS?.remove();
   log.insertAdjacentHTML('beforeend', html);
   STATUS = log.lastElementChild as HTMLElement;
 }
 const paintPending = paintStatus;
 
-/* roving tabindex across turns: the focused (or latest) turn is the one tab stop */
 const turns = (): HTMLElement[] => (S.log ? [...S.log.querySelectorAll<HTMLElement>('[data-hx-turn]')] : []);
 function syncTurns(): void {
   const t = turns(); if (!t.length) return;
@@ -334,7 +306,7 @@ function turnKeys(e: KeyboardEvent): void {
   if (k === 'c') {
     e.preventDefault();
     const who = info?.who === 'you' ? 'You' : info?.who, md = '**' + who + '**\n\n' + turnText(t);
-    try { navigator.clipboard.writeText(md).catch(() => { /* blocked */ }); } catch { /* clipboard blocked */ }
+    try { navigator.clipboard.writeText(md).catch(() => { }); } catch { }
     notify('Copied');
     return;
   }
@@ -345,16 +317,7 @@ function turnKeys(e: KeyboardEvent): void {
   }
 }
 
-/* ───────── approval: the card layer only ───────── */
-/* A bot's approval is the kit's AskCard, approval variant, as board 11 draws it: the bot's 16 px orb and "kai asks" with the amber
-   "needs you", the ask, the rule that made it ask ("Rule: ..." in the accent, when the provider names one), what it would run in a
-   Well, and the four answers: Hold to allow once (the 1 s hold; the inverted chip), Allow all this turn, Always allow, and Deny
-   (esc). The provider can carry out once and deny; "Allow all this turn" and "Always allow" need the rules engine, so they are
-   not shown until it exists (`later('approval-rules')`). It never expires. Decided, it collapses to its one-row receipt. */
-/** a bot's approval as its AskCard, wired to the provider: the bot's own chat draws it in the thread, a room under what that member said */
 export const approvalCard = (b: Bot, m: ApprovalMessage): HTMLElement => renderCard(b, m);
-/** the answers of a bot's approval: the hold, the standing answers once rules exist, Edit once an edited request can be taken (6e,
-    `approval-edit`: the engine cannot take one yet, approval-surfaces.md 7), Deny with esc */
 export function approvalAnswers(editing = false): AskAnswer[] {
   if (editing) return [{ label: 'Hold to approve edited', primary: true, hold: true, value: 'edited' }, { label: 'Cancel', value: 'unedit', keys: 'esc', outline: true }];
   return [{ label: 'Hold to allow once', primary: true, hold: true }, ...(later('approval-rules') ? [{ label: 'Allow all this turn', value: 'turn' }, { label: 'Always allow', value: 'always' }] : []),
@@ -365,13 +328,12 @@ function renderCard(b: Bot, m: ApprovalMessage): HTMLElement {
   const asker = bot(m.data.from ?? m.who) ?? b;
   const text = m.data.item?.join('\n') ?? '';
   const slot = el('div', { class: 'bt-cardslot' });
-  /* editing (6e): the request's text in a mono multi-line Field where its Well stood, and the hold approves what was written */
   const draw = (editing: boolean, value = text): void => {
     const card = kit.askCard({
       variant: editing ? 'form' : 'standalone', state: 'needs', bot: { ...asker, state: 'needs' }, who: asker.name + ' asks', ask: m.data.title || 'Approve this step',
       ...(m.data.rule ? { rule: m.data.rule } : m.data.quote ? { sub: m.data.quote } : {}), ...(!editing && text ? { command: text } : {}),
       ...(editing ? { fields: kit.html.field({ id: 'bt-edit-' + m.id, kind: 'multiline', mono: true, rows: Math.min(8, Math.max(2, value.split('\n').length)), value, ariaLabel: 'The request, edited', attrs: { 'data-edited': '' } }) } : {}),
-      answers: approvalAnswers(editing), attrs: { 'data-wait-key': 'ask:' + m.id }   /* F8 knows it across a redraw */
+      answers: approvalAnswers(editing), attrs: { 'data-wait-key': 'ask:' + m.id }
     });
     card.addEventListener('ui:commit', () => {
       if (!editing) { resolveCard(b.id, m, 'approve'); return; }
@@ -386,7 +348,6 @@ function renderCard(b: Bot, m: ApprovalMessage): HTMLElement {
       else if (v === 'edit') { draw(true); slot.querySelector<HTMLTextAreaElement>('[data-edited]')?.focus(); }
       else if (v === 'unedit') { draw(false); slot.querySelector<HTMLElement>('[data-value="edit"]')?.focus(); }
     });
-    /* KEYMAP section 6: on a card, x denies (and Esc, the Deny chip's key); while editing, Esc puts the request back as it was */
     card.addEventListener('keydown', (e) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       if (editing && e.key === 'Escape') { e.preventDefault(); draw(false); slot.querySelector<HTMLElement>('[data-value="edit"]')?.focus(); return; }
@@ -397,7 +358,6 @@ function renderCard(b: Bot, m: ApprovalMessage): HTMLElement {
   draw(false);
   return slot;
 }
-/** what an answered approval says, in 6d's words: what you did, and its quiet word */
 export function approvalReceipt(m: Pick<ApprovalMessage, 'resolved' | 'how' | 'drafted' | 'resolvedAt'>): { text: string; word: string } {
   if (m.resolved !== 'approved') return { text: 'You denied it', word: 'denied' };
   const text = m.how === 'edited' ? 'You approved it, edited' : m.how === 'always' ? 'You allowed it always' + (m.drafted ? ' · exception drafted' : '') : m.how === 'turn' ? 'You allowed it for this turn' : 'You allowed it once';
@@ -405,13 +365,11 @@ export function approvalReceipt(m: Pick<ApprovalMessage, 'resolved' | 'how' | 'd
 }
 function resolvedLine(b: Bot, m: ApprovalMessage): HTMLElement {
   const asker = bot(m.data.from ?? m.who) ?? b, r = approvalReceipt(m);
-  /* "Always allow" kept a draft: Open goes to where it is finished (`rule-route.ts`: the asker's sheet, or Settings › Approvals), once that screen exists (`rules-settings`) */
   const open = m.drafted && later('rules-settings') ? kit.html.button({ label: 'Open', variant: 'ghost', size: 28, attrs: { 'data-open-draft': '' } }) : '';
   const line = kit.askCard({ variant: 'form', state: 'answered', bot: asker, ask: r.text, word: { text: r.word }, rowAction: open, attrs: { 'aria-label': (m.data.title || 'The request') + ': ' + r.text } });
   line.querySelector('[data-open-draft]')?.addEventListener('click', () => { openDraft(asker); });
   return el('div', { class: 'bt-cardslot bt-resolved' }, line);
 }
-/** an approval decided here: the provider decides it everywhere (the dock, the thread) */
 function resolveCard(id: string, m: ApprovalMessage, action: string): void {
   if (m.resolved) return;
   const a = String(action).toLowerCase();
@@ -420,10 +378,6 @@ function resolveCard(id: string, m: ApprovalMessage, action: string): void {
   bots().decide(id, m.id, ok ? 'approved' : 'denied');
 }
 
-/* ───────── the composer: the kit's one-row pill and the line under it (board 11) ─────────
-   "+", the text, the mic, then the voice button that becomes send once there is text, in the bot's derived fill (18.1). The line
-   under it says how the bot runs: Governed (alt+G toggles governance), its model (alt+M opens the picker when it is not governed)
-   and, at the end, what this run has spent against its cap. Enter sends; while the bot works the button is Stop. */
 export interface RoomComposer { el: HTMLElement; input: HTMLElement; readonly value: string; setValue(t: string): void; focus(): void; setRunning(on: boolean): void }
 function buildComposer(host: HTMLElement): void {
   const slot = el('div', { class: 'bt-composer' });
@@ -435,7 +389,6 @@ function buildComposer(host: HTMLElement): void {
     const run = S.spend[b.id], cap = run?.cap ?? (b.cfg.cap ? '$' + b.cfg.cap : null), spent = run?.spent ?? (b.spent ? '$' + b.spent : null);
     const asking = interviewing(b.id);
     const model = asking ? freshOf(b.id)?.model ?? '' : b.info?.model ?? b.cfg.model;
-    /* while a new bot's interview runs, its model is the one setting shown */
     if (asking) { const items = model ? [{ label: 'Model', value: modelMark.short(model) || model, model, plain: true, attrs: { 'data-line': 'model', 'data-kbd': 'alt+M' } }] : []; return { items, sig: JSON.stringify(items) }; }
     const items = [
       { label: 'Governance', value: gov ? 'Governed' : 'Not governed', icon: 'ladder', plain: true, attrs: { 'data-line': 'gov', 'data-kbd': 'alt+G', 'aria-pressed': String(gov) } },
@@ -444,7 +397,6 @@ function buildComposer(host: HTMLElement): void {
     ];
     return { items, sig: JSON.stringify(items) + (botsPartShown(b) ? '|first-run' + (botsAsking() ?? '') : '') + (boopisAwaited(b) ? '|awaited' : '') };
   };
-  /* each bot keeps its own draft across switches (QA on 0.1.10, D2: one draft was shared by every bot) */
   const drafts = new Map<string, string>();
   const draw = (b: Bot): void => {
     const here = slot.firstElementChild ? api.value : '';
@@ -465,11 +417,9 @@ function buildComposer(host: HTMLElement): void {
     get value() { return text().textContent ?? ''; },
     setValue(t) { kit.composerSet(text(), t); },
     focus() { text().focus(); },
-    /* in place: a turn starting or ending never draws the composer again, so what was just sent is not put back (QA, D1) */
     setRunning(on) { if (running === on) return; running = on; if (slot.firstElementChild) kit.composerRunning(slot, on); else { const b = bot(S.sel); if (b) draw(b); } },
     paint(b) { if (b.id !== botId || lineOf(b).sig !== sig) draw(b); }
   };
-  /* "@" names a teammate: this bot reads the name; the bot named does not see this chat (the menu's foot says so) */
   const tools = composeTools(slot, {
     botId: () => S.sel,
     mentions: {
@@ -479,7 +429,7 @@ function buildComposer(host: HTMLElement): void {
     }
   });
   const held = (e: Event): boolean => { const b = bot(S.sel); if (!b || !boopisAwaited(b)) return false; e.preventDefault(); return true; }; slot.addEventListener('ui:send', (e) => { if (held(e)) return; drafts.delete(S.sel ?? ''); send((e as CustomEvent<{ text: string }>).detail.text); });
-  slot.addEventListener('ui:steer', (e) => { if (held(e)) return; send((e as CustomEvent<{ text: string }>).detail.text); });   /* ctrl Enter sends as Enter does until the keys get their own pass (owner, 25 November); it never drops what was typed */
+  slot.addEventListener('ui:steer', (e) => { if (held(e)) return; send((e as CustomEvent<{ text: string }>).detail.text); });
   slot.addEventListener('ui:stop', () => { stopRun(); });
   slot.addEventListener('click', (e) => {
     const t = e.target as Element;
@@ -494,7 +444,6 @@ function buildComposer(host: HTMLElement): void {
   slot.addEventListener('focusout', () => { S.typing = false; settleTransient(); });
   slot.addEventListener('keydown', (e) => {
     if (!(e.target as Element).closest('.k7-composer__text')) return;
-    /* ↑ in an empty composer: edit your last message */
     if (e.key === 'ArrowUp' && !e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && !api.value.trim()) {
       const last = [...thread(S.sel as string)].reverse().find((m) => m.who === 'you' && m.kind === 'text');
       if (last && last.kind === 'text') { e.preventDefault(); api.setValue(last.text); api.focus(); }
@@ -511,14 +460,12 @@ function buildComposer(host: HTMLElement): void {
   PAINT = (b) => { api.paint(b); };
 }
 let PAINT: ((b: Bot) => void) | null = null;
-/** the bot's governance, as the composer's line, alt+G and the settings sheet all change it */
 export function setGov(b: Bot, gov: 'governed' | 'ungoverned'): void {
   b.cfg.gov = gov;
   bots().update(b.id, { cfg: { gov } });
   refreshPresence();
   if (S.sheetOpen) openSettings(b.id, null, { keepFocus: true });
 }
-/** the model picker (the kit's Menu): Governed, then each model the catalog offers */
 function openModelMenu(anchor: HTMLElement): void {
   const b = bot(S.sel); if (!b) return;
   const gov = b.cfg.gov === 'governed';
@@ -543,13 +490,10 @@ function typingChanged(text: string): void {
 }
 function settleTransient(): void { if (S.transient === 'listening') S.transient = null; }
 
-/* ───────── a run: the bot thinking, replying and working on what you asked ─────────
-   One run per bot, so bots keep working while you switch; mod+. or Esc in the composer stops the open bot's run.
-   A message can come from this tab or from the dock: either way the provider owns the thread and the reply. */
 function send(text: string): void {
   const b = bot(S.sel); if (!b) return;
   S.typing = false;
-  if (freshSend(b.id, text)) return; if (botsTyped(b.id, text)) { S.composer?.setValue(''); return; }   /* the first run's typed answer: taken, and the composer left empty */
+  if (freshSend(b.id, text)) return; if (botsTyped(b.id, text)) { S.composer?.setValue(''); return; }
   bots().send(b.id, text, 'bots');
 }
 export function stopRun(quiet?: boolean, id?: string): boolean {
@@ -559,18 +503,14 @@ export function stopRun(quiet?: boolean, id?: string): boolean {
   return was;
 }
 
-/* ───────── what the provider tells us ───────── */
 export function onBotsEvent(ev: BotsEvent, handlers: { announce: () => void }): void {
   switch (ev.type) {
     case 'bot': {
       const b = bot(ev.bot.id); if (!b) return;
       const hadAttn = !!b.attention, hadColour = b.color;
-      if (!ev.bot.madeOutside) delete b.madeOutside; if (!ev.bot.unfinished) delete b.unfinished;   /* a key that is absent from the event is gone, not unchanged: the store exists now, the build finished it */
+      if (!ev.bot.madeOutside) delete b.madeOutside; if (!ev.bot.unfinished) delete b.unfinished;
       Object.assign(b, { ...ev.bot, cfg: b.cfg });
       Object.assign(b.cfg, ev.bot.cfg, { channels: { ...ev.bot.cfg.channels }, approvals: { ...ev.bot.cfg.approvals } });
-      /* its look may have changed (the plugin's record read after the first roster, a look saved in the editor, a profile
-         re-looked outside boopis): every orb of it already drawn, here, in the dock, a card or a group's stack, takes it
-         now. Only what differs is written, so an unchanged look costs nothing and a new one morphs. */
       repaintLook(document, b.id, lookOf(b));
       if (b.color !== hadColour) { if (S.log && b.id === S.sel) recolour(S.log, b, true); if (S.groupPane) recolour(S.groupPane, b, false); }
       updateRow(b.id);
@@ -589,13 +529,11 @@ export function onBotsEvent(ev: BotsEvent, handlers: { announce: () => void }): 
       if (!m || m.kind !== 'text') return;
       list[i] = { ...m, text: ev.text };
       let node = NODE.get(ev.messageId);
-      /* the first words of a reply that was held back as blank: its bubble is drawn now */
       if (!node && ev.botId === S.sel && S.view === 'bot' && S.log && ev.text.trim()) {
         const b0 = bot(ev.botId), prev = list[i - 1] ?? null, lastEl = STATUS && STATUS.isConnected ? STATUS.previousElementSibling : S.log.lastElementChild;
         if (b0) { S.log.querySelector('.bt-empty')?.remove(); renderMsg(b0, list[i] as ThreadMessage, prev, lastEl && lastEl.matches('[data-hx-turn]') ? (lastEl as HTMLElement) : null); syncTurns(); node = NODE.get(ev.messageId); paintStatus(ev.botId); }
       }
       if (node && node.isConnected) {
-        /* block by block: finished blocks stay as they are, the open one is redrawn, a new one fades in */
         const drawn = markdown.stream(node, ev.text, ctx());
         const roots = rootsOf(m.who === 'you' ? ev.botId : (bot(m.who)?.id ?? ev.botId));
         if (ev.type === 'message-end') void resolvePaths(node, roots);
@@ -610,7 +548,6 @@ export function onBotsEvent(ev: BotsEvent, handlers: { announce: () => void }): 
       if (i < 0) return;
       list[i] = ev.message;
       const node = NODE.get(ev.message.id), b = bot(ev.botId);
-      /* only a tool call's row or a file's card is replaced: neither sits in a Bubble */
       if (node && node.isConnected && b && ev.message.kind !== 'text') { const next = msgContent(b, ev.message); node.replaceWith(next); NODE.set(ev.message.id, next); }
       break;
     }
@@ -618,7 +555,6 @@ export function onBotsEvent(ev: BotsEvent, handlers: { announce: () => void }): 
       const list = thread(ev.botId), i = list.findIndex((x) => x.id === ev.messageId), m = list[i];
       if (!m || m.kind !== 'approval') return;
       list[i] = { ...m, resolved: ev.resolved, resolvedAt: ev.resolvedAt, ...(ev.how ? { how: ev.how } : {}), ...(ev.drafted ? { drafted: true } : {}) };
-      /* the AskCard collapses to its one-row receipt, in place (everywhere it was decided: here, the dock, another client) */
       const node = NODE.get(ev.messageId), b = bot(ev.botId), now = list[i];
       if (node && node.isConnected && b && now && now.kind === 'approval') {
         const hadFocus = node.contains(document.activeElement);

@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-/* "@" in a composer (the owner, 0.1.9: "the @ designs are not appearing when i write the @ in the box. it stays as a text"; 25 November:
-   a menu like the composer's lists, and the pick a real capsule in the text): the v7 kit's one composer, which a bot's chat, a
-   room, the dock's card and a session use, typed the way a person types: each character at the caret, then its input. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kit, MENTION_SOURCE, modelMark } from '@boopis/ui';
 import type { MarkdownCtx, MdBot } from '@boopis/ui';
@@ -28,7 +25,6 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-/* ───────── the v7 kit's composer (a bot's chat, a room): "@" opens the kit's Menu and a finished mention is a chip in the text ───────── */
 describe('the kit\'s composer: mentions as chips in the text', () => {
   let k: HTMLElement, t: HTMLElement;
   const kchips = (): HTMLElement[] => [...t.querySelectorAll<HTMLElement>('[data-kit~="InlineChip"]')];
@@ -43,13 +39,13 @@ describe('the kit\'s composer: mentions as chips in the text', () => {
     }
   };
   const kmenu = (): HTMLElement | null => document.querySelector<HTMLElement>('.k7-menu[data-floating]');
-  const settleK = async (): Promise<void> => { await vi.advanceTimersByTimeAsync(300); };   /* a closed menu leaves the page after its exit */
+  const settleK = async (): Promise<void> => { await vi.advanceTimersByTimeAsync(300); };
   beforeEach(() => {
     document.body.replaceChildren();
     k = kit.composer({ kind: 'room', placeholder: 'Message release crew' });
     document.body.append(k);
     t = k.querySelector<HTMLElement>('.k7-composer__text') as HTMLElement;
-    t.tabIndex = 0;   /* jsdom does not take an editable element for focusable, as browsers do */
+    t.tabIndex = 0;
     kit.mentions(k, {
       label: 'Members', foot: () => 'Only the bots you name answer.',
       entries: () => [...ROOM.map((b) => ({ value: b.handle, label: b.name, desc: b.role })), { value: 'all', label: 'all', desc: 'Everyone in paper past' }],
@@ -65,7 +61,7 @@ describe('the kit\'s composer: mentions as chips in the text', () => {
     expect([...(kmenu()?.querySelectorAll('.k7-mrow__name') ?? [])].map((x) => x.textContent)).toEqual(['kai', 'nina', 'moss', 'all']);
     expect(document.activeElement).toBe(t);
     typeK('n');
-    await settleK();   /* the list is drawn again for what was typed; the one before it has left */
+    await settleK();
     expect([...(kmenu()?.querySelectorAll('.k7-mrow__name') ?? [])].map((x) => x.textContent)).toEqual(['nina']);
   });
   it('the list never takes the focus from the text, so the letters after the "@" go where the caret stood', () => {

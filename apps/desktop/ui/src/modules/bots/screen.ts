@@ -1,5 +1,3 @@
-/* A bot's live screen in the pane (stories v7/bots-computer 2a, 3a, 3b, 4), for a bot that works in a container here; the thumb and
-   the card show the last picture, the full view the screen itself, which the person may take control of there. Elsewhere nothing is drawn. */
 import { kit } from '@boopis/ui';
 import { frag } from '../../core/dom';
 import { data } from '../../data';
@@ -10,7 +8,7 @@ const EVERY = 2000;
 
 interface Held { session: ScreenSession; shows: ScreenShows; picture: string | null; off: () => void; timer: ReturnType<typeof setInterval> }
 const held = new Map<string, Held>();
-const container = new Map<string, boolean>();   /* whether a bot works in a container, as the host last said */
+const container = new Map<string, boolean>();
 let repaint: (() => void) | null = null;
 let checked: (() => void) | null = null;
 let current: string | null = null;
@@ -42,12 +40,11 @@ function letGo(id: string): void {
   held.delete(id);
 }
 
-/** the bot whose pane is open, or none: its screen is watched while it is, and `again` draws the pane when something changed */
 export function trackScreen(b: Bot | null, again: () => void): void {
   repaint = again;
   current = b?.id ?? null;
   for (const id of [...held.keys()]) if (id !== b?.id) letGo(id);
-  if (!b) container.clear();   /* asked again when a pane opens: where a bot works may have changed meanwhile */
+  if (!b) container.clear();
   if (!b || !data().screen || !data().places) return;
   if (!checked) { checked = data().places?.list.subscribe(() => { container.clear(); if (current) ask(current); }) ?? null; }
   if (!container.has(b.id)) { container.set(b.id, false); ask(b.id); }
@@ -55,7 +52,6 @@ export function trackScreen(b: Bot | null, again: () => void): void {
   else letGo(b.id);
 }
 
-/** the bot's screen as the kit's Screen, from what is held: the last picture while live, the Orbit, the bot asleep or the mark */
 export function frameHTML(b: Bot, fit: 'card' | 'thumb' | 'view'): string {
   const h = held.get(b.id);
   const shows: ScreenShows = h?.shows ?? 'connecting';
@@ -64,7 +60,6 @@ export function frameHTML(b: Bot, fit: 'card' | 'thumb' | 'view'): string {
   return kit.html.screen({ ...look, ...(live ? { src: h.picture as string } : {}), label: label(b), fit, bot: b });
 }
 
-/** the Computer section of the pane (story 2a): one row, its thumb, pressing it opens the full view; '' for a bot with no screen here */
 export function computerRows(b: Bot): string {
   if (!held.has(b.id)) return '';
   const h = held.get(b.id) as Held;
@@ -72,7 +67,6 @@ export function computerRows(b: Bot): string {
   return '<h3 class="k7-pane__sec" data-screen-section>Computer</h3>' + kit.html.card({ variant: 'pane', rows: [row] });
 }
 
-/** the full view (stories 3a, 3b): the frame takes the room with a way out at its foot. Escape or the button leave it. */
 export function openScreenView(b: Bot, over: HTMLElement): () => void {
   const src = data().screen;
   if (!src) return () => undefined;
@@ -89,7 +83,6 @@ export function openScreenView(b: Bot, over: HTMLElement): () => void {
   pill.className = 'bt-screenview__pill';
   const leave = frag(kit.html.iconButton({ icon: 'restore', label: 'Leave full screen', keys: 'Escape', variant: 'tinted' }));
   pill.append(leave);
-  /* watching: the choice to take control (3b); in control: the notice and "I'm done" (4). Only the host's word makes it so */
   const bar = document.createElement('div');
   bar.className = 'bt-screenview__control';
   pill.prepend(bar);
@@ -131,7 +124,6 @@ export function openScreenView(b: Bot, over: HTMLElement): () => void {
     session.release();
     layer.remove();
   };
-  /* Escape is the bot's screen's own key while the person has it; "I'm done" comes first */
   layer.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !session.control.get()) { e.preventDefault(); close(); } });
   leave.addEventListener('click', close);
   over.append(layer);

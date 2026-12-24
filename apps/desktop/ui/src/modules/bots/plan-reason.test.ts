@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* A failed bot's row in a plan's card, from the host's own `team_plan_get` JSON (the owner's pass: "kai Enabling boopis." in red): the
-   catalog's sentence for the action's code; with no code, the host's reason when a person reads it, else the catalog's for a bot's making. */
 import { describe, expect, it } from 'vitest';
 import { planFrom } from '../../host/live/held';
 import { planRows } from './team-card';

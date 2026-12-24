@@ -1,6 +1,3 @@
-/* Long names. Where the space is fixed (list rows, bylines, the sheet, the button) a name is one line with an
-   ellipsis; the header wraps to two lines. A name that does not fit shows whole in the library's tooltip; the
-   accessible name and hx:title always carry it whole. Checked after each render and on resize, one frame later. */
 import { bot, railOn, S } from './model';
 
 export { isClipped, tipIfClipped, tipsIfClipped } from '../../core/clip';
@@ -17,15 +14,12 @@ function runChecks(): void {
   }
   tipsIfClipped(spots);
 }
-/** check every long-name spot, one frame from now (once, however many ask) */
 export function checkClips(): void {
   if (raf) return;
   raf = requestAnimationFrame(() => { raf = 0; runChecks(); });
 }
 let obs: ResizeObserver | null = null;
 let fontsWatched = false;
-/** check again whenever `node` changes size, and when a web font finishes loading: a name measured in the fallback
-    font can fit and then be cut once the real font, often wider, arrives (or the other way), while nothing resizes */
 export function watchClips(node: Element | null): void {
   if (!fontsWatched && typeof document !== 'undefined' && document.fonts) {
     fontsWatched = true;

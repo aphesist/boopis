@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* A bot a build is still making is held back from the sidebar; the moment the source says it is finished its row is there (15 December,
-   the real app: a bot built without a failure never appeared, because the finished bot's event left the old mark on the tab's copy). */
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Bot } from '../../data';
 import { S } from './model';
@@ -19,7 +17,7 @@ describe('a bot a build is making, in the Bots tab', () => {
     const row = makeRow(S.bots[0] as Bot); document.body.append(row);
     onBotsEvent({ type: 'bot', bot: kai({ unfinished: true }) }, { announce: () => undefined });
     expect([S.bots[0]?.unfinished, row.hidden], 'half-made: not a working bot yet').toEqual([true, true]);
-    onBotsEvent({ type: 'bot', bot: kai() }, { announce: () => undefined });   /* finished: the event carries no mark */
+    onBotsEvent({ type: 'bot', bot: kai() }, { announce: () => undefined });
     expect([S.bots[0]?.unfinished, row.hidden], 'finished: the mark is gone and the row shows').toEqual([undefined, false]);
   });
 });

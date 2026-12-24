@@ -32,7 +32,7 @@ function mount(p: DataProvider): void {
   (Element.prototype as unknown as { animate: () => void }).animate = (): void => undefined;
   Element.prototype.scrollTo = (): void => undefined;
   registered('bots-list')?.mount(list); registered('bots')?.mount(root);
-  setState({ tab: 'bots', right: 'open' });   /* the details pane is open: a room's own controls are there */
+  setState({ tab: 'bots', right: 'open' });
 }
 const text = (): HTMLElement => q('.bt-group .k7-composer__text');
 const type = (t: string): void => { const n = text(); n.textContent = t; n.dispatchEvent(new Event('input', { bubbles: true })); };
@@ -46,13 +46,12 @@ const withGroups = (): DataProvider => { const m = createMockProvider({ simulate
 beforeEach(() => {
   kit.notifyReset();
   calls.length = 0;
-  vi.stubGlobal('ResizeObserver', class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } });
+  vi.stubGlobal('ResizeObserver', class { observe(): void { } unobserve(): void { } disconnect(): void { } });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   vi.useFakeTimers();
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => setTimeout(() => { fn(0); }, 0));
 });
 afterEach(() => { kit.closeMenu(); vi.advanceTimersByTime(100); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
-
 
 describe('groups in the list', () => {
   it('lists each group under "Groups", by its name and who spoke last', () => {
@@ -151,7 +150,7 @@ describe('a group’s thread', () => {
     await flush();
     expect(text().textContent).toBe('@' + g.members[1]!.handle + ' ');
     const chip = q('.bt-group .k7-composer__text [data-kit~="InlineChip"][data-kind="mention"]');
-    expect(chip.getAttribute('contenteditable')).toBe('false');   /* one unit: the caret steps over it, one Backspace takes it out */
+    expect(chip.getAttribute('contenteditable')).toBe('false');
     expect(chip.getAttribute('data-words')).toBe('@' + g.members[1]!.handle);
     expect(chip.querySelector('.ui-orb')?.getAttribute('data-bot')).toBe(g.members[1]!.profile);
     expect(chip.querySelector('[data-name]')?.getAttribute('data-name')).toBe(g.members[1]!.name);
@@ -159,11 +158,11 @@ describe('a group’s thread', () => {
   it('a mention typed by hand becomes its chip once something follows it, and the text sent is the words typed', () => {
     const g = provider.groups.snapshot().groups[0]!, h = g.members[0]!.handle;
     typeAtCaret('thanks @' + h);
-    expect(text().querySelector('[data-kind="mention"]')).toBeNull();   /* still being typed at the caret */
+    expect(text().querySelector('[data-kind="mention"]')).toBeNull();
     typeAtCaret('thanks @' + h + ' and @all');
     type('thanks @' + h + ' and @all, done');
     expect([...text().querySelectorAll('[data-kind="mention"]')].map((c) => c.getAttribute('data-words'))).toEqual(['@' + h, '@all']);
-    expect(text().querySelector('[data-words="@all"] .ui-stack')).not.toBeNull();   /* the room, as its members' stack */
+    expect(text().querySelector('[data-words="@all"] .ui-stack')).not.toBeNull();
     text().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     expect(calls.find((c) => c.fn === 'send')!.args[1]).toBe('thanks @' + h + ' and @all, done');
   });
@@ -271,7 +270,7 @@ describe('the room\'s details (the title pill opens them): what the room itself 
     const pane = q('#hx-right-bots [data-kit~="Pane"]');
     expect(pane.querySelector('.k7-pane__head .ui-stack')).not.toBeNull();
     expect(pane.querySelector('.k7-pane__name')?.textContent).toBe('release crew');
-    expect(pane.querySelector('[data-kit~="Segmented"]')).toBeNull();   /* a room has no Activity | Library */
+    expect(pane.querySelector('[data-kit~="Segmented"]')).toBeNull();
     const members = [...pane.querySelectorAll<HTMLElement>('[data-member]')];
     expect(members.map((m) => m.dataset['member'])).toEqual(['atlas', 'nina', 'kai']);
     members[2]!.click();
@@ -300,7 +299,7 @@ describe('the room\'s details (the title pill opens them): what the room itself 
     expect(menu.querySelector('.k7-menu__head')?.textContent).toBe('Most rounds a run may take');
     const items = [...menu.querySelectorAll<HTMLElement>('[data-kit~="MenuRow"]')];
     expect(items.map((i) => i.querySelector('.k7-mrow__name')?.textContent)).toEqual(['Default (10)', '5', '20', '30', '60', '100']);
-    expect(items.map((i) => !!i.querySelector('svg'))).toEqual([true, false, false, false, false, false]);   /* the one kept carries the check */
+    expect(items.map((i) => !!i.querySelector('svg'))).toEqual([true, false, false, false, false, false]);
     items[2]!.click();
     await flush();
     expect(calls.filter((c) => c.fn === 'setRoundLimit').map((c) => c.args)).toEqual([[expect.any(String), 20]]);
@@ -340,7 +339,7 @@ describe('a message written while the members are working', () => {
     const here = text(); here.focus(); await busyWith([], false); await Promise.resolve();
     expect([text() === here, document.activeElement === here, endButton().getAttribute('aria-label')]).toEqual([true, true, 'Send']);
     await busyWith(); type('');
-    expect(endButton().getAttribute('aria-label')).toBe('Talk needs a voice model');   /* the voice circle again: no voice model is set up in the mock */
+    expect(endButton().getAttribute('aria-label')).toBe('Talk needs a voice model');
   });
   it('keeps what was typed when the room starts or stops working under it', async () => {
     type('half a thought');
@@ -527,8 +526,8 @@ describe('a bot’s own chat: "@" names a teammate', () => {
     const rows = [...menu.querySelectorAll<HTMLElement>('[data-kit~="MenuRow"]')];
     const names = rows.map((x) => x.querySelector('.k7-mrow__name')?.textContent);
     expect(names).toContain('nina');
-    expect(names).not.toContain('atlas');   /* the bot you are talking to is not offered */
-    expect(names.every((n) => (n ?? '').startsWith('n'))).toBe(true);   /* what was typed after the "@" narrows the list */
+    expect(names).not.toContain('atlas');
+    expect(names.every((n) => (n ?? '').startsWith('n'))).toBe(true);
     expect(menu.textContent).toContain('The bot you name won’t see this chat.');
     rows.find((x) => x.dataset['value'] === 'nina')!.click();
     await flush();
@@ -571,7 +570,7 @@ describe('a live bot’s room has a live composer', () => {
     expect(q('.bt-note').matches('[data-kit~="SystemLine"]')).toBe(true);
     expect(q('.bt-note').textContent).toContain('not sent');
     expect(q('.bt-log').textContent).toContain('Looks fine.');
-    expect(document.querySelector('.bt-topline [data-action="new-session"]')).toBeNull();   // no link over the first bubble (QA D17)
+    expect(document.querySelector('.bt-topline [data-action="new-session"]')).toBeNull();
     q('#hx-right-bots [data-new-session]').click();
     expect(l.fresh).toEqual([id]);
   });

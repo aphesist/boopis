@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
-/* New bot's shapes are the bot itself in each shape (the owner, 4 December 2026): the rest pose at the home angle, drawn once and still,
-   never woken by the pointer; a colour pick repaints every one in place. */
 import { describe, expect, it, vi } from 'vitest';
 import { lookPicker } from './look-picker';
 import { REST_REACTION } from '@boopis/ui';
 
-const HOME = '38 22 -24';   /* K08 B, the rest pose's angle (orb-pose.ts) */
+const HOME = '38 22 -24';
 
 describe('the look picker\'s shapes', () => {
   it('each shape is a still miniature of the bot at rest, at the home angle', () => {
@@ -14,7 +12,7 @@ describe('the look picker\'s shapes', () => {
     expect(orbs.length).toBeGreaterThan(5);
     for (const o of orbs) {
       expect([o.getAttribute('reaction'), o.getAttribute('home'), o.hasAttribute('static'), o.getAttribute('color')]).toEqual([REST_REACTION, HOME, true, '#3ecfa6']);
-      expect(o.parentElement?.hasAttribute('data-orb-rest')).toBe(false);   /* not a rest surface: the pointer does not wake it */
+      expect(o.parentElement?.hasAttribute('data-orb-rest')).toBe(false);
     }
   });
   it('a colour pick repaints every shape in place, and none is drawn again', () => {

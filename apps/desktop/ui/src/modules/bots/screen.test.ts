@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* A bot's screen in the pane and the full view: drawn only for a bot in a container where the host has a screen; the thumb shows the
-   state and the last picture; the full view mounts the screen itself and Escape leaves it. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { setProvider } from '../../data';
 import type { Bot, BotPlace, PlacesSource, ScreenSession, ScreenShows, ScreenSource } from '../../data';
@@ -109,6 +107,7 @@ describe('a bot\'s screen in the full view', () => {
     await tick();
     expect(log.taken).toBe(1);
     expect(room.textContent).not.toContain('You\'re in control');
+    expect(room.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.dataset['value']).toBe('watch');
     control.set(true);
     expect(room.textContent).toContain('You\'re in control · iris is paused and won\'t see what you type');
     expect(room.textContent).not.toContain('Take control');

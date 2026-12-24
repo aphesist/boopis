@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-/* New bot on the mock provider (no side calls: the fixed cards and the template): the popup first (the orb, the Name, the Look), Create
-   making the bot with what was chosen, its chat opening on the head, the greeting and the first card, the description written, and a
-   bot left alone staying. The live provider's side calls are live-bots.test.ts's. */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { data, setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -24,7 +21,6 @@ const choose = async (label: string): Promise<void> => {
 const nameIn = (): HTMLInputElement => q<HTMLInputElement>('#hx-new-bot [data-new-name]');
 const create = (): HTMLElement => q('#hx-new-bot [data-go]');
 const popup = (): boolean => !!document.querySelector('#hx-new-bot .k7-dialog');
-/** the popup, Create pressed, the bot made and its chat open */
 const make = async (name?: string): Promise<string> => {
   openNew();
   if (name !== undefined) { nameIn().value = name; nameIn().dispatchEvent(new Event('input')); }
@@ -33,7 +29,7 @@ const make = async (name?: string): Promise<string> => {
 };
 
 beforeAll(() => {
-  vi.stubGlobal('ResizeObserver', class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } });
+  vi.stubGlobal('ResizeObserver', class { observe(): void { } unobserve(): void { } disconnect(): void { } });
 });
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
@@ -62,8 +58,8 @@ describe('New bot: a popup first, then the bot made with what was chosen', () =>
     expect(nameIn().selectionEnd).toBe(nameIn().value.length);
     const orb = q('#hx-new-bot .bt-nb__orb orb-avatar');
     expect(taken.has(String(orb.getAttribute('shape')) + String(orb.getAttribute('color')))).toBe(false);
-    expect(document.querySelectorAll('#hx-new-bot orb-avatar:not([static])')).toHaveLength(1);   /* the one orb; the picker's faces are still */
-    expect(document.querySelector('#hx-new-bot textarea, #hx-new-bot [data-model-pick]')).toBeNull();   /* no description, no model */
+    expect(document.querySelectorAll('#hx-new-bot orb-avatar:not([static])')).toHaveLength(1);
+    expect(document.querySelector('#hx-new-bot textarea, #hx-new-bot [data-model-pick]')).toBeNull();
     expect([...document.querySelectorAll('#hx-new-bot .k7-dialog__foot .k7-btn')].map((b) => b.textContent)).toEqual(['Cancel', 'Create']);
     expect(data().bots.snapshot().bots).toHaveLength(count);
     expect(S.log?.querySelector('.bt-iv')).toBeNull();
@@ -97,7 +93,7 @@ describe('New bot: a popup first, then the bot made with what was chosen', () =>
     });
     try { openNew(); } finally { spy.mockRestore(); }
     expect(writes.length).toBeGreaterThan(0);
-    expect(writes[writes.length - 1]).toBe(true);   /* the last write came with the dialog open */
+    expect(writes[writes.length - 1]).toBe(true);
     expect(q('#hx-new-bot orb-avatar').getAttribute('eye-color')).toMatch(/^var\(--bg-/);
   });
   it('a look change morphs the popup\'s own orb; it is never drawn again', () => {
@@ -123,7 +119,7 @@ describe('New bot: a popup first, then the bot made with what was chosen', () =>
     expect(fly).toBeTruthy();
     expect(head.style.opacity).toBe('');
     const lifted = q('.bt-iv-head');
-    expect(lifted.style.zIndex).toBe('2');   /* it flies over the greeting and the card, not behind them */
+    expect(lifted.style.zIndex).toBe('2');
     for (const f of done) f();
     expect(lifted.style.zIndex).toBe('');
   });
@@ -174,15 +170,15 @@ describe('New bot: a popup first, then the bot made with what was chosen', () =>
     expect(create().getAttribute('aria-disabled')).toBe('true');
     expect(nameIn().readOnly).toBe(true);
     expect(q('#hx-new-bot [data-look]').hasAttribute('inert')).toBe(true);
-    expect(q('#hx-new-bot .bt-nb__orb orb-avatar').getAttribute('reaction')).toBe('compute');   /* the bot's orb works while it is made */
+    expect(q('#hx-new-bot .bt-nb__orb orb-avatar').getAttribute('reaction')).toBe('compute');
     q('#hx-new-bot [data-cancel]').click(); await tick();
     expect(popup()).toBe(true);
     release(); await tick();
     expect(popup()).toBe(false);
     expect(S.log?.querySelector('.bt-iv')).toBeTruthy();
-    expect(q('.bt-iv-head orb-avatar').getAttribute('reaction')).toBe('happy');   /* made: happy for 4.2 s, then at rest */
+    expect(q('.bt-iv-head orb-avatar').getAttribute('reaction')).toBe('happy');
     await vi.advanceTimersByTimeAsync(4300);
-    expect(q('.bt-iv-head orb-avatar').getAttribute('reaction')).toBe('pose');   /* at rest at the home */
+    expect(q('.bt-iv-head orb-avatar').getAttribute('reaction')).toBe('pose');
     (bots as { admin?: unknown }).admin = undefined;
   });
   it('a failure keeps the popup with one red line and Try again; nothing is made; the fields are open again', async () => {

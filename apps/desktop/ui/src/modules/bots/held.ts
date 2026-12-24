@@ -1,14 +1,3 @@
-/* What the host holds for the owner, in a bot's thread (REPASS.md step 6e; the lead's design, no board draws these but O-B06's block):
-   - a change to the team a bot proposed: an AskCard that holds the kit's TeamPlan (O-B06's team-plan block: the title and why, then the
-     actions with their mark, + added, ~ changed, − removed, and what changes; problems as error lines; a permanent action's quiet note).
-     Answers: "Hold to apply", "Change it" (a Field opens; Enter sends those words back as the reason it was not applied), "Later".
-     Receipts: "You applied <bot>'s plan" with Undo, "You asked for changes", expired. Its build (team-card.ts, ADR-0069): each row
-     where the apply is, then the report, and a failed plan's "Hold to try again", followed to the plan that tries it, as one card;
-   - a step a rule paused while the owner was away: an AskCard "<bot>'s step waited for you" with the rule's words and the tool (the
-     host's safe words; never the step's arguments). Answers: Hold to allow once, Always allow (only with `approval-rules`), Deny with esc.
-     Receipts as 6d's ("You allowed it once", "You allowed it always · exception drafted", "You denied it").
-   The builders are pure kit markup with callbacks (tested and drawn in the lab as they are); `mountHeld` keeps a thread's asks in step
-   with the provider's sources, which only the desktop app has. */
 import { openDraft } from './rule-route';
 import { announce, kit } from '@boopis/ui';
 import type { AskAnswer } from '@boopis/ui';
@@ -20,19 +9,16 @@ import { later } from '../chat/compose';
 import { followBuild, followed, followRows, noteSuccessor, planBody, RETRY_LABEL, rootOf } from './team-card';
 import { morphTo } from '../../core/morph';
 import { firstRunPlan } from '../onboarding/bots';
-/** a proposal whose every action takes away a bot that is no longer there: nothing it offers can be done */
 const aboutGone = (p: TeamPlan, roster: readonly Bot[]): boolean => p.state === 'proposed' && p.actions.length > 0 && p.actions.every((a) => a.mark === '-' && !roster.some((x) => x.name === (a.name ?? a.target.replace(/^bot\s+/i, ''))));
 
-/* ───────── a team plan ───────── */
 export const PERMANENT_NOTE = 'Disbanding a room cannot be undone.';
 export const PROBLEMS_TIP = 'Ask for changes to fix its problems first.';
-export interface PlanView { /** put off here, for now (nothing is sent) */ later?: boolean; /** "Change it" is open, with what is typed so far */ changing?: string | null; busy?: boolean; error?: string }
+export interface PlanView { later?: boolean; changing?: string | null; busy?: boolean; error?: string }
 export interface PlanActs { apply(): void; reject(words: string): void; undo(): void; later(on: boolean): void; change(open: boolean): void; retry?(): void }
 
 const who = (b: Pick<Bot, 'id' | 'name'> | null | undefined): string => b?.name ?? 'boopis';
-/** the asker's lead: the boopis bot in its ink (the house bot), else the bot's orb */
 const lead = (b: Bot | null): { bot: Bot } | { lead: string } => (b && b.id !== BOOPIS_ID ? { bot: b } : { lead: kit.html.avatar({ variant: 'logomark', label: 'boopis' }) });
-export interface PlanOpts { /** the plan its chain of tries began with: a retry is the same card */ root?: string; /** the host can try a failed plan again */ canRetry?: boolean }
+export interface PlanOpts { root?: string; canRetry?: boolean }
 
 export function planCard(p: TeamPlan, asker: Bot | null, bots: readonly Bot[], v: PlanView = {}, o: PlanOpts = {}): HTMLElement {
   const name = who(asker), l = lead(asker), key = { 'data-key': 'plan-' + (o.root ?? p.hash), 'data-plan-hash': p.hash };
@@ -61,10 +47,7 @@ export function planCard(p: TeamPlan, asker: Bot | null, bots: readonly Bot[], v
     ...(v.busy || applying ? { busy: true } : {}), ...(body.countdown ? { countdown: body.countdown } : {}), ...(applying && body.word ? { word: body.word } : {}), ...(v.error ? { error: v.error } : {}), attrs: { ...key, 'data-plan-state': p.state } });
 }
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
-/** wire a plan's card to what pressing it does */
 export function wirePlan(card: HTMLElement, acts: PlanActs): HTMLElement { return wirePlans(card, () => acts); }
-/** the same for every plan card under `root`, each answered by its acts as they are when it is pressed (a card patched in place keeps
-    its element, so its handlers are read at the event, never kept from the draw that made it) */
 function wirePlans<T extends HTMLElement>(root: T, actsOf: (card: HTMLElement) => PlanActs | null | undefined): T {
   const at = (e: Event): [HTMLElement, PlanActs] | null => { const c = (e.target as Element).closest<HTMLElement>('[data-plan-hash]'); const a = c && root.contains(c) ? actsOf(c) : null; return c && a ? [c, a] : null; };
   root.addEventListener('ui:commit', (e) => { const h = at(e); if (!h) return; if (h[0].dataset['planState'] === 'failed') h[1].retry?.(); else h[1].apply(); });
@@ -89,8 +72,7 @@ function wirePlans<T extends HTMLElement>(root: T, actsOf: (card: HTMLElement) =
   return root;
 }
 
-/* ───────── a parked step ───────── */
-export interface ParkedView { /** answered here: what you chose, and whether the host kept a draft exception */ answered?: { choice: ParkedChoice; drafted: boolean } | undefined; busy?: boolean; error?: string }
+export interface ParkedView { answered?: { choice: ParkedChoice; drafted: boolean } | undefined; busy?: boolean; error?: string }
 export function parkedReceipt(a: { choice: ParkedChoice; drafted: boolean }): { text: string; word: string } {
   if (a.choice === 'deny') return { text: 'You denied it', word: 'denied' };
   return { text: a.choice === 'always' ? 'You allowed it always' + (a.drafted ? ' · exception drafted' : '') : 'You allowed it once', word: 'done' };
@@ -125,14 +107,12 @@ export function wireParked(card: HTMLElement, answer: (c: ParkedChoice) => void)
   return card;
 }
 
-/* ───────── a thread's held asks, kept in step with the host ───────── */
 const PLAN_VIEW = new Map<string, PlanView>();
 const PARKED_DONE = new Map<string, { step: ParkedStep; answered: { choice: ParkedChoice; drafted: boolean } }>();
 let stop: (() => void) | null = null;
 const ACTS = new Map<string, PlanActs>();
 const WIRED = new WeakSet<HTMLElement>();
 
-/** the asks a bot's thread carries: the plans it proposed and its parked steps, drawn into `box` and drawn again as the host changes */
 export function mountHeld(box: HTMLElement, b: Bot, bots: () => readonly Bot[], say: (t: string) => void): void {
   stop?.(); stop = null;
   const plans = data().teamPlans, parked = data().parked;
@@ -145,7 +125,7 @@ export function mountHeld(box: HTMLElement, b: Bot, bots: () => readonly Bot[], 
     const hadFocus = box.contains(document.activeElement) ? (document.activeElement as HTMLElement).closest<HTMLElement>('[data-plan-hash], [data-parked]')?.getAttribute('data-plan-hash') ?? null : null;
     const nodes: HTMLElement[] = [];
     ACTS.clear();
-    for (const p of followed(PLANS).filter((x) => x.bot === b.id && !firstRunPlan(x.hash) && !(x.retryOf && firstRunPlan(x.retryOf)) && !aboutGone(x, bots()))) {   /* answered in the first run's thread */
+    for (const p of followed(PLANS).filter((x) => x.bot === b.id && !firstRunPlan(x.hash) && !(x.retryOf && firstRunPlan(x.retryOf)) && !aboutGone(x, bots()))) {
       const view = PLAN_VIEW.get(p.hash) ?? {};
       const set = (patch: PlanView): void => { PLAN_VIEW.set(p.hash, { ...(PLAN_VIEW.get(p.hash) ?? {}), ...patch }); draw(); };
       const run = (job: Promise<TeamPlan> | undefined, ok: string): void => {
@@ -177,7 +157,7 @@ export function mountHeld(box: HTMLElement, b: Bot, bots: () => readonly Bot[], 
       }));
     }
     const next = document.createDocumentFragment(); next.append(...nodes);
-    morphTo(box, next);   /* a card the host moved on is patched in place: its orbs are never drawn again */
+    morphTo(box, next);
     followRows(box);
     box.hidden = !nodes.length;
     if (hadFocus) box.querySelector<HTMLElement>('[data-plan-hash="' + hadFocus + '"] [data-plan-words], [data-plan-hash="' + hadFocus + '"] .k7-chip, [data-plan-hash="' + hadFocus + '"] .k7-btn')?.focus({ preventScroll: true });

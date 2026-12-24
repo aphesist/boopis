@@ -1,8 +1,3 @@
-/* Making a group, and changing the members of one: a name, and the bots that are in it (two to six). A room's members are
-   fixed when it is made (the engine's rule), so changing them makes a new room with the same name and archives the old one;
-   the form says so before it does. On the kit (the repass's step 2a): the kit's Dialog in its form shape, drawn in the view in place of
-   the room, with the kit's Field for the name and the bots as the kit's OptionRows that check (each led by its orb at 20, its name and
-   its role: O-B06's team plan, the nearest drawn state, rule 6), and Create as its Button. */
 import { emit } from '../../core/bus';
 import { el, esc, frag } from '../../core/dom';
 import { setState, state } from '../../core/state';
@@ -24,12 +19,11 @@ export function mountNewGroupPane(root: HTMLElement): HTMLElement {
   return pane;
 }
 
-/** `edit`: the id of a group whose members are being changed */
 export function openNewGroup(opts: { edit?: string } = {}): void {
   initGroups();
   leaveFresh();
   S.view = 'new-group';
-  if (state.tab !== 'bots' && !S.quiet) setState({ tab: 'bots' });   /* a background event never navigates (QA A3) */
+  if (state.tab !== 'bots' && !S.quiet) setState({ tab: 'bots' });
   if (!S.room || !S.newGroupPane) { markSelected(); return; }
   closeSettings(true);
   S.room.hidden = true;
@@ -57,7 +51,6 @@ function build(editId: string | null): void {
   const why = src.note();
   const enough = S.bots.length >= min;
 
-  /* a new group needs no lede (QA D19); changing the members of one says what that does to the old one */
   const lead = old ? 'Makes a new group with your picks and archives this one.' : '';
   const rows = S.bots.map((b) => kit.html.optionRow({ label: b.name, meaning: b.role || ' ', check: true, value: b.id, leadHTML: kit.html.avatar({ bot: b, size: 16, still: true }), attrs: { role: 'checkbox', tabindex: '0', 'data-member': b.id, 'aria-label': b.name } }));
   const members = enough
@@ -95,9 +88,7 @@ function build(editId: string | null): void {
     else if (picked.size < max) picked.add(id);
     paint();
   });
-  /* the arrows move between the bots (each is its own tab stop too: several can be checked) */
   dlg.querySelector('.bt-members')?.addEventListener('keydown', (e) => {
-    /* the bots stand in two columns: left and right step one, up and down a row */
     const ke = e as KeyboardEvent, list = [...dlg.querySelectorAll<HTMLElement>('[data-member]')], i = list.indexOf(document.activeElement as HTMLElement);
     const n = ({ ArrowRight: i + 1, ArrowLeft: i - 1, ArrowDown: i + 2, ArrowUp: i - 2, Home: 0, End: list.length - 1 } as Record<string, number>)[ke.key];
     if (i < 0 || n == null) return;

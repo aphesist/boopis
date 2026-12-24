@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The hover preview of a bot (the rail's tile and the sidebar's row): the control names the bot, the preview is its last words, and a bot that has
-   said nothing keeps the plain tooltip. The card itself is the tooltip's (components/tooltip.test.ts). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -14,7 +12,7 @@ import { previewOf } from './list';
 const q = <T extends HTMLElement>(sel: string, root: ParentNode = document): T => { const n = root.querySelector<T>(sel); if (!n) throw new Error('missing ' + sel); return n; };
 
 beforeEach(() => {
-  vi.stubGlobal('ResizeObserver', class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } });
+  vi.stubGlobal('ResizeObserver', class { observe(): void { } unobserve(): void { } disconnect(): void { } });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => setTimeout(() => { fn(0); }, 0));
   setProvider(createMockProvider({ simulate: false, fixtures: ['groups', 'paper-past'] }));
@@ -30,8 +28,6 @@ beforeEach(() => {
   registered('bots-list')?.mount(list); registered('bots')?.mount(root);
 });
 afterEach(() => { setState({ left: 'open' }); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
-
-
 
 describe('the bots\' hover preview', () => {
   const tile = (id: string): HTMLElement => q('#hx-rail [data-bot="' + id + '"]');

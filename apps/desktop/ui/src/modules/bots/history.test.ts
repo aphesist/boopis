@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* A bot's chat read back after a relaunch (history.ts), as the person sees it: the reading line (never the empty state), Ask again, the
-   sentence when it cannot be read, and the boopis bot's first-run exchanges first with the conversation read back after them. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import type { BotsEvent, DataProvider, ThreadMessage } from '../../data';
@@ -16,20 +14,20 @@ import './index';
 
 const tick = (ms = 30): Promise<void> => new Promise((r) => setTimeout(r, ms));
 let push: (ev: BotsEvent) => void = () => undefined;
-const sent: Array<[string, string]> = [];
-/** the provider's bots with sessions read back as the live source does: `latest` resolves when `release` is called with what it read */
+const sent: Array<[string, string]> = [], asked: string[] = [];
+let pageAbove: (() => void) | null = null;
 function provider(read: Record<string, ThreadMessage[] | 'fail'>): { release: (id: string) => void } {
   const base = boardFirstRunBots(true)(createMockProvider({ simulate: false })) as DataProvider;
   const subs = new Set<(ev: BotsEvent) => void>(), waits = new Map<string, () => void>();
   push = (ev) => { for (const f of subs) f(ev); };
-  const latest = (id: string): Promise<void> => new Promise<void>((done) => { waits.set(id, () => {
+  const latest = (id: string): Promise<void> => new Promise<void>((done) => { asked.push(id); waits.set(id, () => {
     const got = read[id];
     if (got === 'fail') push({ type: 'message', botId: id, message: { kind: 'note', id: 'n1', who: 'app', t: '', text: 'Your earlier conversation with ' + id + ' could not be read.' }, streaming: false });
     else if (got) push({ type: 'thread', botId: id, messages: got });
     done();
   }); });
   setProvider({ ...base, bots: { ...base.bots, subscribe: (f: (ev: BotsEvent) => void) => { subs.add(f); const off = base.bots.subscribe(f); return () => { subs.delete(f); off(); }; },
-    send: (id: string, text: string) => { sent.push([id, text]); }, sessions: { open: () => Promise.resolve(), fresh: () => undefined, current: () => null, latest, older: () => Promise.resolve(false) } } } as DataProvider);
+    send: (id: string, text: string) => { sent.push([id, text]); }, sessions: { open: () => Promise.resolve(), fresh: () => undefined, current: () => null, latest, older: () => { if (!pageAbove) return Promise.resolve(false); pageAbove(); pageAbove = null; return Promise.resolve(true); } } } } as DataProvider);
   return { release: (id) => { waits.get(id)?.(); } };
 }
 function mount(): void {
@@ -45,11 +43,11 @@ const log = (): string => document.querySelector('.bt-log')?.textContent ?? '';
 const text = (id: string, who: string, t: string): ThreadMessage => ({ kind: 'text', id, who, t: '10:00', text: t });
 
 beforeEach(() => {
-  localStorage.clear(); sent.length = 0;
+  localStorage.clear(); sent.length = 0; asked.length = 0; pageAbove = null;
   Element.prototype.scrollIntoView = (): void => undefined; Element.prototype.scrollTo = (): void => undefined;
   (Element.prototype as unknown as { animate: () => unknown }).animate = (): unknown => ({ finished: Promise.resolve(), cancel: () => undefined });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-  vi.stubGlobal('ResizeObserver', class { observe(): void { /* no layout here */ } unobserve(): void { /* none */ } disconnect(): void { /* none */ } });
+  vi.stubGlobal('ResizeObserver', class { observe(): void { } unobserve(): void { } disconnect(): void { } });
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -69,6 +67,24 @@ describe('scene: a bot’s chat opened after a relaunch', { timeout: 20000 }, ()
     mount(); emit('hx:bot-select', { id: 'kai', from: 'test' }); await tick();
     p.release('kai'); await tick();
     expect(log()).toContain('Ask kai anything.'); expect(log()).not.toContain('Reading your conversation');
+  });
+  it('is read once a run, however often the chat is opened', async () => {
+    const p = provider({ kai: [text('h1', 'you', 'a question')] });
+    mount(); emit('hx:bot-select', { id: 'kai', from: 'test' }); await tick(); p.release('kai'); await tick();
+    emit('hx:bot-select', { id: 'nina', from: 'test' }); await tick(); emit('hx:bot-select', { id: 'kai', from: 'test' }); await tick();
+    expect(asked.filter((id) => id === 'kai')).toEqual(['kai']);
+  });
+  it('a page read back above keeps the place the person was reading', async () => {
+    provider({ kai: [text('h1', 'you', 'a question')] });
+    mount(); emit('hx:bot-select', { id: 'kai', from: 'test' }); await tick();
+    const sc = document.querySelector<HTMLElement>('.bt-scroll') as HTMLElement;
+    let high = 1000, top = 40;
+    Object.defineProperty(sc, 'scrollHeight', { configurable: true, get: () => high });
+    Object.defineProperty(sc, 'clientHeight', { configurable: true, get: () => 500 });
+    Object.defineProperty(sc, 'scrollTop', { configurable: true, get: () => top, set: (v: number) => { top = v; } });
+    pageAbove = () => { high = 1700; };
+    sc.dispatchEvent(new Event('scroll')); await tick(80);
+    expect(top).toBe(740);
   });
   it('a message the bot did not get to answer has its line under it, and Ask again sends it again', async () => {
     const p = provider({ kai: [text('h1', 'you', 'cut off'), { kind: 'note', id: 'hn1', who: 'app', t: '', text: 'kai did not get to answer this.', again: 'cut off' }] });

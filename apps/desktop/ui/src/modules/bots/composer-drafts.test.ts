@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* A bot's composer (QA on 0.1.10): D1, it was not cleared after Send (a turn starting drew it again with the old text, so Enter sent it
-   again); D2, one draft was shared by every bot. Each bot keeps its own draft across switches; a sent message leaves the box empty. */
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { data, setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -10,9 +8,9 @@ import { S } from './model';
 import { openBot } from './room';
 
 beforeAll(async () => {
-  vi.stubGlobal('ResizeObserver', class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } });
-  (Element.prototype as unknown as { animate: unknown }).animate ??= function () { return { cancel() { /* jsdom */ }, finished: Promise.resolve() }; };
-  (Element.prototype as unknown as { scrollTo: unknown }).scrollTo ??= function () { /* jsdom */ };
+  vi.stubGlobal('ResizeObserver', class { observe(): void { } unobserve(): void { } disconnect(): void { } });
+  (Element.prototype as unknown as { animate: unknown }).animate ??= function () { return { cancel() { }, finished: Promise.resolve() }; };
+  (Element.prototype as unknown as { scrollTo: unknown }).scrollTo ??= function () { };
   await import('./index');
 });
 beforeEach(() => {

@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* Each waiting part F8 visits has its own key, unique in its stop (core/dom.ts `waitKey`): a bot's approval (room, group room), a held plan,
-   a parked step (session kinds: session/f8-forms.test.ts); a dev build refuses none or a key twice (`keyedParts`). */
 import { describe, expect, it } from 'vitest';
 import { keyedParts, waitingParts, waitKey } from '../../core/dom';
 import { data, setProvider } from '../../data';

@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-/* The owner's two decisions about which profiles are bots (19 November 2026): a profile boopis did not make carries a small
-   "made outside boopis" mark, and archived bots live in a collapsed "Archived" group under the roster, from which they are restored
-   (the palette's "Restore bot…" is the same action: `shell/palette.test.ts`). Over the mock provider, which has two archived bots
-   (ledger, and a second nina whose name is in use) and, with `fixtures: ['outside']`, a bot made outside boopis. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kit } from '@boopis/ui';
 import { data, setProvider } from '../../data';
@@ -34,7 +30,7 @@ function mount(provider: DataProvider): void {
 const mock = (fixtures: string[] = []): DataProvider => createMockProvider({ simulate: false, fixtures });
 beforeEach(() => {
     kit.notifyReset();
-  vi.stubGlobal('ResizeObserver', class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } });
+  vi.stubGlobal('ResizeObserver', class { observe(): void { } unobserve(): void { } disconnect(): void { } });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   vi.useFakeTimers();
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => setTimeout(() => { fn(0); }, 0));
@@ -57,7 +53,7 @@ describe('the "made outside boopis" mark', () => {
     mount(mock(['outside']));
     const row = q('.bt-rows [data-kit~="ListRow"][data-value="atlas"]');
     expect(row.querySelector('[data-outside]')).toBeNull();
-    expect(row.getAttribute('aria-label')).toMatch(/^atlas, /);   /* its name, then its line (its last words) */
+    expect(row.getAttribute('aria-label')).toMatch(/^atlas, /);
     expect(row.getAttribute('aria-label')).not.toMatch(/outside/i);
     expect(row.hasAttribute('aria-describedby')).toBe(false);
     expect(qa('[data-outside]')).toHaveLength(1);
@@ -97,7 +93,6 @@ describe('the "made outside boopis" mark', () => {
 });
 
 describe('the Archived group', () => {
-  /* the kit's folding SectionHead with its count, over ListRow items */
   const head = (): HTMLElement => q('.bt-archived .k7-shead__btn');
   const count = (): string => q('.bt-archived .k7-shead__count').textContent ?? '';
   const names = (): string[] => qa('.bt-archived .k7-lrow__title').map((n) => n.textContent ?? '');
@@ -130,7 +125,7 @@ describe('the Archived group', () => {
     expect(head().getAttribute('aria-expanded')).toBe('true');
     expect(JSON.parse(localStorage.getItem(KEYS.bots) ?? '{}')).toMatchObject({ archivedOpen: true });
     mount(mock());
-    expect(head().getAttribute('aria-expanded')).toBe('true');   // the next window opens it as it was left
+    expect(head().getAttribute('aria-expanded')).toBe('true');
     head().click();
     expect(JSON.parse(localStorage.getItem(KEYS.bots) ?? '{}')).toMatchObject({ archivedOpen: false });
     mount(mock());
@@ -154,7 +149,7 @@ describe('the Archived group', () => {
     expect(data().bots.snapshot().bots.some((b) => b.id === 'ledger')).toBe(true);
     expect(names()).toEqual(['nina']);
     expect(count()).toBe('1');
-    expect(head().getAttribute('aria-expanded')).toBe('true');   // the redraw keeps it as the user left it
+    expect(head().getAttribute('aria-expanded')).toBe('true');
     expect(document.activeElement).toBe(q('.bt-rows [data-kit~="ListRow"][data-value="ledger"]'));
   });
   it('a name that is in use is refused with the same words, and the archived bot stays where it is', async () => {
@@ -170,7 +165,7 @@ describe('the Archived group', () => {
     const arch = store<readonly ArchivedBot[]>([{ id: 'archived--a', name: 'archived--a', was: 'a', at: '', when: '' }]);
     const p = mock();
     mount({ ...p, bots: { ...p.bots, archived: arch, restore: () => { arch.set([]); return Promise.resolve(); } } });
-    expect(qa('.bt-archived .k7-lrow__sub').map((n) => n.textContent)).toEqual(['Archived']);   // no date known: says only that
+    expect(qa('.bt-archived .k7-lrow__sub').map((n) => n.textContent)).toEqual(['Archived']);
     restoreBtn('a').click();
     await flush();
     expect(q('.bt-archived').hidden).toBe(true);

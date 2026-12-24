@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-/* The collapsed sidebar, the rail, on the v7 kit (DESIGN-SYSTEM.md v7 7, 21.2 row 40; screen 11): the bots' tiles, then the rooms (each a
-   cluster of its members, owner decision, 23 November) under a rule, then New bot, Store and Settings at the foot. Where each lands on the
-   screen is the lab's (`bots/rail`: every state's setup fails when one overlaps another or leaves the rail's middle); this is the order
-   and what each tile draws. */
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
@@ -18,7 +14,7 @@ const read = (rel: string): string => readFileSync(new URL(rel, import.meta.url)
 const q = <T extends HTMLElement>(sel: string, root: ParentNode = document): T => { const n = root.querySelector<T>(sel); if (!n) throw new Error('missing ' + sel); return n; };
 
 beforeEach(() => {
-  vi.stubGlobal('ResizeObserver', class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } });
+  vi.stubGlobal('ResizeObserver', class { observe(): void { } unobserve(): void { } disconnect(): void { } });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => setTimeout(() => { fn(0); }, 0));
   setProvider(createMockProvider({ simulate: false, fixtures: ['groups', 'paper-past'] }));
@@ -35,15 +31,13 @@ beforeEach(() => {
 });
 afterEach(() => { setState({ left: 'open' }); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-
 describe('the shell\'s rail', () => {
   it('has a place of its own beside the open sidebar, which the bots module fills with the kit\'s Rail', () => {
     const doc = new DOMParser().parseFromString(read('../../../index.html'), 'text/html');
-    drawSideLists(doc.body);   /* the shell draws the rail, and the lists, as ScrollFrames */
+    drawSideLists(doc.body);
     const side = q('#hx-side', doc), inner = q('.hx-side__inner', side), rail = q('#hx-rail', side);
     expect(inner.contains(rail)).toBe(false);
     expect(rail.parentElement?.classList.contains('hx-rail')).toBe(true);
-    /* the open sidebar's head: Sessions / Bots and New (screen 13); its foot: you, Store, Settings (screen 12) */
     expect(q('.hx-side__head', inner).nextElementSibling?.id).toBe('hx-sidebar-list');
     expect(q('#hx-foot', inner).previousElementSibling?.id).toBe('hx-sidebar-list');
   });
@@ -65,20 +59,18 @@ describe('the rail', () => {
   it('draws each bot as its orb (36, or 28 on the compact rail) on the rest surface, and each room as a cluster of its members, still', () => {
     for (const b of S.bots) {
       const o = q('.k7-tile[data-bot="' + b.id + '"] orb-avatar', rail());
-      expect(o.getAttribute('size')).toBe(window.innerWidth < 1200 ? '28' : '36');   /* the compact rail under 1200 px (jsdom's window is 1024) */
+      expect(o.getAttribute('size')).toBe(window.innerWidth < 1200 ? '28' : '36');
       expect(o.closest('.ui-orb')?.hasAttribute('data-orb-rest')).toBe(true);
     }
     const release = q('.k7-tile[data-gid="room-release"]', rail()), paper = q('.k7-tile[data-gid="room-paper"]', rail());
-    /* the boards' cluster (kit.js cluster): each member's orb at rest in its place on the circle */
     const cl = q('.k7-rail__tri', release);
     expect([...cl.querySelectorAll('orb-avatar')].map((o) => o.getAttribute('label'))).toEqual(S.groups[0]!.members.map((m) => m.name));
     for (const o of cl.querySelectorAll('orb-avatar')) expect(o.closest('.ui-orb')?.hasAttribute('data-orb-rest')).toBe(true);
-    /* six members: three orbs in their triangle, and "+3" beside the cluster, clear of it (decided, owner, 25 November 2026) */
     const six = q('.k7-rail__tri', paper);
     expect(six.querySelectorAll('orb-avatar')).toHaveLength(3);
     expect(six.querySelector('.ui-stack__more')).toBeNull();
     expect(q('.k7-rail__more', paper).getAttribute('data-more')).toBe('+3');
-    expect(q('.k7-rail__more', paper).parentElement?.previousElementSibling).toBe(six);   /* in its holder beside the orbs (owner test 1, 12) */
+    expect(q('.k7-rail__more', paper).parentElement?.previousElementSibling).toBe(six);
   });
   it('says a room\'s name and who is in it, and the cluster adds no tooltip of its own', () => {
     const release = q('.k7-tile[data-gid="room-release"]', rail());
@@ -143,13 +135,10 @@ describe('the rail', () => {
     const b = S.bots[1]!;
     onBotsEvent({ type: 'bot', bot: { ...b, state: 'needs', attention: 'approval' } }, { announce: () => undefined });
     expect(q('.k7-tile[data-bot="' + id + '"] orb-avatar', rail())).toBe(orb);
-    /* the open bot's tile carries no flag (board 11: its ask is in front of you); another bot's does */
     expect(q('.k7-tile[data-bot="' + id + '"]', rail()).querySelector('.k7-flag')).toBeNull();
     const other = S.bots[2]!;
     onBotsEvent({ type: 'bot', bot: { ...other, state: 'needs', attention: 'approval' } }, { announce: () => undefined });
     expect(q('.k7-tile[data-bot="' + other.id + '"]', rail()).querySelector('.k7-flag')).not.toBeNull();
-    /* opening another bot gives the one you left its flag back at once, and takes the new one's (the lab's second render differed
-       here: the flag waited for the rail's next redraw) */
     openBot(other.id);
     expect([q('.k7-tile[data-bot="' + id + '"]', rail()).hasAttribute('data-needs'), !!q('.k7-tile[data-bot="' + id + '"]', rail()).querySelector('.k7-flag')]).toEqual([true, true]);
     expect([q('.k7-tile[data-bot="' + other.id + '"]', rail()).hasAttribute('data-needs'), !!q('.k7-tile[data-bot="' + other.id + '"]', rail()).querySelector('.k7-flag')]).toEqual([false, false]);
