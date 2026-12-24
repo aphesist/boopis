@@ -167,5 +167,15 @@ mod tests {
                 .is_err()
         );
         assert!(rules.allow_path(&link, access::READ_FILE, true).is_err());
+        let file = t.path().join("file");
+        std::fs::write(&file, b"x").unwrap();
+        let file_link = t.path().join("file-link");
+        std::os::unix::fs::symlink(&file, &file_link).unwrap();
+        assert!(rules.allow_path(&file, access::READ_FILE, false).is_ok());
+        assert!(
+            rules
+                .allow_path(&file_link, access::READ_FILE, false)
+                .is_err()
+        );
     }
 }

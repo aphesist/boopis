@@ -105,8 +105,7 @@ impl Ruleset {
     pub(super) fn allow_path(&self, path: &Path, access: u64, expect_dir: bool) -> io::Result<()> {
         let c = CString::new(path.as_os_str().as_bytes())
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "path contains NUL"))?;
-        // SAFETY: `c` is a valid NUL-terminated string. O_NOFOLLOW makes a swapped-in symlink
-        // fail rather than grant its target.
+        // SAFETY: `c` is a valid NUL-terminated string.
         let raw = unsafe {
             libc::open(
                 c.as_ptr(),
@@ -125,10 +124,11 @@ impl Ruleset {
         if unsafe { libc::fstat(parent.as_raw_fd(), &raw mut st) } < 0 {
             return Err(io::Error::last_os_error());
         }
-        let is_dir = (st.st_mode & libc::S_IFMT) == libc::S_IFDIR;
-        if is_dir != expect_dir {
+        // HAZARD: O_PATH with O_NOFOLLOW opens a symlink itself instead of failing.
+        let kind = st.st_mode & libc::S_IFMT;
+        if kind == libc::S_IFLNK || (kind == libc::S_IFDIR) != expect_dir {
             return Err(io::Error::other(format!(
-                "{} changed kind (directory/file) since the policy was resolved",
+                "{} changed kind (directory/file/link) since the policy was resolved",
                 path.display()
             )));
         }
