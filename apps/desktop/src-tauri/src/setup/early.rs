@@ -94,6 +94,9 @@ impl Setup {
 
     pub(super) async fn steps(&self, run: &mut Run, state: &mut State) {
         let held = self.links.as_ref().map(Gate::close);
+        if state.choice.is_some() {
+            drop(slot(self.ops.home()).lock().await);
+        }
         if !self.base(run, state).await {
             return;
         }
@@ -202,11 +205,13 @@ impl Setup {
         let (ops, secrets) = (self.ops.clone(), self.secrets.clone());
         tokio::spawn(async move {
             *started = Some(Early { owed });
-            let (written, listed) = tokio::join!(ops.config_set_all(&first), ops.plugins());
-            if let Err(e) = listed {
-                tracing::debug!(error = %e, "the engine's plugins could not be listed ahead");
-            }
-            if let Err(e) = written {
+            let lists = ops.clone();
+            tokio::spawn(async move {
+                if let Err(e) = lists.plugins().await {
+                    tracing::debug!(error = %e, "the engine's plugins could not be listed ahead");
+                }
+            });
+            if let Err(e) = ops.config_set_all(&first).await {
                 tracing::warn!(error = %e, "what the engine reads as it starts could not be written; setup starts it");
                 return;
             }

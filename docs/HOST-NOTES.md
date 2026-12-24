@@ -20,6 +20,12 @@ someone time to learn. What the code does is in the code. When a fact stops bein
 - A command with no secret channel (`boopis team apply`) knows this install's engine by its lock folder. That proof is for writing
   settings and reading boards only, never for the secret store or the host-ops channel; look at it again before a credential goes there.
 - The engine reads YAML 1.1, where a bare `off`, `010` or `1:30` is not text. A file that holds one is left to the engine to read.
+- The engine answers the requests of one link one after another, in the order they were sent. `model.options` takes 1.3 s or more on a
+  fresh home, and everything sent after it waits for it, so the app asks for it once its other first reads are answered.
+- The engine builds its web app (about 700 routes) on its first HTTP request or right after it is ready, and imports its socket code at the
+  first link. Both hold up whatever is asked meanwhile, and neither can be moved from outside.
+- The engine copies the model-provider plugins to a new folder under `/tmp` at every start and compiles them there again, so the app's
+  cache gains files under `pycache/tmp/` with each start. Nothing removes them.
 - The engine asks for `hx` while it starts and keeps the answer for 30 s, so `hx_path` is written before it starts.
 - The plugin looks for a sign-in every 30 s. Asked for an account's models before that, the engine answers with an offline list that
   names none of the models we want, so it is restarted first.

@@ -4,6 +4,16 @@ use crate::hermes::GatewayOwner;
 const CLAUDE: &str = super::super::providers::CLAUDE_SUBSCRIPTION;
 
 impl Fake {
+    pub(super) async fn slow_early(&self, what: &str) {
+        let slow = *self.early_slow.lock().unwrap() == what;
+        let under_way = super::super::early::slot(self.home.clone())
+            .try_lock()
+            .is_err();
+        if slow && under_way {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        }
+    }
+
     pub(super) fn note_links(&self) {
         let mut links = self.links.lock().unwrap();
         if let Some(open) = links.0.as_ref().map(crate::endpoint::Gate::is_open) {
@@ -102,6 +112,28 @@ async fn the_engine_starts_once_while_the_model_is_asked_and_the_settings_are_in
     }
     assert!(r.fake.config_get("model.default").await.unwrap().is_some());
     assert_eq!((starts(&r), *r.fake.restarts.lock().unwrap()), (1, 0));
+}
+
+#[tokio::test]
+async fn an_answer_given_before_the_early_start_has_written_does_not_restart_the_engine() {
+    let r = ahead(json!({}));
+    *r.fake.early_slow.lock().unwrap() = "writes";
+    let s = r.setup().advance(None).await.unwrap();
+    assert_eq!(s.form.as_ref().unwrap().form_id, "setup.ladder");
+    assert_eq!(starts(&r), 0, "the start is on its way");
+    pick(&r, super::super::providers::LATER).await;
+    assert_eq!((starts(&r), restarts(&r)), (1, 0));
+}
+
+#[tokio::test]
+async fn the_early_start_does_not_wait_for_the_engines_list_of_plugins() {
+    let r = ahead(json!({}));
+    *r.fake.early_slow.lock().unwrap() = "list";
+    asked(&r).await;
+    tokio::time::timeout(std::time::Duration::from_millis(700), started(&r))
+        .await
+        .expect("the engine started while its list was still being read");
+    assert_eq!(starts(&r), 1);
 }
 
 #[tokio::test]

@@ -28,6 +28,7 @@ struct Fake {
     ahead: std::sync::atomic::AtomicBool,
     refuses: Mutex<Option<&'static str>>,
     starts_fail: Mutex<bool>,
+    early_slow: Mutex<&'static str>,
     child: Mutex<String>,
     engine: Mutex<u64>,
     vouched: Mutex<Option<(u64, u64)>>,
@@ -38,7 +39,6 @@ struct Fake {
     gateway: Mutex<Vec<String>>,
     stays_up: Mutex<bool>,
     working: Mutex<Vec<u32>>,
-    /// How many of the next stops without `--yes` the engine refuses because work started since the look.
     busy_stops: Mutex<u32>,
     /// Who runs the gateway at the next looks, in order; none left is `owner`.
     owners: Mutex<Vec<crate::hermes::GatewayOwner>>,
@@ -58,11 +58,9 @@ struct Fake {
     chatgpt_models: Mutex<Vec<String>>,
     /// The engine's Gemini catalogue (`model.options`, `gemini`).
     gemini_models: Mutex<Vec<String>>,
-    /// The xAI catalogue (`model.options`, `xai`).
     xai_models: Mutex<Vec<String>>,
 }
 
-/// A scripted Claude Code: what the look finds, and how many looks there were.
 struct FakeClaude {
     probe: Mutex<Probe>,
     looks: Mutex<u32>,
@@ -75,7 +73,6 @@ impl FakeClaude {
             looks: Mutex::new(0),
         })
     }
-    /// Claude Code in one of the states: `auth` is its `auth status` JSON.
     fn is(&self, installed: bool, version: &str, auth: Option<&Value>) {
         *self.probe.lock().unwrap() = claude::assess(installed, Some(version), auth);
     }
@@ -96,7 +93,6 @@ impl ClaudeCli for FakeClaude {
     }
 }
 
-/// A scripted Hermes for the free tier (no gateway, no Nous).
 #[derive(Default)]
 struct FreeScript {
     before: FreeTier,
@@ -113,14 +109,11 @@ impl Fake {
         *self.until_it_looks.lock().unwrap() = None;
     }
 
-    /// The profile's copy of the boopis plugin as the gateway would load it now: its `__init__.py`, or `none`.
     fn plugin_marks(&self) -> String {
         std::fs::read_to_string(self.home.join("plugins").join("boopis").join("__init__.py"))
             .map_or_else(|_| "none".to_owned(), |t| t.trim().to_owned())
     }
 
-    /// What boopis's runtime leaves in the profile (`install::install_runtime_plugins`): the Claude subscription plugin's
-    /// directory, named by its manifest, with its model catalogue, listed by the engine as an enabled model provider.
     fn bundled_claude(&self) {
         let dir = super::ops::plugins_dir(&self.home).join(PROVIDER_ID);
         std::fs::create_dir_all(&dir).unwrap();
@@ -155,6 +148,7 @@ impl Fake {
             ahead: std::sync::atomic::AtomicBool::new(false),
             refuses: Mutex::new(None),
             starts_fail: Mutex::new(false),
+            early_slow: Mutex::new(""),
             child: Mutex::default(),
             engine: Mutex::new(0),
             vouched: Mutex::new(None),
@@ -216,6 +210,7 @@ impl HermesOps for Fake {
         if *self.refuses.lock().unwrap() == Some(key) {
             return Err(Error::Config(format!("hermes refused {key}")));
         }
+        self.slow_early("writes").await;
         self.sets.lock().unwrap().push(key.to_owned());
         let parsed = serde_json::from_str::<Value>(value).unwrap_or_else(|_| json!(value));
         let mut cfg = self.config.lock().unwrap();
@@ -248,6 +243,7 @@ impl HermesOps for Fake {
         Ok(())
     }
     async fn plugins(&self) -> Result<Vec<PluginEntry>> {
+        self.slow_early("list").await;
         Ok(self.plugins.lock().unwrap().clone())
     }
     fn start_print(&self) -> Option<u64> {
@@ -1180,7 +1176,6 @@ async fn a_build_without_the_plugin_says_so() {
     );
 }
 
-/// What a finished setup leaves in the profile's home, as the e2e fixtures write it (`tests/e2e/setup-done.json`).
 const E2E_SETUP_DONE: &str = include_str!("../../../../../tests/e2e/setup-done.json");
 
 /// A home the e2e stack prepared: the bundle's plugin copied in and enabled, as `tests/e2e/stack.py` does (the same tree,
