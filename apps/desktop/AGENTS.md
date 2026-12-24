@@ -46,7 +46,7 @@ Read the rows of `docs/design/v7/DECISIONS.md` for the surface you touch. Severa
 - WCAG 2.2 AA is the floor, and an accessible name contains the visible text, in order. The lab runs axe on every story.
 - No new dependency or framework without an ADR.
 - The guards in `src/guards/` have red lists (`red.json`, and `scripts/structure-red.json` for file and comment length). A count may
-  only go down (`GUARD_WRITE=shrink` lowers `red.json`). New files stay under 400 lines (Rust 600).
+  only go down. New files stay under 400 lines (Rust 600).
 - A comment is not a rule, and a rule is not left in a comment: it goes in a check, in this file, or in the decisions list.
 
 ## The engine is WebKitGTK

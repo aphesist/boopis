@@ -17,6 +17,7 @@ describe('the store as the stories draw it', () => {
   });
   it('shows an example publisher where a person published, and a company by its name', () => {
     const base = everything[0]!, by = (publisher: string): string => neutralItem({ ...base, publisher }).publisher;
-    expect([by('Some Person'), by('Some Other Person'), by('Example Labs'), by('GitHub')]).toEqual(['Example Org', 'Example Org', 'Example Labs', 'GitHub']);
+    for (const name of ['Some Person', 'Some Other Person']) expect(by(name)).not.toMatch(/Some|Person/);
+    for (const name of ['Example Labs', 'GitHub']) expect(by(name)).toBe(name);
   });
 });

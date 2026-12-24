@@ -57,14 +57,16 @@ components/v7/<name>/          <name> is the public name in kebab-case (AskCard:
 - `wire.ts` is a registry: it imports each `behaviour.ts` and wires it by selector, in a fixed order. Behaviour goes in the folder,
   never in `wire.ts`.
 - `kit-v7.css` imports each component's CSS in the kit's cascade order. A new component's file goes after the ones it builds on.
-- **What every component's CSS keeps**, with its reason. `src/guards/kit-css.guard.test.ts` and the lab hold it.
+- **What every component's CSS keeps**, with its reason. `src/guards/kit-css.guard.test.ts` reads the sheets, `src/lab/kit-look.test.ts` draws the parts in Chromium.
   - Values are tokens, so a theme or a mod changes them in one place.
   - A hover look sits behind `(hover: hover) and (pointer: fine)`: on a touch screen it would stay after the tap.
+    Four looks do not: the mark, the held row's Edit, the search hint and the hover bar. The guard names them; none may join.
   - A press is `scale(.96)`, but colour alone in a container's corner (a scale breaks the equal insets) or while the control's menu is open
-    (it would move the menu's anchor).
-  - Only a leaf control is clipped to its corner (`LEAF` in `squircle.ts`). A container is drawn as a frame, since an orb, a flag or a shadow
-    may reach past its edge.
+    (it would move the menu's anchor). An IconButton still scales in a corner: its own sheet loads later and wins.
+  - Nothing that holds other parts is clipped to its corner: it is drawn as a frame, since an orb, a flag or a shadow may reach past its
+    edge. Only a leaf (a control, a picture) may be clipped, and today only Screen's picture is.
   - A focus ring stands inside a track, a row or a box that clips. Outside, it would be cut or cross its container.
+- **The guards' red lists.** `GUARD_WRITE=shrink pnpm exec vitest run src/guards` lowers `src/guards/red.json` once a listed case is fixed.
 - The foundations stay at the root: `base.css` (what every component inherits), `util.ts`, `events.ts`, `contract.ts`, `theme/`.
 
 ## 4. Test levels, named everywhere

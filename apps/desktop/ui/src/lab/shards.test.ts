@@ -21,10 +21,9 @@ const save = (r: ShardRun): void => { const d = join(dir, 'in', 'lab-shard-repor
 
 describe('the list the lab and the checker walk', () => {
   it('a kit component\'s stories sort as if they stood in stories/kit/, whatever folder holds them', () => {
-    const areas = [...new Set(manifest().map((r) => r.story.split('/')[0]))];
-    expect(areas.slice(areas.indexOf('kit') - 1, areas.indexOf('kit') + 2)).toEqual(['composer', 'kit', 'pages']);
-    const runs = manifest().filter((r, i, all) => r.story.split('/')[0] !== all[i - 1]?.story.split('/')[0]).map((r) => r.story.split('/')[0]);
-    expect(runs.filter((x) => x === 'kit')).toHaveLength(1);
+    const areas = manifest().map((r) => r.story.split('/')[0] ?? '').filter((a, i, all) => a !== all[i - 1]);
+    expect(areas).toContain('kit');
+    expect(areas).toEqual([...new Set(areas)].sort());
   });
   it('the fixtures the kit\'s stories and its article share import nothing', () => {
     expect(readFileSync(join(__dirname, 'kit-fixtures.ts'), 'utf8')).not.toMatch(/^import\b/m);
