@@ -1,17 +1,3 @@
-//! `hx`: the binary the boopis plugin drives over JSON-RPC on stdio.
-//!
-//! ```text
-//! hx serve                      JSON-RPC 2.0 over stdio, until stdin closes
-//! hx describe                   print the hx.describe result
-//! hx schema                     print the hx-v1 JSON Schema
-//! hx txn validate|apply|restore|discard|recover --json <file|->
-//! hx pack search|read|symbol|outline|status|bundle --json <file|->
-//! hx sandbox run --json <file|->     |     hx sandbox capabilities
-//! ```
-//!
-//! Stdout carries protocol frames (serve) or one JSON-RPC response (one-shot) and nothing else.
-//! Logs go to `--log-file` or to stderr.
-
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -122,7 +108,6 @@ struct Input {
 }
 
 fn init_logging(cli: &Cli, default_filter: &str) -> Result<()> {
-    // Fail closed: without working redaction rules hx does not log at all.
     let redactor = LogRedactor::embedded().context("the redaction rules do not load")?;
     let mut config = LogConfig::new(Arc::new(redactor));
     config.filter = cli
@@ -249,7 +234,6 @@ async fn run(cli: Cli) -> Result<ExitCode> {
             run_oneshot(name, Some(&input.json)).await
         }
         Command::ModsWorker => {
-            // `main` runs the worker before it builds this runtime, so this arm is never reached.
             unreachable!("mods-worker runs without an async runtime")
         }
         Command::Sandbox { action } => {
@@ -266,12 +250,6 @@ async fn run(cli: Cli) -> Result<ExitCode> {
     }
 }
 
-/// The sandboxed mods worker. It serves a channel, not the log: no logging, and no stdout frames.
-///
-/// It runs before, and without, the async runtime. The multi-thread runtime starts one thread per
-/// core, and the worker's process allowance (`hx::mods`, `max_processes`) covers only its own main
-/// and reader threads: on a machine where the limit binds (any user but root) the runtime's
-/// threads were refused and the worker panicked at startup.
 fn run_mods_worker() -> ExitCode {
     match hx::mods::run_worker() {
         Ok(()) => ExitCode::SUCCESS,
@@ -304,7 +282,7 @@ fn main() -> ExitCode {
             ExitCode::from(70)
         }
     };
-    // Stdin reads run on a blocking thread that cannot be interrupted; do not wait for it.
+    // HAZARD: a blocked read of stdin cannot be interrupted, so a plain shutdown would wait for it.
     runtime.shutdown_timeout(Duration::from_millis(200));
     code
 }

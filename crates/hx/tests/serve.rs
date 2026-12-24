@@ -1,6 +1,3 @@
-//! The stdio server, driven over in-memory pipes with a test handler that can be gated.
-// Integration-test helpers are not `#[test]` functions, so clippy's allow-*-in-tests config does not
-// reach them. Failing loudly is exactly what test code should do.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::sync::Arc;
@@ -15,7 +12,6 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream};
 use tokio::sync::{Semaphore, mpsc};
 use tokio_util::sync::CancellationToken;
 
-/// A handler in the reserved `pack` namespace that blocks until the test releases it.
 struct Gate {
     started: mpsc::UnboundedSender<String>,
     release: Arc<Semaphore>,
@@ -40,7 +36,7 @@ impl Handler for Gate {
         ctx: CallContext,
     ) -> BoxFuture<'a, HandlerResult> {
         Box::pin(async move {
-            assert!(method != "pack.panic", "boom"); // The test's deliberate handler panic.
+            assert!(method != "pack.panic", "boom");
             let name = params["name"].as_str().unwrap_or("?").to_owned();
             let now = self.running.fetch_add(1, Ordering::SeqCst) + 1;
             self.max_seen.fetch_max(now, Ordering::SeqCst);
@@ -69,6 +65,13 @@ struct Harness {
 }
 
 fn harness(max_concurrency: usize) -> Harness {
+    harness_with(ServeOptions {
+        max_concurrency,
+        ..ServeOptions::default()
+    })
+}
+
+fn harness_with(opts: ServeOptions) -> Harness {
     let (started_tx, started) = mpsc::unbounded_channel();
     let release = Arc::new(Semaphore::new(0));
     let max_seen = Arc::new(AtomicUsize::new(0));
@@ -84,10 +87,6 @@ fn harness(max_concurrency: usize) -> Harness {
     let (client_tx, server_rx) = tokio::io::duplex(1 << 16);
     let (server_tx, client_rx) = tokio::io::duplex(1 << 16);
     let shutdown = CancellationToken::new();
-    let opts = ServeOptions {
-        max_concurrency,
-        ..ServeOptions::default()
-    };
     let server = tokio::spawn(serve(
         server_rx,
         server_tx,
@@ -123,7 +122,6 @@ impl Harness {
             .expect("a response frame");
         serde_json::from_str(&line).expect("every output line is a JSON frame")
     }
-    /// Closes the input (EOF) and waits for a clean exit.
     async fn finish(mut self) -> Vec<Value> {
         self.input.shutdown().await.unwrap();
         let mut rest = Vec::new();
@@ -135,7 +133,7 @@ impl Harness {
     }
 }
 
-#[allow(clippy::needless_pass_by_value)] // Call sites pass `json!(..)` literals; borrowing would add noise.
+#[allow(clippy::needless_pass_by_value)]
 fn req(id: i64, method: &str, params: Value) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})
 }
@@ -172,7 +170,7 @@ async fn protocol_errors_are_answered_not_fatal() {
     );
     h.send_raw("[1,2]").await;
     assert_eq!(h.recv().await["error"]["code"], -32600);
-    h.send_raw("").await; // blank lines are ignored
+    h.send_raw("").await;
     h.send(req(5, "nope.nope", Value::Null)).await;
     let r = h.recv().await;
     assert_eq!(
@@ -181,7 +179,6 @@ async fn protocol_errors_are_answered_not_fatal() {
     );
     h.send(req(6, "txn.apply", json!({"root": 1}))).await;
     assert_eq!(code(&h.recv().await), "hx.invalid_params");
-    // A notification gets no answer, and the server is still alive afterwards.
     h.send(json!({"jsonrpc": "2.0", "method": "client.hello"}))
         .await;
     h.send(req(7, "hx.describe", Value::Null)).await;
@@ -242,7 +239,6 @@ async fn concurrency_is_bounded() {
         h.send(req(i, "pack.gate", json!({"name": format!("r{i}")})))
             .await;
     }
-    // Two start; the rest wait for a permit.
     let a = h.started.recv().await.unwrap();
     let b = h.started.recv().await.unwrap();
     assert_ne!(a, b);
@@ -367,7 +363,6 @@ async fn transactions_work_end_to_end_over_the_wire() {
         "goodbye\n"
     );
 
-    // A miss is an error with the closest match in data.failures.
     h.send(req(2, "txn.apply", json!({
         "root": root_s, "journal_dir": journals_s, "protected": [],
         "edits": [{"op": "replace", "path": "a.txt", "old": "goodby", "new": "x"}, {"op": "replace", "path": "a.txt", "old": "goodbye\nmore", "new": "y"}]
@@ -378,7 +373,6 @@ async fn transactions_work_end_to_end_over_the_wire() {
         (miss["error"]["code"].clone(), code(&miss)),
         (json!(-32000), "hx.txn.aborted_before_write")
     );
-    // "goodby" is a substring of "goodbye" and matches exactly; the second edit is the miss.
     let failures = miss["error"]["data"]["failures"].as_array().unwrap();
     assert_eq!(failures.len(), 1);
     assert_eq!(failures[0]["edit_index"], 1);
@@ -403,4 +397,36 @@ async fn transactions_work_end_to_end_over_the_wire() {
         .await;
     assert_eq!(h.recv().await["result"]["pending"], json!([]));
     h.finish().await;
+}
+
+#[tokio::test]
+async fn a_request_past_the_pending_cap_is_answered_overloaded() {
+    let mut h = harness_with(ServeOptions {
+        max_concurrency: 1,
+        max_pending: 2,
+        ..ServeOptions::default()
+    });
+    for i in 1..=3 {
+        h.send(req(i, "pack.gate", json!({"name": format!("r{i}")})))
+            .await;
+    }
+    let refused = tokio::time::timeout(std::time::Duration::from_secs(5), h.recv())
+        .await
+        .expect("the third request was taken");
+    assert_eq!(
+        (refused["id"].clone(), code(&refused)),
+        (json!(3), "hx.overloaded")
+    );
+    h.release.add_permits(2);
+    assert_eq!(h.finish().await.len(), 2);
+}
+
+#[tokio::test]
+async fn the_server_stops_when_nobody_reads_its_answers() {
+    let mut h = harness(2);
+    let (_, unread) = tokio::io::duplex(1);
+    h.output = BufReader::new(unread).lines();
+    h.send(req(1, "hx.describe", Value::Null)).await;
+    let ended = tokio::time::timeout(std::time::Duration::from_secs(5), h.server).await;
+    assert!(ended.expect("still serving").unwrap().is_err());
 }

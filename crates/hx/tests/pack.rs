@@ -1,4 +1,3 @@
-//! `pack.*` through the real dispatcher and the real binary.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::io::Write;
@@ -211,7 +210,6 @@ fn the_binary_runs_pack_subcommands_and_lists_methods() {
 fn logs_pass_through_the_pack_redactor() {
     let dir = tempfile::tempdir().unwrap();
     let log = dir.path().join("hx.log");
-    // The server logs the method of an ignored notification at debug level.
     let mut child = Command::new(env!("CARGO_BIN_EXE_hx"))
         .args([
             "--log-file",

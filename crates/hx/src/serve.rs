@@ -1,17 +1,3 @@
-//! The stdio server: newline-delimited JSON-RPC 2.0, concurrent and cancellable.
-//!
-//! - **Stdout carries protocol frames only.** Responses are written by a single task, one frame
-//!   per line, so frames never interleave.
-//! - **Bounded concurrency.** At most `max_concurrency` requests run at once; more wait in a
-//!   queue capped at `max_pending`, beyond which a request is answered `hx.overloaded`.
-//! - **Cancellation.** `$/cancelRequest {id}` cancels a request. A queued request is answered
-//!   `hx.cancelled` without running. A running one is told through its token; handlers answer
-//!   `hx.cancelled` only if they changed nothing (see `hx_proto::registry`).
-//! - **Graceful shutdown.** On input EOF the server stops reading, lets every accepted request
-//!   finish and answer, flushes, and returns. A shutdown token (SIGINT/SIGTERM) additionally
-//!   cancels what is running and queued.
-//! - A handler that panics is answered `hx.internal_error`; the server keeps serving.
-
 use std::collections::HashMap;
 use std::io;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -28,14 +14,10 @@ use tokio::sync::{Semaphore, mpsc};
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 
-/// Tuning for [`serve`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ServeOptions {
-    /// Requests that run at once.
     pub max_concurrency: usize,
-    /// Requests accepted but not yet answered (running plus queued).
     pub max_pending: usize,
-    /// The longest accepted frame, in bytes.
     pub max_frame_bytes: usize,
 }
 
@@ -55,7 +37,6 @@ enum Frame {
     TooLong,
 }
 
-/// Reads one frame without ever buffering more than `max` bytes. Returns `None` at EOF.
 async fn read_frame<R: AsyncBufRead + Unpin>(
     reader: &mut R,
     max: usize,
@@ -74,7 +55,6 @@ async fn read_frame<R: AsyncBufRead + Unpin>(
             return Ok(Some(Frame::Line(buf)));
         }
         if buf.len() > max {
-            // Drop the rest of the oversized line so the next frame starts clean.
             loop {
                 let chunk = reader.fill_buf().await?;
                 if chunk.is_empty() {
@@ -109,7 +89,6 @@ impl Shared {
     async fn send(&self, response: &Response) {
         match response.to_frame() {
             Ok(frame) => {
-                // A closed channel means the writer failed and shutdown is under way.
                 let _ = self.out.send(frame).await;
             }
             Err(e) => tracing::error!(error = %e, "response could not be serialised"),
@@ -120,7 +99,6 @@ impl Shared {
         if bytes.iter().all(u8::is_ascii_whitespace) {
             return;
         }
-        // An answer to a request hx sent the plugin (`mods.call`) is not a request.
         if self
             .link
             .as_ref()
@@ -227,7 +205,6 @@ impl Task {
                 &AppError::internal("the server is shutting down"),
             );
         };
-        // Run the handler as its own task so that a panic becomes an error response.
         let dispatcher = Arc::clone(&self.dispatcher);
         let handle = tokio::spawn(async move { dispatcher.handle(req, token).await });
         match handle.await {
@@ -256,7 +233,6 @@ async fn write_loop<W: AsyncWrite + Unpin>(
         }
         .await;
         if let Err(e) = result {
-            // The reader of our output is gone: nobody can hear answers any more.
             shutdown.cancel();
             return Err(e);
         }
@@ -264,10 +240,6 @@ async fn write_loop<W: AsyncWrite + Unpin>(
     writer.flush().await
 }
 
-/// Serves requests from `reader`, answering on `writer`, until EOF or `shutdown`.
-///
-/// # Errors
-/// Reading the input or writing the output fails.
 pub async fn serve<R, W>(
     reader: R,
     writer: W,
@@ -282,11 +254,6 @@ where
     serve_with_link(reader, writer, dispatcher, opts, shutdown, None).await
 }
 
-/// As [`serve`], and binds `link` to the writer so handlers can send requests to the peer and
-/// read its answers on the same stream.
-///
-/// # Errors
-/// Reading the input or writing the output fails.
 pub async fn serve_with_link<R, W>(
     reader: R,
     writer: W,
@@ -305,7 +272,6 @@ where
     }
     let writer_task = tokio::spawn(write_loop(writer, rx, shutdown.clone()));
 
-    // Frames are read on their own task so that shutdown never interrupts a half-read frame.
     let (frames_tx, mut frames) = mpsc::channel::<io::Result<Frame>>(64);
     let max_frame = opts.max_frame_bytes;
     let reader_task = tokio::spawn(async move {
@@ -342,7 +308,7 @@ where
         tokio::select! {
             () = shutdown.cancelled() => break,
             frame = frames.recv() => match frame {
-                None => break, // EOF
+                None => break,
                 Some(Ok(Frame::Line(bytes))) => shared.handle_line(bytes, &mut tasks).await,
                 Some(Ok(Frame::TooLong)) => {
                     let err = AppError::new(codes::HX_FRAME_TOO_LARGE, "the request frame exceeds the maximum size");
@@ -358,12 +324,9 @@ where
     }
     reader_task.abort();
 
-    // The peer is gone or going: nothing can answer a request of ours any more, so fail them now
-    // rather than let an accepted request wait on them.
     if let Some(link) = &link {
         link.unbind();
     }
-    // Graceful: every accepted request still gets its answer.
     while tasks.join_next().await.is_some() {}
     drop(shared);
     drop(out);

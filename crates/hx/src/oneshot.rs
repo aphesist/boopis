@@ -1,6 +1,3 @@
-//! One-shot mode: run a single method and print its response. For debugging and tests; it goes
-//! through the same dispatcher as `hx serve`.
-
 use std::io::Read;
 use std::path::Path;
 
@@ -8,10 +5,6 @@ use hx_proto::{AppError, Dispatcher, Id, Request, Response, codes};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
-/// Reads params JSON from a file, or from stdin when `source` is `-`.
-///
-/// # Errors
-/// The source cannot be read.
 pub fn read_source(source: &str) -> std::io::Result<String> {
     if source == "-" {
         let mut text = String::new();
@@ -22,9 +15,6 @@ pub fn read_source(source: &str) -> std::io::Result<String> {
     }
 }
 
-/// Runs `method` with params parsed from `params_json` and returns the response.
-///
-/// Unparseable JSON becomes an `hx.parse_error` response, never a panic.
 pub async fn run(
     dispatcher: &Dispatcher,
     method: &str,
@@ -51,7 +41,6 @@ pub async fn run(
         .await
 }
 
-/// The process exit code for a response: 0 for a result, 1 for an error.
 #[must_use]
 pub fn exit_code(response: &Response) -> i32 {
     i32::from(response.error.is_some())

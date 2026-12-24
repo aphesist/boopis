@@ -1,4 +1,3 @@
-//! The sandbox through the real binary: `hx sandbox ...` one-shots and `sandbox.*` over `serve`.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::io::Write;

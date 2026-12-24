@@ -1,17 +1,6 @@
-//! The full `hx-v1` JSON Schema: every handler crate's methods in one document.
-//!
-//! The committed copy lives in `hx-proto/schema/hx-v1.schema.json` (the Python plugin
-//! generates its types from it). A test fails if it is stale. To update it after changing a
-//! wire type:
-//!
-//! ```text
-//! cargo test -p hx -- --ignored bless_schema
-//! ```
-
 use hx_proto::schema::{SchemaBuilder, add_core};
 use serde_json::Value;
 
-/// Builds the schema document from `hx-proto`'s methods and every handler crate's.
 #[must_use]
 pub fn schema_document() -> Value {
     let mut b = SchemaBuilder::new();
@@ -23,10 +12,6 @@ pub fn schema_document() -> Value {
     b.finish()
 }
 
-/// The schema as committed: pretty-printed with a trailing newline.
-///
-/// # Errors
-/// Never in practice; serialising a `Value` cannot fail.
 pub fn schema_text() -> Result<String, serde_json::Error> {
     let mut text = serde_json::to_string_pretty(&schema_document())?;
     text.push('\n');
@@ -52,7 +37,6 @@ mod tests {
         );
     }
 
-    /// Rewrites the committed schema. Run it after changing a wire type.
     #[test]
     #[ignore = "writes hx-proto/schema/hx-v1.schema.json"]
     fn bless_schema() {

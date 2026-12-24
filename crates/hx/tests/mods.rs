@@ -1,10 +1,3 @@
-//! `mods.*` through the real `hx serve` binary and a fake plugin: the runtime runs in a sandboxed
-//! worker, its `$` calls arrive as `mods.call` requests, and a test answers them.
-//!
-//! Tests that need the sandbox skip, saying why, on a machine that cannot enforce it: mods never
-//! run unsandboxed, so there is nothing to test there but the refusal.
-// Integration-test helpers are not `#[test]` functions, so clippy's allow-*-in-tests config does not
-// reach them. Failing loudly is exactly what test code should do.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 #![cfg(unix)]
 
@@ -19,22 +12,16 @@ use serde_json::{Value, json};
 
 type Answer = Box<dyn FnMut(&Value) -> Result<Value, (String, String)>>;
 
-/// The plugin's side: starts `hx serve`, sends requests, and answers what `hx` asks.
 struct Fake {
     child: Child,
     stdin: ChildStdin,
     rx: Receiver<Value>,
     next: u64,
-    /// Every `mods.call` seen, in order: `{plugin, call, args}`.
     calls: Vec<Value>,
     notes: Vec<Value>,
-    /// What to answer a call with; default `null`.
     answer: Answer,
-    /// Calls named here are held: the reply waits for `release`.
     hold: Vec<String>,
-    /// The ids of the held `mods.call` requests, in order.
     held: Vec<Value>,
-    /// Replies read while waiting for another request's.
     done: HashMap<u64, Result<Value, Value>>,
 }
 
@@ -43,8 +30,6 @@ impl Fake {
         Self::start_as(None)
     }
 
-    /// Starts `hx serve` as `uid` (and the same gid) when one is given. Root is exempt from
-    /// `RLIMIT_NPROC`, so a run as root never shows what a process limit does to the workers.
     fn start_as(uid: Option<u32>) -> Self {
         use std::os::unix::process::CommandExt;
         let mut command = Command::new(env!("CARGO_BIN_EXE_hx"));
@@ -93,7 +78,6 @@ impl Fake {
         self.stdin.flush().unwrap();
     }
 
-    /// Sends a request and does not wait for it.
     #[allow(clippy::needless_pass_by_value)]
     fn begin(&mut self, method: &str, params: Value) -> u64 {
         self.next += 1;
@@ -102,8 +86,6 @@ impl Fake {
         id
     }
 
-    /// Files one frame from hx: a `$` call is answered (or held), a notification is kept, a reply is
-    /// put by its id.
     fn take(&mut self, frame: Value) {
         if frame["method"] == "mods.call" {
             let params = frame["params"].clone();
@@ -135,7 +117,6 @@ impl Fake {
         }
     }
 
-    /// Reads frames, answering `mods.call`s, until the reply to `id` is in.
     fn finish(&mut self, id: u64) -> Result<Value, Value> {
         loop {
             if let Some(r) = self.done.remove(&id) {
@@ -149,7 +130,6 @@ impl Fake {
         }
     }
 
-    /// Waits for a notification named `method` whose params satisfy `pred`, and takes it.
     fn note(&mut self, method: &str, wait: Duration, pred: impl Fn(&Value) -> bool) -> Value {
         let end = std::time::Instant::now() + wait;
         loop {
@@ -168,14 +148,12 @@ impl Fake {
         }
     }
 
-    /// Answers every held call with `value`.
     fn release(&mut self, value: &Value) {
         for id in std::mem::take(&mut self.held) {
             self.send(&json!({ "jsonrpc": "2.0", "id": id, "result": value }));
         }
     }
 
-    /// One request; answers `mods.call`s while waiting.
     fn request(&mut self, method: &str, params: Value) -> Result<Value, Value> {
         let id = self.begin(method, params);
         self.finish(id)
@@ -210,7 +188,6 @@ fn example(name: &str) -> PathBuf {
         .unwrap()
 }
 
-/// A started server, or None (with the reason printed) when mods cannot run here.
 fn available() -> Option<Fake> {
     available_with(Fake::start())
 }
@@ -291,7 +268,6 @@ fn the_three_example_mods_run_in_a_sandboxed_worker_and_every_effect_is_a_mods_c
     assert_eq!(hx.calls_to("command.register").len(), 2);
     assert_eq!(hx.calls_to("clock.every").len(), 1);
 
-    // A pane with state, a press, and the redraw it asks for.
     let r = hx.ok(
         "mods.render",
         json!({ "session_id": "s1", "component": "Pane", "id": "counter", "props": {} }),
@@ -314,7 +290,6 @@ fn the_three_example_mods_run_in_a_sandboxed_worker_and_every_effect_is_a_mods_c
     );
     assert_eq!(texts(&r["tree"]), "Count: 1|Ticks: 0|Increment");
 
-    // A command, and a band that is drawn from props.
     let a = hx.ok("mods.dispatch", json!({ "session_id": "s1", "event": "command.run", "payload": { "name": "hello", "args": " Ada " } }));
     assert_eq!(a["value"], json!({ "text": "Hello, Ada!" }));
     let band = hx.ok(
@@ -323,7 +298,6 @@ fn the_three_example_mods_run_in_a_sandboxed_worker_and_every_effect_is_a_mods_c
     );
     assert_eq!(texts(&band["tree"]), "Working");
 
-    // Nothing but `$` left the worker: every call this run produced is one of the documented ones.
     for c in &hx.calls {
         assert!(
             [
@@ -351,13 +325,11 @@ fn the_workers_own_clock_ticks_without_the_plugin_asking() {
         "mods.dispatch",
         json!({ "session_id": "s1", "event": "session.start", "payload": {} }),
     );
-    // A pane that has been drawn reads its atoms, so a tick that changes one asks for a redraw.
     hx.ok(
         "mods.render",
         json!({ "session_id": "s1", "component": "Pane", "id": "counter", "props": {} }),
     );
     let before = hx.calls_to("ui.invalidate").len();
-    // The pane's 1 s timer redraws it through `$.state`; the next frame from hx is that call.
     let frame = hx
         .rx
         .recv_timeout(Duration::from_secs(10))
@@ -397,7 +369,6 @@ fn the_worker_can_reach_no_file_network_or_process_of_its_own() {
     for key in ["spawn_true", "spawn_self"] {
         denied("processes", key);
     }
-    // It is a different process from hx itself.
     assert_ne!(reach["pid"].as_u64().unwrap(), u64::from(hx.child.id()));
 }
 
@@ -440,8 +411,6 @@ fn errors_name_what_went_wrong() {
         r#"{"name":"plain"}"#,
     )
     .unwrap();
-    // A plugin that cannot load is reported by name and code; it does not fail the call, so the
-    // others in the same call still load.
     write_mod(
         &dir,
         "bad",
@@ -478,7 +447,6 @@ fn errors_name_what_went_wrong() {
         json!({ "session_id": "s", "event": "go", "payload": {} }),
     );
     assert_eq!(a["value"], "fine");
-    // A session whose only mod failed to load leaves nothing behind.
     let r = hx.ok(
         "mods.load",
         json!({ "session_id": "t", "plugins": [{ "dir": dir.join("bad") }] }),
@@ -514,15 +482,11 @@ fn unloading_and_stopping_a_session() {
     assert_eq!(e["data"]["code"], "hx.mods.no_session");
 }
 
-/// The worker's process allowance is counted for every user but root, so a run as root passes
-/// whatever the allowance is. This runs `hx` as an ordinary user (as CI's runners and a person's own
-/// machine do) and loads several mods, each a worker whose main and reader threads start inside it.
 #[test]
 fn every_worker_starts_for_an_ordinary_user() {
     let owner = std::fs::metadata("/proc/self")
         .map(|m| std::os::unix::fs::MetadataExt::uid(&m))
         .unwrap();
-    // `nobody`, only to stop being root. Anyone else is already bound by the limit.
     let user = (owner == 0).then_some(65534);
     let Some(mut hx) = available_with(Fake::start_as(user)) else {
         return;
@@ -607,7 +571,6 @@ fn every_mod_has_a_worker_of_its_own_and_a_stopped_one_is_not_news() {
     );
     wait_gone(pids[1]);
     assert!(alive(pids[0]) && alive(pids[2]), "the others keep running");
-    // Stopping on purpose is not reported as an exit.
     std::thread::sleep(Duration::from_millis(300));
     while let Ok(f) = hx.rx.try_recv() {
         hx.take(f);
@@ -667,7 +630,6 @@ fn a_worker_that_dies_is_reported_for_that_mod_alone_and_can_be_loaded_again_in_
             .contains("signal 9"),
         "{note}"
     );
-    // b is untouched, and the chain goes on without a's hooks.
     assert!(alive(pb));
     let r = hx.ok(
         "mods.dispatch",
@@ -683,7 +645,6 @@ fn a_worker_that_dies_is_reported_for_that_mod_alone_and_can_be_loaded_again_in_
         .unwrap()
         .clone();
     assert_eq!(a["running"], false);
-    // Loading it again puts it back in its place (a runs below b, as before), as a new generation.
     let r = hx.ok(
         "mods.load",
         json!({ "session_id": "s1", "plugins": [{ "dir": dir.join("a") }] }),
@@ -737,14 +698,12 @@ fn a_replacement_starts_before_the_old_worker_stops_and_takes_its_place() {
         json!({ "session_id": "s1", "plugins": [{ "dir": dir.join("m") }] }),
     );
     let old = pid_of(&mut hx, "s1", "m");
-    // Without `replace`, a running mod is already loaded.
     let r = hx.ok(
         "mods.load",
         json!({ "session_id": "s1", "plugins": [{ "dir": dir.join("m") }] }),
     );
     assert_eq!(r["failed"][0]["code"], "hx.mods.already_loaded", "{r}");
     assert_eq!(pid_of(&mut hx, "s1", "m"), old);
-    // With it, the new worker is running and answering before the old one is stopped.
     let r = hx.ok(
         "mods.load",
         json!({ "session_id": "s1", "plugins": [{ "dir": dir.join("m") }], "replace": true }),
@@ -759,7 +718,6 @@ fn a_replacement_starts_before_the_old_worker_stops_and_takes_its_place() {
     );
     assert_eq!(a["value"], "v");
     wait_gone(old);
-    // Its stop was planned: no exit is reported, and the new worker is still there.
     std::thread::sleep(Duration::from_millis(300));
     while let Ok(f) = hx.rx.try_recv() {
         hx.take(f);
@@ -829,7 +787,6 @@ fn a_mod_that_fills_its_heap_or_spins_fails_alone_and_the_log_says_why() {
             .contains("timed out"),
         "{d}"
     );
-    // The others were not touched, and the mods that failed still answer.
     let a = hx.ok(
         "mods.dispatch",
         json!({ "session_id": "s1", "event": "calm", "payload": {} }),
@@ -852,7 +809,6 @@ fn a_mod_that_fills_its_heap_or_spins_fails_alone_and_the_log_says_why() {
 fn a_mod_waiting_for_a_form_blocks_only_itself() {
     let Some(mut hx) = available() else { return };
     let dir = tempfile_dir();
-    // `asker` hooks `ui.render` too: a redraw of someone else's pane passes through its hook.
     write_mod(
         &dir,
         "asker",
@@ -879,7 +835,6 @@ fn a_mod_waiting_for_a_form_blocks_only_itself() {
         "mods.dispatch",
         json!({ "session_id": "s1", "event": "ask", "payload": {} }),
     );
-    // Wait until the form is open (the ask reached the plugin).
     let end = std::time::Instant::now() + Duration::from_secs(10);
     while hx.held.is_empty() {
         assert!(std::time::Instant::now() < end, "the ask never arrived");
@@ -887,7 +842,6 @@ fn a_mod_waiting_for_a_form_blocks_only_itself() {
             hx.take(f);
         }
     }
-    // The asker's form is open. The painter redraws, again and again, and is not held up.
     let started = std::time::Instant::now();
     for i in 1..=15 {
         let r = hx.ok(
@@ -903,7 +857,6 @@ fn a_mod_waiting_for_a_form_blocks_only_itself() {
         "redraws waited for the form: {:?}",
         started.elapsed()
     );
-    // The asker's own pending dispatch is still open until the form is answered.
     assert!(!hx.done.contains_key(&asking));
     hx.release(&json!("Yes"));
     let a = hx.finish(asking).unwrap();

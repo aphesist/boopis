@@ -1,5 +1,3 @@
-//! A wrapper that drops the walk cache whenever a transaction may have changed the workspace.
-
 use std::sync::Arc;
 
 use hx_pack::WalkCache;
@@ -7,18 +5,14 @@ use hx_proto::method::Namespace;
 use hx_proto::registry::{BoxFuture, CallContext, Handler, HandlerResult};
 use serde_json::Value;
 
-/// Methods after which the cached file lists are stale.
 const MUTATING: &[&str] = &["txn.apply", "txn.restore", "txn.recover", "txn.discard"];
 
-/// Delegates to `inner` and, after any mutating method (successful or not, since a failed
-/// apply may have written and restored), clears the cache.
 pub struct InvalidatingHandler<H> {
     inner: H,
     cache: Arc<WalkCache>,
 }
 
 impl<H> InvalidatingHandler<H> {
-    /// Wraps `inner`.
     pub fn new(inner: H, cache: Arc<WalkCache>) -> Self {
         Self { inner, cache }
     }
@@ -59,7 +53,6 @@ mod tests {
     use hx_pack::{Control, Root, SearchParams, search::search};
     use serde_json::json;
 
-    /// Answers every method with `{ok: true}` or, for `txn.fail`, an error.
     struct Stub;
 
     impl Handler for Stub {
@@ -116,7 +109,6 @@ mod tests {
         }
     }
 
-    /// A cached tree: files are aged so the settle window lets the walk be stored.
     fn primed() -> (tempfile::TempDir, Arc<WalkCache>) {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("a.txt"), "needle\n").unwrap();
@@ -154,7 +146,6 @@ mod tests {
         assert_eq!(cache.len(), 1, "validate writes nothing");
         let _ = call(&h, "txn.fail").await.unwrap_err();
         assert_eq!(cache.len(), 1, "an unrelated failure is not a mutation");
-        // A wrapper around a handler whose apply errors still clears the cache.
         let h = InvalidatingHandler::new(FailingApply, Arc::clone(&cache));
         assert!(call(&h, "txn.apply").await.is_err());
         assert!(cache.is_empty());

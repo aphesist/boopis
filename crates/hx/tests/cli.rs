@@ -1,6 +1,3 @@
-//! The real binary: stdout carries frames only, logs go elsewhere, one-shot mirrors the methods.
-// Integration-test helpers are not `#[test]` functions, so clippy's allow-*-in-tests config does not
-// reach them. Failing loudly is exactly what test code should do.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::io::Write;
@@ -120,7 +117,6 @@ fn txn_subcommands_mirror_the_methods() {
         "two\n"
     );
 
-    // From a file this time.
     let file = tmp.path().join("restore.json");
     std::fs::write(
         &file,
@@ -138,7 +134,6 @@ fn txn_subcommands_mirror_the_methods() {
         "one\n"
     );
 
-    // An error response sets a non-zero exit code and still prints a frame.
     let out = hx()
         .args(["txn", "restore", "--json"])
         .arg(&file)

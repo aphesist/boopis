@@ -1,9 +1,3 @@
-//! The `hx` binary's library: the dispatcher wiring, the stdio server and the one-shot runner.
-//!
-//! - [`build_dispatcher`] registers every handler crate: txn, pack, sandbox and mods.
-//! - [`serve`] speaks newline-delimited JSON-RPC 2.0 over any async reader and writer.
-//! - [`oneshot`] runs a single method for debugging and tests, through the same dispatcher.
-
 pub mod invalidate;
 pub mod mods;
 pub mod oneshot;
@@ -20,7 +14,6 @@ use hx_txn::TxnHandler;
 
 use crate::invalidate::InvalidatingHandler;
 
-/// The crate version, reported by `hx.describe`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Builds the dispatcher with every handler `hx` ships.
@@ -45,8 +38,6 @@ pub fn build_dispatcher() -> Dispatcher {
 pub fn build_dispatcher_with(link: Arc<outbound::Link>) -> Dispatcher {
     let mut dispatcher = Dispatcher::new(VERSION);
     let cache = Arc::new(WalkCache::default());
-    // The built-in handlers claim disjoint namespaces, which `registers_every_builtin_handler`
-    // verifies, so registration cannot fail here.
     #[allow(clippy::expect_used)]
     {
         dispatcher

@@ -1,26 +1,3 @@
-//! `mods.*`: Claude Code mods, one sandboxed worker process per mod.
-//!
-//! The runtime (`hx-mods`) does not run in this process. Every mod gets its own `hx mods-worker`
-//! inside `hx-sandbox`, with no files, network or processes of its own, its own heap budget, and
-//! one private channel: a connected socket pair whose child end the sandbox passes as an inherited
-//! descriptor. Everything crosses that channel as `hx-mods-v2` frames (`hx_mods::worker`). The
-//! event chain, which crosses mods, runs here (`hx_mods::chain`), so a mod that runs out of memory,
-//! loops, waits for a form or dies takes down only itself.
-//!
-//! `hx` reads each plugin's sources through `cap_std` and sends them over the channel, because the
-//! worker cannot read the plugin directory. A `$` call from a mod reaches `hx` as a `call` frame
-//! and goes to the plugin as a `mods.call` request, answered by the policy there. Each worker is
-//! bound to one mod name, and `hx` stamps that name on its calls itself: a worker that went rogue
-//! could not speak for another mod.
-//!
-//! A worker that exits (a crash, the sandbox's one-hour ceiling, the kernel's memory limit) is
-//! reported to the plugin with `mods.exited`; its place in the chain is kept, and `mods.load` puts a
-//! new worker there (`replace` starts the new one before stopping the old).
-//!
-//! Where the sandbox cannot be built (no private channel on Windows, or a kernel without Landlock
-//! and seccomp), every method but `mods.capabilities` answers `hx.mods.unavailable` with the
-//! reason. There is no unsandboxed fallback.
-
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -42,44 +19,23 @@ use tokio::sync::{Mutex as AsyncMutex, mpsc};
 
 use crate::outbound::Link;
 
-/// The environment variable that names the worker's channel descriptor.
 pub const CHANNEL_ENV: &str = "HX_MODS_FD";
-/// The environment variable that carries the worker's limits (`wire::ModLimits` as JSON).
 pub const LIMITS_ENV: &str = "HX_MODS_LIMITS";
 
-/// The longest `hx` waits for the plugin to answer one `$` call.
 const CALL_TIMEOUT: Duration = Duration::from_mins(25);
-/// The longest a worker may take to load a mod.
 #[cfg(unix)]
 const LOAD_TIMEOUT: Duration = Duration::from_mins(5);
-/// The longest a probe (`reach`) may take.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(30);
-/// How long a replaced worker keeps running, so hooks already in flight in it can finish.
 const RETIRE_GRACE: Duration = Duration::from_secs(5);
-/// The tasks (threads) a worker's sandbox may hold and no more: the sandbox's supervisor, the
-/// worker's main thread and its channel reader (`hx_mods::worker::serve`). `RLIMIT_NPROC` counts
-/// threads, and in the sandbox's fresh user namespace it counts from zero, so three is exactly
-/// that: any fork, clone or exec past it is refused. It was once 1, which refused the worker's own
-/// threads at startup for every user but root (root is exempt, which hid it);
-/// `every_worker_starts_for_an_ordinary_user` guards it. The worker runs before, and without, the
-/// async runtime (`main.rs`), which would start a thread per core.
 #[cfg(unix)]
 const WORKER_TASKS: u64 = 3;
-/// How much of the worker's error output is kept: the last bytes, which is where a panic message
-/// lands, and few enough to ride along in an error's `data` and in `mods.exited`.
 #[cfg(unix)]
 const STDERR_KEEP: usize = 2 * 1024;
-/// How long the exit task waits for the worker's error output to drain once the worker is gone.
-/// The pipe closes with the process, so this only bounds a reader that is stuck.
 #[cfg(unix)]
 const STDERR_DRAIN: Duration = Duration::from_millis(750);
-/// A mod's default heap budget, in MiB.
 #[cfg(unix)]
 const DEFAULT_HEAP_MIB: u64 = 64;
-/// The most a hook may run by default, in milliseconds.
 const DEFAULT_EVENT_MS: u64 = 10_000;
-/// Address space the worker may map besides the engine's heap: the binary, thread stacks, the
-/// allocator's arenas.
 #[cfg(unix)]
 const WORKER_OVERHEAD_MIB: u64 = 768;
 
@@ -122,7 +78,6 @@ fn app_error(code: &str, message: String) -> AppError {
     AppError::new(known, message)
 }
 
-/// Where a session's workers send their `$` calls and diagnostics: to the plugin.
 struct SessionSink {
     id: String,
     link: Arc<Link>,
@@ -164,7 +119,6 @@ impl HostSink for SessionSink {
     }
 }
 
-/// One worker, from the parent's side.
 #[cfg_attr(not(unix), allow(dead_code))]
 struct Running {
     worker: Arc<ModWorker>,
@@ -173,11 +127,8 @@ struct Running {
     lifetime: Duration,
     generation: u32,
     stderr: Arc<Mutex<String>>,
-    /// What loaded: the module files and how many hooks `register` added.
     loaded: Mutex<(Vec<String>, u64)>,
-    /// Replaced or unloaded on purpose: its exit is not news.
     retired: AtomicBool,
-    /// The task that reads the worker's error output.
     reader: AsyncMutex<Option<tokio::task::JoinHandle<()>>>,
 }
 
@@ -187,8 +138,6 @@ impl Running {
         lock(&self.stderr).clone()
     }
 
-    /// Waits for the worker's error output to be read to its end. The exit can be seen before the
-    /// last of it has been read, and a panic message would be missing from the very report that needs it.
     #[cfg(unix)]
     async fn drain(&self) {
         let mut reader = self.reader.lock().await;
@@ -202,14 +151,12 @@ impl Running {
     }
 }
 
-/// One mod of one session. It outlives its workers: the slot, the tier and the generation count stay.
 struct ModEntry {
     idx: usize,
     name: String,
     tier: Tier,
     generation: AtomicU32,
     running: Mutex<Option<Arc<Running>>>,
-    /// The directory it was last loaded from.
     dir: Mutex<String>,
 }
 
@@ -238,14 +185,12 @@ impl ModEntry {
     }
 }
 
-/// One session: its chain and its mods.
 struct Session {
     id: String,
     chain: Arc<Chain>,
     link: Arc<Link>,
     sink: Arc<SessionSink>,
     mods: Mutex<HashMap<String, Arc<ModEntry>>>,
-    /// Loads of one session run one at a time.
     loading: AsyncMutex<()>,
 }
 
@@ -294,13 +239,11 @@ impl Session {
     }
 }
 
-/// The handler of the `mods` namespace.
 pub struct ModsHandler {
     link: Arc<Link>,
     sessions: Sessions,
 }
 
-/// A plugin read from disk, ready to load.
 struct Item {
     dir: String,
     tier: Tier,
@@ -310,7 +253,6 @@ struct Item {
 }
 
 impl ModsHandler {
-    /// A handler whose workers send their `$` calls through `link`.
     #[must_use]
     pub fn new(link: Arc<Link>) -> Self {
         Self {
@@ -361,7 +303,6 @@ impl ModsHandler {
         })
     }
 
-    /// Reads one plugin: its sources and its manifest. Failures are per plugin.
     async fn read_item(plugin: &wire::PluginRef) -> Result<Item, FailedMod> {
         let failed = |plugin_name: Option<String>, code: &str, message: String| FailedMod {
             dir: plugin.dir.clone(),
@@ -448,8 +389,6 @@ impl ModsHandler {
         Ok(json!({ "loaded": loaded, "failed": failed }))
     }
 
-    /// Reads a plugin and says what it registers and calls, without running any of it. This needs
-    /// no worker: the files are read through `cap_std` and parsed by the (memory-safe) transform.
     async fn analyze(params: Value) -> HandlerResult {
         let p: wire::AnalyzeParams = parse_params(params)?;
         let dir = std::path::PathBuf::from(p.dir);
@@ -632,7 +571,6 @@ fn render_json(r: hx_mods::Render, plugin: Option<String>) -> Value {
     v
 }
 
-/// Starts a worker for one mod, loads it, and puts it in its place in the chain.
 async fn start_mod(
     session: &Arc<Session>,
     item: &Item,
@@ -685,7 +623,6 @@ async fn start_mod(
         .chain
         .set_worker(entry.idx, Some(running.worker.clone()));
     if let Some(old) = old {
-        // The new worker already holds the mod's place; the old one finishes what it was doing.
         old.retire();
         tokio::spawn(async move {
             tokio::time::sleep(RETIRE_GRACE).await;
@@ -694,9 +631,6 @@ async fn start_mod(
     }
     Ok(entry)
 }
-
-// ---------------------------------------------------------------------------------------------
-// The platform part: starting the worker.
 
 #[cfg(not(unix))]
 async fn spawn_worker(
@@ -710,7 +644,6 @@ async fn spawn_worker(
     ))
 }
 
-/// Says how a worker's process ended, in words, and whether that was the sandbox's ceiling.
 #[cfg(unix)]
 fn exit_reason(outcome: &hx_sandbox::Result<hx_sandbox::ExitOutcome>) -> (&'static str, String) {
     use hx_sandbox::ExitOutcome;
@@ -761,8 +694,6 @@ async fn spawn_worker(
     let fd_number = child_fd.as_raw_fd();
 
     let exe = std::env::current_exe().map_err(|e| internal("current_exe", &e))?;
-    // A private, empty directory to stand in as the worker's working directory: it is granted
-    // read-only, and holds nothing.
     let scratch = std::env::temp_dir().join(format!("hx-mods-{}", uuid::Uuid::now_v7()));
     std::fs::DirBuilder::new()
         .mode(0o700)
@@ -792,11 +723,7 @@ async fn spawn_worker(
         .with_env(LIMITS_ENV, limits.to_string());
     policy.env_allowlist.clear();
     policy.timeout_ms = u64::try_from(lifetime.as_millis()).unwrap_or(u64::MAX);
-    // The mod's heap budget is the engine's own limit; this is the process's, a second wall for a
-    // mod that finds memory the engine does not count.
     policy.resources.memory_bytes = Some((heap_mib + WORKER_OVERHEAD_MIB) * 1024 * 1024);
-    // The supervisor, the worker's main thread and its channel reader, and nothing else: any fork,
-    // clone or exec past that is refused by the kernel (see `WORKER_TASKS`).
     policy.resources.max_processes = Some(WORKER_TASKS);
     let argv = vec![exe.to_string_lossy().into_owned(), "mods-worker".to_owned()];
     let spawned =
@@ -844,7 +771,6 @@ async fn spawn_worker(
         reader: AsyncMutex::new(stderr_reader),
     });
 
-    // Reports the worker's end, once, whatever it was.
     let watcher = (session.clone(), entry.clone(), running.clone());
     tokio::spawn(async move {
         let (session, entry, running) = watcher;
@@ -884,7 +810,6 @@ async fn spawn_worker(
         }
     });
 
-    // Load the mod. A failure stops this worker and nothing else.
     let bundle = serde_json::to_value(&item.bundle).unwrap_or(Value::Null);
     let loaded = worker
         .request(
@@ -922,9 +847,6 @@ async fn spawn_worker(
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// The platform part: starting the worker.
-
 #[cfg(unix)]
 fn availability() -> Result<(), String> {
     let caps = hx_sandbox::capabilities();
@@ -948,9 +870,6 @@ fn availability() -> Result<(), String> {
     Err("there is no private channel for the sandboxed worker on this platform yet (hx-sandbox has it on Unix only), and mods never run unsandboxed".to_owned())
 }
 
-/// What the worker may read besides its own binary: the dynamic loader and the system libraries
-/// it links, and nothing else. Not `/bin`, not `/etc/passwd`: the sandbox's general read list
-/// would let the worker read host files and run any program on the system.
 #[cfg(unix)]
 fn worker_read_paths() -> Vec<std::path::PathBuf> {
     if cfg!(target_os = "linux") {
@@ -979,9 +898,6 @@ fn worker_read_paths() -> Vec<std::path::PathBuf> {
     }
 }
 
-/// Drops what a terminal would act on: every control character but the line break and the tab
-/// (escape sequences lose their escape, and a carriage return cannot overwrite a line). The text
-/// goes into an error and a notification, and from there to a screen and a log.
 #[cfg(unix)]
 fn strip_control(text: &str) -> String {
     text.chars()
@@ -989,7 +905,6 @@ fn strip_control(text: &str) -> String {
         .collect()
 }
 
-/// Keeps the last [`STDERR_KEEP`] bytes of a stream, control characters stripped.
 #[cfg(unix)]
 async fn keep_tail<R: AsyncRead + Unpin>(mut r: R, into: Arc<Mutex<String>>) {
     let mut buf = [0u8; 2048];
@@ -1011,7 +926,6 @@ async fn keep_tail<R: AsyncRead + Unpin>(mut r: R, into: Arc<Mutex<String>>) {
     }
 }
 
-/// The limits the parent put in the worker's environment, as a runtime configuration.
 fn worker_config() -> hx_mods::RuntimeConfig {
     let limits: wire::ModLimits = std::env::var(LIMITS_ENV)
         .ok()
@@ -1028,27 +942,17 @@ fn worker_config() -> hx_mods::RuntimeConfig {
     config
 }
 
-/// The worker's entry point: serves `hx-mods-v1` on the inherited channel until it closes.
-///
-/// # Errors
-/// The channel is missing, or the runtime cannot start.
 #[cfg(unix)]
 pub fn run_worker() -> anyhow::Result<()> {
     use anyhow::Context;
     let stream = hx_sandbox::inherited_stream(CHANNEL_ENV).context("no channel to the parent")?;
     let writer = stream.try_clone().context("cloning the channel")?;
-    // From here the worker never starts a program. If this machine cannot say so, the worker's
-    // `reach` report shows it; the sandbox's own limits still hold.
     if let Err(e) = hx_sandbox::forbid_exec() {
         eprintln!("hx mods-worker: could not forbid exec: {e}");
     }
     hx_mods::worker::serve(stream, writer, worker_config()).map_err(|e| anyhow::anyhow!("{e}"))
 }
 
-/// The worker's entry point. Mods are off on this platform, so there is nothing to run.
-///
-/// # Errors
-/// Always: there is no channel to serve on.
 #[cfg(not(unix))]
 pub fn run_worker() -> anyhow::Result<()> {
     anyhow::bail!("mods are off on this platform")

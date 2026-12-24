@@ -1,10 +1,3 @@
-//! Requests `hx` sends to its peer, the plugin: the one thing `hx` asks that nobody asked it first.
-//!
-//! `hx serve` answers requests, and that stays true. The mod runtime is the exception: a mod makes
-//! a `$` call whenever it likes (a clock tick, a handler), and the plugin must decide it. So `serve`
-//! binds a [`Link`] to its writer and routes the responses it reads to the requests waiting here.
-//! Without a bound link (a one-shot run) a request fails at once with `hx.mods.no_host`.
-
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -15,18 +8,14 @@ use serde::de::IgnoredAny;
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
 
-/// An error the peer answered with: a stable code and a message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PeerError {
-    /// `data.code` when the peer set one, otherwise `rpc.<code>`.
     pub code: String,
-    /// The message.
     pub message: String,
 }
 
 type Waiting = oneshot::Sender<Result<Value, PeerError>>;
 
-/// The connection to the peer. Cheap to share.
 #[derive(Default)]
 pub struct Link {
     tx: Mutex<Option<mpsc::Sender<String>>>,
@@ -40,8 +29,6 @@ impl std::fmt::Debug for Link {
     }
 }
 
-/// Whether the key is there at all: `"result": null` is a result, and `Option` would read it as
-/// absent.
 fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
     IgnoredAny::deserialize(d).map(|_| true)
 }
@@ -57,18 +44,15 @@ struct Probe {
 }
 
 impl Link {
-    /// A link with no peer yet.
     #[must_use]
     pub fn new() -> Arc<Self> {
         Arc::new(Self::default())
     }
 
-    /// Connects the link to the writer of the stdio server.
     pub fn bind(&self, tx: mpsc::Sender<String>) {
         *self.tx.lock().unwrap_or_else(PoisonError::into_inner) = Some(tx);
     }
 
-    /// Disconnects the link and fails everything waiting.
     pub fn unbind(&self) {
         *self.tx.lock().unwrap_or_else(PoisonError::into_inner) = None;
         let doomed: Vec<_> = self
@@ -92,16 +76,11 @@ impl Link {
             .clone()
     }
 
-    /// Whether a peer is connected.
     #[must_use]
     pub fn is_bound(&self) -> bool {
         self.sender().is_some()
     }
 
-    /// Sends a request and waits for the answer, up to `timeout`.
-    ///
-    /// # Errors
-    /// The peer's error, `hx.mods.no_host` with no peer, or `hx.mods.host_timeout`.
     pub async fn request(
         self: &Arc<Self>,
         method: &str,
@@ -111,12 +90,6 @@ impl Link {
         self.begin(method, params).await?.wait(timeout).await
     }
 
-    /// Queues a request on the connection now and returns what to wait on. Frames reach the peer
-    /// in the order `begin` is awaited, so a caller that must keep two things in order (a mod's
-    /// `$` call and the reply to the operation that made it) awaits `begin` before the second.
-    ///
-    /// # Errors
-    /// `hx.mods.no_host` with no peer, or `hx.mods.host_failed` when the connection is closed.
     pub async fn begin(self: &Arc<Self>, method: &str, params: Value) -> Result<Sent, PeerError> {
         let Some(tx) = self.sender() else {
             return Err(PeerError {
@@ -147,7 +120,6 @@ impl Link {
         })
     }
 
-    /// Sends a notification. Best effort: a closed connection drops it.
     pub async fn notify(&self, method: &str, params: Value) {
         if let Some(tx) = self.sender() {
             let frame = json!({ "jsonrpc": "2.0", "method": method, "params": params }).to_string();
@@ -162,8 +134,6 @@ impl Link {
             .remove(id);
     }
 
-    /// If `line` is a response to one of our requests, completes it and returns true. Anything
-    /// else (a request, a malformed frame) returns false and is left to the server.
     pub fn handle_response(&self, line: &[u8]) -> bool {
         let Ok(probe) = serde_json::from_slice::<Probe>(line) else {
             return false;
@@ -197,7 +167,6 @@ impl Link {
     }
 }
 
-/// A request that is on the wire.
 pub struct Sent {
     link: Arc<Link>,
     id: String,
@@ -206,10 +175,6 @@ pub struct Sent {
 }
 
 impl Sent {
-    /// Waits for the peer's answer, up to `timeout`.
-    ///
-    /// # Errors
-    /// The peer's error, `hx.mods.host_failed` if the connection closed, or `hx.mods.host_timeout`.
     pub async fn wait(self, timeout: Duration) -> Result<Value, PeerError> {
         match tokio::time::timeout(timeout, self.answer).await {
             Ok(Ok(outcome)) => outcome,
