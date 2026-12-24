@@ -1,11 +1,8 @@
-/* R5 (PLAN §6, ledger L-code-3): a mask or clip-path on a `.ui-scroll*`, or on a class that any rule scrolls, transitions or animates.
-   Limits: CSS only, so a mask set from TS, a classless selector (the squircle's) or a moving ancestor is missed (P1's journeys). */
 import { describe, expect, it } from 'vitest';
 import { APP_CSS, redList, sheet, subjects, transitioned } from './scan';
 import type { Hit, Rule } from './scan';
 
 const MASK = /^(-webkit-)?(mask|mask-image)$|^clip-path$/;
-/* the one accepted mask: sideways scrollers keep their fade (owner's R-scroll-9, 22 Nov; lead 4 Dec, Q-11) until a horizontal frame */
 const ACCEPTED: Record<string, string> = { 'src/components/scroll-sideways.css': 'R-scroll-9, Q-11' };
 
 const BY_KEY = new Map<string, Rule[]>();

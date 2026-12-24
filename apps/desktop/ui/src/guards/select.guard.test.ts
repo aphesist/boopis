@@ -1,5 +1,3 @@
-/* L-code-17: a chosen item is marked by the kit's SelectedMark (components/v7/selected-mark), not by an accent ring copied onto each picker.
-   Flags a box-shadow, outline or border in an accent or focus colour on a chosen state's rule, outside that part; red.json lists today's. */
 import { describe, expect, it } from 'vitest';
 import { APP_CSS, parseCss, redList, sheet, splitTop } from './scan';
 import type { Hit, Sheet } from './scan';
@@ -9,8 +7,6 @@ const RING = /^(box-shadow|outline(-color)?|border(-(top|right|bottom|left|block
 const ACCENT = /var\(\s*--(accent[\w-]*|focus(?![\w-])|tile-bot)\b/;
 const PART = 'src/components/v7/selected-mark/';
 
-/* a selector whose subject, the chosen item itself, says the choice (not focus or hover, which have looks of their own); a part inside a
-   chosen item (a radio's dot) is the control's own drawing */
 function last(sel: string): string {
   const s = sel.replace(/:(not|has)\((?:[^()]|\([^()]*\))*\)/g, '').trim();
   let depth = 0, cut = 0;

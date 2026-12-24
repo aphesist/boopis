@@ -1,19 +1,13 @@
-/* R1 and R2 (PLAN §6, ledger L-code-1, L-code-2): only transform and opacity animate, and every duration and curve is a token.
-   Today's hits are red.json's list (scan.ts): a new hit fails, and so does a fixed one until the list is lowered. */
 import { describe, expect, it } from 'vitest';
 import { APP_CSS, APP_TS, TOKEN_CSS, ast, parseCss, initOf, isNotMotion, isRef, kid, kids, lineAt, nameOf, propOf, read, redList, sheet, splitTop,
   subjects, transitioned, walk } from './scan';
 import type { Hit, Node, Sheet } from './scan';
 
 const COMPOSITOR = new Set(['transform', 'translate', 'scale', 'rotate', 'opacity']);
-/* these switch at one moment and never interpolate, so they are not motion; nor is an item whose duration is 0 (scan.ts) */
 const SWITCHES = new Set(['visibility', 'display', 'content-visibility', 'overlay']);
-/* where filter may animate: a small leaf, by selector or keyframes name (none yet: the dictation words' blur goes with L-scroll-6) */
 const FILTER_LEAVES: Record<string, string> = {};
 const NOT_ANIMATED = new Set(['offset', 'easing', 'composite', 'animation-timing-function', 'animation-composition']);
 
-/* a custom property passes only if every CSS property its var() is written into passes (transform, opacity, a switch, or another
-   custom property that passes), so one that ends in width or left counts like width, and one never read counts (fail closed) */
 const USES = new Map<string, Set<string>>();
 for (const p of APP_CSS) for (const r of [...sheet(p).rules, ...sheet(p).keyframes]) for (const d of r.decls) {
   for (const m of d.value.matchAll(/var\(\s*(--[\w-]+)/g)) { const k = m[1] ?? ''; USES.set(k, (USES.get(k) ?? new Set()).add(d.prop)); }
@@ -31,8 +25,6 @@ function propOk(prop: string, leaf: string, seen = new Set<string>()): boolean {
   return p.startsWith('--') ? customOk(p, leaf, seen) : false;
 }
 
-/* the named exception (owner Q-7, 4 Dec, "maintain today"; L-code-21): a kit control's hover, press or focus colour fades over the kit's
-   100 or 120 ms (DESIGN-SYSTEM rule 11). It repaints a small box and moves nothing; any other property or time still fails */
 const PAINT = new Set(['background-color', 'color', 'box-shadow']);
 const PAINT_TIME = /^var\(--dur-(out|1)\)$/;
 function paintFade(file: string, item: string): boolean {
@@ -40,7 +32,6 @@ function paintFade(file: string, item: string): boolean {
   return file.startsWith('src/components/v7/') && PAINT.has(toks[0] ?? '') && PAINT_TIME.test(toks[1] ?? '');
 }
 
-/* a rule with only transition-duration animates `all`, unless another rule on the same class names the properties */
 const LISTED = new Set<string>();
 for (const p of APP_CSS) for (const r of sheet(p).rules) if (r.decls.some((d) => /^transition(-property)?$/.test(d.prop))) {
   for (const keys of subjects(r.selector)) for (const k of keys) LISTED.add(k);
@@ -81,7 +72,6 @@ function r1Hits(): Hit[] {
   return hits;
 }
 
-/* `el.animate(keyframes, options)`, and the cards' wrapper `animate(el, keyframes, options)` */
 interface Call { call: Node; keyframes: Node | null; options: Node | null }
 function animateCalls(file: string): Call[] {
   const out: Call[] = [];
@@ -95,7 +85,6 @@ function animateCalls(file: string): Call[] {
   });
   return out;
 }
-/* the keys of a keyframe list or a property-indexed keyframe object, held in place or in a same-file const */
 function keyframeProps(file: string, at: Node | null): string[] {
   const kf = initOf(file, at);
   const objs = kf?.type === 'ArrayExpression' ? kids(kf, 'elements') : kf?.type === 'ObjectExpression' ? [kf] : [];
@@ -104,8 +93,6 @@ function keyframeProps(file: string, at: Node | null): string[] {
 }
 const kebab = (k: string): string => (k.startsWith('--') ? k : k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase()));
 
-/* CSS motion written from TS is still CSS motion: `prop: value` text in a string (cssText, a style attribute),
-   `style.transitionDuration = …` and `style.setProperty('transition', …)`, each with the string pieces of its value */
 const STYLE_PROP = /^(transition|animation)([A-Z]\w*)?$/;
 function styleValues(file: string): Array<{ prop: string; value: string; at: number }> {
   const out: Array<{ prop: string; value: string; at: number }> = [];
@@ -126,8 +113,6 @@ function styleValues(file: string): Array<{ prop: string; value: string; at: num
   return out;
 }
 
-/* R2: a non-zero ms or s, a curve function or an easing keyword outside the token sheets, in CSS, animate() options or a style
-   string; and the v6 `--ease` anywhere in v7 code. `linear` is allowed: a spin or a hold is linear by nature, not a curve choice. */
 const LIT_TIME = /(?:^|[\s,(*/+-])(\d*\.?\d+)(ms|s)\b/g;
 const CURVE = /\b(cubic-bezier|steps|linear)\(/g;
 const EASE_WORD = /^(ease|ease-in|ease-out|ease-in-out)$/;
@@ -169,8 +154,6 @@ function r2Hits(): Hit[] {
   }
   return hits;
 }
-/* a token read names its token first (tokenMs('--dur-2', 200)); its fallback, an argument or the right of `||` or `??`, is only for a
-   missing sheet, so it is skipped */
 const readsToken = (n: Node): boolean => n.type === 'CallExpression' && /^--/.test(nameOf(kids(n, 'arguments')[0] ?? null));
 const isTokenRead = (n: Node): boolean => {
   if (readsToken(n)) return true;
@@ -179,7 +162,6 @@ const isTokenRead = (n: Node): boolean => {
   walk(kid(n, 'left') as Node, (x) => { if (readsToken(x)) found = true; });
   return found;
 };
-/* non-zero numbers in an expression, and in a same-file const a name in it holds, since a const is a literal one step away */
 function numbers(file: string, expr: Node): Array<{ at: number; value: string }> {
   const out: Array<{ at: number; value: string }> = [];
   walk(expr, (n, parent, key) => {

@@ -1,12 +1,8 @@
-/* R6 and R7 (PLAN §6, ledger L-code-4, L-code-5), read from the TS syntax tree; today's hits are red.json's list (scan.ts).
-   A builder writes into a node it holds fresh: one its function made (createElement, cloneNode, attachShadow, el()) or a <template>. */
 import { describe, expect, it } from 'vitest';
 import { APP_TS, ast, isFn, isRef, kid, kids, lineAt, nameOf, propOf, read, redList, walk } from './scan';
 import type { Hit, Node } from './scan';
 import { parseSync } from 'vite';
 
-/* R6: a handler is followed into the same file's functions it names or calls (and `x.m()` to a class method), rAF and timers too:
-   a deferred read still lands in a frame. A read handed to the layout scheduler (core/frame.ts `read`) is the one exempt. */
 const EVENTS = new Set(['transitionend', 'transitioncancel', 'animationend', 'animationcancel', 'scroll', 'scrollend', 'resize', 'finish']);
 const ON_PROPS = new Set(['onscroll', 'onscrollend', 'onresize', 'ontransitionend', 'onanimationend', 'onfinish']);
 const OBSERVERS = new Set(['ResizeObserver', 'IntersectionObserver', 'MutationObserver']);
@@ -14,7 +10,6 @@ const CALL_READS = new Set(['getBoundingClientRect', 'getClientRects', 'getCompu
 const PROP_READS = new Set(['offsetWidth', 'offsetHeight', 'offsetTop', 'offsetLeft', 'offsetParent',
   'clientWidth', 'clientHeight', 'clientTop', 'clientLeft', 'scrollWidth', 'scrollHeight', 'scrollTop', 'scrollLeft']);
 
-/* an event name: a literal, a const, or the variable of a `for (const t of ['a', 'b'])` */
 function eventNames(arg: Node | null, up: readonly Node[], root: Node): string[] {
   if (!arg) return [];
   if (arg.type === 'Literal') return [nameOf(arg)];
@@ -32,7 +27,6 @@ function eventNames(arg: Node | null, up: readonly Node[], root: Node): string[]
   return out;
 }
 
-/* the functions a file declares, by name: declarations and `const f = () => …`; and its class methods, reached as `x.name()` */
 function functionsOf(root: Node): { fns: Map<string, Node[]>; methods: Map<string, Node[]> } {
   const fns = new Map<string, Node[]>(), methods = new Map<string, Node[]>();
   const add = (m: Map<string, Node[]>, k: string, f: Node | null): void => { if (k && f && isFn(f)) m.set(k, [...(m.get(k) ?? []), f]); };
@@ -43,7 +37,6 @@ function functionsOf(root: Node): { fns: Map<string, Node[]>; methods: Map<strin
   });
   return { fns, methods };
 }
-/* the layout read a node makes, if any; a plain `=` to scrollTop is a write, `+=` reads first */
 function readOf(n: Node, parent: Node | null, key: string): string {
   if (n.type === 'CallExpression') {
     const c = kid(n, 'callee'), name = c?.type === 'Identifier' ? nameOf(c) : propOf(c);
@@ -53,7 +46,6 @@ function readOf(n: Node, parent: Node | null, key: string): string {
   return n.type === 'MemberExpression' && PROP_READS.has(propOf(n)) && !written ? propOf(n) : '';
 }
 
-/* the scheduler's read and write as this file binds them: `import { read as r } from '…/core/frame'`, or a namespace `import * as f` */
 const FRAME_SRC = /(^|\/)core\/frame$/;
 function schedulerOf(root: Node, file: string): { local: Map<string, 'read' | 'write'>; spaces: Set<string> } {
   const local = new Map<string, 'read' | 'write'>(), spaces = new Set<string>();
@@ -78,8 +70,6 @@ function scheduledAs(n: Node, b: Binding): 'read' | 'write' | '' {
   return (p === 'read' || p === 'write') && b.spaces.has(nameOf(kid(c as Node, 'object'))) ? p : '';
 }
 
-/* the R6 hits of one parsed file. Only the body of a function written in place as read()'s argument is exempt; a write() inside it, and
-   any other argument (a call, a named function), is scanned as the handler is */
 function r6Of(file: string, root: Node, src: string, hits: Hit[]): void {
   const { fns, methods } = functionsOf(root), bind = schedulerOf(root, file);
   const handlers: Array<{ fn: Node; kind: string }> = [];
@@ -105,7 +95,6 @@ function r6Of(file: string, root: Node, src: string, hits: Hit[]): void {
   for (const h of handlers) {
     const visited = new Set<Node>();
     const scan = (fn: Node): void => { if (visited.has(fn)) return; visited.add(fn); scanNode(fn, fn); };
-    /* a read pass's body: its own reads are allowed; what it hands to write() is not a read pass */
     const inRead = (fn: Node): void => {
       walk(fn, (n) => {
         if (scheduledAs(n, bind) !== 'write') return;
@@ -138,14 +127,12 @@ function r6Hits(): Hit[] {
   for (const file of APP_TS) r6Of(file, ast(file), read(file), hits);
   return hits;
 }
-/* R6 on a snippet, for the fixtures */
 function r6Fixture(code: string): string[] {
   const hits: Hit[] = [];
   r6Of('src/modules/x/fixture.ts', parseSync('fixture.ts', code, { lang: 'ts' }).program as unknown as Node, code, hits);
   return hits.map((h) => h.what);
 }
 
-/* R7: innerHTML = or += and insertAdjacentHTML count outside a builder; outerHTML = always counts, since it replaces a mounted node */
 const MAKERS = new Set(['createElement', 'createElementNS', 'createDocumentFragment', 'cloneNode', 'attachShadow']);
 const makes = (init: Node | null): boolean => {
   let yes = false;
@@ -164,7 +151,6 @@ const makesTemplate = (init: Node | null): boolean => {
   });
   return yes;
 };
-/* is `target` a node this function made, or a template made anywhere in the file (a template's content is never mounted) */
 function isBuilt(target: Node | null, up: readonly Node[], root: Node): boolean {
   if (target?.type !== 'Identifier') return false;
   const name = nameOf(target), fn = [...up].reverse().find(isFn) ?? root;
@@ -234,7 +220,6 @@ describe('code guards (R3 with R4, R6, R7)', () => {
     expect(on('read(() => write(() => el.offsetHeight));')).toEqual(['scroll handler reads offsetHeight']);
     expect(on('r(() => el.getBoundingClientRect());', "import { read as r } from '../../core/frame';")).toEqual([]);
     expect(on('f.read(() => el.clientWidth);', "import * as f from '../../core/frame';")).toEqual([]);
-    /* a read() that is not the scheduler's is no exemption */
     expect(on('read(() => el.getBoundingClientRect());', "const read = (f: () => void) => f();")).toEqual(['scroll handler reads getBoundingClientRect()']);
   });
   it('R6: no layout reads in transition, scroll, resize or observer handlers', () => {
