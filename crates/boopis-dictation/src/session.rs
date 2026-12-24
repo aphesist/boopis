@@ -1,7 +1,3 @@
-//! One running dictation: it reads the source, resamples to the model's rate, feeds the [`Segmenter`], hands its requests
-//! to the [`Worker`] (a thread that owns the speech model) and its events to the caller. It runs on a thread of its own
-//! and returns when the dictation is over; the source is dropped (the microphone closed) as soon as listening ends.
-
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
@@ -12,9 +8,6 @@ use crate::segment::{Job, Segmenter, Step};
 use crate::transcribe::{Moot, Recognizer, Transcriber};
 use crate::{Error, Event, Result, Sink, Tuning};
 
-/// The speech model kept in memory between dictations, and dropped when none has used it for a while
-/// ([`Tuning::model_idle`]): loaded it holds about 150 MB. One dictation has it at a time; the next one, started while the
-/// last still writes down its final words, waits for it here instead of loading a second copy.
 #[derive(Default)]
 pub struct Warm {
     slot: Mutex<Slot>,
@@ -23,20 +16,14 @@ pub struct Warm {
 
 #[derive(Default)]
 struct Slot {
-    /// Changes with every take and put, so the idle timer of an older put does nothing.
     stamp: u64,
-    /// The model, while no dictation has it.
     model: Option<Box<dyn Transcriber>>,
-    /// A dictation has the model, or is loading it.
     lent: bool,
 }
 
-/// The longest a dictation waits for the one before it to hand the model over, before it loads its own.
 const HANDOVER: Duration = Duration::from_secs(30);
 
 impl Warm {
-    /// The model if it is in memory; `None` when the caller has to load it. While another dictation has it, this waits
-    /// for it to come back. Either way the caller now holds the turn, and ends it with [`Warm::put`] or [`Warm::gave_up`].
     fn take(&self) -> Option<Box<dyn Transcriber>> {
         let deadline = Instant::now() + HANDOVER;
         let mut slot = self.slot.lock().ok()?;
@@ -52,7 +39,6 @@ impl Warm {
         slot.model.take()
     }
 
-    /// The caller's turn is over and it has no model to give back (it did not load).
     fn gave_up(&self) {
         if let Ok(mut slot) = self.slot.lock() {
             slot.lent = false;
@@ -60,7 +46,6 @@ impl Warm {
         self.back.notify_all();
     }
 
-    /// Give the model back, to be dropped after `idle` unless a dictation takes it first.
     fn put(self: &Arc<Self>, transcriber: Box<dyn Transcriber>, idle: Duration) {
         let Ok(mut slot) = self.slot.lock() else {
             return;
@@ -88,23 +73,18 @@ impl Warm {
         if spawned.is_err()
             && let Ok(mut slot) = self.slot.lock()
         {
-            // nobody would drop it later: drop it now
             slot.model = None;
         }
     }
 
-    /// Whether the model is in memory and free.
     #[must_use]
     pub fn loaded(&self) -> bool {
         self.slot.lock().is_ok_and(|s| s.model.is_some())
     }
 }
 
-/// An answer of the worker: the request's id and its words. Id 0 is the model itself failing to load.
 type Answer = (u64, Result<String>);
 
-/// The thread that owns the speech model for one dictation: it loads it at once (the person is already speaking),
-/// answers requests in order, and gives the model back to [`Warm`] at the end.
 pub struct Worker {
     jobs: Sender<Job>,
     answers: Receiver<Answer>,
@@ -112,10 +92,6 @@ pub struct Worker {
 }
 
 impl Worker {
-    /// Start the thread.
-    ///
-    /// # Errors
-    /// [`Error::Failed`] when the system starts no thread.
     pub fn start(recognizer: Arc<dyn Recognizer>, warm: Arc<Warm>, idle: Duration) -> Result<Self> {
         let (jobs, todo) = mpsc::channel::<Job>();
         let (done, answers) = mpsc::channel::<Answer>();
@@ -177,8 +153,6 @@ impl Worker {
     }
 }
 
-/// Run one dictation to its end. `stop` ends it from outside (the person, the window going away); the last event the
-/// sink gets is [`Event::Ended`].
 pub fn run(
     source: Box<dyn AudioSource>,
     worker: &Worker,
@@ -187,7 +161,7 @@ pub fn run(
     sink: &Sink,
 ) {
     let mut run = Run {
-        segmenter: Segmenter::new(tuning.clone()).metered(), // the composer's wave (owner test 1, 16)
+        segmenter: Segmenter::new(tuning.clone()).metered(),
         resampler: Resampler::new(source.rate(), MODEL_RATE),
         source: Some(source),
         worker,
@@ -195,7 +169,6 @@ pub fn run(
         sink,
         block: Vec::new(),
     };
-    // audio time is the dictation's clock; the wall clock only catches a device that opened and then gives nothing
     let deadline = Instant::now() + tuning.cap + tuning.silence_probe.max(Duration::from_secs(5));
     while !run.segmenter.over() {
         loop {
@@ -218,7 +191,6 @@ pub fn run(
         if run.source.is_some() {
             run.listen(tuning.tick);
         } else if !run.segmenter.over() {
-            // finishing: only the last answers are awaited
             match worker.answers.recv_timeout(tuning.tick) {
                 Ok(answer) => run.answered(answer),
                 Err(RecvTimeoutError::Timeout) => {}
@@ -231,7 +203,6 @@ pub fn run(
 struct Run<'a> {
     segmenter: Segmenter,
     resampler: Resampler,
-    /// The open source; `None` once listening is over, which closes the microphone.
     source: Option<Box<dyn AudioSource>>,
     worker: &'a Worker,
     stop: &'a AtomicBool,
@@ -240,7 +211,6 @@ struct Run<'a> {
 }
 
 impl Run<'_> {
-    /// One read of the source.
     fn listen(&mut self, wait: Duration) {
         let Some(source) = self.source.as_mut() else {
             return;
@@ -269,7 +239,6 @@ impl Run<'_> {
 
     fn answered(&mut self, (id, answer): Answer) {
         let steps = match (id, answer) {
-            // the model itself: nothing can be written down, so the dictation ends with that reason
             (0, Err(e)) => self.segmenter.fail(e),
             (0, Ok(_)) => Vec::new(),
             (id, answer) => self.segmenter.transcribed(id, answer),
@@ -289,13 +258,11 @@ impl Run<'_> {
                         );
                     }
                     if !(self.sink)(event) {
-                        // nobody reads the events any more: the dictation has no one to listen for
                         self.stop.store(true, Ordering::Relaxed);
                     }
                 }
                 Step::Transcribe(job) => {
                     if job.last {
-                        // words for good wait behind any partial still being worked on: give that one up
                         self.worker.moot.upto(job.id);
                     }
                     let _ = self.worker.jobs.send(job);
@@ -306,7 +273,6 @@ impl Run<'_> {
         }
     }
 
-    /// The speech thread ended with answers still owed (it panicked): say so and end, instead of waiting for ever.
     fn worker_gone(&mut self) {
         self.source = None;
         tracing::error!("the speech thread ended before the dictation did");

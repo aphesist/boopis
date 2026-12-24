@@ -1,39 +1,25 @@
-//! Where a dictation's audio comes from, and the two things done to it before the speech model: resampling to the model's
-//! 16 kHz, and measuring how loud a short frame is.
-
 use std::time::Duration;
 
 use rubato::{FftFixedIn, Resampler as _};
 
 use crate::Error;
 
-/// The rate the speech model reads, in Hz.
 pub const MODEL_RATE: u32 = 16_000;
-/// One frame of the level meter: 20 ms at [`MODEL_RATE`].
 pub const FRAME: usize = 320;
 
-/// One read of an [`AudioSource`].
 #[derive(Debug, Clone, PartialEq)]
 pub enum Read {
-    /// The next samples, mono, in -1.0 to 1.0, at the source's rate.
     Samples(Vec<f32>),
-    /// Nothing arrived within the wait; the source is still open.
     Idle,
-    /// The source is over (a file ended). A microphone never says this.
     End,
-    /// The source failed and gives nothing more.
     Failed(Error),
 }
 
-/// Mono audio, read in blocks: a microphone ([`crate::capture`]) or, in the tests, a file. Dropping it closes it.
 pub trait AudioSource: Send {
-    /// The sample rate of what [`AudioSource::read`] returns, in Hz.
     fn rate(&self) -> u32;
-    /// The next block, waiting at most `wait` for one.
     fn read(&mut self, wait: Duration) -> Read;
 }
 
-/// The root mean square of `frame` (0.0 for an empty one).
 #[must_use]
 pub fn rms(frame: &[f32]) -> f32 {
     if frame.is_empty() {
@@ -41,13 +27,10 @@ pub fn rms(frame: &[f32]) -> f32 {
     }
     let sum: f64 = frame.iter().map(|s| f64::from(*s) * f64::from(*s)).sum();
     #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
-    // a frame is a few hundred samples; the level is a small float
     let level = (sum / frame.len() as f64).sqrt() as f32;
     level
 }
 
-/// Average interleaved `channels` into mono, appended to `out`. A block that is not a whole number of frames loses its
-/// last partial frame (a device never sends one).
 pub fn downmix<T: Copy>(
     interleaved: &[T],
     channels: usize,
@@ -56,15 +39,13 @@ pub fn downmix<T: Copy>(
 ) {
     let channels = channels.max(1);
     out.reserve(interleaved.len() / channels);
-    #[allow(clippy::cast_precision_loss)] // a channel count
+    #[allow(clippy::cast_precision_loss)]
     let scale = 1.0 / channels as f32;
     for frame in interleaved.chunks_exact(channels) {
         out.push(frame.iter().map(|s| to_f32(*s)).sum::<f32>() * scale);
     }
 }
 
-/// Input frames handed to rubato per conversion step: small enough that the tail padded at the end is a few
-/// milliseconds, large enough that the FFT is not all overhead.
 const CHUNK: usize = 1024;
 
 /// A streaming resampler from one rate to another, mono. The conversion is rubato's FFT resampler (band-limited, so a
@@ -77,13 +58,9 @@ const CHUNK: usize = 1024;
 /// (`LICENSE-voxtype` beside this crate's manifest): the chunking, the count of frames in and out, and the flush that
 /// pads the last chunk and returns exactly what is still owed are its design.
 pub struct Resampler {
-    /// rubato's resampler; `None` when both rates are the same and samples pass through untouched.
     inner: Option<FftFixedIn<f32>>,
-    /// Input not yet a whole chunk.
     pending: Vec<f32>,
-    /// Output samples per input sample.
     ratio: f64,
-    /// Input frames taken and output frames given so far: the difference is what the end still owes.
     frames_in: u64,
     frames_out: u64,
 }
@@ -98,8 +75,6 @@ impl std::fmt::Debug for Resampler {
 }
 
 impl Resampler {
-    /// A resampler from `from` Hz to `to` Hz. A rate of 0 is taken as 1; a pair rubato cannot serve passes the audio
-    /// through unconverted and says so in the log.
     #[must_use]
     pub fn new(from: u32, to: u32) -> Self {
         let (from, to) = (from.max(1), to.max(1));
@@ -119,7 +94,6 @@ impl Resampler {
         }
     }
 
-    /// Feed `input`; the output of every whole chunk it completes is appended to `out`.
     pub fn push(&mut self, input: &[f32], out: &mut Vec<f32>) {
         let Some(inner) = self.inner.as_mut() else {
             out.extend_from_slice(input);
@@ -132,7 +106,6 @@ impl Resampler {
             let chunk: Vec<f32> = self.pending.drain(..CHUNK).collect();
             match inner.process(&[chunk], None) {
                 Ok(mut converted) => out.extend(converted.pop().unwrap_or_default()),
-                // a lost chunk is 1024 frames of audio; the next one recovers by itself
                 Err(e) => {
                     tracing::warn!(error = %e, "a resampling step failed; a chunk was dropped");
                 }
@@ -141,8 +114,6 @@ impl Resampler {
         self.frames_out += (out.len() - before) as u64;
     }
 
-    /// The tail: what is still in the last partial chunk and in the filter's delay, padded with silence and cut to
-    /// exactly what the input accounts for.
     pub fn finish(&mut self, out: &mut Vec<f32>) {
         let Some(inner) = self.inner.as_mut() else {
             return;
@@ -151,12 +122,11 @@ impl Resampler {
             clippy::cast_precision_loss,
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss
-        )] // frame counts of minutes of audio
+        )]
         let expected = (self.frames_in as f64 * self.ratio).round() as u64;
         let owed = usize::try_from(expected.saturating_sub(self.frames_out)).unwrap_or(0);
         let mut tail = Vec::with_capacity(owed);
         let mut pending = std::mem::take(&mut self.pending);
-        // the bound is a safety stop: the filter's delay is about one chunk
         for _ in 0..3 {
             if tail.len() >= owed {
                 break;
@@ -203,7 +173,6 @@ mod tests {
         out
     }
 
-    /// The middle of a signal, away from the edges where the kernel sees silence.
     fn middle(x: &[f32]) -> &[f32] {
         &x[x.len() / 4..x.len() * 3 / 4]
     }
@@ -223,12 +192,10 @@ mod tests {
             let out = resample(&sine(from, 1_000.0, 1.0), from, MODEL_RATE, 441);
             let mid = middle(&out);
             let level = rms(mid);
-            // a full-scale sine has an RMS of 0.707
             assert!(
                 (level - std::f32::consts::FRAC_1_SQRT_2).abs() < 0.02,
                 "{from} Hz: level {level}"
             );
-            // pitch: zero crossings per second, two per cycle
             let crossings = mid.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count();
             let hz = crossings as f64 / (mid.len() as f64 / 16_000.0);
             assert!((hz - 1_000.0).abs() < 5.0, "{from} Hz: pitch {hz}");
@@ -237,7 +204,6 @@ mod tests {
 
     #[test]
     fn what_16_khz_cannot_carry_is_removed_not_folded_into_speech() {
-        // 11 kHz at 48 kHz would land on 5 kHz at 16 kHz if it were only decimated
         let out = resample(&sine(48_000, 11_000.0, 1.0), 48_000, MODEL_RATE, 480);
         let level = rms(middle(&out));
         assert!(level < 0.01, "an 11 kHz tone came through at {level}");

@@ -1,9 +1,3 @@
-//! Speech to text: the trait a dictation asks ([`Transcriber`]), who makes one ([`Recognizer`]), and the real one,
-//! whisper.cpp on this computer's processor ([`Whisper`]).
-//!
-//! Loading is the only place a model file is opened: its bytes are read, hashed and checked against the pinned hash
-//! ([`crate::model::read_verified`]) and whisper.cpp is then given those bytes, not the path.
-
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -17,63 +11,40 @@ use crate::model::{self, ModelSpec};
 use crate::segment::Job;
 use crate::{Error, Result};
 
-/// Which partial requests are no longer wanted: every one up to an id, once words for good are waiting behind it. Shared
-/// between the dictation, which raises it, and the speech thread, which skips such a request instead of starting it.
 #[derive(Debug, Clone, Default)]
 pub struct Moot(Arc<AtomicU64>);
 
 impl Moot {
-    /// Partials up to request `id` are moot.
     pub fn upto(&self, id: u64) {
         self.0.fetch_max(id, Ordering::Relaxed);
     }
 
-    /// Whether `job` may be given up: it is a partial and a later request made it moot.
     #[must_use]
     pub fn is(&self, job: &Job) -> bool {
         !job.last && job.id <= self.0.load(Ordering::Relaxed)
     }
 }
 
-/// Turns stretches of speech into words. Used by one thread at a time.
 pub trait Transcriber: Send {
-    /// The words of `job`'s audio (empty when there are none). The words of a partial that became `moot` meanwhile are
-    /// not wanted and may be answered with an error.
-    ///
-    /// # Errors
-    /// [`Error::Failed`] when the model could not do it, or the job was given up.
     fn transcribe(&mut self, job: &Job, moot: &Moot) -> Result<String>;
 
-    /// A new dictation begins: forget what was learned about the last one (which language it was in).
     fn begin(&mut self) {}
 }
 
-/// Makes a [`Transcriber`]: the step that reads the model into memory, off any UI thread, only when a dictation needs it.
 pub trait Recognizer: Send + Sync + 'static {
-    /// Load the model.
-    ///
-    /// # Errors
-    /// [`Error::ModelMismatch`] when the file on disk is not the model (it was deleted), [`Error::Processor`] when this
-    /// computer cannot run it, [`Error::Failed`] otherwise.
     fn load(&self) -> Result<Box<dyn Transcriber>>;
 }
 
-/// How whisper.cpp is asked.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WhisperOptions {
-    /// Threads of one transcription.
     pub threads: usize,
-    /// The spoken language as whisper names it (`en`, `pt`), or `None` to let the model hear which it is, per stretch.
     pub language: Option<String>,
-    /// Whether a stretch under about 13 s is read through half of the model's 30 s window, which halves the work.
-    /// (A window cut closer to the audio than that makes the small models repeat themselves.)
     pub short_window: bool,
 }
 
 impl Default for WhisperOptions {
     fn default() -> Self {
         Self {
-            // whisper.cpp's own default: more threads than four bring little on the small models
             threads: std::thread::available_parallelism().map_or(1, |n| n.get().min(4)),
             language: None,
             short_window: true,
@@ -81,7 +52,6 @@ impl Default for WhisperOptions {
     }
 }
 
-/// whisper.cpp with one of the models of [`crate::model`], read from the app's speech folder.
 #[derive(Debug, Clone)]
 pub struct Whisper {
     spec: &'static ModelSpec,
@@ -90,18 +60,13 @@ pub struct Whisper {
 }
 
 impl Whisper {
-    /// whisper.cpp over `spec`, whose file is in `dir`.
     #[must_use]
     pub fn new(spec: &'static ModelSpec, dir: PathBuf, options: WhisperOptions) -> Self {
         Self { spec, dir, options }
     }
 }
 
-/// Whether this processor has the instructions whisper.cpp was compiled for (`.cargo/config.toml`). Without them the
-/// first transcription would end the whole app with an illegal instruction, so the model is not even loaded.
-///
-/// # Errors
-/// [`Error::Processor`], naming what is missing.
+// HAZARD: without these instructions whisper.cpp ends the whole process, so ask before the model loads.
 pub fn check_processor() -> Result<()> {
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     {
@@ -126,7 +91,6 @@ pub fn check_processor() -> Result<()> {
 impl Recognizer for Whisper {
     fn load(&self) -> Result<Box<dyn Transcriber>> {
         check_processor()?;
-        // whisper.cpp's own lines go to `tracing` (target `whisper_rs`), never straight to stderr
         whisper_rs::install_logging_hooks();
         let started = std::time::Instant::now();
         let bytes = model::read_verified(self.spec, &self.dir)?;
@@ -154,33 +118,23 @@ impl Recognizer for Whisper {
     }
 }
 
-/// A model in memory. The state keeps its context alive.
 struct Loaded {
     state: WhisperState,
     options: WhisperOptions,
-    /// The language the model last heard in this dictation, when it was asked to hear it.
     heard: Option<Heard>,
 }
 
-/// One hearing of the language.
 struct Heard {
     language: &'static str,
     stretch: u64,
-    /// How much audio it was heard on.
     samples: usize,
 }
 
-/// Audio enough to be sure of the language: a stretch's language is heard once on at least this much of it (or on its
-/// last request, whatever its length), and its other requests take that.
 const SURE: usize = MODEL_RATE as usize * 4;
-/// Half the model's window, in encoder frames of 20 ms (15.36 s), and how much audio fits it with a margin.
 const SHORT_WINDOW: usize = 768;
 const SHORT_FITS: usize = MODEL_RATE as usize * 13;
 
 impl Loaded {
-    /// The language to ask for: the caller's, else what this stretch was surely heard in, else (for a partial that is
-    /// too short to tell) what the dictation was last heard in, else `auto`, which makes the model listen for it at the
-    /// cost of reading the audio twice.
     fn language_for(&self, job: &Job) -> &str {
         if let Some(fixed) = self.options.language.as_deref() {
             return fixed;
@@ -193,7 +147,6 @@ impl Loaded {
     }
 }
 
-/// The model is given at least this much audio; shorter stretches are padded with silence.
 const SHORTEST: usize = MODEL_RATE as usize + MODEL_RATE as usize / 10;
 
 impl Transcriber for Loaded {
@@ -208,12 +161,10 @@ impl Transcriber for Loaded {
         };
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
         #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
-        // a handful of threads
         params.set_n_threads(self.options.threads.max(1) as i32);
         let language = self.language_for(job).to_owned();
         params.set_language(Some(&language));
         params.set_translate(false);
-        // each stretch stands alone: the words before it come as the prompt, not as the model's own memory
         params.set_no_context(true);
         params.set_single_segment(true);
         params.set_no_timestamps(true);
@@ -227,16 +178,13 @@ impl Transcriber for Loaded {
             params.set_initial_prompt(&job.prompt);
         }
         if !job.last {
-            // a partial is replaced in a moment: no second try at a higher temperature
             params.set_temperature_inc(0.0);
         }
         if self.options.short_window && audio.len() <= SHORT_FITS {
-            #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)] // 768
+            #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
             params.set_audio_ctx(SHORT_WINDOW as i32);
         }
-        // No abort callback: whisper-rs 0.16.0's safe wrapper for it hands whisper.cpp a pointer to one type and reads it
-        // back as another, so the callback answers from memory that is not its own (a final was aborted that way once
-        // in CI). A partial that became moot is skipped before it starts (`session::Worker`) and dropped when it ends.
+        // HAZARD: whisper-rs 0.16.0 reads the data of its safe abort callback as another type; never set one.
         if let Err(e) = self.state.full(params, audio) {
             return Err(Error::Failed(if moot.is(job) {
                 "a partial was given up for the words that follow it".to_owned()
@@ -272,8 +220,6 @@ impl Transcriber for Loaded {
     }
 }
 
-/// What whisper wrote, as a person would have typed it: one line, single spaces, and none of the notes it writes for
-/// sounds that are not words (`[BLANK_AUDIO]`, `(music)`, `*sighs*`).
 #[must_use]
 pub fn tidy(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -287,7 +233,6 @@ pub fn tidy(text: &str) -> String {
         }
     }
     let line = out.split_whitespace().collect::<Vec<_>>().join(" ");
-    // a whole line in one pair of parentheses or asterisks is a note; a person's own parentheses sit inside a sentence
     let one_pair = |open: char, close: char, opens: usize| {
         line.len() > 1
             && line.starts_with(open)
@@ -369,7 +314,6 @@ mod tests {
             WhisperOptions::default(),
         );
         assert!(matches!(whisper.load(), Err(Error::Failed(_))));
-        // a file of the right name that is not the model is refused before whisper.cpp sees it, and deleted
         std::fs::write(model::DEFAULT.path(dir.path()), b"GGML but not really").unwrap();
         assert!(matches!(whisper.load(), Err(Error::ModelMismatch(_))));
         assert!(!model::DEFAULT.path(dir.path()).exists());

@@ -1,5 +1,3 @@
-//! The service with a scripted microphone, model and server: start, stop, the cap, busy, and every way it fails.
-
 use std::collections::VecDeque;
 use std::sync::atomic::AtomicUsize;
 use std::sync::mpsc::{self, Receiver};
@@ -15,7 +13,6 @@ use crate::{Reason, model};
 
 const RATE: u32 = 48_000;
 
-/// A sound a person could make, as a 48 kHz microphone would give it, in 10 ms blocks.
 #[allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
@@ -31,7 +28,6 @@ fn speech(seconds: f64) -> Vec<Read> {
     all.chunks(480).map(|c| Read::Samples(c.to_vec())).collect()
 }
 
-/// A quiet room, never exactly zero.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn room(seconds: f64) -> Vec<Read> {
     let n = (seconds * f64::from(RATE)) as usize;
@@ -41,7 +37,6 @@ fn room(seconds: f64) -> Vec<Read> {
     all.chunks(480).map(|c| Read::Samples(c.to_vec())).collect()
 }
 
-/// A microphone that plays a script and then stays open and quiet, like a real one nobody speaks into.
 struct Tape {
     reads: VecDeque<Read>,
     closed: Arc<AtomicUsize>,
@@ -97,7 +92,6 @@ impl Microphone for Mic {
     }
 }
 
-/// A model that "hears" how long each stretch was.
 #[derive(Default)]
 struct Model {
     loads: AtomicUsize,
@@ -139,7 +133,6 @@ struct Rig {
 struct Setup {
     tapes: Vec<Result<Vec<Read>>>,
     server: Vec<ServerStep>,
-    /// Whether the model file is already in the speech folder.
     model_present: bool,
     broken_model: Option<Error>,
     tuning: Tuning,
@@ -157,7 +150,6 @@ impl Default for Setup {
     }
 }
 
-/// The defaults, with a short tick and a partial every second of speech.
 fn quick_tuning() -> Tuning {
     Tuning {
         tick: Duration::from_millis(2),
@@ -202,14 +194,12 @@ fn rig(setup: Setup) -> Rig {
     }
 }
 
-/// A sink that keeps what it is told.
 fn listener() -> (Sink, Receiver<Event>) {
     let (tx, rx) = mpsc::channel();
     let tx = Mutex::new(tx);
     (Arc::new(move |e| tx.lock().unwrap().send(e).is_ok()), rx)
 }
 
-/// Everything up to and including `Ended`.
 fn to_the_end(rx: &Receiver<Event>) -> Vec<Event> {
     let mut all = Vec::new();
     loop {
@@ -224,7 +214,6 @@ fn to_the_end(rx: &Receiver<Event>) -> Vec<Event> {
     }
 }
 
-/// Wait for the first event that matches, keeping the ones before it.
 fn until(rx: &Receiver<Event>, seen: &mut Vec<Event>, what: impl Fn(&Event) -> bool) {
     loop {
         let e = rx
@@ -279,19 +268,16 @@ fn a_dictation_listens_writes_down_each_stretch_and_ends_when_stopped() {
     let (sink, rx) = listener();
     let id = r.dictation.start(&sink);
     let mut seen = Vec::new();
-    // the first stretch is final at its pause, while the dictation goes on
     until(&rx, &mut seen, |e| matches!(e, Event::Final { .. }));
     assert_eq!(seen[0], Event::Listening, "{seen:?}");
     assert!(r.dictation.active());
-    // the second stretch is still being spoken: its words so far come as a partial
     until(&rx, &mut seen, |e| matches!(e, Event::Partial { .. }));
-    r.dictation.stop(id + 100); // not this dictation: nothing happens
+    r.dictation.stop(id + 100);
     assert!(r.dictation.active());
     r.dictation.stop(id);
     seen.extend(to_the_end(&rx));
     let said = finals(&seen);
     assert_eq!(said.len(), 2, "{seen:?}");
-    // the first stretch is its second of speech with a little quiet around it
     assert_eq!(said[0], "words of 1.5 s", "{said:?}");
     assert!(said[1].starts_with("words of "), "{said:?}");
     assert!(reasons(&seen).is_empty());
@@ -333,14 +319,12 @@ fn a_second_dictation_is_busy_and_the_first_goes_on() {
         1,
         "the microphone was not opened twice"
     );
-    // stopping the refused one does not stop the running one
     r.dictation.stop(other);
     assert!(r.dictation.active());
 
     r.dictation.stop(id);
     seen.extend(to_the_end(&first_rx));
     assert_eq!(finals(&seen).len(), 1, "{seen:?}");
-    // the end was said: a press that answers it starts at once, with no wait for the thread behind it
     let (third, third_rx) = listener();
     let id = r.dictation.start(&third);
     let mut seen = Vec::new();
@@ -350,7 +334,6 @@ fn a_second_dictation_is_busy_and_the_first_goes_on() {
     to_the_end(&third_rx);
 }
 
-/// A model that takes its time over each stretch, as a real one does.
 struct SlowModel {
     loads: AtomicUsize,
 }
@@ -392,12 +375,11 @@ fn a_press_right_after_a_stop_listens_at_once_and_its_words_follow_the_others() 
         recognizer: model.clone(),
         transport: Arc::new(Scripted::new(vec![])),
     });
-    // talk, let go, and talk again before the first words are written down
     let (first, first_rx) = listener();
     let one = dictation.start(&first);
     let mut seen = Vec::new();
     until(&first_rx, &mut seen, |e| *e == Event::Listening);
-    std::thread::sleep(Duration::from_millis(400)); // the tape's second of speech is taken in a few milliseconds
+    std::thread::sleep(Duration::from_millis(400));
     dictation.stop(one);
     let (second, second_rx) = listener();
     let two = dictation.start(&second);
@@ -458,7 +440,6 @@ fn the_model_is_fetched_on_first_use_before_the_microphone_opens() {
     let id = r.dictation.start(&sink);
     let mut seen = Vec::new();
     until(&rx, &mut seen, |e| *e == Event::Listening);
-    // only progress came before listening, it never went back, and it is in bytes of the model
     let progress: Vec<(u64, u64)> = seen
         .iter()
         .filter_map(|e| match e {
@@ -478,7 +459,6 @@ fn the_model_is_fetched_on_first_use_before_the_microphone_opens() {
     to_the_end(&rx);
     eventually("free again", || !r.dictation.active());
 
-    // the next dictation finds it: no progress, no request
     let (sink, rx) = listener();
     let id = r.dictation.start(&sink);
     let mut seen = Vec::new();
@@ -531,7 +511,6 @@ fn stopping_while_the_model_is_fetched_never_opens_the_microphone_and_the_fetch_
     let gate = Mutex::new(gate);
     let bytes = content();
     let held: ServerStep = Box::new(move |url, from| {
-        // the server answers only when the test lets it
         let _ = gate.lock().unwrap().recv_timeout(Duration::from_secs(20));
         serve(&bytes)(url, from)
     });
@@ -554,7 +533,6 @@ fn stopping_while_the_model_is_fetched_never_opens_the_microphone_and_the_fetch_
     assert_eq!(r.mic.opened.load(Ordering::Relaxed), 0);
     eventually("free again", || !r.dictation.active());
 
-    // the fetch was not cancelled with the dictation: once the server answers, the model is in place
     release.send(()).unwrap();
     eventually("the model is in place", || r.spec.present(r.dir.path()));
     assert_eq!(r.server.asked().len(), 1, "one fetch, shared");
@@ -632,13 +610,11 @@ fn a_window_that_is_gone_stops_the_dictation() {
         tapes: vec![Ok(speech(1.0))],
         ..Setup::default()
     });
-    // a sink nobody reads: the first event already cannot be delivered
     let nobody: Sink = Arc::new(|_| false);
     r.dictation.start(&nobody);
     eventually("it stopped by itself", || !r.dictation.active());
     assert_eq!(r.mic.closed.load(Ordering::Relaxed), 1);
 
-    // stop_all is what the host calls when the window closes or its page loads again
     let (sink, rx) = listener();
     r.dictation.start(&sink);
     let mut seen = Vec::new();
@@ -697,13 +673,11 @@ fn settings_sees_the_model_absent_fetched_ready_and_deleted() {
         r.dictation.model().state == ModelState::Ready
     });
     assert!(r.spec.present(r.dir.path()));
-    // a second Download does nothing: the model is there
     r.dictation.fetch_model().unwrap();
     assert_eq!(r.server.asked().len(), 1);
     r.dictation.delete_model().unwrap();
     assert_eq!(r.dictation.model().state, ModelState::Absent);
     assert!(!r.spec.path(r.dir.path()).exists());
-    // deleting a model that is not there is no error
     r.dictation.delete_model().unwrap();
 }
 

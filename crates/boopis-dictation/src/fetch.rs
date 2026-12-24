@@ -1,16 +1,3 @@
-//! The one-time fetch of a speech model: over HTTPS from the model repository to `<file>.part` in the app's speech folder,
-//! then hashed, and only when the hash is the pinned one renamed to its name. Until then it is untrusted bytes that
-//! nothing loads.
-//!
-//! - **It goes on from where it stopped.** A `.part` file left by a cut connection, or by an earlier run of the app, is
-//!   continued with a `Range` request; a server that ignores the range starts it again from nothing.
-//! - **Redirects are followed here, one hop at a time**, and each hop must be `https` to a host of the repository
-//!   ([`crate::model::host_allowed`]); the transport itself follows none.
-//! - **Never more than the model's size is written**, and a file of the right size with the wrong hash is deleted and
-//!   reported ([`Error::ModelMismatch`]).
-//!
-//! The HTTPS itself is the host's ([`Transport`]): this crate opens no socket.
-
 use std::io::{Read, Write};
 use std::path::Path;
 use std::time::Duration;
@@ -20,39 +7,23 @@ use url::Url;
 use crate::model::{self, ModelSpec};
 use crate::{Error, Result};
 
-/// One answer of the server, its body not yet read.
 pub struct Reply {
-    /// The HTTP status.
     pub status: u16,
-    /// The `Location` header of a redirect.
     pub location: Option<String>,
-    /// The `Content-Range` header of a partial answer (`bytes 100-999/1000`).
     pub content_range: Option<String>,
-    /// The body. Reading it may fail part way: what was read is kept.
     pub body: Box<dyn Read + Send>,
 }
 
-/// How a GET leaves the computer. Blocking; called from the fetch's own thread.
 pub trait Transport: Send + Sync + 'static {
-    /// `GET url`, following no redirect, with `Range: bytes=<from>-` when `from` is not 0.
-    ///
-    /// # Errors
-    /// What the network said, as text for the log.
     fn get(&self, url: &Url, from: u64) -> std::result::Result<Reply, String>;
 }
 
-/// The fetch's own numbers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Policy {
-    /// Redirects followed per request.
     pub max_redirects: u32,
-    /// Tries in a row that bring no new byte before the fetch gives up. A try that brought some does not count.
     pub attempts: u32,
-    /// The pause before another try.
     pub backoff: Duration,
-    /// Progress is reported about every this many bytes.
     pub report_every: u64,
-    /// Plain `http` to a loopback address is allowed. Only tests say so.
     pub loopback_http: bool,
 }
 
@@ -68,20 +39,11 @@ impl Default for Policy {
     }
 }
 
-/// How one pass over the network ended.
 enum Pass {
-    /// Worth another try: the connection, a busy server.
     Again(String),
-    /// Not worth one.
     Stop(Error),
 }
 
-/// Fetch `spec` into `dir` unless it is already there. `progress(done, total)` is called as bytes arrive, from this
-/// thread.
-///
-/// # Errors
-/// [`Error::ModelFetch`] when the network or the disk fails (what arrived stays in the `.part` file for the next try);
-/// [`Error::ModelMismatch`] when what arrived is not the model (it is deleted).
 pub fn fetch(
     spec: &ModelSpec,
     dir: &Path,
@@ -97,7 +59,6 @@ pub fn fetch(
     let part = spec.part_path(dir);
     let mut stalls = 0;
     let mut last = String::from("nothing was tried");
-    // a try that brings bytes does not count against `attempts`, and the model's size bounds how many of those there can be
     let most = policy.attempts.saturating_mul(64).max(1);
     for _ in 0..most {
         let have = part_len(&part, spec.size);
@@ -131,7 +92,6 @@ pub fn fetch(
     Err(Error::ModelFetch(last))
 }
 
-/// The bytes of the `.part` file. One that is larger than the model is not a part of it: it is removed.
 fn part_len(part: &Path, size: u64) -> u64 {
     match std::fs::metadata(part) {
         Ok(m) if m.is_file() && m.len() <= size => m.len(),
@@ -143,7 +103,6 @@ fn part_len(part: &Path, size: u64) -> u64 {
     }
 }
 
-/// The whole file is here: hash it, and give it its name only when it is the model.
 fn finish(spec: &ModelSpec, dir: &Path, part: &Path) -> Result<()> {
     let found = model::sha256_file(part)
         .map_err(|e| Error::ModelFetch(format!("reading {}: {e}", part.display())))?;
@@ -154,8 +113,7 @@ fn finish(spec: &ModelSpec, dir: &Path, part: &Path) -> Result<()> {
             spec.file, spec.sha256
         )));
     }
-    // on disk before it has its name, so a crash never leaves a half-written file under the model's name. Opened for
-    // writing: Windows refuses to flush a file through a handle that may only read it.
+    // HAZARD: Windows refuses to flush a file through a handle that may only read it.
     std::fs::OpenOptions::new()
         .write(true)
         .open(part)
@@ -164,7 +122,6 @@ fn finish(spec: &ModelSpec, dir: &Path, part: &Path) -> Result<()> {
         .map_err(|e| Error::ModelFetch(format!("placing {}: {e}", spec.file)))
 }
 
-/// Whether `url` may be asked: `https` to a host of the repository, with no credentials in it.
 fn check(url: &Url, policy: &Policy) -> std::result::Result<(), Pass> {
     let refuse = |what: &str| {
         Err(Pass::Stop(Error::ModelFetch(format!(
@@ -184,7 +141,6 @@ fn check(url: &Url, policy: &Policy) -> std::result::Result<(), Pass> {
     }
 }
 
-/// One request (through its redirects) and the reading of its body into the `.part` file.
 fn pass(
     spec: &ModelSpec,
     part: &Path,
@@ -209,12 +165,10 @@ fn pass(
                     .join(&location)
                     .map_err(|e| Pass::Again(format!("a redirect that does not parse: {e}")))?;
             }
-            // the whole file from its first byte, whatever was asked
             200 => return receive(spec, part, 0, reply.body, policy, progress),
             206 if starts_at(reply.content_range.as_deref(), have) => {
                 return receive(spec, part, have, reply.body, policy, progress);
             }
-            // a range the server will not serve as asked: what is held cannot be continued
             206 | 416 => {
                 let _ = std::fs::remove_file(part);
                 return Err(Pass::Again(format!(
@@ -240,7 +194,6 @@ fn pass(
     )))
 }
 
-/// Whether a `Content-Range` says the body starts at byte `at` (`bytes <at>-...`).
 fn starts_at(content_range: Option<&str>, at: u64) -> bool {
     content_range
         .and_then(|v| v.trim().strip_prefix("bytes"))
@@ -250,7 +203,6 @@ fn starts_at(content_range: Option<&str>, at: u64) -> bool {
         == Some(at)
 }
 
-/// Append `body` to the `.part` file from byte `from` (0 starts it again). Never writes past the model's size.
 fn receive(
     spec: &ModelSpec,
     part: &Path,
@@ -318,10 +270,8 @@ pub(crate) mod testing {
 
     use super::*;
 
-    /// What a scripted server does with one request.
     pub(crate) type Step = Box<dyn Fn(&Url, u64) -> std::result::Result<Reply, String> + Send>;
 
-    /// A server that answers from a script and remembers what it was asked.
     #[derive(Default)]
     pub(crate) struct Scripted {
         steps: Mutex<VecDeque<Step>>,
@@ -352,7 +302,6 @@ pub(crate) mod testing {
         }
     }
 
-    /// A body that gives `bytes` and then fails like a cut connection.
     struct Cut(std::io::Cursor<Vec<u8>>);
 
     impl Read for Cut {
@@ -376,7 +325,6 @@ pub(crate) mod testing {
         }
     }
 
-    /// The whole of `content`, or its rest from the asked byte as a 206: a server that honours ranges.
     pub(crate) fn serve(content: &[u8]) -> Step {
         let content = content.to_vec();
         Box::new(move |_, from| {
@@ -397,7 +345,6 @@ pub(crate) mod testing {
         })
     }
 
-    /// Like [`serve`], but the connection is cut after `keep` bytes of the body.
     pub(crate) fn serve_then_cut(content: &[u8], keep: usize) -> Step {
         let content = content.to_vec();
         Box::new(move |_, from| {
@@ -432,7 +379,6 @@ pub(crate) mod testing {
         Box::new(|_, _| Err("no route to host".into()))
     }
 
-    /// A policy for tests: no pause between tries, progress on every block.
     pub(crate) fn quick() -> Policy {
         Policy {
             backoff: Duration::ZERO,
@@ -450,7 +396,6 @@ mod tests {
     use super::*;
     use crate::model::testing::spec_for;
 
-    /// A model of 300 000 bytes that is not all one value.
     fn content() -> Vec<u8> {
         #[allow(clippy::cast_possible_truncation)]
         (0..300_000_u32).map(|i| (i * 31 % 251) as u8).collect()
@@ -476,7 +421,6 @@ mod tests {
         assert_eq!(std::fs::read(spec.path(&dir)).unwrap(), bytes);
         assert!(!spec.part_path(&dir).exists(), "the part became the model");
         assert_eq!(server.asked(), vec![(spec.url.to_owned(), 0)]);
-        // progress only grows, and ends at the whole
         assert!(
             progress.windows(2).all(|w| w[0].0 <= w[1].0),
             "{progress:?}"
@@ -484,7 +428,6 @@ mod tests {
         assert_eq!(progress.last(), Some(&(spec.size, spec.size)));
         assert_eq!(progress.first(), Some(&(0, spec.size)));
 
-        // already there: nothing is asked
         let idle = Scripted::new(vec![]);
         let (again, _) = run(&spec, &dir, &idle);
         again.unwrap();
@@ -521,7 +464,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let bytes = content();
         let spec = spec_for(&bytes);
-        // one cut, then the network is gone for good
         let server = Scripted::new(vec![
             serve_then_cut(&bytes, 120_000),
             unreachable(),
@@ -546,7 +488,6 @@ mod tests {
             120_000
         );
 
-        // later (another press, another run of the app): only the rest is asked
         let later = Scripted::new(vec![serve(&bytes)]);
         let (result, progress) = run(&spec, dir.path(), &later);
         result.unwrap();
@@ -601,7 +542,6 @@ mod tests {
         let whole = bytes.clone();
         let server = Scripted::new(vec![
             serve_then_cut(&bytes, 90_000),
-            // asked for byte 90 000 on, it sends everything with a 200
             Box::new(move |_, _| {
                 Ok(Reply {
                     status: 200,
@@ -625,13 +565,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let bytes = content();
         let spec = spec_for(&bytes);
-        // a part from some other file, longer than the model: not a part of it
         std::fs::write(spec.part_path(dir.path()), vec![1_u8; 400_000]).unwrap();
         let server = Scripted::new(vec![serve(&bytes)]);
         run(&spec, dir.path(), &server).0.unwrap();
         assert_eq!(server.asked()[0].1, 0);
 
-        // a 416 to a range: start again
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(spec.part_path(dir.path()), &bytes[..1000]).unwrap();
         let server = Scripted::new(vec![status(416), serve(&bytes)]);
@@ -639,7 +577,6 @@ mod tests {
         let from: Vec<u64> = server.asked().iter().map(|(_, f)| *f).collect();
         assert_eq!(from, vec![1000, 0]);
 
-        // a stale part of the right length and the wrong content is caught by the hash
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(spec.part_path(dir.path()), vec![9_u8; bytes.len()]).unwrap();
         let server = Scripted::new(vec![]);
@@ -653,7 +590,6 @@ mod tests {
         let bytes = content();
         let spec = spec_for(&bytes);
 
-        // the repository's own content host: followed, the range carried along
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(spec.part_path(dir.path()), &bytes[..10]).unwrap();
         let server = Scripted::new(vec![
@@ -669,7 +605,6 @@ mod tests {
             ]
         );
 
-        // anywhere else, plain http, or credentials in the address: refused before a request is made
         for bad in [
             "https://example.com/ggml-test.bin",
             "http://huggingface.co/ggml-test.bin",
@@ -688,7 +623,6 @@ mod tests {
             assert!(!spec.path(dir.path()).exists());
         }
 
-        // a loop of redirects ends
         let dir = tempfile::tempdir().unwrap();
         let server = Scripted::new((0..10).map(|_| redirect(spec.url)).collect());
         let (result, _) = run(&spec, dir.path(), &server);
