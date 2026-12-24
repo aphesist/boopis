@@ -39,6 +39,8 @@ export default [
       queued: stage(['variant'], ({ root }) => { fill(root, turn([task({ id: 'q', model: 'claude-haiku-5-5', goal: 'Summarise the README', status: 'queued', startedAt: null, subagentId: '' })])); }, { width: W }),
       running: stage(['loading'], ({ root }) => { fill(root, turn([FOUR[0] as ChildTask])); }, { width: W }),
       'stop hovered': stage(['hover'], ({ root }) => { fill(root, turn([FOUR[0] as ChildTask])); }, { width: W, force: [{ sel: '[data-action="stop"]', state: 'hover' }] }),
+      stopping: stage(['loading'], ({ root }) => { fill(root, turn([{ ...(FOUR[0] as ChildTask), stop: 'held' }])); }, { width: W }),
+      'the stop did not arrive': stage(['error'], ({ root }) => { fill(root, turn([{ ...(FOUR[0] as ChildTask), stop: 'missed' }])); }, { width: W }),
       done: stage(['success'], ({ root }) => { fill(root, turn([FOUR[1] as ChildTask])); }, { width: W }),
       'transcript open': stage(['open'], async ({ root }) => { fill(root, turn([FOUR[1] as ChildTask])); await openFirst(root); }, { width: W }),
       'transcript could not be read': stage(['error', 'open'], async ({ root }) => { fill(root, turn([FOUR[1] as ChildTask], host({ fail: true }))); await openFirst(root); }, { width: W }),
