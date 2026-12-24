@@ -108,7 +108,6 @@ impl Container {
         Ok(container)
     }
 
-    // HAZARD: the result points into `self`, which has to outlive the CreateProcess call.
     pub(super) fn security_capabilities(&mut self) -> SECURITY_CAPABILITIES {
         SECURITY_CAPABILITIES {
             AppContainerSid: self.sid,

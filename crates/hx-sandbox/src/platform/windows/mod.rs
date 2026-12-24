@@ -47,7 +47,6 @@ pub(crate) struct Child {
     killer: TreeKiller,
     streams: Option<Streams>,
     exit: Option<ExitOutcome>,
-    // HAZARD: fields drop in order, and the profile may go only after the handles above are closed.
     _container: Container,
     _loopback: Option<loopback::Exemption>,
 }

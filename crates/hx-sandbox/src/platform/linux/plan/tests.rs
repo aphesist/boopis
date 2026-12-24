@@ -59,6 +59,7 @@ fn old_or_missing_landlock_is_unavailable_unless_degraded() {
     for pr in [
         probe(Err("ENOSYS".into()), false, true, NsAccess::Direct),
         probe(Ok(1), true, true, NsAccess::Direct),
+        probe(Ok(2), true, true, NsAccess::Direct),
         probe(Ok(7), false, true, NsAccess::Direct),
     ] {
         let err = make(&pr, &policy(NetworkPolicy::Off, Degraded::default())).unwrap_err();

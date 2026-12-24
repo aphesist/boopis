@@ -16,6 +16,7 @@ The OS sandbox for the exec kernel and the gate commands. Read `README.md` (thre
 11. **A mechanism counts only after a forked child has used it** (`probe.rs`), never by a version number: a container can offer a syscall and still forbid it.
 12. **The private channel serves one connection:** the same user, and on Linux a readable pid outside the program's own tree. The uid and the unreadable pid have no test, because they need a second user.
 13. **Ending a cgroup also signals the process group**, because a leader whose spawn failed part-way may not have joined the cgroup yet.
+14. **On Windows two things depend on order, and no test here can run them.** In `windows/mod.rs` the `_container` field of `Child` stays below the process and pipe handles: fields drop in order, and the profile may be deleted only when nothing holds it open. In `windows/container.rs` the result of `security_capabilities` points into the container, so the container has to outlive the `CreateProcess` call.
 
 ## Test
 ```sh

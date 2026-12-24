@@ -164,3 +164,60 @@ fn the_tree_walk_finds_the_program_its_descendants_and_its_session() {
     assert!(!in_tree(5, 100, cyclic));
     assert!(!in_tree(5, u32::MAX, rel));
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_program_named_like_the_end_of_its_own_name_is_still_found_in_its_tree() {
+    use std::os::unix::process::CommandExt;
+    let tmp = tempfile::tempdir().unwrap();
+    let me = std::process::id();
+    let mine = proc_relations(i32::try_from(me).unwrap()).unwrap();
+    for name in ["a) S 1 1 1 (b", "a) S 1 1\n1 (b", "a b\nc"] {
+        let program = tmp.path().join(name);
+        std::os::unix::fs::symlink("/bin/sleep", &program).unwrap();
+        let mut child = std::process::Command::new(&program)
+            .arg0("sleep")
+            .arg("30")
+            .spawn()
+            .unwrap();
+        let pid = i32::try_from(child.id()).unwrap();
+        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat"));
+        let found = proc_relations(pid);
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert!(stat.unwrap().contains(&format!("({name})")), "{name:?}");
+        assert_eq!(
+            found,
+            Some((i32::try_from(me).unwrap(), mine.1)),
+            "{name:?}"
+        );
+    }
+}
+
+#[test]
+fn a_checked_directory_keeps_its_identity_from_being_reused() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("chan");
+    let id = || {
+        std::fs::create_dir(&dir).unwrap();
+        let m = std::fs::metadata(&dir).unwrap();
+        (m.dev(), m.ino())
+    };
+    let mut reused = false;
+    for _ in 0..50 {
+        let first = id();
+        std::fs::remove_dir(&dir).unwrap();
+        reused |= id() == first;
+        std::fs::remove_dir(&dir).unwrap();
+    }
+    if !reused {
+        eprintln!("SKIPPED: this file system does not reuse a deleted folder's number");
+        return;
+    }
+    for _ in 0..50 {
+        let checked = check_dir(&dir).unwrap();
+        std::fs::remove_dir(&dir).unwrap();
+        assert_ne!(id(), checked.identity);
+        std::fs::remove_dir(&dir).unwrap();
+    }
+}
