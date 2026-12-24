@@ -23,6 +23,10 @@ describe('a control\'s words read as words, and its name holds them in order (WC
     expect(words({ variant: 'compact', title: 'Fix the dock', sub: 'boopis', needs: true })).toBe('Fix the dock boopis needs you');
     expect(words({ variant: 'item', title: 'GitHub', sub: 'Issues and pull requests', markText: '', action: 'Add' })).toBe('GitHub Issues and pull requests Add');
   });
+  it('Settings\' nav rows keep their names when a narrow window hides their words', () => {
+    const nav = put(kit.dialog({ variant: 'large', title: 'Settings', body: '', nav: [{ label: 'General', icon: 'gear', value: 'general' }] })).querySelector('.k7-dialog__navrow');
+    expect(nav?.getAttribute('aria-label')).toBe('General');
+  });
   it('the search hint, whose word its CSS draws, is named by that word and its keys', () => {
     const b = put(kit.windowChrome({ title: 'kai' })).querySelector('.k7-search-hint') as HTMLElement;
     const keys = [...b.querySelectorAll('.k7-kbd')].map((k) => k.textContent).join(' ');
