@@ -22,7 +22,7 @@ import { turnFailedWords } from './turn-failed';
 import { heldCall } from './holds';
 import { createBotAsk } from './bot-ask';
 import { FILE_TOOLS, SHELL, failedWhy, fileOf } from './chat-rows';
-import { refusalWords, toolTitle, toolWords } from '../../data/tool-words';
+import { refusalWords, toolTitle, toolWords } from '../../data/tool-words'; import { refusedWords } from './refused';
 import { threadFrom } from './bot-history'; import { cutWords, didNotAnswer, REPLY_STOPPED, stoppedWords } from './interrupted';
 
 const log = logger('bot-chat');
@@ -63,7 +63,7 @@ interface Chat {
   cwd: string | null;
 }
 
-interface Run { id: string | null; text: string; said: string[] }
+interface Run { id: string | null; text: string; said: string[]; refused?: string }
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const why = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -234,7 +234,7 @@ export function createBotChat(deps: ChatDeps) {
       deps.emit({ type: 'message-replaced', botId, message: m });
     };
     switch (ev.type) {
-      case 'message.start': start(); break;
+      case 'message.start': start(); break;   case 'plugin.boopis.turn.refused': start().refused = str(p['message']); break;
       case 'tool.start': {
         cut(start());
         const name = str(p['name']) || str(p['tool_name']);
@@ -284,7 +284,7 @@ export function createBotChat(deps: ChatDeps) {
         for (const said of r.said) { const at = text.indexOf(said.trim()); if (at >= 0 && !text.slice(0, at).trim()) text = text.slice(at + said.trim().length).replace(/^\s+/, ''); }
         if (!r.id && r.said.length && !text.trim()) text = '';   const cut = cutWords(botId, p['warning']) ?? cutWords(botId, whole); if (cut && text.trim() === cut) text = '';   /* the engine's words for a turn it cut short (interrupted.ts) never show */
         const outcome = typeof p['outcome'] === 'string' ? p['outcome'] : 'completed', stopped = outcome !== 'completed' || p['status'] === 'interrupted';
-        if (stopped && stoppedWords(botId, whole)) text = r.id ? r.text : '';
+        if (r.refused || (stopped && stoppedWords(botId, whole))) text = r.id ? r.text : '';
         c.running = null; ask.ended(botId);
         for (const [call, m] of c.tools) { c.tools.delete(call); replace({ ...m, state: 'done' }); }   /* a call the engine never closed */
         deps.emit({ type: 'run', botId, running: false });
@@ -306,7 +306,7 @@ export function createBotChat(deps: ChatDeps) {
           patch(botId, c, id, text);
           deps.emit({ type: 'message-end', botId, messageId: id, text });
         }
-        if (cut) add(botId, c, didNotAnswer(nextId('n'), deps.name?.(botId) ?? botId, c.thread, t())); else if (stopped) note(botId, c, REPLY_STOPPED);
+        if (r.refused) note(botId, c, refusedWords(r.refused)); else if (cut) add(botId, c, didNotAnswer(nextId('n'), deps.name?.(botId) ?? botId, c.thread, t())); else if (stopped) note(botId, c, REPLY_STOPPED);
         deps.changed(botId);
         break;
       }

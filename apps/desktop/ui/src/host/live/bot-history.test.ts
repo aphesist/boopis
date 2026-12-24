@@ -239,3 +239,25 @@ describe('the app’s own work is never read back as the person’s conversation
     expect(said(bots)).toEqual(['> Propose a starter team for: me', 'Sure.']);
   });
 });
+
+describe('a turn the plugin refused is the app’s line in a bot’s chat', () => {
+  const REFUSED = 'Governed mode runs only on frontier models (Claude Opus 5.5 or later), and this session runs anthropic/claude-sonnet-5-5, which is not one: it is not in a family on that list.';
+  it('live', async () => {
+    const e = new Engine();
+    const { bots } = await launch(e);
+    e.slow = true;
+    bots.source.send('kai', 'build it', 'bots'); await tick();
+    const link = e.links.get('kai')!, gw = link.calls.find((c) => c.method === 'prompt.submit')!.params['session_id'] as string;
+    link.emit({ type: 'message.start', session_id: gw, payload: {} });
+    link.emit({ type: 'plugin.boopis.turn.refused', session_id: gw, payload: { turn_id: 't', message: REFUSED } });
+    link.emit({ type: 'message.complete', session_id: gw, payload: { text: REFUSED, status: 'complete' } }); await tick();
+    expect(said(bots)).toEqual(['> build it', '[Governed mode needs a frontier model.]']);
+  });
+  it('read back, with the words the person typed', async () => {
+    const e = new Engine();
+    e.of('kai').push({ id: 'st-old', rows: [{ role: 'user', text: '[Message withheld: a pre_llm_call policy hook blocked it.]', display_metadata: { withheld_prompt: 'build it' } }, { role: 'assistant', text: REFUSED }, { role: 'user', text: 'and now' }, { role: 'assistant', text: 'done' }] as Row[], active: 1 });
+    const { bots } = await launch(e);
+    await bots.source.sessions!.latest!('kai');
+    expect(said(bots)).toEqual(['> build it', '[Governed mode needs a frontier model.]', '> and now', 'done']);
+  });
+});
