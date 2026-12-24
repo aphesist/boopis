@@ -138,15 +138,18 @@ pub(crate) fn program_file_names(name: &str) -> Result<Vec<String>, String> {
     }
 }
 
-pub(crate) fn check_program_colons(argv0: &str) -> Result<(), String> {
+pub(crate) fn check_program_path(argv0: &str) -> Result<(), String> {
     let path = argv0.strip_prefix(r"\\?\").unwrap_or(argv0);
-    let after_drive = match path.as_bytes() {
-        [letter, b':', ..] if letter.is_ascii_alphabetic() => &path[2..],
-        _ => path,
-    };
-    if after_drive.contains(':') {
+    let has_drive = matches!(path.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
+    let rest = if has_drive { &path[2..] } else { path };
+    if rest.contains(':') {
         return Err(format!(
             "{argv0} cannot be run: a colon in a program's name is allowed only after the drive letter"
+        ));
+    }
+    if has_drive && !rest.starts_with(['\\', '/']) {
+        return Err(format!(
+            r"{argv0} cannot be run: a drive letter in a program's name must be followed by the whole path, as in C:\dir\prog.exe"
         ));
     }
     Ok(())

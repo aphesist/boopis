@@ -241,7 +241,7 @@ fn a_program_s_name_has_a_colon_only_after_the_drive_letter() {
         r"\\?\C:\bin\tool.exe",
         r"\\?\UNC\server\share\tool.exe",
     ] {
-        assert_eq!(check_program_colons(plain), Ok(()), "{plain}");
+        assert_eq!(check_program_path(plain), Ok(()), "{plain}");
     }
     for stream in [
         "x.bat:y.exe",
@@ -254,9 +254,38 @@ fn a_program_s_name_has_a_colon_only_after_the_drive_letter() {
         "C:x.bat:y.exe",
     ] {
         assert_eq!(
-            check_program_colons(stream).unwrap_err(),
+            check_program_path(stream).unwrap_err(),
             format!(
                 "{stream} cannot be run: a colon in a program's name is allowed only after the drive letter"
+            )
+        );
+    }
+}
+
+#[test]
+fn a_program_on_a_drive_is_named_by_its_whole_path() {
+    for whole in [
+        "prog",
+        "prog.exe",
+        r"dir\prog.exe",
+        r"C:\dir\prog.exe",
+        "C:/dir/prog.exe",
+        r"\\server\share\prog.exe",
+        r"\\?\C:\dir\prog.exe",
+    ] {
+        assert_eq!(check_program_path(whole), Ok(()), "{whole}");
+    }
+    for relative in [
+        "C:prog.exe",
+        r"c:dir\prog.exe",
+        "C:prog",
+        "C:",
+        r"\\?\C:prog.exe",
+    ] {
+        assert_eq!(
+            check_program_path(relative).unwrap_err(),
+            format!(
+                r"{relative} cannot be run: a drive letter in a program's name must be followed by the whole path, as in C:\dir\prog.exe"
             )
         );
     }

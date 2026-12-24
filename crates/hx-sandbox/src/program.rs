@@ -29,7 +29,7 @@ fn is_runnable(path: &Path) -> bool {
 }
 
 #[cfg(windows)]
-use crate::winpolicy::{check_program_colons as check_name, program_file_names as file_names};
+use crate::winpolicy::{check_program_path as check_name, program_file_names as file_names};
 
 #[cfg(not(windows))]
 #[allow(
