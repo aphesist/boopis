@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -222,7 +223,8 @@ def test_the_home_folder_is_refused_with_those_words(text: str) -> None:
 
 @pytest.mark.parametrize("text", DELETES["unread"])
 def test_what_cannot_be_read_to_its_end_is_refused(text: str) -> None:
-    assert (True, TELL) in home_deletes(text, ITEM).said
+    said = home_deletes(text, ITEM).said
+    assert (True, TELL) in said and all(refused for refused, _ in said)
 
 
 @pytest.mark.parametrize(("text", "places"), DELETES["refused"])
@@ -258,6 +260,29 @@ def test_every_listed_place_is_refused_to_an_item_of_its_name() -> None:
     assert not any(home_places._own(f"{place}/demo-kit", "demo-kit") for place in golden["keys"])
     assert not any(home_places._own_name(f"x:{name}") for name in golden["generic"])
     assert all(home_places._own(f"{root}/demo-kit", "demo-kit") for root in golden["programs"])
+
+
+def test_a_name_is_read_the_same_on_both_sides_and_three_letters_are_no_one_s() -> None:
+    assert home_deletes("rm -rf ~/.config/abc", "x:abc").refused
+    assert home_deletes("rm -rf ~/.config/abcd", "x:ABCD").own
+    assert home_deletes("rm -rf ~/.config/demo-kit", "x:demo-\u212ait").refused
+
+
+OWN_LINE = "rm -rf ~/.config/demo-kit\n"
+
+
+@pytest.mark.parametrize("piece", [OWN_LINE, "rm ", "rm ~ ", "rm -rf ~/a/", "rm -rf ~ \\\n", "rm -rf ~/a ~/b ~/c "])
+def test_a_file_that_asks_too_much_of_the_check_is_refused_and_soon(piece: str) -> None:
+    text = piece * (limit("max_script_bytes") // len(piece)) + "~"
+    began = time.process_time()
+    found = home_deletes(text, ITEM)
+    assert time.process_time() - began < 5
+    assert found.unread or piece == "rm "
+
+
+def test_an_ordinary_file_is_not_too_much() -> None:
+    assert not home_deletes(OWN_LINE * 400, ITEM).unread
+    assert home_deletes("perform the form ~ " * 300, ITEM).said == []
 
 
 def test_what_the_size_limit_cuts_is_refused() -> None:

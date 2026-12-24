@@ -43,6 +43,7 @@ fn each_command_is_said_to_delete_what_it_deletes() {
         assert!(said(t, &g.item).contains(&home), "{t:?}");
     }
     for t in &g.unread {
+        assert!(home_deletes(t, &g.item, false).own.is_empty(), "{t:?}");
         let tell = (FindingLevel::Dangerous, format!("{DELETES}{TELL}"));
         assert!(said(t, &g.item).contains(&tell), "{t:?}");
     }
@@ -95,6 +96,36 @@ fn every_listed_place_is_refused_to_an_item_of_its_name() {
     for root in &g.programs {
         assert!(own(&format!("{root}/demo-kit"), "demo-kit"), "{root}");
     }
+}
+
+#[test]
+fn a_name_of_three_letters_is_no_one_s() {
+    assert!(
+        home_deletes("rm -rf ~/.config/abc", "x:abc", false)
+            .own
+            .is_empty()
+    );
+    assert!(
+        !home_deletes("rm -rf ~/.config/abcd", "x:abcd", false)
+            .own
+            .is_empty()
+    );
+}
+
+#[test]
+fn a_file_that_asks_too_much_of_the_check_is_refused_as_not_read_to_its_end() {
+    let own = "rm -rf ~/.config/demo-kit\n";
+    let item = golden().item;
+    assert!(!home_deletes(&own.repeat(400), &item, false).unread);
+    for piece in [own, "rm ", "rm ~ ", "rm -rf ~/a/", "rm -rf ~ \\\n"] {
+        let text = format!("{}~", piece.repeat(1024 * 1024 / piece.len()));
+        assert!(
+            home_deletes(&text, &item, false).unread || piece == "rm ",
+            "{piece:?}"
+        );
+    }
+    let prose = "perform the form ~ ".repeat(300);
+    assert_eq!(home_deletes(&prose, &item, false), Deletes::default());
 }
 
 #[test]

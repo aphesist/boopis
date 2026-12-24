@@ -6,6 +6,7 @@ use super::types::{FindingLevel, ScanFinding};
 
 const PLACES_JSON: &str = include_str!("../../../../shared/data/home-places.json");
 const MAX_COMMAND: usize = 1024;
+const MAX_WORK: usize = 1000;
 
 pub(super) const DELETES: &str = "has a command that deletes ";
 
@@ -287,6 +288,37 @@ fn usual_flag(flag: &str) -> bool {
         })
 }
 
+fn starts_a_command(text: &[char], at: usize) -> bool {
+    match &text[..at] {
+        [] => true,
+        [.., '\\', '\n'] | [.., '\\', '\r', '\n'] => false,
+        before => before.ends_with(&['\n']),
+    }
+}
+
+fn line_names_home(text: &[char], from: usize) -> bool {
+    let text = &text[..text.len().min(from + MAX_COMMAND)];
+    let mut at = from;
+    while let Some(c) = text.get(at) {
+        let join = joined(text, at);
+        if join > 0 {
+            at += join;
+            continue;
+        }
+        match c {
+            '\n' => return false,
+            '~' => return true,
+            '$' if text[at + 1..].starts_with(&['H', 'O', 'M', 'E'])
+                || text[at + 1..].starts_with(&['{', 'H', 'O', 'M', 'E']) =>
+            {
+                return true;
+            }
+            _ => at += 1,
+        }
+    }
+    false
+}
+
 fn command(text: &[char], rm: usize, cut: bool, name: Option<&str>) -> Deletes {
     let from = rm + 2;
     let end = text.len().min(from + MAX_COMMAND);
@@ -296,7 +328,7 @@ fn command(text: &[char], rm: usize, cut: bool, name: Option<&str>) -> Deletes {
         at: from,
         end,
     };
-    let mut alone = text[rm..from] == ['r', 'm'] && (rm == 0 || text[rm - 1] == '\n');
+    let mut alone = text[rm..from] == ['r', 'm'] && starts_a_command(text, rm);
     let (mut recursive, mut home, mut operands) = (false, false, false);
     let mut found = Deletes::default();
     let mut paths: Vec<(String, bool)> = Vec::new();
@@ -393,12 +425,20 @@ pub(super) fn home_deletes(text: &str, item: &str, cut: bool) -> Deletes {
     let chars: Vec<char> = text.chars().collect();
     let name = own_name(item);
     let mut found = Deletes::default();
+    let mut work = 0;
     for (i, w) in chars.windows(3).enumerate() {
         if matches!(w[0], 'r' | 'R')
             && matches!(w[1], 'm' | 'M')
             && (matches!(w[2], ' ' | '\t') || joined(&chars, i + 2) > 0)
+            && line_names_home(&chars, i + 2)
         {
-            found.also(command(&chars, i, cut, name.as_deref()));
+            let one = command(&chars, i, cut, name.as_deref());
+            work += 1 + one.refused.len() + one.own.len();
+            if work > MAX_WORK {
+                found.unread = true;
+                break;
+            }
+            found.also(one);
         }
     }
     found

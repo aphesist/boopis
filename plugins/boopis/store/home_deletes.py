@@ -8,6 +8,7 @@ from pathlib import Path
 
 _FILE = Path(__file__).resolve().parent.parent / "data" / "home-places.json"
 _MAX_COMMAND = 1024
+_MAX_WORK = 1000
 _BLANK = " \t\r"
 _ENDS = _BLANK + "\n;&|)<>"
 _GLOB = "*?[]!^"
@@ -16,6 +17,9 @@ _JOIN = re.compile(r"\\\r?\n")
 _RM = re.compile(r"rm(?=[ \t]|\\\r?\n)", re.IGNORECASE)
 _PLAIN = re.compile(r"[A-Za-z0-9._\-+@%/]")
 _HOME = re.compile(r"\$\{HOME\}|\$HOME(?![A-Za-z0-9_])")
+_NAMES_HOME = re.compile(r"~|\$\{?HOME")
+_LINE = re.compile(r"(?:[^\n]*\\\r?\n)*[^\n]*")
+_CAPITALS = {c: c + 32 for c in range(ord("A"), ord("Z") + 1)}
 _HOMEISH = re.compile(r"\$\{HOME(?![A-Za-z0-9_])")
 _OWN_NAME = re.compile(r"[a-z0-9][a-z0-9._-]{3,}")
 _FLAGS = re.compile(r"-[dfiIrRv]+|--(?:recursive|force|verbose)?")
@@ -37,7 +41,7 @@ def _places() -> _Places:
 
 
 def _own_name(item: str) -> str:
-    name = re.split(r"[:/]", item)[-1].lower()
+    name = re.split(r"[:/]", item)[-1].translate(_CAPITALS)
     return name if _OWN_NAME.fullmatch(name) and name not in _places().generic else ""
 
 
@@ -137,7 +141,8 @@ class _Word:
                 self._variable(r)
                 continue
             self.unread |= not (_PLAIN.match(c) or c == " ")
-            self.text += c
+            if c not in "`\\":
+                self.text += c
             r.at += 1
         self.unread = True
 
@@ -169,12 +174,17 @@ def _redirect(r: _Reader) -> bool:
     return not w.home and not w.unread and w.text in ("/dev/null", "1", "2")
 
 
+def _starts_a_command(text: str, at: int) -> bool:
+    before = text[max(0, at - 3) : at]
+    return not before or (before.endswith("\n") and not before.endswith(("\\\n", "\\\r\n")))
+
+
 def _command(text: str, rm: re.Match[str], cut: bool, name: str) -> Deletes:
     start = rm.end()
     end = min(len(text), start + _MAX_COMMAND)
     short = cut or end < len(text)
     r = _Reader(text, start, end)
-    alone = rm.group() == "rm" and (rm.start() == 0 or text[rm.start() - 1] == "\n")
+    alone = rm.group() == "rm" and _starts_a_command(text, rm.start())
     recursive = home = operands = False
     found = Deletes()
     paths: list[tuple[str, bool]] = []
@@ -235,6 +245,15 @@ def _command(text: str, rm: re.Match[str], cut: bool, name: str) -> Deletes:
 def home_deletes(text: str, item: str = "", cut: bool = False) -> Deletes:
     found = Deletes()
     name = _own_name(item)
+    work = 0
     for rm in _RM.finditer(text):
-        found.also(_command(text, rm, cut, name))
+        line = _LINE.match(text, rm.end(), rm.end() + _MAX_COMMAND)
+        if not line or not _NAMES_HOME.search(line.group()):
+            continue
+        one = _command(text, rm, cut, name)
+        work += 1 + len(one.refused) + len(one.own)
+        if work > _MAX_WORK:
+            found.unread = True
+            break
+        found.also(one)
     return found
