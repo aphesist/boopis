@@ -298,3 +298,81 @@ def test_a_command_in_a_workers_code_is_held_by_name_at_any_path(tmp_path: Path,
     assert asked.directive() is not None
     refused = check(call, replace(session, ask=("terminal(curl *)",), default="deny"))
     assert refused.kind != "allow"
+
+
+def run_and(world: World, code: str, choice: str) -> None:
+    call = world.call(exec_handler, "exec", {"code": code})
+    allow(world, choice)
+    assert call.done()["status"] == "ok"
+
+
+def denied(world: World, code: str) -> None:
+    call = world.call(exec_handler, "exec", {"code": code})
+    form_cancel({"form_id": world.question()["form_id"]})
+    assert call.done()["code"] == "ask_declined"
+
+
+@pytest.mark.parametrize("order", [("exec", "exec(code:*rm*)"), (" exec ", "exec(code:*rm*)")])
+def test_always_for_one_ask_rule_leaves_the_others_asking(world: World, ran: list[Any], order: tuple[str, ...]) -> None:
+    world.state.careful = "auto"
+    rules(world, ask=order)
+    world.dispatch()
+    run_and(world, "1", "session")
+    assert world.call(exec_handler, "exec", {"code": "2"}).done()["status"] == "ok"
+    denied(world, "rm()")
+    assert len(ran) == 2
+
+
+def test_a_call_two_ask_rules_name_needs_a_yes_for_each(world: World, ran: list[Any]) -> None:
+    world.state.careful = "auto"
+    rules(world, ask=("exec(code:*rm*)", "exec(code:*curl*)"))
+    world.dispatch()
+    run_and(world, "rm(); curl()", "session")
+    run_and(world, "rm(); curl()", "session")
+    assert world.call(exec_handler, "exec", {"code": "rm(); curl()"}).done()["status"] == "ok"
+    assert (asked(world), len(ran)) == (2, 3)
+
+
+def test_always_for_the_step_and_for_one_rule_leaves_the_others_asking(world: World, ran: list[Any]) -> None:
+    rules(world, ask=("exec", "exec(code:*rm*)"))
+    world.dispatch()
+    run_and(world, "1", "session")
+    run_and(world, "2", "session")
+    assert world.call(exec_handler, "exec", {"code": "3"}).done()["status"] == "ok"
+    denied(world, "rm()")
+    assert len(ran) == 3
+
+
+@pytest.mark.parametrize("default", ["allow", "ask", "deny"])
+def test_always_for_the_only_ask_rule_that_matches_is_enough(world: World, ran: list[Any], default: str) -> None:
+    world.state.careful = "auto"
+    rules(world, ask=("exec", "ship"), default=default)
+    world.dispatch()
+    run_and(world, "1", "session")
+    assert world.call(exec_handler, "exec", {"code": "2"}).done()["status"] == "ok"
+    assert asked(world) == 1
+
+
+def test_a_deny_rule_that_comes_while_the_question_waits_is_kept(world: World, ran: list[Any]) -> None:
+    world.dispatch()
+    call = world.call(exec_handler, "exec", {"code": "1"})
+    form = world.question()
+    rules(world, deny=("exec",))
+    form_submit({"form_id": form["form_id"], "values": {"choice": "session"}})
+    out = call.done()
+    assert (out["status"], out["code"]) == ("refused", "deny_rule")
+    assert ran == []
+
+
+def test_a_worker_has_twenty_questions() -> None:
+    assert consent.MAX_ASKS == 20
+
+
+def test_a_project_that_is_not_trusted_is_not_taken(world: World) -> None:
+    config = world.root / ".hermes" / "boopis.yaml"
+    config.parent.mkdir(exist_ok=True)
+    config.write_text("gate:\n  command: python3 -c pass\npermissions:\n  allow: [exec]\n")
+    project, policy = world.state.project, world.state.policy
+    world.rt.take_trusted_project(world.state)
+    assert world.state.project is project
+    assert world.state.policy is policy

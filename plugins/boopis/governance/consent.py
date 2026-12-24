@@ -44,18 +44,22 @@ def decision_for(
 ) -> tuple[policy.Decision, tuple[str, ...]]:
     assert caller.link is not None
     call, session = policy.ToolCall(tool, args, caller.link.session_id), rt.policy_for(caller)
-    given: list[str] = []
-    for step in (session, replace(session, careful=NO_STEP_ASKS)):
-        decision = policy.check(call, step)
+    careful, given = session.careful, list[str]()
+    while True:
+        decision = policy.check(call, session)
         if decision.kind != "approve":
             return decision, tuple(given)
-        approval = caller.state.allowed_asks.get(_grant(session.careful, tool, decision))
+        approval = caller.state.allowed_asks.get(_grant(careful, tool, decision))
         if approval is None:
             return decision, ()
         given.append(approval)
-        if decision.reason != "careful":
-            break
-    return policy.ALLOW, tuple(given)
+        if decision.reason == "careful" and session.careful != NO_STEP_ASKS:
+            session = replace(session, careful=NO_STEP_ASKS)
+            continue
+        others = tuple(rule for rule in session.ask if rule.strip() != decision.rule)
+        if len(others) == len(session.ask):
+            return policy.ALLOW, tuple(given)
+        session = replace(session, ask=others, default="allow")
 
 
 def _grant(careful: str, tool: str, decision: policy.Decision) -> tuple[str, str, str]:
