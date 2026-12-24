@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* An escalation, a failed turn, a teammate's ask and a routine's on the kit (REPASS.md 6e), replacing the v6 card kinds. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { escalationLine, escalationText, failedTurn, routineAsk, teammateAsk } from './asks';
 

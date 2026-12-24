@@ -1,8 +1,3 @@
-/* boopis · cards: the <hx-card> host of a form (the kit's AskCard block draws the form whole: form.ts, REPASS.md 6d) and the config
-   diff's well a bot's settings show (parts.ts diffWell). The v6 card kinds and their look went to the kit at steps 6e and 6f.
-   Every colour, font, size and radius is a token. A card animates its height when its state changes (owner decision: the
-   conversation must not jump; card.ts flipHeight). */
-
 hx-card {
   display: block;
   position: relative;
@@ -11,12 +6,10 @@ hx-card {
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   text-align: left;
-  min-width: 0; max-width: 100%;   /* in a page's grid or flex column the host never takes its content's widest line: the block fits the column (a form at 390) */
+  min-width: 0; max-width: 100%;
 }
 hx-card *, hx-card *::before, hx-card *::after { box-sizing: border-box; }
-/* the host is bare: the block draws everything, at the AskCard's own width (the conversation's, or the dock's) */
 hx-card[data-size="compact"] .k7-ask, hx-card[data-size="mini"] .k7-ask { width: 100%; }
-/* what fades out while a state's new content settles in (card.ts swapRegion) */
 .cd-ghost { z-index: 0; }
 
 .cd-review, .cd-review__part, .cd-review .k7-disc__after { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
@@ -28,7 +21,6 @@ hx-card[data-size="compact"] .k7-ask, hx-card[data-size="mini"] .k7-ask { width:
   hx-card * { transition-duration: 1ms !important; }
 }
 
-/* ------------------------------------------------------------------ a config diff in a well (parts.ts diffWell: a bot's settings): what will change */
 .cd-well {
   border-radius: var(--r-s);
   padding: var(--sp-2) var(--sp-3);
@@ -38,7 +30,7 @@ hx-card[data-size="compact"] .k7-ask, hx-card[data-size="mini"] .k7-ask { width:
 }
 .cd-diff { font-family: var(--mono); font-size: var(--fs-2xs); line-height: var(--lh); letter-spacing: var(--track-mono); color: var(--text-dim); padding-block: var(--sp-2); }
 .cd-diff__file { color: var(--text-quiet); margin-bottom: var(--sp-1); }
-.cd-diff__l { display: flex; gap: var(--sp-2); white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 calc(-1 * var(--sp-1)); padding: 0 var(--sp-1);   /* the band sits 8px from the well's side, as far as the well's padding is above and below it (R-corner-3) */ border-radius: var(--r-floor); }
+.cd-diff__l { display: flex; gap: var(--sp-2); white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 calc(-1 * var(--sp-1)); padding: 0 var(--sp-1);   border-radius: var(--r-floor); }
 .cd-diff__l > span:first-child { flex: none; width: 1ch; }
 .cd-diff__l[data-d="add"] { color: var(--text); background: color-mix(in srgb, var(--add) 14%, transparent); }
 .cd-diff__l[data-d="add"] > span:first-child { color: var(--add); }

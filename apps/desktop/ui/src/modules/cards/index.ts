@@ -1,5 +1,3 @@
-/* The card layer: the <hx-card> host of a form (the kit's AskCard block). `createCard('form', spec, opts)` -> <hx-card>.
-   Importing this module registers the factory the component library's `card` calls. */
 import { setCardFactory } from '@boopis/ui';
 import type { CardFactory } from '@boopis/ui';
 import { create } from './card';

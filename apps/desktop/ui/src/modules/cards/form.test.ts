@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* The form card on the kit (REPASS.md 6d): every field, every kind, every state, who asks, the questions with options, the keys. */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { data, setProvider } from '../../data';
 import type { FormOutcome, FormSpec, FormsSource } from '../../data';
@@ -257,7 +256,7 @@ describe('every kind', () => {
     const note = c.querySelector('textarea[data-name="note"]') as HTMLTextAreaElement;
     type(note, 'watch the cents');
     answer(c, 'Hold to approve').click(); await tick();
-    expect(host.submitted).toEqual([]);   /* a click is not a hold */
+    expect(host.submitted).toEqual([]);
     commit(c); await tick();
     expect(host.submitted[0]?.outcome.values).toEqual({ note: 'watch the cents' });
     expect(c.querySelector('.k7-ask__who')?.textContent).toBe('You approved it');
@@ -289,7 +288,7 @@ describe('every kind', () => {
     expect(c.querySelectorAll('.k7-swatches .k7-swatches__item').length).toBe(3);
     expect(word(c)).toBe('');
     answer(c, 'Keep').click(); await tick();
-    expect(host.submitted).toEqual([]);   /* a theme is answered by the UI itself */
+    expect(host.submitted).toEqual([]);
     expect(c.state).toBe('done');
     const r = mount(fixture('theme'));
     answer(r, 'Reject').click();

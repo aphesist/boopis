@@ -1,16 +1,3 @@
-/* The form card on the kit (REPASS.md step 6d; docs/FORMS.md). A form is the AskCard's own block (boards 11 and K04): the asker and
-   "<asker> asks" with the StatusWord at the head's end, the ask, its why, what it asks for (the kit's Field, OptionRows, Segmented,
-   SelectorItem, Switch, Swatches, a Well, a DiffView, the card of steps), what submitting does, and the answers as the AskCard's: the
-   form's own verb first (the hold where it writes or approves), "Later" when it can wait, Cancel (Deny for a permission) at the end
-   with esc. A question with options is S23's chips (up to three short ones) or K02-11's lettered rows. Done, put off, expired and
-   cancelled are the answered one-row receipt with a quiet StatusWord. A kind is a template (form-model.ts), never a new component.
-   Keys (KEYMAP section 6): Tab and Shift+Tab move between fields; Enter submits from a single-line field or an option (a hold form
-   asks for the hold); mod+Enter submits from long text; Esc cancels (Deny for a permission); 1-9 pick an option when focus is not in
-   a text field.
-   Secrets: a secret field's value lives in `FormState.sec` only until the submit hands it to the host through the data seam
-   (`formsHost().submit`), then it is dropped; it is never in an event, a receipt, the markup of a finished card or a log. Accessible
-   errors: every error is the kit Field's error line under its field, the control is `aria-invalid` and described by it, the first one
-   is announced and focused. */
 import { esc, icon, kit, markHTML, modelMark } from '@boopis/ui';
 import type { OptionRowOpts, AskAnswer, AskCardOpts } from '@boopis/ui';
 
@@ -34,15 +21,11 @@ const DONE_FORM: readonly string[] = ['done', 'deferred', 'expired', 'cancelled'
 const spec = (d: Data): FormSpec => d as unknown as FormSpec;
 const plain = (s: unknown): string => String(s ?? '').replace(/`/g, '');
 
-/** a form card's own state: what the user typed, kept out of the DOM and out of every event */
 export interface FormState { vals: Values; sec: Record<string, string>; signedIn: Set<string>; error: string; other: Record<string, boolean> }
 export const newFormState = (): FormState => ({ vals: {}, sec: {}, signedIn: new Set(), error: '', other: {} });
 const fst = (card: HxCard): FormState => card.formState as FormState;
 const teammateName = (id: string): string | null => bot(id)?.name ?? null;
 
-/* ───────── who asks (the head's lead and its words) ───────── */
-/** the asker's 16 px mark: a bot's orb; the session agent's model mark; up to three orbs and the rail's "+N" chip; a connector's tile;
-    a mod's glyph; the boopis mark for the app; nothing when nobody is named */
 function askerLead(o: KnownOrigin | null): Pick<AskCardOpts, 'bot' | 'model' | 'lead'> {
   if (!o) return { lead: '' };
   if (o.kind === 'teammate') {
@@ -56,7 +39,6 @@ function askerLead(o: KnownOrigin | null): Pick<AskCardOpts, 'bot' | 'model' | '
   if (o.kind === 'mod') return { lead: icon('mod', { size: 'm', class: 'k7-ic' }) };
   return { lead: H.avatar({ variant: 'logomark', label: 'boopis' }) };
 }
-/** who asks, as one word for the block (`data-origin`): teammate, joint (several), relay, agent, mcp, mod, or the app's own */
 const originWord = (o: KnownOrigin | null): string | null => (!o ? null : o.kind === 'teammate' ? (o.ids.length > 1 ? 'joint' : o.via ? 'relay' : 'teammate') : o.kind);
 function askerWords(o: KnownOrigin | null): string {
   if (!o) return 'Needs your answer';
@@ -71,9 +53,6 @@ function askerWords(o: KnownOrigin | null): string {
   return 'boopis asks';
 }
 
-/* ───────── what a form is drawn as ───────── */
-/** a question with options (conflict 5, decided at 6d): one single choice and nothing else. Up to three short options are S23's chips,
-    more (or a long one) K02-11's lettered rows; "Something else" is there when the asker takes your own words (`x-other`) */
 export function questionShape(d: Pick<FormSpec, 'kind' | 'schema'>): 'chips' | 'letters' | null {
   const ps = props(d);
   const only = ps.length === 1 ? ps[0]?.[1] : undefined;
@@ -83,7 +62,6 @@ export function questionShape(d: Pick<FormSpec, 'kind' | 'schema'>): 'chips' | '
 }
 const HEX = /^#[0-9a-f]{3,8}$/i;
 const isModelChoice = (p: FieldSchema): boolean => !!p.enum && !p['x-multi'] && !p['x-other'] && !p['x-preview'] && /^models?$/i.test((p.title ?? '').trim());
-/** a few short words to choose one of: the kit's Segmented (a feedback's "Right, Partly right, Wrong") */
 const isSegmented = (p: FieldSchema): boolean => !!p.enum && !p['x-multi'] && !p['x-other'] && !p['x-preview'] && p.enum.length >= 2 && p.enum.length <= 3 && p.enum.every((v) => optLabel(p, v).length <= 14);
 const PICK_ICON: Readonly<Record<string, string>> = { folder: 'folder', file: 'file', branch: 'fork', repo: 'fork', host: 'at', teammate: 'bots' };
 function pickLead(kind: PickerKind, v: unknown): string {
@@ -94,7 +72,6 @@ function pickLead(kind: PickerKind, v: unknown): string {
 }
 const pickShown = (kind: PickerKind, v: unknown): string => (kind === 'teammate' && v ? teammateName(String(v)) ?? String(v) : v ? String(v) : 'Choose…');
 
-/* ───────── fields ───────── */
 function fieldHTML(c: Ctx, st: FormState, name: string, p: FieldSchema): string {
   const d = spec(c.d), id = c.id + '-f-' + name, req = isReq(d, name), label = p.title || cap(name);
   const base = { id, label, optional: !req, ...(p.description ? { hint: p.description } : {}) };
@@ -103,8 +80,6 @@ function fieldHTML(c: Ctx, st: FormState, name: string, p: FieldSchema): string 
   if (p['x-secret']) return wrap(H.field({ ...base, secret: true, placeholder: p.placeholder, attrs: { 'data-secret': name, 'aria-required': req ? 'true' : null } }));
   if (p['x-signin']) {
     const s = p['x-signin'];
-    /* a command or arguments in the field are never run, and a provider the host's table does not have is not a sign-in boopis knows:
-       its Sign in stays drawn and says why it does nothing. Where the source checks its table (`login`) a known one shows the line it runs */
     const known: { known: boolean; line?: string } = s.command !== undefined || s.args !== undefined ? { known: false } : s.server ? { known: true } : formsHost().login ? formsHost().login?.(s) ?? { known: false } : { known: true };
     const note = !can.signin ? 'Signing in from here is not available in this build yet.' : !known.known ? 'This sign-in is not one boopis knows.' : known.line ? 'Runs ' + known.line + ' on this computer, then shows what it said.' : s.flow === 'device' ? 'Shows a code to enter on ' + (s.host || 'the provider’s site') + '.' : 'Opens ' + (s.host || s.provider || 'the provider') + ' in your browser.';
     const who = s.provider || 'the provider';
@@ -124,7 +99,7 @@ function fieldHTML(c: Ctx, st: FormState, name: string, p: FieldSchema): string 
     return wrap(H.field({ ...base, control: H.swatches({ label, choose: true, items: p.enum.map((v) => ({ label: optLabel(p, v), hex: String(v), value: String(v) })), value: String(st.vals[name] ?? p.default ?? ''), attrs: { 'data-group': name, 'aria-labelledby': id + '-label' } }) }));
   }
   if (p.enum && isSegmented(p)) {
-    const v = String(st.vals[name] ?? p.default ?? p.enum[0] ?? '');   /* a Segmented always has one chosen: the first, where the form names no default (QA B15) */
+    const v = String(st.vals[name] ?? p.default ?? p.enum[0] ?? '');
     return wrap(H.field({ ...base, control: H.segmented({ label, value: v, items: p.enum.map((x) => ({ value: String(x), label: optLabel(p, x) })), attrs: { 'data-group': name, 'aria-labelledby': id + '-label' } }) }));
   }
   if (p.enum) {
@@ -136,7 +111,6 @@ function fieldHTML(c: Ctx, st: FormState, name: string, p: FieldSchema): string 
       (other ? H.optionRow({ label: 'Something else', meaning: '', chosen: otherOn, icon: 'pen', value: '', attrs: { role: 'radio', tabindex: otherOn ? '0' : '-1', 'data-other': '' } }) : '');
     const group = '<div class="k7-orows" role="' + (multi ? 'group' : 'radiogroup') + '" data-group="' + esc(name) + '" aria-labelledby="' + id + '-label">' + rows + '</div>';
     const own = otherOn ? H.field({ id: id + '-own', placeholder: 'Your answer', ariaLabel: label + ': your own answer', value: typeof cur === 'string' && !p.enum.includes(cur) ? cur : '', attrs: { 'data-own': name } }) : '';
-    /* the chosen answer's preview (code in K04's Well, or words) under the rows */
     const pv = prev ? previewHTML(p, multi ? null : cur) : '';
     return wrap(H.field({ ...base, label: label + (multi ? ', choose any' : ''), control: group + own + (prev ? '<div aria-live="polite" data-preview-for="' + esc(name) + '">' + pv + '</div>' : '') }));
   }
@@ -146,7 +120,6 @@ function fieldHTML(c: Ctx, st: FormState, name: string, p: FieldSchema): string 
   }
   const num = p.type === 'number' || p.type === 'integer';
   const v = st.vals[name] ?? (p.default != null ? p.default : '');
-  /* a number is typed in a text field (validated as a number by form-model): the platform's number field grows spin buttons */
   return wrap(H.field({ ...base, kind: p['x-multiline'] ? 'multiline' : 'text', value: String(v), placeholder: p.placeholder, mono: num || !!p['x-mono'], attrs: { 'data-name': name, autocomplete: 'off', 'aria-required': req ? 'true' : null, inputmode: num ? (p.type === 'integer' && (p.minimum ?? -1) >= 0 ? 'numeric' : 'decimal') : null }, ...(p.format === 'email' ? { inputType: 'email' as const } : p.format === 'uri' ? { inputType: 'url' as const } : {}) }));
 }
 function previewHTML(p: FieldSchema, v: unknown): string {
@@ -155,8 +128,6 @@ function previewHTML(p: FieldSchema, v: unknown): string {
   return (x.code != null ? H.well({ text: x.code, label: 'Preview' }) : '<p class="k7-field__hint">' + esc(x.text ?? '') + '</p>') + (x.note ? '<p class="k7-field__hint">' + esc(x.note) + '</p>' : '');
 }
 
-/** what the form shows before its fields: a setup's config change (the kit's DiffView in a Well), a plan (board 17's card of steps,
-    not started), a connector (O-B06's block: its tile, its name, what it can reach), a theme's colours (P1's swatches) */
 function extrasHTML(d: FormSpec): string {
   let h = '';
   if (d.diff) {
@@ -165,7 +136,6 @@ function extrasHTML(d: FormSpec): string {
   }
   if (d.plan) h += H.steps(d.plan.map((t) => ({ text: plain(t), state: 'todo' as const })));
   if (d.review) h += reviewHTML(d.review); else if (d.contents && d.kind !== 'connector') {
-    /* what to run or what it is, line by line (first run's "Install it", "Sign in"): K04's Well */
     h += H.well({ text: d.contents.map((x) => plain(x[1] ? x[0] + '  ' + x[1] : x[0])).join('\n') + (d.pinned ? '\nPinned  ' + d.pinned : ''), label: cap(d.title) });
   } else if (d.kind === 'connector') {
     const reach = plain((d.contents ?? []).map((x) => (x[1] ? x[0] + ': ' + x[1] : x[0])).join('. '));
@@ -177,7 +147,6 @@ function extrasHTML(d: FormSpec): string {
   return h;
 }
 
-/* ───────── the answers ───────── */
 const submitWord = (d: FormSpec, st: FormState): string => {
   if (d.submit?.label) return d.submit.label;
   if (d.kind === 'credential') return 'Save key';
@@ -187,11 +156,9 @@ const submitWord = (d: FormSpec, st: FormState): string => {
   if (d.kind === 'permission') return (PERMISSION[String(st.vals['scope'] ?? 'once')] ?? PERMISSION['once'])?.[0] ?? 'Allow once';
   return formT(d).submit || 'Send';
 };
-/** "Hold to approve plan": the hold's words say what holding does */
 const holdWords = (w: string): string => (/^hold to /i.test(w) ? w : 'Hold to ' + w.charAt(0).toLowerCase() + w.slice(1));
 function answersOf(d: FormSpec, st: FormState): AskAnswer[] {
   if (d.kind === 'permission') {
-    /* exactly the AskCard's approval (board 11): the hold allows once; the standing answers are hidden until approval rules exist */
     const rules = later('approval-rules');
     return [{ label: 'Hold to allow once', primary: true, hold: true, action: 'submit', value: 'once' }, { label: 'Allow this session', action: 'scope', value: 'session' },
       ...(rules ? [{ label: 'Always allow', action: 'scope', value: 'always' }] : []), { label: 'Deny', action: 'scope', value: 'deny', keys: 'esc', outline: true, end: true }];
@@ -208,17 +175,14 @@ function answersOf(d: FormSpec, st: FormState): AskAnswer[] {
   return out;
 }
 
-/* ───────── the receipts ───────── */
-/** an ended form's one row: what was done, or the form's ask, and its quiet word */
 function rowOf(c: Ctx): { text: string; word: string } {
   const d = spec(c.d), t = formT(d);
-  if (c.s === 'done') return { text: String(c.d['receiptText'] || c.d['receipt'] || receiptText(d, '', '')), word: String(c.d['doneWord'] || 'done') };   /* `doneWord`: what became of it, where its asker says more than done */
+  if (c.s === 'done') return { text: String(c.d['receiptText'] || c.d['receipt'] || receiptText(d, '', '')), word: String(c.d['doneWord'] || 'done') };
   if (c.s === 'deferred') return { text: plain(c.d['deferredText'] || cap(d.title)), word: 'later' };
   if (c.s === 'expired') return { text: plain(cap(d.title)), word: 'expired' };
   return { text: plain(c.d['cancelledText'] || cap(d.title)), word: String(t.cancelled ?? 'Cancelled').toLowerCase() };
 }
 
-/* ───────── the kind ───────── */
 export const formKind: Kind = {
   states: ['open', 'invalid', 'holding', 'submitting', 'done', 'deferred', 'expired', 'cancelled'],
   initial: 'open',
@@ -268,16 +232,13 @@ function formHTML(c: Ctx): string {
       ...(shape === 'chips' ? { answers: (p.enum ?? []).map((v, i) => ({ label: opts[i] ?? String(v), value: String(v), primary: cur === v })) } : { choices: opts, ...(chosen >= 0 ? { chosen } : {}) }),
       ...(own ? { fields: own } : {}), attrs: { 'data-question': name, 'data-shape': shape, 'data-origin': originWord(o) } });
   }
-  /* a permission is exactly the AskCard: its scope is the answers, not a field */
   const fields = d.kind === 'permission' ? '' : extrasHTML(d) + props(d).map(([name, p]) => fieldHTML(c, st, name, p)).join('');
   return H.askCard({ ...head, variant: 'form', ask: plain(cap(d.title)), ...(d.why ? { sub: plain(d.why) } : {}), ...(fields ? { fields } : {}), ...(d.effect ? { effect: plain(d.effect) } : d.kind === 'credential' && keyStoreLine() ? { effect: keyStoreLine() } : {}), answers: answersOf(d, st), attrs: { 'data-form': d.kind, 'data-origin': originWord(o) } });
 }
 
-/** focus a form's first control (a screen that just drew one: the store, connectors, providers, first run) */
 export const FIRST_CONTROL = '.k7-ask__fields input:not([type=file]), .k7-ask__fields textarea, .k7-ask__fields [role=radio][tabindex="0"], .k7-ask__fields [role=checkbox], .k7-ask__fields [role=switch], .k7-ask__fields .k7-sel, .k7-ask__choice, .k7-ask__answers .k7-chip';
 export function focusForm(c: HTMLElement): void { c.querySelector<HTMLElement>(FIRST_CONTROL)?.focus(); }
 
-/* ───────── behaviour ───────── */
 const fieldsOf = (card: HxCard): HTMLElement[] => Array.from(card.querySelectorAll<HTMLElement>('[data-field]')).filter((f) => !f.closest('.cd-ghost'));
 const fieldEl = (card: HxCard, name: string): HTMLElement | undefined => fieldsOf(card).find((f) => f.dataset['field'] === name);
 const CONTROL = 'input:not([type=file]), textarea, [role=radio][tabindex="0"], [role=checkbox], [role=switch], .k7-sel, [data-add-file]';
@@ -286,7 +247,6 @@ export function validate(card: HxCard): FieldError[] {
   const st = fst(card);
   return validateForm(spec(card.data), st.vals, st.sec, st.signedIn);
 }
-/** a field's error as the kit Field draws it: the line under the field, the box ringed, the control invalid and described by it */
 function paintField(f: HTMLElement, msg: string): void {
   const k = f.querySelector<HTMLElement>('.k7-field') ?? f;
   const ctl = f.querySelector<HTMLElement>('input:not([type=file]), textarea, .k7-orows, .k7-seg, .k7-sel, .k7-swatches, .k7-switch, .k7-ask__files, [data-signin-row]');
@@ -303,20 +263,17 @@ function paintField(f: HTMLElement, msg: string): void {
     ctl?.removeAttribute('aria-invalid');
   }
 }
-/** paint errors in place (no focus move): used while the user fixes fields */
 function paintErrors(card: HxCard, errs: FieldError[]): void {
   for (const f of fieldsOf(card)) paintField(f, errs.find((x) => x.name === f.dataset['field'])?.msg ?? '');
   if (errs.length && card.state !== 'invalid' && LIVE_FORM.includes(card.state)) card.setState('invalid');
   else if (!errs.length && card.state === 'invalid') card.setState('open');
 }
-/** show errors on submit: paint them, say the first one, and move focus to it */
 function showErrors(card: HxCard, errs: FieldError[]): void {
   paintErrors(card, errs);
   const first = errs[0]; if (!first) return;
   card.announce((errs.length === 1 ? 'Check ' + first.title + ': ' : 'Check ' + errs.length + ' fields. ' + first.title + ': ') + first.msg);
   fieldEl(card, first.name)?.querySelector<HTMLElement>(CONTROL)?.focus({ preventScroll: false });
 }
-/** forget every secret: the memory and the fields */
 export function dropSecrets(card: HxCard): void {
   const st = card.formState as FormState | null;
   if (!st) return;
@@ -325,13 +282,12 @@ export function dropSecrets(card: HxCard): void {
   for (const i of card.querySelectorAll<HTMLInputElement>('input[data-secret]')) i.value = '';
 }
 
-/** submit: validate, hand secrets to the host through the data seam (never to the agent), send the rest, then collapse to a receipt */
 export async function submitForm(card: HxCard, viaHold: boolean): Promise<boolean> {
   const d = spec(card.data), st = fst(card);
   if (!LIVE_FORM.includes(card.state)) return false;
   const errs = validate(card);
   showErrors(card, errs);
-  for (const e of errs) { const p = fieldEl(card, e.name)?.querySelector('.k7-field__box, .k7-seg, .k7-sel'); if (p) kit.shake(p); }   /* each wrong field's red edge, on every failed submit, a repeat too (L-motion-13) */
+  for (const e of errs) { const p = fieldEl(card, e.name)?.querySelector('.k7-field__box, .k7-seg, .k7-sel'); if (p) kit.shake(p); }
   if (errs.length) return false;
   if (holdForm(d) && !viaHold && d.kind !== 'permission') {
     card.holdButton()?.focus();
@@ -347,14 +303,12 @@ export async function submitForm(card: HxCard, viaHold: boolean): Promise<boolea
   const secrets: Record<string, string> = {};
   for (const [name, p] of props(d)) if (p['x-secret'] && st.sec[name]) secrets[name] = st.sec[name] as string;
   const provided = Object.keys(secrets);
-  /* the event carries the values and the NAMES of the secrets provided, never a secret */
   const ok = card.dispatchEvent(new CustomEvent('hx:card-action', { bubbles: true, composed: true, cancelable: true, detail: { kind: 'form', action: 'submit', value: { form_id: d.id, kind: d.kind, values, provided }, data: card.data, state: card.state, card } }));
   if (!ok) return false;
   const raw = d.kind === 'permission' ? String(st.vals['scope'] ?? 'once') : '';
   card.data['receiptText'] = receiptText(d, answerText(d, st.vals, teammateName), raw);
   st.error = '';
   const sent = { values, secrets };
-  /* the secret leaves the page's memory and fields BEFORE the card re-renders (a fading copy of the old fields must not hold it) */
   dropSecrets(card);
   card.setState('submitting');
   try {
@@ -363,7 +317,6 @@ export async function submitForm(card: HxCard, viaHold: boolean): Promise<boolea
     card.setState('done');
     return true;
   } catch (e) {
-    /* nothing was delivered: the form is open again with what went wrong, and the secret has to be typed again (it was dropped) */
     if (card.state === 'submitting') { st.error = (e instanceof Error ? e.message : String(e)) || 'The answer was not delivered. Try again.'; card.setState('open'); card.announce(st.error); }
     return false;
   }
@@ -377,12 +330,10 @@ export function cancelForm(card: HxCard): void {
     card.setState('open');
     return;
   }
-  /* a permission's Deny is an answer of its own (the rule says no), not a withdrawn form */
   if (d.kind === 'permission' && LIVE_FORM.includes(card.state)) { fst(card).vals['scope'] = 'deny'; void submitForm(card, true); return; }
   card.setState('cancelled');
   if (!isLocalForm(d)) void formsHost().cancel(d.id).catch(() => undefined);
 }
-/** a plan's "Change it": the plan goes back to the asker as your reply, with what you wrote in its field; the form ends as answered */
 function changePlan(card: HxCard): void {
   const d = spec(card.data), st = fst(card);
   const words = props(d).map(([n]) => st.vals[n]).find((v) => typeof v === 'string' && v.trim()) as string | undefined;
@@ -423,15 +374,12 @@ function addFiles(card: HxCard, name: string, list: FileList | readonly File[] |
   card.announce('Added ' + files.map((f) => f.name).join(', '));
   redraw(card);
 }
-/** draw the open form again from its state (a value that changes what is drawn: a file added, "Something else" chosen) */
 function redraw(card: HxCard): void {
   const errs = card.state === 'invalid' ? validate(card) : [];
   card.update({});
   if (errs.length) paintErrors(card, errs);
 }
 
-/** KEYMAP section 6, forms: Esc cancels (a permission's Deny); Enter submits from a single-line field or an option (a hold form asks for
-    the hold); mod+Enter submits from long text; 1-9 pick an option when focus is not in a text field */
 export function formKey(card: HxCard, e: KeyboardEvent): boolean {
   const t = e.target as HTMLElement, d = spec(card.data);
   const typing = (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) && (t as HTMLInputElement).type !== 'checkbox';
@@ -458,7 +406,6 @@ export function formKey(card: HxCard, e: KeyboardEvent): boolean {
   return false;
 }
 
-/** a form's controls: values live in the card's FormState (secrets until they are handed to the host) */
 export function wireForm(card: HxCard): void {
   const root = card.querySelector<HTMLElement & { _wired?: boolean }>(':scope > [data-r] [data-kit~="AskCard"], :scope > [data-r][data-kit~="AskCard"]');
   if (!root || root._wired) return;
@@ -469,12 +416,9 @@ export function wireForm(card: HxCard): void {
   for (const [name, p] of Object.entries(props0)) {
     if (st.vals[name] !== undefined || p['x-secret']) continue;
     if (p.default !== undefined) st.vals[name] = p.default;
-    else if (isSegmented(p) && p.enum?.[0] !== undefined) st.vals[name] = p.enum[0];   /* what the control shows chosen is what is sent */
+    else if (isSegmented(p) && p.enum?.[0] !== undefined) st.vals[name] = p.enum[0];
   }
-  /* a name or a why cut to one line is whole on hover */
   for (const w of root.querySelectorAll<HTMLElement>('.k7-ask__who, .k7-ask__sub')) w.addEventListener('pointerenter', () => { if (w.scrollWidth > w.clientWidth + 1) w.dataset['tip'] = w.textContent ?? ''; else delete w.dataset['tip']; });
-  /* the AskCard's answers run through the card (card.ts: each chip's data-action, the hold its commit); a question's chips answer it,
-     and "Something else" opens a Field for your own words */
   if (root.dataset['question']) root.querySelector('.k7-ask__answers')?.addEventListener('click', (e) => {
     const c = (e.target as Element).closest<HTMLElement>('.k7-chip');
     if (c && !c.dataset['action'] && c.getAttribute('aria-disabled') !== 'true') answerQuestion(card, root.dataset['question'] ?? '', c.dataset['value'] ?? '');
@@ -494,9 +438,8 @@ export function wireForm(card: HxCard): void {
   }
   for (const i of root.querySelectorAll<HTMLInputElement>('input[data-secret]')) {
     const n = i.dataset['secret'] ?? '';
-    delete st.sec[n];   /* a freshly drawn field is empty: so is what the card remembers */
+    delete st.sec[n];
     i.addEventListener('input', () => { st.sec[n] = i.value; if (i.getAttribute('aria-invalid')) clearErr(); });
-    /* paste-friendly: trim what was pasted and check it at once */
     i.addEventListener('paste', () => setTimeout(() => { i.value = i.value.trim(); st.sec[n] = i.value; const e = validate(card).filter((x) => x.name === n); if (e.length) showErrors(card, e); else clearErr(); }, 0));
     const show = i.parentElement?.querySelector<HTMLButtonElement>('[data-reveal]');
     show?.addEventListener('click', () => {
@@ -508,7 +451,6 @@ export function wireForm(card: HxCard): void {
       i.focus();
     });
   }
-  /* the kit wires a Switch and a Segmented (wire.ts): the form keeps what they say */
   for (const sw of root.querySelectorAll<HTMLElement>('[data-switch]')) {
     const n = sw.dataset['switch'] ?? '';
     st.vals[n] = sw.getAttribute('aria-checked') === 'true';
@@ -519,7 +461,6 @@ export function wireForm(card: HxCard): void {
     g.addEventListener('ui:change', (e) => { st.vals[n] = (e as CustomEvent<{ value: string }>).detail.value; clearErr(); });
   }
   for (const g of root.querySelectorAll<HTMLElement>('.k7-orows[data-group]')) wireOptions(card, g, st, props0, clearErr);
-  /* the kit wires a choosing Swatches too (swatches/behaviour.ts): the form keeps the colour it says */
   for (const g of root.querySelectorAll<HTMLElement>('.k7-swatches[data-group]')) {
     const n = g.dataset['group'] ?? '';
     g.addEventListener('ui:change', (e) => { st.vals[n] = (e as CustomEvent<{ value: string }>).detail.value; clearErr(); });
@@ -541,7 +482,6 @@ export function wireForm(card: HxCard): void {
   }
 }
 
-/** a question's answer: an option answers it at once; "Something else" opens a Field for your own words (Enter answers) */
 function answerQuestion(card: HxCard, name: string, v: string): void {
   const st = fst(card);
   if (!name || !LIVE_FORM.includes(card.state)) return;
@@ -591,8 +531,6 @@ function wireOptions(card: HxCard, g: HTMLElement, st: FormState, props0: Readon
   sync();
 }
 
-/** a picker (S17's SelectorItem): a folder from the system's dialog where the build has one, else the kit's option Menu of what can be
-    chosen (models with their marks, teammates with their orbs, the source's folders, files, branches) */
 function wirePicker(pk: HTMLElement, st: FormState, props0: Readonly<Record<string, FieldSchema>>, clearErr: () => void): void {
   const name = pk.dataset['name'] ?? '', kind = (pk.dataset['picker'] ?? 'folder') as PickerKind, p = props0[name];
   const set = (v: string): void => {

@@ -1,16 +1,3 @@
-/* <hx-card>: the host of a form, the kit's AskCard block (form.ts). The v6 card kinds are gone (6e and 6f: REPASS.md); what stays
-   here is what a form needs of a host: its state machine, its countdown, one answer shared by every copy of the same ask, and the
-   events the screens listen to.
-   create('form', spec, opts) -> <hx-card>     el.update(patch)     el.state
-   Events (bubble from the card, cancelable): 'hx:card-action' {kind, action, data, state, value, card}
-     preventDefault() keeps the card where it is, so the host can drive state with el.update({state}).
-   'hx:card-state' {kind, state, prev, data, card} after every state change.
-   `hx:attention` {source: 'cards', count} whenever the number of cards waiting on the user changes.
-   Sizes: inline (the conversation's measure), compact (the dock), mini (one row: the AskCard's answered row).
-   Keys (KEYMAP section 6): a form's own (form.ts formKey). The focusable element of a form that waits on the user carries
-   data-hx-attention, so F8 / shift+F8 can find it.
-   OWNER DECISION: a card that changes state grows or shrinks over --dur-3 on --spring, so the conversation under
-   it never jumps (the one height animation; under reduced motion it snaps). */
 import { emit } from '../../core/bus';
 import { nid, reduced } from '../../core/dom';
 import { kit } from '@boopis/ui';
@@ -39,7 +26,6 @@ export function emitAttention(): void {
   });
 }
 
-/* swap the card's content in place: the old content fades out first, then the new one settles in */
 function swapRegion(el: HTMLElement, html: string): void {
   if (el.childNodes.length) {
     const g = el.cloneNode(true) as HTMLElement;
@@ -61,14 +47,11 @@ export class HxCard extends HTMLElement {
   data!: Data;
   size!: CardSize;
   opts!: CardOpts;
-  /** a form's own state: typed values and secrets, never in the DOM's events */
   formState: FormState | null = null;
-  /** set while another card with the same id is copying its state onto this one */
   syncing = false;
   private K!: Kind;
   private cardId = '';
   private sig = '';
-  /** when the card last changed state (ms) */
   at = 0;
   private live: HTMLElement | null = null;
   private region: HTMLElement | null = null;
@@ -79,9 +62,7 @@ export class HxCard extends HTMLElement {
   connectedCallback(): void {
     if (!this.kind) return;
     LIVE.add(this);
-    /* the kit's block: on a page that is not yet v7 (the store, connectors, first run) its card is a v7 island */
     if (!this.hasAttribute('data-ui') && !this.parentElement?.closest('[data-ui="v7"]')) {
-      /* on the dock's ground it is the dock's: dark in both themes (the v7 dock is black) */
       if (this.dataset['ground'] === 'dock') kit.applyTheme(this, { theme: 'dark' }); else asV7(this);
     }
     this.tick();
@@ -94,7 +75,6 @@ export class HxCard extends HTMLElement {
   }
 
   init(kind: CardKind, d: Data, opts: CardOpts): void {
-    /* the modules' own shapes: bots pass {bot: id} */
     if (!d.from && d.bot && bot(d.bot)) d.from = d.bot;
     this.kind = kind; this.data = d; this.opts = opts; this.K = KINDS[kind];
     this.formState = newFormState(); if (!d.id) d.id = nid('form-');
@@ -106,7 +86,6 @@ export class HxCard extends HTMLElement {
     this.at = d.decidedAt || Date.now();
     this.dataset['kind'] = kind; this.dataset['size'] = this.size;
     if (opts.ground) this.dataset['ground'] = opts.ground;
-    /* the kit's AskCard block, drawn whole (form.ts): it names itself (a group labelled by its ask); mini is its one row */
     this.innerHTML = '<div data-r="whole"></div>';
     const live = document.createElement('span');
     live.className = 'ui-sr'; live.setAttribute('aria-live', 'polite'); live.setAttribute('role', 'status');
@@ -124,7 +103,6 @@ export class HxCard extends HTMLElement {
     const c: Ctx = { d: this.data, s: this.state, size: this.size, id: this.cardId, at: clock(this.at), card: this, plain: '', tone: 'none', owe: '' };
     try { c.plain = K.text ? String(K.text(c)).replace(/`/g, '') : ''; } catch { c.plain = ''; }
     c.tone = K.tone(c) || 'none';
-    /* what the card owes the user, in the kind's words */
     c.owe = c.tone === 'red' ? (K.stamp ? K.stamp(c) : 'needs you') : '';
     return c;
   }
@@ -168,8 +146,6 @@ export class HxCard extends HTMLElement {
   }
 
   attn(): boolean {
-    /* a mirror is the same ask drawn a second time in another place (the dock's session beside its needs-you page), so it does not
-       wait on the user a second time */
     if (this.hasAttribute('data-mirror')) return false;
     return this.K.tone({ d: this.data, s: this.state, size: this.size }) === 'red';
   }
@@ -194,7 +170,6 @@ export class HxCard extends HTMLElement {
   }
 
   private restoreFocus(key: string): void {
-    /* never a button inside a fading ghost: those are inert copies of what just left */
     const live = (sel: string): HTMLElement | null => Array.from(this.querySelectorAll<HTMLElement & { disabled?: boolean }>(sel)).find((x) => !x.closest('.cd-ghost') && !x.disabled) ?? null;
     let t: HTMLElement | null = null;
     if (key === 'hold') t = live('[data-hold]');
@@ -207,7 +182,6 @@ export class HxCard extends HTMLElement {
   private applyState(c: Ctx): void {
     this.dataset['state'] = this.state;
     this.dataset['tone'] = c.tone;
-    /* KEYMAP section 3: the focusable element of an item that waits on the user carries data-hx-attention (F8 finds it) */
     for (const a of this.querySelectorAll('[data-hx-attention]')) a.removeAttribute('data-hx-attention');
     if (c.owe) {
       const live = (sel: string): HTMLElement | undefined => Array.from(this.querySelectorAll<HTMLElement & { disabled?: boolean }>(sel)).find((x) => !x.closest('.cd-ghost') && !x.disabled);
@@ -215,7 +189,6 @@ export class HxCard extends HTMLElement {
       if (t) t.setAttribute('data-hx-attention', '');
     }
     this.toggleAttribute('data-resolved', this.K.resolved(c));
-    /* aria-busy needs a value: a bare attribute reads as false */
     if (c.tone === 'pulse') this.setAttribute('aria-busy', 'true'); else this.removeAttribute('aria-busy');
   }
 
@@ -224,7 +197,6 @@ export class HxCard extends HTMLElement {
   private hydrateCard(): void {
     const hold = this.holdButton();
     if (hold && !hold.dataset['cdWired']) {
-      /* a form's hold is the kit's (an AskCard's hold chip: kit wire.ts wireHold, wired with the block); holding is a card state too */
       hold.dataset['cdWired'] = '1';
       if (!hold.closest('[data-kit~="AskCard"]')) kit.wireHold(hold);
       hold.addEventListener('ui:commit', (e) => { if (!this.act('approve')) e.preventDefault(); });
@@ -273,7 +245,6 @@ export class HxCard extends HTMLElement {
     const b = (e.target as Element).closest<HTMLButtonElement>('[data-action]');
     if (!b || b.closest('hx-card') !== this || b.disabled) return;
     const action = b.dataset['action'] ?? '';
-    /* a form's own buttons run the form (its submit sends one event with the answer, not two) */
     if (['submit', 'signin', 'scope', 'change'].includes(action)) { this.K.act?.(this, action, { el: b, value: b.dataset['value'] }); return; }
     this.act(action, { el: b });
   }
@@ -290,13 +261,10 @@ export class HxCard extends HTMLElement {
     return ok;
   }
 }
-/* one id, one answer: every card with the same id (the conversation, the dock, the first-run view) takes the state the user
-   gave in any one of them, with the same receipt. Typed values of secret fields never travel: only the receipt does. */
 const SHARED = ['receiptText', 'cancelledText', 'answered'] as const;
 function syncSiblings(src: HxCard, state: string): void {
   for (const c of LIVE) {
     if (c === src || c.kind !== src.kind || c.data.id !== src.data.id || c.state === state) continue;
-    /* what the user decided travels; typing and holding stay where they happen. A failed send reopens the card that was sending */
     if (!['submitting', 'done', 'cancelled', 'expired'].includes(state) && !(state === 'open' && c.state === 'submitting')) continue;
     c.syncing = true;
     for (const k of SHARED) if (src.data[k] !== undefined) (c.data as Record<string, unknown>)[k] = src.data[k];

@@ -1,6 +1,3 @@
-/* Card motion from the tokens. preset: 'settle' = layout travel (--dur-3, --spring); 'fade' = menus and fades
-   (--dur-2, --ease); 'quick' = hover scale (--dur-1, --ease). Under reduced motion transforms go and durations
-   shorten, but state changes still show: reduce, never freeze. */
 import { reduced } from '../../core/dom';
 
 const tok = (name: string, fallback: string): string => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;

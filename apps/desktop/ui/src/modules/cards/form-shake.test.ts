@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* The form card's wrong-entry shake (L-motion-13): every failed submit shakes each wrong field's red edge, a repeat too; typing never does. */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kit } from '@boopis/ui';
 import { setProvider } from '../../data';
