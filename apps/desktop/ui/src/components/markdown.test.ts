@@ -179,7 +179,6 @@ describe('a mention of a bot that is not in the room', () => {
   it('finds the bots a text names that exist and are not members, by the engine handle rule', () => {
     expect(mentionsOutside('@nimbus can you look?', members, known).map((b) => b.name)).toEqual(['nimbus']);
     expect(mentionsOutside('@NIMBUS and @nimbus and @kai', members, known).map((b) => b.name)).toEqual(['nimbus']);
-    /* a trailing full stop is part of the handle, as the engine reads it: "@nimbus." names nobody */
     expect(mentionsOutside('thanks @nimbus.', members, known)).toEqual([]);
     expect(mentionsOutside('ask @nimbus, then @all', members, known).map((b) => b.name)).toEqual(['nimbus']);
     expect(mentionsOutside('@nobody and @kai', members, known)).toEqual([]);
@@ -202,7 +201,7 @@ describe('a mention of the person in a room (the engine’s handle for them, @us
     const you = d.querySelector('[data-kit~="InlineChip"][data-kind="you"]');
     expect(you?.textContent).toBe('you');
     expect(you?.querySelector('.ui-orb')).toBeNull();
-    expect(you?.tagName).toBe('SPAN');   /* nothing to open */
+    expect(you?.tagName).toBe('SPAN');
     expect(d.textContent).toBe('you, the fixes are ready. Should she go ahead?');
   });
   it('reads it exactly as the engine reads a handle: any case, never with a mark glued to it, never outside a room', () => {
@@ -237,9 +236,6 @@ describe('a mention of the person in a room (the engine’s handle for them, @us
   });
 });
 
-/* The mention rule has one copy, apps/shared/data/room-mentions.json, which the host's scanner (src-tauri/src/rooms/mentions.rs, its
-   test `the_scanner_is_the_data_files_rule`) and this renderer both read. The cases below are the host's own, so the two scanners are
-   held to the same answers. */
 describe('the mention rule is the shared file’s, and scans as the host’s scanner does', () => {
   it('takes the pattern, the room’s words and the person’s handle from the file', () => {
     expect(rule.version).toBe(1);

@@ -1,11 +1,8 @@
 // @vitest-environment jsdom
-/* The stack's cluster (the collapsed sidebar's group avatar): where each member lies for two to six members, the same every time,
-   and the markup the kit draws from it. The line stack is checked where it is drawn (modules/bots/groups.test.ts, one-look.test.ts). */
 import { describe, expect, it } from 'vitest';
 import { clusterLayout, stack, stackSplit } from '@boopis/ui';
 
 const S = 16;
-/** the distance between two places' centres */
 const apart = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 describe('clusterLayout', () => {
@@ -26,7 +23,7 @@ describe('clusterLayout', () => {
       const { at } = clusterLayout(n, S);
       for (let i = 0; i < n; i++) {
         const d = apart(at[i]!, at[(i + 1) % n]!);
-        if (n > 2 || i === 0) expect(Math.abs(d - (2 * S) / 3)).toBeLessThanOrEqual(1);   /* whole pixels move a centre by half a pixel at most */
+        if (n > 2 || i === 0) expect(Math.abs(d - (2 * S) / 3)).toBeLessThanOrEqual(1);
       }
     }
     for (const n of [5, 6]) {

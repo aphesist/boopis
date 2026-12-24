@@ -1,5 +1,3 @@
-/* A drawn orb following its bot's state in place (never drawn again): the thinking pulse as it starts thinking, one spin as it starts
-   to work, and the happy eyes held when its work ends (MOTION-SPEC 4.2). */
 import { reduced } from '../core/dom';
 import { busy, DONE_HOLD_MS, DOTS, DOTS_S, moves, sized, WORK, WORK_DOT } from './orb-states';
 
@@ -8,10 +6,9 @@ const SEEN = new WeakMap<Element, Followed>();
 const isWork = (r: string): boolean => r === WORK || r === WORK_DOT;
 const call = (o: Element, m: string, ...a: unknown[]): void => {
   const fn = (o as unknown as Record<string, unknown>)[m];
-  if (typeof fn === 'function') { try { (fn as (...x: unknown[]) => unknown).apply(o, a); } catch { /* not upgraded yet */ } }
+  if (typeof fn === 'function') { try { (fn as (...x: unknown[]) => unknown).apply(o, a); } catch { } }
 };
 
-/** the two side discs of the pulse, beside the shrunken body: CSS on the orb's wrapper (orb.css `data-dots`), for the pulse's length */
 function sideDots(o: Element): void {
   const w = o.parentElement;
   if (!w?.classList.contains('ui-orb')) return;
@@ -22,7 +19,6 @@ function sideDots(o: Element): void {
   window.setTimeout(() => { w.removeAttribute('data-dots'); }, ms);
 }
 
-/** what an orb shows for its bot's reaction `want`: `write` puts a reaction on it (each surface writes its own attributes) */
 export function followReaction(o: Element | null | undefined, want: string, write: (r: string) => void): void {
   if (!o) return;
   const size = +(o.getAttribute('size') ?? 0) || 20, next = sized(want, size);
@@ -39,14 +35,12 @@ export function followReaction(o: Element | null | undefined, want: string, writ
   }
   window.clearTimeout(f.done); f.done = 0;
   f.was = next;
-  write(next);   /* the reaction first: orb2 drops an emote that a reaction change follows (the pulse never played in 0.1.10 QA) */
+  write(next);
   if (next === 'thinking' && was !== 'thinking' && !reduced() && !o.hasAttribute('static')) { call(o, 'emote', DOTS); sideDots(o); }
   if (isWork(next) && !isWork(was) && !reduced()) call(o, 'spin', 'turntable');
 }
 
-/** the mode a state draws in: the drift lets a body that works move (MOTION-SPEC 4.2 measured it in a sidebar row), else `rest` */
 export const modeFor = (reaction: string, rest: string): string => (moves(reaction) ? 'drift' : rest);
-/** forget an orb's history: it now stands for another bot, whose reaction is `now` (no pulse, spin or happy eyes for the change) */
 export function forget(o: Element, now?: string): void {
   const f = SEEN.get(o); if (f) window.clearTimeout(f.done);
   if (now === undefined) SEEN.delete(o); else SEEN.set(o, { was: sized(now, +(o.getAttribute('size') ?? 0) || 20), done: 0 });

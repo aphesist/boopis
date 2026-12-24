@@ -1,16 +1,4 @@
-/* The scroll area (scroll.ts, scroll-edges.ts): every scroller in the app, one scrollbar (R-scroll-1 to 9). Kept when the v6 component
-   library went at the repass's step 2b: a behaviour every scroller uses, not a look of v6's. */
-/* ───────────── scroll area: every scroller in the app, one scrollbar (DESIGN-SYSTEM.md §7.1, R-scroll-1 to 9; owner test 1, 9) ─────────────
-   One kit bar: a 6 px thumb in an 8 px bar, the whole 8 under the pointer, a quiet mix of the theme's --text, no track. It is hidden at
-   rest: it fades in while its scroller scrolls (`data-scrolling`, set by scroll-edges.ts's one passive listener and cleared
-   --scroll-idle after the scrolling stops) or while the pointer is over the scroller, and fades out after. The fade is --sb-a, a
-   registered number the thumb's colour is mixed by: the engines draw no transition on a scrollbar's own parts, only a property they
-   inherit, so the scroller transitions it and its children each set their own (`> *`), which stops the inheritance one level down
-   (the fade restyles the scroller and its children, never their subtrees). Reduced motion: the --dur-* tokens are 1 ms, so it shows
-   and goes at once. WebKitGTK, WKWebView and WebView2 (Chromium) all draw ::-webkit-scrollbar, and Chromium 121 and later turn those
-   rules off on an element that sets scrollbar-width or scrollbar-color, so the standard pair is set only where the engine has no
-   ::-webkit-scrollbar at all (the @supports at the end); no engine the app runs in draws an overlay bar with a styled thumb, so the
-   bar keeps its 8 px column (--stable keeps it reserved). */
+/* HAZARD: the engines draw no transition on a scrollbar's own parts, only on a registered property they inherit. */
 @property --sb-a { syntax: '<number>'; inherits: true; initial-value: 0; }
 :where(.ui-scroll, .k7-field__input, .k7-composer__text) { --sb-a: 0; transition: --sb-a var(--dur-3) var(--ease-out); }
 :where(.ui-scroll) > * { --sb-a: 0; }
@@ -26,27 +14,15 @@
 } }
 :where(:root, .ui-root, .ui-scope, [data-layer-host], .ui-scroll):is(::-webkit-scrollbar-track, ::-webkit-scrollbar-corner), :where(:root, .ui-root, .ui-scope, [data-layer-host], .ui-scroll) :is(::-webkit-scrollbar-track, ::-webkit-scrollbar-corner) { background: transparent; }
 :where(:root, .ui-root, .ui-scope, [data-layer-host], .ui-scroll)::-webkit-scrollbar-button, :where(:root, .ui-root, .ui-scope, [data-layer-host], .ui-scroll) ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
-/* the scroller itself (R-scroll-6 to 8): vertical by default (rows ellipsise, so it never scrolls sideways); --x a strip, code or a
-   diff; --both a wide code block; --bare hides the bar (a tab strip, which fades its cut edge instead, R-scroll-7 and 9). It contains
-   its scroll, so a wheel at its end never moves what is behind a dialog or a panel (R-scroll-8).
-   --inset-end, --inset-both: the scroller ends at a curved corner of its container (a dialog's body, the palette's list, a listbox),
-   so the track stops short of the curve by the container's radius (R-scroll-5, Proposed: this rule and those two lines).
-   --stable: a scroller whose content changes length while it is on screen (a dialog's body, the right panel, the sidebar lists, the
-   palette's list) keeps its gutter, so nothing reflows when the thumb appears; the idle track is clear (R-scroll-4, Proposed: this
-   one rule). It publishes the gutter as --scroll-gutter, and what pads the scroller's end takes it off (the side padding less the
-   bar), so the content stays centred in its surface. */
 .ui-scroll { overflow: hidden auto; overscroll-behavior: contain; }
 .ui-scroll--x { overflow: auto hidden; }
 .ui-scroll--both { overflow: auto; }
+/* HAZARD: Chromium 121 and later drop ::-webkit-scrollbar on an element that sets scrollbar-width or scrollbar-color. */
 .ui-scroll--bare { scrollbar-width: none; }
-.ui-scroll--bare::-webkit-scrollbar { display: none; width: 0; height: 0; }   /* width 0 too: an engine that keeps a hidden bar's column would move what is centred in it */
+.ui-scroll--bare::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .ui-scroll--inset-end::-webkit-scrollbar-track { margin-block-end: var(--r-outer, 0px); }
 .ui-scroll--inset-both::-webkit-scrollbar-track { margin-block: var(--r-outer, 0px); }
 .ui-scroll--stable { overflow-y: scroll; --scroll-gutter: var(--scroll-size); }
-/* A scroller draws no fade of its own (R5): its cut edges are the overlay edges of a ScrollFrame (v7/scroll-frame), which reads the flags
-   scroll-edges.ts keeps. Two legacy masks remain, below and in scroll-sideways.css. */
-/* LEGACY, L-scroll-13 (the feature track's locks): the new-bot card, the new-group scroller, the setup page's body, the bot settings sheet's body and an
-   unframed menu list keep the 16 px mask they had, until those areas move onto a ScrollFrame. Nothing else may use it (R5 red list). */
 :is(.hx-newbot > .k7-dialog, .bt-new-scroll, .k7-setup__body, .k7-pane[data-variant="sheet"] > .k7-pane__body, .k7-menu__list:not(.k7-sframe__scroller)).ui-scroll { --fade-t: 0px; --fade-b: 0px; }
 :is(.hx-newbot > .k7-dialog, .bt-new-scroll, .k7-setup__body, .k7-pane[data-variant="sheet"] > .k7-pane__body, .k7-menu__list:not(.k7-sframe__scroller)).ui-scroll[data-more-top] { --fade-t: var(--scroll-fade); }
 :is(.hx-newbot > .k7-dialog, .bt-new-scroll, .k7-setup__body, .k7-pane[data-variant="sheet"] > .k7-pane__body, .k7-menu__list:not(.k7-sframe__scroller)).ui-scroll[data-more-bottom] { --fade-b: var(--scroll-fade); }

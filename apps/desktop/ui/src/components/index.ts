@@ -7,17 +7,14 @@ import { stack } from './stack';
 import type { StackOpts } from './stack';
 import type { ModelOpts, ModelRef } from './model-mark';
 
-/* the v7 kit (DESIGN-SYSTEM.md v7 section 21), on a v7 root */
 export { kit, kitVariants, MOD_MARK, parseLiteral, setTokenReader } from './v7';
 export type * from './v7';
 
-/* glyphs, words for assistive tech, copying, escaping */
 export { icon, iconNames } from './icons';
 export { announce } from './announce';
 export { copyText } from './clipboard';
 export { esc } from '../core/dom';
 
-/* the orbs: a bot's face, its state map, its look; the runtime the dock, the rooms and the rail wire */
 export { orb, orbHtml, isInkBot, liven, glance, oc, startGlance, paintLook, repaintLook, restReact, followState, settle } from './orb';
 export { forget as forgetState } from './orb-follow';
 export { DONE_HOLD_MS } from './orb-states';
@@ -28,22 +25,18 @@ export { lookOf, lookFor, lookAttrs, drawnColour, sameLook, shapeOf, colourOf, c
 export type { Look, LookSource, RollOpts } from './look';
 export { stack, clusterLayout, namesList, stackSplit } from './stack';
 export type { ClusterPlace, StackOpts } from './stack';
-/** the avatar stack as an element (the lab's specimens) */
 export const stackOf = (o: StackOpts): HTMLElement => frag(stack(o));
 export { flushParked, holdOutsideDock, releaseOutsideDock } from './orb-runtime';
 export { orbsDrawn, orbState, setupOrbs } from './orb-worker/host';
 export { installLogoRuntime } from './logo-runtime';
 export { FACE_SCALE_MAX, REST_REACTION } from './orb-pose';
 
-/* a model's mark and name: `modelMark(ref, opts)` draws the mark; its properties read the family and the name from a model id */
 export const modelMark = Object.assign(modelMarkEl, { called: modelName, short: shortName, provider: providerName, same: sameModel, split: splitRef, canon, aliasOf, family: modelFamily, parse: parseRoute, last: lastModel, isRoute, swap: swapMark, families: modelFamilies });
 export { markHTML, modelHTML, routeHTML, isKnownModel } from './model-mark';
 export type { ModelRef, ModelOpts, MarkOpts, ModelFamily } from './model-mark';
-/** a model's mark and name as an element, and a route of them (the lab's specimens) */
 export const modelEl = (ref: ModelRef, o?: ModelOpts): HTMLElement => frag(modelHTML(ref, o));
 export const routeEl = (text: string, o?: ModelOpts): HTMLElement => frag(routeHTML(text, o));
 
-/* what a bot or an agent wrote: `markdown(text, ctx)` draws it; its properties are the parts the surfaces use */
 export const markdown = Object.assign(markdownEl, {
   html: markdownHTML, inline: inlineHTML, plain: plainHTML, files: fileSpans, fileWords, fileChip: fileChipHTML, code: codeHTML, blocks: splitBlocks, stream: streamMarkdown, arrive, wire: wireMarkdown, codeOf,
   outsiders: mentionsOutside, handles: mentionHandles, resolve: resolveMentions, target: mentionTarget, spans: mentionSpans, toYou: addressesYou,
@@ -52,7 +45,6 @@ export const markdown = Object.assign(markdownEl, {
 export { inlineCodeHTML, pathCandidates, upgradePaths, EVERYONE_HANDLES, HUMAN_HANDLE, MENTION_SOURCE } from './markdown';
 export type { MarkdownCtx, MdBot, PathTarget, Block as MarkdownBlock, MentionSpan, MentionTarget } from './markdown';
 
-/* the floating layer (one open at a time, placed by place.ts), the tooltip that names a control, the corners, the scroll areas */
 export { layer, popover } from './layer';
 export { tooltip } from './tooltip';
 export { keyboardFocus, modality, startModality } from './modality';
@@ -64,11 +56,9 @@ export { keepPlace } from './keep-place';
 export { botColours } from './v7/avatar/avatar';
 export type { KeepPlace, KeepPlaceOpts } from './keep-place';
 
-/* the card host (`hx-card`): a form drawn with the kit, wherever a card goes */
 export { card, setCardFactory } from './card-registry';
 export type { CardFactory, CardSize, CardKind, CardOpts, CardLike, CardData } from './card-registry';
 
-/* the labs' marks on their sign-in (ADR-0040) and the Store's and Connectors' item marks (conflict 30) */
 export { SIGNIN_BRANDS, signinButton, signinLabel, signinLogo, signinMark } from './signin-marks';
 export type { SigninBrand, SigninButtonOpts } from './signin-marks';
 export { labMark, hasLabMark } from './lab-mark';

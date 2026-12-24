@@ -1,5 +1,3 @@
-/* The kit build's entry (`pnpm kit`, vite.kit.config.ts): the library's public API (index.ts) and its stylesheets, in the order
-   styles/index.ts loads them. The app does not import this file: it imports `@boopis/ui` (index.ts). */
 import '../styles/tokens.css';
 import './corners.css';
 import './scroll.css';

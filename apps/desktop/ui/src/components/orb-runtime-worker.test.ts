@@ -3,8 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { installShim } from './orb-worker/shim';
 import { installOrbRuntime } from './orb-runtime';
 
-/* In the orb worker `document` is a shim and there is no layout: a fit out of view must repaint at once, as before the page's
-   wait-for-view path, or a still orb fitted while hidden stays blank when it shows. */
 describe('an orb resized out of view, in the worker', () => {
   it('repaints a still orb at once, so it is drawn when it comes into view', () => {
     installShim({ dpr: 1, reduced: false, dark: false });
@@ -21,7 +19,7 @@ describe('an orb resized out of view, in the worker', () => {
     o.target = 40;
     expect(() => o._fit()).not.toThrow();
     expect(calls).toEqual(['fit', 'draw']);
-    o._visible = true;                       /* it scrolls in: nothing is left to draw */
+    o._visible = true;
     expect(calls).toEqual(['fit', 'draw']);
   });
 });

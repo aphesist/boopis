@@ -1,24 +1,3 @@
-/* Markdown: the one renderer for what bots and agents write (the group room, a bot's own chat, Sessions, mods). A subset, drawn
-   with the library's own parts and nothing else (DESIGN-SYSTEM.md 14.5 and 14.7, the chat research's direction A):
-     blocks   paragraphs (one newline is a line break), # to ### (one heading size, 14/600), lists (nested by indent), quotes,
-              a hairline for ---, tables (they scroll sideways), fenced code (the well: language, line count, Copy, Wrap, folded
-              past 14 lines to 12), images (an attachment chip: the app loads nothing remote)
-     inline   **bold**, *italic* and _italic_, ~~struck~~, `code`, [links](https://...) and bare https links, @mentions, paths
-   Raw HTML is never HTML: everything is escaped first. The parse is pure (no DOM), so the tests read it as text; `markdown()`
-   wires a drawn block (the code well's buttons). What a mention or a path opens is the surface's: the renderer draws them as
-   buttons carrying `data-mention` and `data-path`, and the surface listens.
-
-   Mentions match the engine's own pattern exactly (`@([A-Za-z0-9][A-Za-z0-9._:-]*)`, case-insensitive), read from the one copy of the
-   rule the host reads too (`apps/shared/data/room-mentions.json`; the host's scanner is `rooms/mentions.rs`): a full stop right after a
-   name is part of the handle, so "@kai." names nobody called "kai" and stays text, as the engine reads it. A handle nobody has
-   stays text; `@all` and `@everyone` name the whole room when the surface gives its members. In a room (`you`), `@user` is the
-   person: the engine shows the members every message the person writes as "User (user): ..." (`hosted_room_discussion._format_message`),
-   so `user` is the handle a member writes to address them; it is drawn as the person's own capsule, and a message that holds it
-   is marked `data-to-you`. A member whose handle is `user` keeps it, as the engine resolves members first.
-
-   Paths are candidates until the host says they exist: a code span that reads as a path (no spaces, a slash or a known
-   extension) is drawn as code with `data-path`, and `upgradePaths` turns the ones the host resolved into buttons. Nothing is
-   guessed: an unresolved path stays code. */
 import { attrs, cx, esc } from '../core/dom';
 import type { BotLike } from './bot-state';
 import { button } from './v7/button/button';
@@ -26,37 +5,23 @@ import { iconButton } from './v7/icon-button/icon-button';
 import { inlineChip } from './v7/inline-chip/inline-chip';
 import rule from '../../../../shared/data/room-mentions.json';
 
-/** the engine's mention pattern (hosted_room_discussion._MENTION_RE, re.IGNORECASE), unchanged, as the shared rule states it */
 export const MENTION_SOURCE: string = rule.pattern;
-/** every mention in a text, by the shared rule's pattern and case rule */
 const mentionRe = (): RegExp => new RegExp(MENTION_SOURCE, rule.ignore_case ? 'gi' : 'g');
-/** the handles that name the whole room (`@all`, `@everyone`), case folded */
 export const EVERYONE_HANDLES: readonly string[] = rule.everyone.map((h) => h.toLowerCase());
 const EVERYONE = new Set(EVERYONE_HANDLES);
-/** the person's handle in a room: the engine labels what they write "User (user)" in every member's prompt */
 export const HUMAN_HANDLE: string = rule.user.toLowerCase();
 
-/** a bot a mention names */
 export interface MdBot extends BotLike { id: string; name: string; handle?: string | undefined }
 export interface MarkdownCtx {
-  /** a handle as written (without "@") to the bot it names, or null: a handle nobody has stays text */
   mention?: ((handle: string) => MdBot | null) | undefined;
-  /** a handle that names a bot that exists but is not in this room: it is drawn as a muted chip saying so (a handle no bot has stays text) */
   outside?: ((handle: string) => MdBot | null) | undefined;
-  /** what the muted chip says after the name (default "isn't in this room") */
   outsideNote?: string | undefined;
-  /** the room's members: `@all` and `@everyone` become one chip with their orbs; without it they stay text */
   everyone?: readonly MdBot[] | undefined;
-  /** a room's conversation: `@user`, the engine's handle for the person, is drawn as the person's capsule ("you"), and a message
-      that holds it is marked as addressed to them */
   you?: boolean | undefined;
-  /** code longer than this many lines folds to `fold - 2` lines (default 14, so 12 show) */
   fold?: number | undefined;
-  /** links to https only (a mod's tree: MODS section 2); http stays words */
   httpsOnly?: boolean | undefined;
 }
 
-/** the handles a text mentions, as the engine matches them (case folded, in order, once each) */
 export function mentionHandles(text: string): string[] {
   const out: string[] = [];
   for (const m of String(text ?? '').matchAll(mentionRe())) {
@@ -65,8 +30,6 @@ export function mentionHandles(text: string): string[] {
   }
   return out;
 }
-/** whom a message names, the way the engine resolves it (`resolve_mentions` with default_all off): the members whose handle it
-    names, or all of them for @all and @everyone; an unknown handle (or "@kai." for kai) names nobody */
 export function resolveMentions<M extends { handle: string }>(text: string, members: readonly M[]): { members: M[]; everyone: boolean } {
   const hs = mentionHandles(text);
   const everyone = hs.some((h) => EVERYONE.has(h));
@@ -74,8 +37,6 @@ export function resolveMentions<M extends { handle: string }>(text: string, memb
   return { members: members.filter((m) => hs.includes(m.handle.toLowerCase())), everyone };
 }
 
-/** the bots a text mentions that are not among `members`, by the engine's rule (a handle is the whole run after the `@`, so "@nimbus."
-    names nobody; `@all` and `@everyone` name the room, never an outsider); `known` are the bots that exist, by `handle` */
 export function mentionsOutside<M extends { handle: string }, B extends { handle: string }>(text: string, members: readonly M[], known: readonly B[]): B[] {
   const inside = new Set(members.map((m) => m.handle.toLowerCase()));
   const out: B[] = [];
@@ -87,11 +48,8 @@ export function mentionsOutside<M extends { handle: string }, B extends { handle
   return out;
 }
 
-/* ───────────── paths ───────────── */
 const EXT = 'json|jsonl|md|mdx|txt|py|ts|tsx|js|jsx|mjs|cjs|rs|go|rb|java|kt|swift|c|h|cc|cpp|hpp|cs|php|sh|bash|zsh|fish|ps1|yaml|yml|toml|ini|cfg|conf|env|lock|xml|html|htm|css|scss|sql|csv|tsv|log|png|jpg|jpeg|gif|webp|svg|pdf|mp3|mp4|mov|wav|ogg|webm|zip|gz|tar|tgz|wasm|ipynb|vue|svelte|lua|dart|ex|exs|erl|hs|ml|nix|proto|graphql|tf';
 const FILE_RE = new RegExp('^[\\w.@+-]*\\.(?:' + EXT + ')$', 'i');
-/** a code span that reads as a path: no spaces, not a link, a slash between names or a file name with a known extension;
-    a trailing `:line` or `:line:col` is allowed (the path is what comes before it) */
 export function pathCandidate(code: string): string | null {
   const s = code.trim();
   if (!s || s !== code || /\s/.test(s) || s.length > 400 || /^[a-z][a-z0-9+.-]*:\/\//i.test(s) || s.startsWith('@')) return null;
@@ -102,13 +60,10 @@ export function pathCandidate(code: string): string | null {
   if (/^~(\/[\w.@+-]+)+\/?$/.test(p)) return p;
   return null;
 }
-/** what the host says a path is */
 export interface PathTarget { path: string; abs: string; kind: 'file' | 'folder' }
-/** a resolved path as a button: the code chip with a file or folder glyph, its folders cut from the left so the name shows */
 export function pathHTML(t: PathTarget, label?: string): string {
   return inlineChip({ kind: 'reference', text: label ?? t.path, action: true, label: t.abs + '. Open it, or press the menu key for more', attrs: { 'data-path': t.path, 'data-abs': t.abs, 'data-kind': t.kind, 'data-tip': t.abs, 'aria-haspopup': 'menu' } });
 }
-/** turn the path candidates under `root` that the host resolved into buttons (the others stay code) */
 export function upgradePaths(root: ParentNode, resolved: ReadonlyMap<string, PathTarget>): number {
   let n = 0;
   for (const c of root.querySelectorAll<HTMLElement>('code[data-path]')) {
@@ -120,12 +75,8 @@ export function upgradePaths(root: ParentNode, resolved: ReadonlyMap<string, Pat
   }
   return n;
 }
-/** the candidates under `root` still waiting for the host */
 export const pathCandidates = (root: ParentNode): string[] => [...new Set([...root.querySelectorAll<HTMLElement>('code[data-path]')].map((c) => c.dataset['path'] ?? '').filter(Boolean))];
 
-/* ───────────── mentions ───────────── */
-/** what a handle names in a context, by the engine's rule: a bot of this conversation, the whole room (`@all`, `@everyone`), the
-    person (`@user`, in a room), or a bot that exists but is not here; null when it names nobody (it stays text) */
 export type MentionTarget = { kind: 'bot'; bot: MdBot } | { kind: 'out'; bot: MdBot } | { kind: 'all'; members: readonly MdBot[] } | { kind: 'you' };
 export function mentionTarget(handle: string, ctx: MarkdownCtx): MentionTarget | null {
   const k = handle.toLowerCase();
@@ -136,8 +87,6 @@ export function mentionTarget(handle: string, ctx: MarkdownCtx): MentionTarget |
   const o = ctx.outside?.(handle);
   return o ? { kind: 'out', bot: o } : null;
 }
-/** the same targets as the v7 kit's InlineChips (board 12): a member's orb and name in its colour (a control: it opens the bot), the
-    room's stack for @all, the amber "you" capsule, a bot that is not here muted */
 function kitTargetHTML(t: MentionTarget, word: string, ctx: MarkdownCtx): string {
   if (t.kind === 'you') return inlineChip({ kind: 'you' });
   if (t.kind === 'all') return inlineChip({ kind: 'mention', text: word, members: t.members, action: true, label: word + ': ' + t.members.map((m) => m.name).join(', '), attrs: { 'data-mention': '@all' } });
@@ -146,13 +95,9 @@ function kitTargetHTML(t: MentionTarget, word: string, ctx: MarkdownCtx): string
 }
 const targetHTML = (t: MentionTarget, word: string, ctx: MarkdownCtx): string => kitTargetHTML(t, word, ctx);
 const hasMentions = (ctx: MarkdownCtx): boolean => !!(ctx.mention || ctx.everyone || ctx.outside || ctx.you);
-/** whether a text addresses the person: a room's member wrote `@user` (the engine's handle for them), and no member answers to it */
 export const addressesYou = (text: string, ctx: MarkdownCtx): boolean => !!ctx.you && mentionSpans(text, ctx).some((s) => s.target.kind === 'you');
 
-/** a mention in a text: where it starts, its words exactly as written ("@kai", "@All"), and what it names */
 export interface MentionSpan { at: number; text: string; target: MentionTarget }
-/** the mentions a text holds that name someone in this context, matched by the engine's pattern anywhere in the text (the engine
-    does not ask for a word start: "me@kai" names kai to it too) */
 export function mentionSpans(text: string, ctx: MarkdownCtx): MentionSpan[] {
   if (!hasMentions(ctx)) return [];
   const out: MentionSpan[] = [];
@@ -175,37 +120,29 @@ export function fileSpans(text: string): FileSpan[] {
 export const fileChipHTML = (f: { name: string; path: string }, words?: string): string =>
   inlineChip({ kind: 'reference', text: '@' + f.name, ...(words != null ? { words } : {}), attrs: { 'data-tip': f.path } });
 
-/** inline `code` in a data string as the kit's code chips (InlineChip code), everything else escaped: words the app writes about a
-    session (a child task's title, a council's question), not markdown */
 export const inlineCodeHTML = (text: string): string => esc(text).replace(/`([^`]+)`/g, '<code class="k7-chip-in k7-code">$1</code>');
 
-/* ───────────── inline ───────────── */
 const linkHost = (href: string): string => href.replace(/^https?:\/\//i, '').replace(/[/?#].*$/, '');
 const SAFE_URL = /^https?:\/\/[^\s<>"'`]+$/i;
 const PH = (k: string, i: number): string => '\u0000' + k + i + '\u0000';
 
-/** one line of inline markdown to HTML (escaped first; code, links and images are held aside while the rest is styled) */
 export function inlineHTML(src: string, ctx: MarkdownCtx = {}): string {
   const held: string[] = [];
   const hold = (h: string): string => { held.push(h); return PH('h', held.length - 1); };
   let s = String(src ?? '');
   const ok = (href: string): boolean => SAFE_URL.test(href) && (!ctx.httpsOnly || /^https:/i.test(href));
-  /* code spans: `x` or ``x`` */
   s = s.replace(/(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/g, (_m, _t: string, body: string) => {
     const code = body.length > 2 && body.startsWith(' ') && body.endsWith(' ') ? body.slice(1, -1) : body;
     const p = pathCandidate(code);
     return hold('<code class="k7-chip-in k7-code"' + attrs({ 'data-path': p }) + '>' + esc(code) + '</code>');
   });
   const linkHTML = (label: string, href: string): string => inlineChip({ kind: 'cite', text: '', href, attrs: { 'data-tip': linkHost(href) } }).replace('</a>', label + '</a>');
-  /* images: an attachment chip (nothing remote is loaded), a link to it when it is on the web */
   s = s.replace(/!\[([^\]\n]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (_m, alt: string, href: string) => {
     const name = alt.trim() || href.replace(/[?#].*$/, '').split('/').pop() || 'image';
     const chip = inlineChip({ kind: 'reference', text: name, attrs: { 'data-md-image': '' } });
     return hold(ok(href) ? '<a class="ui-md__image-link"' + attrs({ href, target: '_blank', rel: 'noopener noreferrer', 'data-tip': linkHost(href), 'aria-label': name + ', image' }) + '>' + chip + '</a>' : chip);
   });
-  /* links: [label](https://...) ; anything but http and https keeps its words and loses its target */
   s = s.replace(/\[([^\]\n]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (_m, label: string, href: string) => (ok(href) ? hold(linkHTML(inlineHTML(label, { ...ctx, mention: undefined, everyone: undefined }), href)) : hold(inlineHTML(label, ctx))));
-  /* autolinks: <https://...> and bare https://... (a closing mark of the sentence stays outside) */
   s = s.replace(/<(https?:\/\/[^\s<>]+)>/gi, (m, href: string) => (ok(href) ? hold(linkHTML(esc(href), href)) : m));
   s = s.replace(/(^|[\s(])(https?:\/\/[^\s<>"'`]+)/gi, (_m, pre: string, raw: string) => {
     let href = raw, tail = '';
@@ -213,19 +150,16 @@ export function inlineHTML(src: string, ctx: MarkdownCtx = {}): string {
     return ok(href) ? pre + hold(linkHTML(esc(href), href)) + tail : pre + raw;
   });
   s = esc(s);
-  /* emphasis */
   s = s.replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^\w])__(?=\S)([\s\S]*?\S)__(?!\w)/g, '$1<strong>$2</strong>')
     .replace(/(^|[^*\w])\*(?=[^\s*])([^*]*?[^\s*])\*(?!\*)/g, '$1<em>$2</em>')
     .replace(/(^|[^\w])_(?=[^\s_])([^_]*?[^\s_])_(?!\w)/g, '$1<em>$2</em>')
     .replace(/~~(?=\S)([\s\S]*?\S)~~/g, '<del>$1</del>');
-  /* mentions, by the engine's pattern; an unknown handle stays as written */
   if (hasMentions(ctx)) s = s.replace(mentionRe(), (m, h: string) => { const t = mentionTarget(h, ctx); return t ? hold(targetHTML(t, '@' + h, ctx)) : m; });
   for (let i = held.length - 1; i >= 0; i--) s = s.split(PH('h', i)).join(held[i] ?? '');
   return s;
 }
 
-/** what the user wrote, as written (no markdown: a person's message is not styled), with its mentions as chips */
 export function plainHTML(src: string, ctx: MarkdownCtx = {}): string {
   const s = String(src ?? '');
   let out = '', i = 0;
@@ -234,9 +168,7 @@ export function plainHTML(src: string, ctx: MarkdownCtx = {}): string {
   return out + esc(s.slice(i));
 }
 
-/* ───────────── blocks ───────────── */
 export type BlockKind = 'p' | 'h' | 'list' | 'quote' | 'hr' | 'table' | 'code';
-/** a top-level block and the source it came from; `open` is a fence not closed yet (a reply still arriving) */
 export interface Block { kind: BlockKind; src: string; open?: boolean }
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([\w.+#-]*)[^`]*$/;
@@ -247,7 +179,6 @@ const QUOTE = /^ {0,3}>\s?(.*)$/;
 const TROW = /^\s*\|.*\|\s*$/;
 const TSEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 
-/** split a text into its top-level blocks */
 export function splitBlocks(text: string): Block[] {
   const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
   const out: Block[] = [];
@@ -278,7 +209,6 @@ export function splitBlocks(text: string): Block[] {
     }
     if (ITEM.test(line)) {
       let j = i + 1;
-      /* an item goes on while lines are items, indented continuations, or a blank line followed by more of the list */
       while (j < lines.length) {
         const l = lines[j] ?? '';
         if (ITEM.test(l) || (/^\s{2,}\S/.test(l))) { j++; continue; }
@@ -299,7 +229,6 @@ export function splitBlocks(text: string): Block[] {
 }
 
 interface ListNode { ord: boolean; start: number; items: { text: string[]; kids: ListNode | null }[] }
-/** a list block's lines as lists: nested by indent; a change from bullets to numbers at one depth starts a new list */
 function listsOf(lines: readonly string[]): ListNode[] {
   const roots: ListNode[] = [];
   const stack: { indent: number; node: ListNode }[] = [];
@@ -335,7 +264,6 @@ function listHTML(n: ListNode, ctx: MarkdownCtx): string {
 }
 const cells = (row: string): string[] => row.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
 
-/** a fenced code block: the well, its language and line count, Copy in its corner, Wrap, and the fold */
 export function codeHTML(lang: string, code: readonly string[], ctx: MarkdownCtx = {}): string {
   const fold = Math.max(4, ctx.fold ?? 14), show = fold - 2;
   const lines = code.length && code[code.length - 1] === '' ? code.slice(0, -1) : [...code];
@@ -355,7 +283,6 @@ export function codeHTML(lang: string, code: readonly string[], ctx: MarkdownCtx
     '</div>';
 }
 
-/** one block to HTML */
 export function blockHTML(b: Block, ctx: MarkdownCtx = {}): string {
   const lines = b.src.split('\n');
   switch (b.kind) {
@@ -381,7 +308,6 @@ export function blockHTML(b: Block, ctx: MarkdownCtx = {}): string {
   }
 }
 
-/** a whole text to HTML: the prose wrapper and its blocks */
 export function markdownHTML(text: string, ctx: MarkdownCtx = {}, o: { class?: string } = {}): string {
-  return '<div class="' + cx('ui-prose ui-md', o.class) + '">' + splitBlocks(text).map((b) => blockHTML(b, ctx)).join('') + '</div>';   /* the kit's Bubble carries the wash of a text addressed to you */
+  return '<div class="' + cx('ui-prose ui-md', o.class) + '">' + splitBlocks(text).map((b) => blockHTML(b, ctx)).join('') + '</div>';
 }

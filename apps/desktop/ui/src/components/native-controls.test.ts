@@ -1,8 +1,3 @@
-/* The guard: no control whose look comes from the browser or the OS comes back into `src` (docs/UI-CONTROLS.md).
-   It reads every source file and fails on a native select, a date or colour field, a spin button, a stock checkbox or radio, a
-   title="" tooltip used as UI, a native alert, or an unthemed dialog, unless the file is on the allowlist below with the reason
-   written next to it. An allowlist entry nobody uses any more fails too, so the list stays true.
-   A new control is built in the kit (`src/components/v7/`) from the design system; do not add to the allowlist to ship one. */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,7 +23,6 @@ const RULES: readonly Rule[] = [
   { id: 'disclosure-widget', what: 'a native <details>, <summary>, <progress> or <meter>', instead: 'the kit\'s Disclosure, SectionHead and ticks', re: /<(?:details|summary|progress|meter)\b/ }
 ];
 
-/** where a rule is allowed, and why. `file` is relative to `apps/desktop/ui`. */
 interface Allow { rule: string; file: string; why: string }
 const ALLOW: readonly Allow[] = [
   { rule: 'file', file: 'src/modules/cards/form.ts', why: 'the form card\'s upload: the input is hidden and the library\'s "Choose a file" button opens the OS chooser, which cannot be themed' },
@@ -44,7 +38,6 @@ function* walk(dir: string): Generator<string> {
 const files = [...walk(SRC), join(ROOT, 'index.html')].filter((p) => /\.(ts|css|html)$/.test(p) && !/\.test\.ts$/.test(p) && !/\.generated\.ts$/.test(p) && !/bindings\.ts$/.test(p));
 const rel = (p: string): string => relative(ROOT, p).split('\\').join('/');
 
-/** a comment is not markup: block and line comments are blanked before the rules look */
 const blank = (m: string): string => m.replace(/[^\n]/g, ' ');
 const code = (p: string, text: string): string => {
   const noBlock = text.replace(/\/\*[\s\S]*?\*\//g, blank);
@@ -95,7 +88,7 @@ describe('no native controls in src', () => {
     expect(probe(by('select-css'), '.ui-select { }')).toBe(false);
   });
   it('the stylesheet keeps the rules that stand in for the platform\'s own', () => {
-    expect(readFileSync(join(SRC, 'components/v7/field/field.css'), 'utf8')).toMatch(/:-webkit-autofill/);   /* autofill keeps the theme's colours */
-    expect(readFileSync(join(SRC, 'components/scroll.css'), 'utf8')).toMatch(/\[data-layer-host\], \.ui-scroll\) ::-webkit-scrollbar/);   /* every scroller the app draws has the thin bar, in WebKitGTK too */
+    expect(readFileSync(join(SRC, 'components/v7/field/field.css'), 'utf8')).toMatch(/:-webkit-autofill/);
+    expect(readFileSync(join(SRC, 'components/scroll.css'), 'utf8')).toMatch(/\[data-layer-host\], \.ui-scroll\) ::-webkit-scrollbar/);
   });
 });

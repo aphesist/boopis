@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* A still orb made in a closed <dialog>: WebKitGTK answers a stale colour for an element that is not drawn, so its colours are resolved
-   again once it is drawn (the New bot popup's shapes lost their eyes in 0.1.10 QA). */
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { ToWorker } from './protocol';
 
@@ -11,12 +9,12 @@ beforeAll(async () => {
   const g = globalThis as unknown as Record<string, unknown>;
   g['Worker'] = class { onmessage: ((e: { data: unknown }) => void) | null = null; onerror = null;
     postMessage(m: ToWorker[]): void { fromWorker = (e): void => { this.onmessage?.(e); }; if (m[0]?.t === 'init') queueMicrotask(() => this.onmessage?.({ data: { t: 'ready', ok: true, statics: { observedAttributes: ['color', 'eye-color', 'static', 'size'], bodyShapes: [], eyeShapes: [], reactions: [], emotes: [] } } })); else sent.push(...m); }
-    terminate(): void { /* nothing to stop */ } };
+    terminate(): void { } };
   g['OffscreenCanvas'] = class {};
-  g['matchMedia'] = (): object => ({ matches: false, addEventListener(): void { /* still */ }, addListener(): void { /* still */ } });
+  g['matchMedia'] = (): object => ({ matches: false, addEventListener(): void { }, addListener(): void { } });
   (HTMLCanvasElement.prototype as unknown as Record<string, unknown>)['transferControlToOffscreen'] = (): object => ({});
-  g['ResizeObserver'] = class { constructor(fn: typeof resized) { resized = fn; } observe(): void { /* driven by hand */ } unobserve(): void { /* nothing */ } };
-  g['IntersectionObserver'] = class { observe(): void { /* nothing */ } unobserve(): void { /* nothing */ } };
+  g['ResizeObserver'] = class { constructor(fn: typeof resized) { resized = fn; } observe(): void { } unobserve(): void { } };
+  g['IntersectionObserver'] = class { observe(): void { } unobserve(): void { } };
   const { setupOrbs } = await import('./host');
   expect(await setupOrbs()).toBe('worker');
 });
@@ -57,6 +55,29 @@ describe('orbs connected in one task', () => {
       expect(makes).toHaveLength(3);
       for (const m of makes) { expect(m.attrs['color']).toBe('rgb(255, 0, 0)'); expect(m.attrs['eye-color']).toBe('rgb(0, 0, 255)'); expect(typeof m.style.color).toBe('string'); }
     } finally { window.getComputedStyle = real; }
+  });
+  it('write every probe of a round before they read one: a read between two writes restyles the page for each orb', async () => {
+    const orbs = [0, 1, 2].map(() => { const o = document.createElement('orb-avatar'); o.setAttribute('color', 'red'); return o as unknown as HTMLElement & { probe(v: string): void; probed(): string }; });
+    const log: string[] = [];
+    for (const o of orbs) {
+      const p = o.probe.bind(o), r = o.probed.bind(o);
+      o.probe = (v) => { log.push('write'); p(v); }; o.probed = () => { log.push('read'); return r(); };
+      document.body.append(o);
+    }
+    await Promise.resolve();
+    expect(log).toEqual(['write', 'write', 'write', 'read', 'read', 'read']);
+  });
+});
+
+describe('the page\'s canvas of an orb', () => {
+  it('stands on whole device pixels wherever the orb is, as wide as its backing store', async () => {
+    const o = document.createElement('orb-avatar') as unknown as HTMLElement & { snap(): void };
+    document.body.append(o); await Promise.resolve();
+    o.getBoundingClientRect = () => ({ left: 10.3, top: 20.7, width: 28, height: 28 }) as DOMRect;
+    resized?.([{ target: o, contentRect: { width: 28 } }]);
+    const c = o.shadowRoot?.querySelector('canvas') as HTMLCanvasElement, px = (v: string): number => parseFloat(v);
+    expect([px(c.style.left) + 10.3, px(c.style.top) + 20.7, px(c.style.width)].map((v) => Math.abs(v - Math.round(v)) < 1e-6)).toEqual([true, true, true]);
+    expect(px(c.style.width)).toBeGreaterThan(28);
   });
 });
 

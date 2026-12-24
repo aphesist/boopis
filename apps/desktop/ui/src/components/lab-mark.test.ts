@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* Lab marks (lab-mark.ts): every catalogue lab Settings and the first run name has its real mark, from the labs' own files first, never
-   recoloured, and an entry with none draws nothing. */
 import { describe, expect, it } from 'vitest';
 import { entries } from '../data/providers';
 import { hasLabMark, labMark, labMarkEntries } from './lab-mark';

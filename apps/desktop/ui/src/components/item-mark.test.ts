@@ -1,6 +1,3 @@
-/* Item marks: the service a connector connects to, found only from evidence in the data (its collection id, its address's host,
-   the package or image it runs, a store item's home page), a publisher's mark by the publisher's exact name, and a monogram for
-   everything else, the same letters every time. */
 import { describe, expect, it } from 'vitest';
 import collection from '../../../../shared/data/connectors.json';
 import { readFileSync } from 'node:fs';
@@ -20,7 +17,6 @@ describe('the vendored marks', () => {
       expect(m.body, m.id).not.toMatch(/<title>|fill=|style=/);
       expect(m.viewBox, m.id).toMatch(/^0 0 \d+ \d+$/);
     }
-    /* the Simple Icons files keep their 24-unit box; the brands' own files keep theirs */
     for (const m of serviceMarks().filter((x) => !['context7', 'playwright', 'firecrawl', 'exa', 'slack'].includes(x.id))) expect(m.viewBox, m.id).toBe('0 0 24 24');
   });
   it('a multi-colour mark keeps every shape\'s colour, as its fills say for the scheme (Context7, Playwright, Slack)', () => {
@@ -202,7 +198,6 @@ describe('brand colours (owner decisions, 23 and 27 November 2026)', () => {
       const c = p.light ? m.light : m.dark;
       if (c === 'ink') continue;
       if (c === 'own') {
-        /* a multi-colour mark: each colour against the tile, or against the mark's own shape it is drawn on */
         for (const f of m.fills) {
           const fc = p.light ? f.light : f.dark;
           const under = f.on ? m.fills.find((x) => x.hex === f.on) : null;

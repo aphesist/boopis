@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The tooltip through a window resize (L-scroll-16): it hides, as its control moves; a tip the keyboard's focus holds comes back at
-   the control's new place, so a focused section's info keeps its words (Settings > Models' terms); a hovered one stays hidden */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tooltip } from './tooltip';
 
@@ -24,7 +22,7 @@ describe('a tooltip through a resize', () => {
     window.dispatchEvent(new Event('resize'));
     expect(tip()).toBeNull();
     await frames();
-    const back = tip() as HTMLElement | null;   /* open and shown, not only the control still focused */
+    const back = tip() as HTMLElement | null;
     expect(back?.isConnected && back.classList.contains('is-in') && !back.closest('[hidden], [inert]') && back.getAttribute('aria-hidden') === 'true').toBe(true);
     expect(back?.textContent).toContain('The terms of each lab');
     expect(document.activeElement).toBe(b);
@@ -47,7 +45,7 @@ describe('a tooltip through a resize', () => {
   });
   it('a tip whose control lost the keyboard\'s focus while the window settled stays hidden', async () => {
     b.focus(); await frames();
-    expect(tip()).not.toBeNull();   /* shown before the flip, so the null below is the recheck's */
+    expect(tip()).not.toBeNull();
     window.dispatchEvent(new Event('resize'));
     document.documentElement.dataset['modality'] = 'pointer';
     await frames();
@@ -78,7 +76,7 @@ describe('a bot\'s preview card', () => {
   afterEach(() => { tooltip.previewWith(null); });
   it('shows on hover, with the mark, the name and the words, and never takes the pointer', async () => {
     bot.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
-    await vi.advanceTimersByTimeAsync(700);   /* the tooltip's own delay (480 ms) */
+    await vi.advanceTimersByTimeAsync(700);
     const t = tip() as HTMLElement;
     expect(t.hasAttribute('data-preview') && t.getAttribute('aria-hidden') === 'true' && t.hasAttribute('data-floating')).toBe(true);
     expect(t.querySelector('.mk')).not.toBeNull();

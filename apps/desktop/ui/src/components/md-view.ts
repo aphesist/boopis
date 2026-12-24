@@ -1,8 +1,3 @@
-/* The markdown renderer's element side: `markdown(text, ctx)` draws a text and wires its code wells (Copy, Wrap, the fold);
-   `streamMarkdown(root, text, ctx)` keeps the blocks already drawn and redraws only the one still being written, so a reply
-   arriving block by block never rewrites what the reader is on; `arrive(root)` is the arrival (each block fades up 6px, one
-   after another; reduced motion: a short crossfade). Mentions and paths are the surface's to answer (`data-mention`,
-   `data-path`). */
 import { reduced, tokenMs } from '../core/dom';
 import { copyText } from './clipboard';
 import { addressesYou, blockHTML, markdownHTML, splitBlocks } from './markdown';
@@ -10,7 +5,6 @@ import type { MarkdownCtx } from './markdown';
 
 interface MdRoot extends HTMLElement { _md?: string[] }
 
-/** the code a well holds, every line (the folded ones too) */
 export const codeOf = (well: Element): string => [...well.querySelectorAll('.ui-codeblock__l')].map((l) => l.textContent ?? '').join('\n');
 
 function onClick(e: MouseEvent): void {
@@ -34,12 +28,10 @@ function onClick(e: MouseEvent): void {
     if (label) label.textContent = open ? 'Show fewer lines' : 'Show ' + (b.dataset['more'] ?? '') + ' more lines';
   }
 }
-/** wire the code wells under `root` once (one listener on the root) */
 export function wireMarkdown<E extends HTMLElement>(root: E): E {
   if (root.dataset['mdWired'] == null) { root.dataset['mdWired'] = ''; root.addEventListener('click', onClick); }
   return root;
 }
-/** a text as a wired prose element */
 export function markdown(text: string, ctx: MarkdownCtx = {}, o: { class?: string } = {}): HTMLElement {
   const tpl = document.createElement('template');
   tpl.innerHTML = markdownHTML(text, ctx, o);
@@ -53,8 +45,6 @@ const fadeUp = (n: Element, delay: number): void => {
   if (reduced()) { n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay, fill: 'backwards' }); return; }
   n.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: tokenMs('--dur-2', 200), easing: 'cubic-bezier(.2,.8,.2,1)', delay, fill: 'backwards' });
 };
-/** the arrival: each block of `root` fades up in turn, 40ms apart (reduced motion: one short crossfade). A message addressed to the
-    person flashes its glow once as it lands (`data-arrived`, CSS: never under reduced motion; the glow itself stays) */
 export function arrive(root: Element, o: { stagger?: number } = {}): void {
   const kids = [...root.children];
   if (root.hasAttribute('data-to-you')) { root.setAttribute('data-arrived', ''); root.addEventListener('animationend', () => { root.removeAttribute('data-arrived'); }, { once: true }); }
@@ -62,8 +52,6 @@ export function arrive(root: Element, o: { stagger?: number } = {}): void {
   kids.forEach((k, i) => fadeUp(k, i * (o.stagger ?? 40)));
 }
 
-/** redraw `root` (made by `markdown`) for a longer text: finished blocks stay, the changed one is redrawn, new ones fade in.
-    Returns the blocks drawn anew, for the surface to finish (its paths, its mentions). */
 export function streamMarkdown(root: HTMLElement, text: string, ctx: MarkdownCtx = {}, o: { animate?: boolean } = {}): HTMLElement[] {
   const r = root as MdRoot;
   const blocks = splitBlocks(text);

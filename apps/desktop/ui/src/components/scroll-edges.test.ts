@@ -1,5 +1,3 @@
-/* The edge fade's flags (scroll-edges.ts, R-scroll-9): what lies beyond each edge of a scroller, from its scroll position. jsdom has
-   no layout, so each scroller's geometry is given by hand. The CSS that reads the flags is checked by the lab, in a browser. */
 import { describe, expect, it } from 'vitest';
 import { edgesOf, update } from './scroll-edges';
 
@@ -55,7 +53,7 @@ describe('the scrollbar shows while its scroller scrolls (owner test 1, 9)', () 
       const el = document.createElement('div'); document.body.append(el);
       scrolling(el);
       expect(el.hasAttribute('data-scrolling')).toBe(true);
-      vi.advanceTimersByTime(500); scrolling(el);   /* still scrolling: the 800 ms start again */
+      vi.advanceTimersByTime(500); scrolling(el);
       vi.advanceTimersByTime(600);
       expect(el.hasAttribute('data-scrolling')).toBe(true);
       vi.advanceTimersByTime(250);

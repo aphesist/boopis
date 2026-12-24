@@ -1,14 +1,3 @@
-/* A just-enough DOM for orb2 inside a worker. The owner's vendored build (vendor/orb-avatar.min.js) is a custom element: it
-   builds a shadow root with a canvas, observes its own size and visibility, and reads colours from computed style. None
-   of that exists in a worker, so the page does those parts (it resolves colours and watches size and visibility) and the
-   worker gets them as messages; this file gives the build the objects it asks for, and nothing more. The vendored file is
-   loaded as it is. If a future build asks for something this does not have, the worker reports not ready and the page
-   keeps drawing on the main thread.
-
-   What orb2 uses, found by reading the build: `window`, `customElements.define/get`, `HTMLElement` (attributes, style,
-   attachShadow, isConnected, dispatchEvent, getBoundingClientRect), the shadow's `innerHTML`, `querySelector('canvas'|'i')`,
-   `querySelectorAll('slot')`, `matchMedia` (reduced motion, colour scheme), `getComputedStyle` (the colour probe and the
-   host), `IntersectionObserver`, `ResizeObserver`, `document.documentElement`, `devicePixelRatio`, `requestAnimationFrame`. */
 import type { RectLike, StyleSnap } from './protocol';
 
 type G = Record<string, unknown>;
@@ -21,14 +10,10 @@ class Style {
   getPropertyValue(n: string): string { return this.props.get(n) ?? ''; }
 }
 export class Probe { style = new Style(); }
-class Slot { addEventListener(): void { /* no light DOM in the worker */ } assignedElements(): unknown[] { return []; } }
+class Slot { addEventListener(): void { } assignedElements(): unknown[] { return []; } }
 
+// HAZARD: WebKitGTK 2.52's web process crashes (double free) on a GPU-backed 2D context of an OffscreenCanvas in a worker; willReadFrequently keeps it on the CPU.
 let nextCanvas: OffscreenCanvas | null = null;
-/** the canvas the next constructed orb will find in its shadow root.
-    Its 2D context is asked for with `willReadFrequently`, which keeps the drawing on the CPU in the worker. The GPU-backed
-    2D context of an OffscreenCanvas in a worker crashes WebKitGTK 2.52.6's web process (double free, reproduced with 25
-    canvases on its GL renderer, and not with this option); orbs are small, so raster on a worker thread costs little, and
-    the page never waits for it. orb2 asks `getContext("2d")` with no options, so the option is added here. */
 export const provideCanvas = (c: OffscreenCanvas): void => {
   const get = c.getContext.bind(c) as (t: string, o?: unknown) => unknown;
   (c as unknown as { getContext: (t: string, o?: unknown) => unknown }).getContext = (t: string, o?: unknown): unknown => get(t, t === '2d' ? { ...(o as object | undefined), willReadFrequently: true } : o);
@@ -64,9 +49,8 @@ export class ShimElement {
     if ((this.constructor as typeof ShimElement).observedAttributes.includes(n)) this.attributeChangedCallback?.(n, old, v);
   }
   dispatchEvent(): boolean { return true; }
-  addEventListener(): void { /* the page listens for events, not the worker */ }
-  removeEventListener(): void { /* see above */ }
-  /** the one ancestor query orb-runtime makes: is this orb in the dock's group */
+  addEventListener(): void { }
+  removeEventListener(): void { }
   closest(sel: string): ShimElement | null { return sel === '#hx-dock' && this.dock ? this : null; }
   getBoundingClientRect(): RectLike & { right: number; bottom: number; x: number; y: number } {
     const r = this.rect;
@@ -74,14 +58,11 @@ export class ShimElement {
   }
 }
 
-/* media queries the build asks about: set from the page */
 const media = { reduced: false, dark: true };
 interface MQ { matches: boolean; media: string; addEventListener(t: string, f: () => void): void; removeEventListener(t: string, f: () => void): void }
 const mqs: Array<{ q: MQ; kind: 'reduced' | 'dark' | 'other'; fns: Array<() => void> }> = [];
 function matchMedia(query: string): MQ {
   const kind = /reduced-motion/.test(query) ? 'reduced' : /color-scheme/.test(query) ? 'dark' : null;
-  /* a query the worker cannot answer (orb3 watches `(resolution: Ndppx)` and re-arms on each change) never changes here: the page
-     sends the pixel ratio itself (setDpr) */
   const rec = { kind: (kind ?? 'other') as 'reduced' | 'dark' | 'other', fns: [] as Array<() => void>, q: null as unknown as MQ };
   const mq: MQ = {
     media: query,
@@ -91,7 +72,6 @@ function matchMedia(query: string): MQ {
   rec.q = mq; mqs.push(rec);
   return mq;
 }
-/** the page's preferences changed: tell whoever listens, as a media query would */
 export function setMedia(next: { reduced: boolean; dark: boolean }): void {
   const reducedChanged = next.reduced !== media.reduced, darkChanged = next.dark !== media.dark;
   media.reduced = next.reduced; media.dark = next.dark;
@@ -99,18 +79,15 @@ export function setMedia(next: { reduced: boolean; dark: boolean }): void {
 }
 
 const registry = new Map<string, CustomElementConstructor>();
-class NoObserver { observe(): void { /* the page observes */ } unobserve(): void { /* see above */ } disconnect(): void { /* see above */ } }
-const docEl = { addEventListener(): void { /* no pointer in the worker */ } };
+class NoObserver { observe(): void { } unobserve(): void { } disconnect(): void { } }
+const docEl = { addEventListener(): void { } };
 
-/** what a `getComputedStyle` gets for the orb's probe and for the orb itself */
 function getComputedStyle(el: unknown): { color: string; getPropertyValue(n: string): string } {
   if (el instanceof Probe) return { color: el.style.color, getPropertyValue: () => '' };
   const h = (el as ShimElement).hostStyle;
   return { color: h.color, getPropertyValue: (n: string) => (n === '--orb-particle-color' ? h.particle : n === '--orb-spark-color' ? h.spark : '') };
 }
 
-/** the animation clock: the worker's own `requestAnimationFrame` when it has one, else a steady 60 Hz timer (a worker
-    without it is an engine we cannot time to the display from here) */
 function ensureRaf(): void {
   if (typeof g['requestAnimationFrame'] === 'function') return;
   g['requestAnimationFrame'] = (cb: (t: number) => void): number => setTimeout(() => cb(performance.now()), 1000 / 60) as unknown as number;
@@ -129,14 +106,10 @@ export function installShim(env: { dpr: number; reduced: boolean; dark: boolean 
   g['ResizeObserver'] = NoObserver;
   g['document'] = { documentElement: docEl, querySelector: () => null, createElement: () => ({}) };
   if (typeof g['CustomEvent'] === 'undefined') g['CustomEvent'] = class { type: string; detail: unknown; constructor(t: string, i?: { detail?: unknown }) { this.type = t; this.detail = i?.detail; } };
-  if (typeof g['addEventListener'] !== 'function') g['addEventListener'] = (): void => { /* a worker scope has its own; a test's does not */ };
+  if (typeof g['addEventListener'] !== 'function') g['addEventListener'] = (): void => { };
   cpuCanvases();
   ensureRaf();
 }
-/* orb3 draws each frame into a canvas of its own at 3x and scales it down (ORBS.md G6), made with `new OffscreenCanvas` where
-   there is one. Its 2D context must stay on the CPU in the worker too (provideCanvas: WebKitGTK's GPU 2D context in a worker
-   crashes its web process), so every OffscreenCanvas's 2D context is asked for with `willReadFrequently`; the vendored file is
-   left as it is */
 function cpuCanvases(): void {
   const OC = g['OffscreenCanvas'] as { prototype: { getContext: (t: string, o?: unknown) => unknown; __cpu?: boolean } } | undefined;
   if (!OC || OC.prototype.__cpu) return;

@@ -6,7 +6,6 @@ const view = { w: 1440, h: 900 };
 const box = (left: number, top: number, w: number, h: number): Box => ({ left, top, right: left + w, bottom: top + h });
 const inter = (a: Box, b: Box): boolean => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
-/* the session composer at 1440x900: a 720px box, its text above a 40px bar, attach and send in its bottom corners */
 const comp = box(360, 700, 720, 101);
 const input = box(360, 700, 720, 61);
 const attach = box(366, 767, 28, 28);
@@ -16,7 +15,6 @@ describe('placeRect (R-float-1, R-tip-2)', () => {
   it('puts a tip outside the anchor with the gap, centred by default', () => {
     const p = placeRect({ anchor: box(500, 400, 28, 28), w: 100, h: 26, view, side: 'bottom' });
     expect(p).toEqual({ x: 464, y: 436, side: 'bottom', align: 'center' });
-    /* R-float-1: the same 8 to the side (the rail's tooltip was 10) */
     const q = placeRect({ anchor: box(500, 400, 28, 28), w: 100, h: 26, view, side: 'right' });
     expect(q.x).toBe(536); expect(q.y).toBe(401);
   });
@@ -34,8 +32,8 @@ describe('placeRect (R-float-1, R-tip-2)', () => {
       const r = box(p.x, p.y, 106, 26);
       expect(p.side).toBe('top');
       expect(inter(r, input)).toBe(false);
-      expect(r.bottom).toBe(input.top - 8);   /* past the text, with the gap */
-      expect(r.left >= comp.left && r.right <= comp.right).toBe(true);   /* not hanging past the composer's corner */
+      expect(r.bottom).toBe(input.top - 8);
+      expect(r.left >= comp.left && r.right <= comp.right).toBe(true);
     }
   });
 
@@ -44,7 +42,6 @@ describe('placeRect (R-float-1, R-tip-2)', () => {
     expect(p.side).toBe('bottom'); expect(p.y).toBe(46);
     const q = placeRect({ anchor: box(1400, 400, 28, 28), w: 100, h: 26, view, side: 'right' });
     expect(q.side).toBe('left'); expect(q.x).toBe(1292);
-    /* the avoided text pushes it out of the window above: it goes below the anchor instead */
     const hi = placeRect({ anchor: box(366, 60, 28, 28), w: 100, h: 26, view, side: 'top', avoid: [box(360, 20, 720, 40)] });
     expect(hi.side).toBe('bottom');
   });

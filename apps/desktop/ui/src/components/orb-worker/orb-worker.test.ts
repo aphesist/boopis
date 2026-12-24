@@ -7,11 +7,10 @@ import { SHADOW_CSS, SHADOW_HTML } from './host';
 
 const VENDOR = readFileSync(join(__dirname, '..', '..', '..', 'vendor', 'orb-avatar.min.js'), 'utf8');
 
-/** a 2D context that records what the build draws, and a canvas around it */
 function fakeCanvas(): { canvas: unknown; calls: string[] } {
   const calls: string[] = [];
   const ctx = new Proxy({ canvas: null as unknown }, {
-    get(t, k: string) { if (k in t) return (t as Record<string, unknown>)[k]; return (...a: unknown[]) => { calls.push(k); void a; return k === 'createLinearGradient' || k === 'createRadialGradient' ? { addColorStop() { /* no-op */ } } : undefined; }; },
+    get(t, k: string) { if (k in t) return (t as Record<string, unknown>)[k]; return (...a: unknown[]) => { calls.push(k); void a; return k === 'createLinearGradient' || k === 'createRadialGradient' ? { addColorStop() { } } : undefined; }; },
     set(t, k: string, v) { (t as Record<string, unknown>)[k] = v; return true; }
   });
   const canvas = { width: 0, height: 0, getContext: () => ctx };
@@ -19,8 +18,6 @@ function fakeCanvas(): { canvas: unknown; calls: string[] } {
 }
 
 describe('orb3 in a worker, as the vendored file is', () => {
-  /* orb3 draws each frame into a canvas of its own (3x, scaled down: ORBS.md G6), an OffscreenCanvas in a worker: here a recording one,
-     whose 2D options the shim sets */
   const asked: unknown[] = [];
   let ssCalls: string[] = [];
   beforeAll(async () => {
@@ -42,12 +39,12 @@ describe('orb3 in a worker, as the vendored file is', () => {
     (o as unknown as { isConnected: boolean }).isConnected = true;
     o.connectedCallback();
     o._resized(80);
-    expect((canvas as { width: number }).width).toBeGreaterThan(80);     /* the build chose a backing size from its width and the dpr */
+    expect((canvas as { width: number }).width).toBeGreaterThan(80);
     const draw = o._update as (dt: number, now: number) => void;
     draw.call(o, 1 / 60, performance.now() / 1000 + 1);
-    expect(ssCalls.length).toBeGreaterThan(20);     /* the body and the face, drawn into the supersampling canvas */
+    expect(ssCalls.length).toBeGreaterThan(20);
     expect(ssCalls).toContain('fill');
-    expect(calls).toContain('drawImage');           /* and scaled down onto the element's canvas */
+    expect(calls).toContain('drawImage');
     const before = ssCalls.length + calls.length;
     draw.call(o, 1 / 60, performance.now() / 1000 + 1.02);
     expect(ssCalls.length + calls.length).toBeGreaterThan(before);

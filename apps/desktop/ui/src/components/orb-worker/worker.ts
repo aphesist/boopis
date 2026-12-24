@@ -1,7 +1,3 @@
-/* The orb worker: one worker owns every orb's canvas and runs orb2 (vendor/orb-avatar.min.js, loaded as it is) against the
-   shim in shim.ts. The page sends state; this draws. orb-runtime's frame policy (alternate frames for ambient orbs, a
-   redraw in the same task when a canvas is resized) is installed on the worker's copy of the build, so the orbs look and
-   move exactly as they do on the main thread. */
 import vendorUrl from '../../../vendor/orb-avatar.min.js?url';
 import { installShim, orbClass, provideCanvas, setDpr, setMedia, ShimElement } from './shim';
 import { restingClock } from './clock';
@@ -26,10 +22,8 @@ let clock: RestingClock | null = null;
 let sweep = 0;
 const SWEEP_MS = 5000;
 const told = new Set<number>();
-/** after a batch: each orb that has drawn its first frame (its canvas has a size, and orb-runtime draws a resized canvas at once) */
 function tellDrawn(): void { for (const [id, el] of orbs) if (!told.has(id) && el._cw > 0) { told.add(id); send({ t: 'drawn', id }); } }
 
-/** the lists the page reads from `window.OrbAvatar`, taken after the pose and the states are defined */
 function statics(): OrbStaticData {
   const A = (globalThis as unknown as { OrbAvatar?: Record<string, unknown> }).OrbAvatar ?? {};
   const list = (k: string): string[] => (Array.isArray(A[k]) ? (A[k] as unknown[]).map(String) : []);
@@ -45,7 +39,6 @@ async function boot(): Promise<void> {
   definePose((globalThis as unknown as { OrbAvatar?: Parameters<typeof definePose>[0] }).OrbAvatar);
   defineStates((globalThis as unknown as { OrbAvatar?: Parameters<typeof defineStates>[0] }).OrbAvatar);
   if (!installOrbRuntime()) throw new Error('orb2 has no _fit/_update to patch');
-  /* a 2D context on an OffscreenCanvas is the whole point: without one the page keeps the main-thread orbs */
   if (typeof OffscreenCanvas === 'undefined' || !new OffscreenCanvas(2, 2).getContext('2d', { willReadFrequently: true })) throw new Error('no 2D OffscreenCanvas in this worker');
 }
 
@@ -125,7 +118,7 @@ ctx.onmessage = (e): void => {
     booted = boot().then(() => send({ t: 'ready', ok: true, statics: statics() }), (err: unknown) => send({ t: 'ready', ok: false, why: String((err as Error)?.message ?? err) }));
     return;
   }
-  /* told in a later task: the frames drawn in this one are committed to the page's canvases when it ends */
+  // HAZARD: a frame drawn in a worker's task reaches the page's canvas when that task ends, so the page is told in a later one.
   void (booted ?? Promise.resolve()).then(() => {
     for (const m of batch) if (m.t === 'shown') handle(m);
     clock?.wake();

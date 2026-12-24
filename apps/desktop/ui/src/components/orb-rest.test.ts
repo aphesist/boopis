@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* An idle bot rests at the home angle wherever it is drawn (the owner, 4 December 2026: "the fixed angle should be the default state of an
-   idle / non-animated bot"); a live state turns it out of the home and settling brings it back, in place. */
 import { describe, expect, it } from 'vitest';
 import { orbHtml, settle } from './orb';
 import type { OrbOpts } from './orb';

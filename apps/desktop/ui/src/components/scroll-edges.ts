@@ -1,11 +1,7 @@
-/* The scroll area's edge flags: data-more-top, -bottom, -left and -right where more lies beyond (a ScrollFrame mirrors the first two).
-   One scroll listener, one ResizeObserver and one MutationObserver keep them; changed flags are written in the next frame. */
-
-const SLACK = 1;   /* px: a fractional scroll position at an end is still the end */
+const SLACK = 1;
 
 export interface Edges { top: boolean; bottom: boolean; left: boolean; right: boolean }
 
-/** what lies beyond each edge of a scroller now */
 export function edgesOf(el: Element): Edges {
   const x = el.classList.contains('ui-scroll--x'), both = el.classList.contains('ui-scroll--both'), y = !x || both;
   const sx = x || both;
@@ -16,20 +12,14 @@ export function edgesOf(el: Element): Edges {
 
 const FLAGS = [['top', 'data-more-top'], ['bottom', 'data-more-bottom'], ['left', 'data-more-left'], ['right', 'data-more-right']] as const;
 
-/** write a scroller's flags from `e` (only those that changed) */
 function write(el: Element, e: Edges): void {
   for (const [k, attr] of FLAGS) if (el.hasAttribute(attr) !== e[k]) el.toggleAttribute(attr, e[k]);
-  /* a ScrollFrame draws its edges beside the scroller, so it carries the flags too */
   const frame = el.parentElement;
   if (frame?.classList.contains('k7-sframe')) for (const [k, attr] of FLAGS.slice(0, 2)) if (frame.hasAttribute(attr) !== e[k]) frame.toggleAttribute(attr, e[k]);
 }
 
-/** read and write one scroller now (a caller that just changed a scroller's content or position and cannot wait a frame) */
 export function update(el: Element): void { write(el, edgesOf(el)); }
 
-/* The scrollbar shows while its scroller scrolls (scroll.css, owner test 1, 9): `data-scrolling` is set on the first scroll event and
-   cleared --scroll-idle (800 ms) after the last. One timer for the whole document: each scroll writes a time, and the timer clears what
-   has been still long enough, so a scroll costs a Map write and nothing else. */
 const IDLE_MS = 800;
 const moving = new Map<Element, number>();
 let idleTimer = 0;
@@ -48,7 +38,6 @@ function sweep(): void {
   }
   if (moving.size) idleTimer = window.setTimeout(sweep, next);
 }
-/** mark `el` as scrolling now (the scroll listener; a test) */
 export function scrolling(el: Element): void {
   if (!idle) idle = idleMs();
   if (!moving.has(el)) el.setAttribute('data-scrolling', '');
@@ -74,7 +63,6 @@ function soon(el: Element): void {
   pending.add(el);
   if (!frame) frame = requestAnimationFrame(flush);
 }
-/** the scroller an observed element belongs to: itself, or the scroller it is a child of */
 const scrollerOf = (el: Element): Element | null => (el.classList.contains('ui-scroll') ? el : el.parentElement?.classList.contains('ui-scroll') ? el.parentElement : null);
 
 function watch(sc: Element): void {
@@ -87,7 +75,6 @@ function scan(root: Element): void {
   for (const sc of root.querySelectorAll('.ui-scroll')) watch(sc);
 }
 
-/** start keeping every scroller's edge flags (once, from main and the lab's frame); a page without the observers keeps plain edges */
 export function start(): void {
   if (started || typeof ResizeObserver !== 'function' || typeof MutationObserver !== 'function') return;
   started = true;
@@ -95,7 +82,7 @@ export function start(): void {
   mo = new MutationObserver((muts) => {
     for (const m of muts) {
       const t = m.target as Element;
-      if (t.classList?.contains('ui-scroll')) watch(t);   /* a child came or went: its children are watched again, its size read */
+      if (t.classList?.contains('ui-scroll')) watch(t);
       for (const nd of m.addedNodes) if (nd.nodeType === 1) scan(nd as Element);
     }
   });

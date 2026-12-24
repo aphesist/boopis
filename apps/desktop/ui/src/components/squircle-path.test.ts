@@ -53,7 +53,7 @@ describe('the corner cache', () => {
     squirclePath(100, 40, 12);
     const n = segCacheSize();
     expect(n).toBeGreaterThan(0);
-    squirclePath(300, 90, 12);   /* another size, the same radius: no new corner */
+    squirclePath(300, 90, 12);
     expect(segCacheSize()).toBe(n);
     squirclePath(300, 90, 20);
     expect(segCacheSize()).toBeGreaterThan(n);

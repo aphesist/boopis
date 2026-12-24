@@ -1,12 +1,3 @@
-/* The page's side of the orb worker (ADR-0025). `setupOrbs()` decides once, before any orb exists: where the engine has
-   workers, OffscreenCanvas and `transferControlToOffscreen` (WebKitGTK 2.46 and later, Chromium), and the worker proves it
-   can run orb2 and get a 2D context, `<orb-avatar>` is defined here as a thin element that owns the DOM (attributes,
-   size, visibility, colours, events) while the worker owns the canvas and the drawing. Anywhere else the vendored
-   element is defined as it always was and orb-runtime patches it on the main thread.
-
-   The element keeps orb2's public surface (attributes, `poke`, `blink`, `lookAt`, `emote`...), so no module changes. In
-   worker mode the vendored build never runs on the page: `window.OrbAvatar` is a plain object with the static lists the
-   worker read from its copy (observed attributes, shapes, eyes, reactions, emotes) and the quality ladder's two members. */
 import { on } from '../../core/bus';
 import { onReducedChange, reduced } from '../../core/dom';
 import { logger } from '../../core/log';
@@ -24,16 +15,12 @@ const supported = (): boolean =>
   typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof HTMLCanvasElement !== 'undefined' &&
   typeof HTMLCanvasElement.prototype.transferControlToOffscreen === 'function';
 
-/** `?orbs=main` forces the main-thread orbs (the perf harness compares the two in one build) */
 const forced = (): OrbMode | null => { try { const v = new URLSearchParams(location.search).get('orbs'); return v === 'main' || v === 'worker' ? v : null; } catch { return null; } };
 
-const DE = 3.2 / 2.08;     /* orb3's canvas-to-box ratio (`de` in the build) */
-/* orb3's shadow template, as the build writes it: guarded by orb-worker.test.ts, which reads it from the vendored file. orb3 sizes and
-   places its canvas itself, snapped to device pixels (`_snap`), so the page's element does that for the canvas it keeps (`snap`) */
+const DE = 3.2 / 2.08;
 export const SHADOW_CSS = `:host{display:inline-block;position:relative;width:64px;aspect-ratio:1;flex:none;vertical-align:middle;line-height:0;-webkit-tap-highlight-color:transparent}canvas{position:absolute;left:0;top:0;pointer-events:none}i,slot{display:none}`;
 export const SHADOW_HTML = `<style>${SHADOW_CSS}</style><canvas part="canvas"></canvas><i></i><slot name="shape"></slot><slot></slot>`;
 
-/* ───────── the channel ───────── */
 let worker: Worker | null = null;
 let queue: ToWorker[] = [], transfer: Transferable[] = [], flushing = false;
 function post(m: ToWorker, t?: Transferable): void {
@@ -43,10 +30,7 @@ function post(m: ToWorker, t?: Transferable): void {
 }
 function flush(): void { flushing = false; if (!worker) return; fill(); if (!queue.length) return; const q = queue, t = transfer; queue = []; transfer = []; worker.postMessage(q, t); }
 
-/* The colours and computed styles a message carries are read as its batch is sent, every read together and never between the page's
-   writes: a list that connects a dozen orbs in one task forced a style recalc per orb. */
 type Colour = { raw: string; set(v: string): void };
-/** `fresh`: the style now; `last`: the cached one, read now if none; `keep`: read now and cached (a recolour) */
 type Job = { p: Proxy; colours: Colour[]; style: 'fresh' | 'last' | 'keep' | null; msgs: Array<{ style: StyleSnap }> };
 let jobs: Job[] = [];
 function later(j: Job): void {
@@ -60,10 +44,8 @@ function fill(): void {
   const js = jobs; jobs = [];
   const byProxy = new Map<Proxy, Colour[]>();
   for (const j of js) if (j.colours.length) { const l = byProxy.get(j.p); if (l) l.push(...j.colours); else byProxy.set(j.p, [...j.colours]); }
-  /* WebKitGTK answers a stale colour for an element that is not drawn (a closed <dialog>, display:none): such a colour is resolved
-     again once the element is drawn (the ResizeObserver above), so a still orb made in a closed dialog keeps its eyes */
+  // HAZARD: WebKitGTK answers a stale colour for an element that is not drawn (a closed dialog, display: none).
   for (const p of byProxy.keys()) if (!p.getClientRects().length) p._blind = true;
-  /* one probe per orb, so one colour per orb a round: write every probe, then read them all */
   for (let k = 0; ; k++) {
     const round: Array<[Proxy, Colour]> = [];
     for (const [p, l] of byProxy) { const c = l[k]; if (c) round.push([p, c]); }
@@ -83,7 +65,6 @@ function fill(): void {
 const prefersDark = (): boolean => { try { return matchMedia('(prefers-color-scheme: dark)').matches; } catch { return true; } };
 const env = (): { dpr: number; reduced: boolean; dark: boolean } => ({ dpr: window.devicePixelRatio || 1, reduced: reduced(), dark: prefersDark() });
 
-/* ───────── the element ───────── */
 interface Proxy extends HTMLElement { _id: number; _made: boolean; _vis: boolean; _w: number; _targeted: boolean; _blind: boolean; _style: StyleSnap | null; resolveStyle(): StyleSnap; probe(v: string): void; probed(): string; snap(): void; recolour(): void }
 const proxies = new Map<number, Proxy>();
 let nextId = 1;
@@ -111,15 +92,12 @@ function buildElementClass(observed: string[]): CustomElementConstructor {
       this._canvas = sh.querySelector('canvas') as HTMLCanvasElement;
       this._probe = sh.querySelector('i') as HTMLElement;
     }
-    /** colours as the page resolves them: the probe turns `var(--x)` and named colours into rgb(), as orb2's own does */
     resolveStyle(): StyleSnap {
       const cs = getComputedStyle(this);
       return { color: cs.color, particle: cs.getPropertyValue('--orb-particle-color').trim(), spark: cs.getPropertyValue('--orb-spark-color').trim() };
     }
-    /** the probe turns a colour into rgb() in this element's context: `probe` writes it, `probed` reads it back (fill() batches them) */
     probe(v: string): void { const p = this._probe; p.style.color = ''; p.style.color = v; }
     probed(): string { return getComputedStyle(this._probe).color; }
-    /** the attributes as they are, each colour resolved when the batch is sent */
     private attrsNow(colours: Colour[]): Record<string, string> {
       const a: Record<string, string> = {};
       for (const n of observed) { const v = this.getAttribute(n); if (v === null) continue; a[n] = v; if (COLOUR_ATTRS.has(n)) colours.push({ raw: v, set: (c) => { a[n] = c; } }); }
@@ -143,7 +121,6 @@ function buildElementClass(observed: string[]): CustomElementConstructor {
       if (!this._made) return;
       post({ t: 'conn', id: this._id, on: false, dock: false });
       io?.unobserve(this); ro?.unobserve(this);
-      /* an orb that stays out of the page is let go in the worker (a bot list rebuilds its orbs); one that comes back later gets a fresh canvas */
       this._dropT = window.setTimeout(() => {
         if (this.isConnected) return;
         post({ t: 'drop', id: this._id }); proxies.delete(this._id);
@@ -159,7 +136,6 @@ function buildElementClass(observed: string[]): CustomElementConstructor {
       post(m); later({ p: this as unknown as Proxy, colours, style: STYLE_ATTRS.has(name) ? 'fresh' : 'last', msgs: [m] });
     }
     _style: StyleSnap | null = null;
-    /** re-resolve every colour (the theme changed) */
     recolour(): void {
       if (!this._made) return;
       this._blind = false;
@@ -188,13 +164,9 @@ function buildElementClass(observed: string[]): CustomElementConstructor {
     react(v: string): this { this.reaction = v; return this; }
     setShape(v: string): this { this.shape = v; return this; }
     lookAt(x?: number, y?: number): this { this._targeted = x != null && y != null; return this.call('lookAt', x == null || y == null ? [] : [x, y], this._targeted); }
-    /** the build draws on a canvas the worker owns, so there is no SVG to take here */
     toSVG(): string { return ''; }
-    /* the page's view of the internals the harness and orb-runtime read on the main-thread element */
     get _visible(): boolean { return this._vis; }
     get _cw(): number { return this._canvas.width; }
-    /** orb3's `_snap` for the page's canvas: as wide as the backing store the worker sizes (the box times DE times the pixel ratio,
-        rounded), centred on the box and set on whole device pixels, so its edges do not shimmer (ORBS.md G6) */
     snap(): void {
       const dpr = window.devicePixelRatio || 1, w = this._w;
       if (!w || !this.isConnected) return;
@@ -212,22 +184,18 @@ function buildElementClass(observed: string[]): CustomElementConstructor {
   return OrbProxy as unknown as CustomElementConstructor;
 }
 
-/* ───────── first frames ───────── */
 const drawnIds = new Set<number>();
+// HAZARD: a frame a worker commits reaches the screen up to two page frames after its message does, in WebKitGTK and Chromium.
 const waiters = new Set<() => void>();
-/** resolves once every orb under `scope` has its first frame (from the worker, or on this thread its canvas sized and drawn), or
-    `ms` after the page's next frame, which gives the orbs their size (false): the shell holds its reveal on it */
 export function orbsDrawn(scope: Element | null, ms: number): Promise<boolean> {
   if (!scope) return Promise.resolve(true);
   if (!worker) return mainDrawn(scope, ms);
   return new Promise((ok) => {
-    /* a worker's commit reaches the screen up to two page frames after the page hears of it (both engines, measured): wait them out */
     let t = 0, done = false;
     const finish = (v: boolean): void => {
       if (done) return; done = true; clearTimeout(t); waiters.delete(check);
       if (v) requestAnimationFrame(() => requestAnimationFrame(() => ok(true))); else ok(false);
     };
-    /* after the frame that sizes them, the orbs drawn at a width (an orb past the row's end is not drawn and is not waited for) */
     let sized = false;
     const check = (): void => {
       if (!sized) return;
@@ -239,8 +207,6 @@ export function orbsDrawn(scope: Element | null, ms: number): Promise<boolean> {
   });
 }
 
-/** main-thread orbs (no worker): the vendored element sizes its canvas (`_cw`) and draws in the same task (orb-runtime), so a sized,
-    shown orb has a canvas width; waits for that (a fit out of view may defer its draw), then two frames for the paint */
 function mainDrawn(scope: Element, ms: number): Promise<boolean> {
   return new Promise((ok) => {
     let until = 0;
@@ -254,8 +220,6 @@ function mainDrawn(scope: Element, ms: number): Promise<boolean> {
   });
 }
 
-/* ───────── setup ───────── */
-/** load the vendored build on this thread as it always was */
 async function loadMain(): Promise<void> {
   await import('../../../vendor/orb-avatar.min.js');
   definePose((window as unknown as { OrbAvatar?: Parameters<typeof definePose>[0] }).OrbAvatar);
@@ -291,8 +255,6 @@ export async function setupOrbs(): Promise<OrbMode> {
       };
       w.onerror = (e): void => { log.error('the orb worker failed', e.message); };
       customElements.define('orb-avatar', buildElementClass(statics.observedAttributes));
-      /* the page's readers (look-picker's shapes, the perf harness's quality) get the worker's lists; the build's own quality ladder
-         runs in the worker, and `OrbAvatar.quality` and `.qualityLevel` talk to it */
       const page: Record<string, unknown> = { ...statics };
       Object.defineProperty(page, 'quality', { configurable: true, set(q: 'auto' | 0 | 1 | 2) { post({ t: 'quality', q }); } });
       Object.defineProperty(page, 'qualityLevel', { configurable: true, get: () => orbState.level });
@@ -302,7 +264,6 @@ export async function setupOrbs(): Promise<OrbMode> {
       const shown = (): void => post({ t: 'shown', v: !document.hidden });
       document.addEventListener('visibilitychange', shown); if (document.hidden) shown();
       addEventListener('resize', () => post({ t: 'env', ...env() }), { passive: true });
-      /* orb3 re-snaps its canvas to device pixels on every scroll and resize; the page's elements do it for theirs */
       const snapAll = (): void => { for (const p of proxies.values()) p.snap(); };
       addEventListener('scroll', snapAll, { capture: true, passive: true });
       addEventListener('resize', snapAll, { passive: true });

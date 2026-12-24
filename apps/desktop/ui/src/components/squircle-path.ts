@@ -1,12 +1,10 @@
 /* Ported from figma-squircle (MIT licence, Copyright (c) 2021 Tien Pham, github.com/phamfoo/figma-squircle). */
 export const DEFAULT_SMOOTHING = 0.6;
 const RAD = Math.PI / 180;
-/** coordinates are written with two decimals, as the reference does */
 const n = (x: number): string => String(Math.round(x * 100) / 100);
 
 export interface CornerParams { a: number; b: number; c: number; d: number; p: number; arc: number; r: number }
 
-/** figma-squircle's getPathParamsForCorner, preserveSmoothing off. `budget` is the room the corner has along an edge. */
 export function cornerParams(r: number, smoothing: number, budget: number): CornerParams | null {
   if (!(r > 0)) return null;
   let p = (1 + smoothing) * r;
@@ -23,7 +21,6 @@ export function cornerParams(r: number, smoothing: number, budget: number): Corn
   return { a: 2 * b, b, c, d, p, arc, r };
 }
 
-/** one corner, in relative commands, from the current point: (ux, uy) is the direction in, (vx, vy) the direction out (unit vectors) */
 export function cornerSegment(q: CornerParams | null, ux: number, uy: number, vx: number, vy: number): string {
   if (!q) return '';
   const pt = (pu: number, pv: number): string => n(pu * ux + pv * vx) + ' ' + n(pu * uy + pv * vy);
@@ -33,9 +30,7 @@ export function cornerSegment(q: CornerParams | null, ux: number, uy: number, vx
     'c' + pt(d, c) + ' ' + pt(d, b + c) + ' ' + pt(d, a + b + c);
 }
 
-/* A corner's commands are relative, so they depend only on its radius, the smoothing, the turn and (when the edge is
-   too short for the full run) the budget: cached, so a resize only rebuilds the four straight edges. */
-const DIRS: ReadonlyArray<readonly [number, number, number, number]> = [[0, -1, 1, 0], [1, 0, 0, 1], [0, 1, -1, 0], [-1, 0, 0, -1]];   /* tl, tr, br, bl */
+const DIRS: ReadonlyArray<readonly [number, number, number, number]> = [[0, -1, 1, 0], [1, 0, 0, 1], [0, 1, -1, 0], [-1, 0, 0, -1]];
 const NONE: readonly [string, number] = ['', 0];
 const segCache = new Map<string, readonly [string, number]>();
 const SEG_CACHE_MAX = 4000;
@@ -59,7 +54,6 @@ function corner(r: number, smoothing: number, budget: number, dir: number): read
 export interface PathOpts { smoothing?: number; x?: number; y?: number }
 export type Radii = number | readonly [tl: number, tr: number, br: number, bl: number];
 
-/** the outline of a w×h box with continuous corners: the radii are [top-left, top-right, bottom-right, bottom-left] or one for all */
 export function squirclePath(w: number, h: number, r: Radii, o?: PathOpts): string {
   const sm = o?.smoothing ?? DEFAULT_SMOOTHING, x = o?.x ?? 0, y = o?.y ?? 0;
   const R = typeof r === 'number' ? [r, r, r, r] as const : r;
@@ -71,8 +65,6 @@ export function squirclePath(w: number, h: number, r: Radii, o?: PathOpts): stri
 
 export interface CornerOpt { smoothing?: number; round?: boolean }
 
-/** a corner between two straight edges meeting at (cx, cy), from the current point (ax, ay) to (bx, by): its run is
-    |a − c|, so its radius is run / (1 + ξ). Convex or concave: the turn's direction picks the arc's sweep. */
 export function cornerTo(ax: number, ay: number, cx: number, cy: number, bx: number, by: number, o?: CornerOpt): string {
   const sm = o?.round ? 0 : (o?.smoothing ?? DEFAULT_SMOOTHING);
   const run = Math.hypot(cx - ax, cy - ay);
@@ -83,8 +75,6 @@ export function cornerTo(ax: number, ay: number, cx: number, cy: number, bx: num
 
 export interface SlabOpt extends CornerOpt { x?: number }
 
-/** The dock's slab in the coordinates the dock engine uses: the body spans x ∈ [x, x + w] (x defaults to F), the floor
-    is y = h; concave flares of run F out of the floor, top corners of radius R; `{round: true}` for a pill's round ends. */
 export function slabPath(w: number, h: number, R: number, F: number, o?: SlabOpt): string {
   const sm = o?.round ? 0 : (o?.smoothing ?? DEFAULT_SMOOTHING);
   const x0 = o?.x ?? F, x1 = x0 + w;
@@ -95,7 +85,6 @@ export function slabPath(w: number, h: number, R: number, F: number, o?: SlabOpt
     'L' + n(x1) + ' ' + n(h - F) + (F > 0 ? cornerTo(x1, h - F, x1, h, x1 + F, h, o) : '') + 'Z';
 }
 
-/** the concave corner (the outside of a corner, a flare): a sz×sz square minus a continuous corner, at its top-right or top-left */
 export function concavePath(size: number, at: 'tr' | 'tl'): string {
   return at === 'tr'
     ? 'M' + n(size) + ' 0L0 0' + cornerTo(0, 0, size, 0, size, size) + 'Z'

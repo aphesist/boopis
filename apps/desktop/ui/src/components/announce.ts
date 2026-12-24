@@ -1,4 +1,3 @@
-/* one polite live region for the whole app */
 let live: HTMLElement | null = null;
 export function announce(text: string): void {
   if (!live || !live.isConnected) {

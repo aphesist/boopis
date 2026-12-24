@@ -1,5 +1,3 @@
-/* Icons: any grid, one rendered stroke (icons.css .ui-icon). [viewBox, inner]. Chrome glyphs sit on the
-   shell's 20 grid, content glyphs on the session's 16 grid. */
 import { cx } from '../core/dom';
 
 const I20 = '0 0 20 20', I16 = '0 0 16 16';
@@ -17,7 +15,6 @@ const ICONS: Record<string, readonly [viewBox: string, inner: string | null]> = 
   gear: ['0 0 24 24', '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>'],
   session: [I20, '<path d="m4.5 6 4 4-4 4M10.5 14.5h5"/>'],
   bots: [I20, '<circle cx="10" cy="10" r="6.75"/><path d="M8 8.6v2.4M12 8.6v2.4"/>'],
-  /* a group: one bot's face in front of a second one's edge (QA D22: New group wore the single bot) */
   group: [I20, '<circle cx="7.25" cy="10" r="5"/><path d="M5.8 8.9v2.2M8.7 8.9v2.2M10 5.82A5 5 0 1 1 10 14.18"/>'],
   dock: [I20, '<rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M6.5 16.25v-2a1.5 1.5 0 0 1 1.5-1.5h4a1.5 1.5 0 0 1 1.5 1.5v2"/>'],
   send: [I16, '<path d="M8 13V3.5M3.8 7.6 8 3.4l4.2 4.2"/>'],
@@ -43,21 +40,15 @@ const ICONS: Record<string, readonly [viewBox: string, inner: string | null]> = 
   clock: [I16, '<circle cx="8" cy="8" r="5.8"/><path d="M8 4.8V8l2.2 1.4"/>'],
   sliders: [I16, '<path d="M2.5 5h6M11.5 5h2M2.5 11h1.5M7 11h6.5"/><circle cx="10" cy="5" r="1.6"/><circle cx="5.5" cy="11" r="1.6"/>'],
   dice: [I16, '<rect x="2.5" y="2.5" width="11" height="11" rx="2.6"/><circle class="is-fill" cx="5.6" cy="5.6" r="1.05"/><circle class="is-fill" cx="8" cy="8" r="1.05"/><circle class="is-fill" cx="10.4" cy="10.4" r="1.05"/>'],
-  /* the puzzle glyph: a mod's name is this and its name wherever it speaks (DESIGN-SYSTEM.md 14.29) */
   mod: [I16, '<path d="M3.5 4h2.7v-.5a1.8 1.8 0 0 1 3.6 0V4h2.7a1 1 0 0 1 1 1v2.2h-.5a1.8 1.8 0 0 0 0 3.6h.5V13a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/>'],
   more: [I16, '<circle class="is-fill" cx="3.5" cy="8" r="1.1"/><circle class="is-fill" cx="8" cy="8" r="1.1"/><circle class="is-fill" cx="12.5" cy="8" r="1.1"/>'],
-  /* the v7 glyphs the approved boards draw on the same 16 grid (ds-v7 kit.js EXTRA): the info outline (forced colours only, 17.2),
-     the voice button's waveform and send's arrow (the composer, 12.2), the person, the terminal, the store */
   info: [I16, '<circle cx="8" cy="8" r="6"/><path d="M8 7.2v3.6"/><circle class="is-fill" cx="8" cy="5.2" r=".8"/>'],
   waveform: [I16, '<path d="M3 6.5v3M5.5 4.5v7M8 3v10M10.5 5v6M13 6.5v3"/>'],
   arrowup: [I16, '<path d="M8 13V3.5M4 7.5l4-4 4 4"/>'],
   user: [I16, '<circle cx="8" cy="5.5" r="2.6"/><path d="M3 13.5a5 5 0 0 1 10 0"/>'],
   terminal: [I16, '<rect x="1.8" y="2.8" width="12.4" height="10.4" rx="2"/><path d="m4.6 6.2 2 1.8-2 1.8M8.4 10h3"/>'],
-  /* a bot's computer (owner, 11 Dec 2026): the terminal's frame on a stand, so the two read as one family */
   computer: [I16, '<rect x="1.8" y="2.8" width="12.4" height="8.4" rx="2"/><path d="M6 13.6h4M8 11.2v2.4"/>'],
-  /* the boards' shield (kit.js EXTRA): "How careful" in the launch row and on the session composer's line */
   shield: [I16, '<path d="M8 1.8 13 3.8v3.8c0 3-2.2 5.4-5 6.6-2.8-1.2-5-3.6-5-6.6V3.8z"/>'],
-  /* the boards' Settings nav (kit.js EXTRA, board 14): Connectors, Appearance, Keyboard */
   plug: [I16, '<path d="M6 2v3M10 2v3M4.5 5h7v2.5a3.5 3.5 0 0 1-7 0zM8 11v3"/>'],
   palette: [I16, '<path d="M8 2a6 6 0 1 0 0 12c.9 0 1.3-.6 1.1-1.3-.3-.9.3-1.7 1.2-1.7H12a2 2 0 0 0 2-2A6 6 0 0 0 8 2z"/><circle class="is-fill" cx="5.2" cy="7" r=".9"/><circle class="is-fill" cx="8" cy="5" r=".9"/><circle class="is-fill" cx="10.8" cy="7" r=".9"/>'],
   keyboard: [I16, '<rect x="1.8" y="3.8" width="12.4" height="8.4" rx="1.8"/><path d="M4.5 6.5h.01M7 6.5h.01M9.5 6.5h.01M12 6.5h.01M5 9.5h6"/>'],

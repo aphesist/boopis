@@ -5,7 +5,6 @@ import { followReaction, forget } from './orb-follow';
 import { followState, orbHtml, restReact } from './orb';
 import { botState } from './bot-state';
 
-/** an orb as the page holds it before orb2 upgrades it, with the two calls the states make recorded */
 function orbEl(reaction: string, size = 28): HTMLElement & { calls: string[] } {
   const w = document.createElement('span'); w.className = 'ui-orb';
   const o = Object.assign(document.createElement('orb-avatar'), { calls: [] as string[] });
@@ -68,12 +67,12 @@ describe('an orb following its bot in place', () => {
     const o = orbEl('pose');
     restReact(o, 'thinking');
     expect(o.calls).toEqual(['emote ' + DOTS]);
-    expect([o.getAttribute('reaction'), o.getAttribute('data-emoted-on')]).toEqual(['thinking', 'thinking']);   /* the pulse after the reaction, which drops it */
+    expect([o.getAttribute('reaction'), o.getAttribute('data-emoted-on')]).toEqual(['thinking', 'thinking']);
     expect(o.parentElement?.hasAttribute('data-dots')).toBe(true);
     vi.advanceTimersByTime(700);
     expect(o.parentElement?.hasAttribute('data-dots')).toBe(false);
     restReact(o, 'thinking');
-    expect(o.calls).toEqual(['emote ' + DOTS]);   /* once per start, not on every update */
+    expect(o.calls).toEqual(['emote ' + DOTS]);
   });
   it('spins once as it starts to work, and moves its body there', () => {
     const o = orbEl('pose');

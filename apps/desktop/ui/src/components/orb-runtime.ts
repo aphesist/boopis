@@ -1,30 +1,3 @@
-/* How orb2 meets the screen. The element draws on its own canvas and owns one shared requestAnimationFrame loop for every
-   orb (it pauses an orb that is off-screen, hidden or `static`, and lowers its own quality when frames run long). One
-   thing in it shows: a canvas is cleared by the browser the moment its width is assigned, and orb2 redraws it on the
-   NEXT frame of its loop. Its quality ladder (`OrbAvatar.quality`, auto: dpr and frame stride) reassigns the width of every
-   orb when it steps, and a resize observed after the loop ran does the same for one orb, so for a frame every orb on the
-   screen is painted empty. That is the flicker: on a machine that paints on the CPU (WebKitGTK without DMABUF) the
-   ladder steps up and back down every few seconds.
-   The fix keeps orb2 as it is and closes the gap: whenever a canvas is resized, the orb draws itself again before the
-   browser can paint, in the same task. Nothing about how an orb looks or moves changes. (A still orb, `static`, has it
-   worse: orb2's loop never visits it, so when the ladder steps its canvas is emptied and stays empty until something
-   touches the orb. The same redraw covers it.) An orb out of view (orb2's `_visible` false) is not redrawn then: it is
-   drawn on the first frame any of it is in view, before that frame paints, and orb2's loop takes it from there.
-
-   The second thing is where the cost goes on a machine that paints on the CPU (WebKitGTK started with
-   WEBKIT_DISABLE_DMABUF_RENDERER=1 has no GL and no layers). There a frame repaints the BOUNDING BOX of everything that
-   changed once more than ten rectangles changed, so 25 small orbs, 14 in the sidebar and 11 in the dock, repaint the
-   window between them at 60 Hz: measured, the dock's orbs alone or the sidebar's alone hold 60 fps, both together 20.
-   An orb idling in its calm drift does not need 60 updates a second (the drift is a slow sine; at 30 the eye cannot tell),
-   so the ambient orbs update on alternate frames, the dock's group on the even ones and the rest on the odd ones: each frame
-   repaints one group's box, never the span between them. An orb that is doing something quick (a blink, a poke, an emote,
-   a look at the pointer, a face morph, a jelly still swinging, a spin) is never held back, and a held-back orb is given the
-   time it missed, so nothing runs slower, only less often.
-   While the dock itself is moving (a morph, a page, the row magnifying under the pointer) its whole region repaints every
-   frame; the ambient orbs outside it then wait for the dock to settle (`holdOutsideDock`, which expires by itself 120 ms
-   after the last call), because a frame that repaints the dock and an orb in the sidebar repaints the window between them.
-   orb2 is a pinned vendored build; the members used here are checked by `orb-runtime.test.ts`, and if a future build
-   renames them this does nothing (and says so) instead of breaking the orb. */
 import { logger } from '../core/log';
 import { REST_REACTION } from './orb-pose';
 
@@ -65,10 +38,9 @@ interface OrbInternals extends HTMLElement {
 type Proto = { _fit?: unknown; _update?: unknown };
 
 let installed = false;
-const QUICK_S = 0.5;   /* seconds after a blink, a spin or a poke during which an orb keeps its full rate */
+const QUICK_S = 0.5;
 
 const energy = (a: ArrayLike<number> | undefined, w: number): number => { let e = 0; for (let i = 0; a && i < a.length; i++) e += Math.abs(a[i] ?? 0) * w; return e; };
-/** idling in its ambient drift: nothing quick is happening to this orb (every field must be there, or it is not ambient) */
 function ambient(o: OrbInternals, now: number): boolean {
   if (o._sig == null || o._target || o._override || o._customSeq) return false;
   if (!(o._tp !== undefined && o._tp >= 1 && o._btp !== undefined && o._btp >= 1)) return false;
@@ -98,33 +70,25 @@ export function dropScratch(el: Element, now: number): void {
   o._ssCv = null; o._ssCtx = null;
 }
 const phases = new WeakMap<Element, number>();
-/** the dock's orbs are one group and every other orb another: each group repaints its own box on its own frames */
 const phaseOf = (o: Element): number => { let p = phases.get(o); if (p === undefined) { p = o.closest('#hx-dock') ? 0 : 1; phases.set(o, p); } return p; };
 let lastNow = Number.NaN, frame = 0, holdUntil = 0;
 const HOLD_MS = 120;
-/* when the orbs draw in a worker (components/orb-worker) the policy runs there; the dock's calls are forwarded to it */
 let bridge: { hold(): void; release(): void } | null = null;
 export function setHoldBridge(b: { hold(): void; release(): void } | null): void { bridge = b; }
-/** the dock is animating this frame: ambient orbs outside it wait (called by the dock's frame loop; expires on its own) */
 export function holdOutsideDock(): void { if (bridge) bridge.hold(); else holdUntil = performance.now() + HOLD_MS; }
-/** the dock has settled: the orbs outside it go on at once */
 export function releaseOutsideDock(): void { if (bridge) bridge.release(); else holdUntil = 0; }
 
-const repaint = (o: OrbInternals): void => { try { o._update?.(0, performance.now() / 1000); } catch { /* not drawable yet: the loop draws it */ } };
-/* orbs resized out of view, cleared and not drawn: each is drawn on the first frame it is in view, before that frame paints */
+const repaint = (o: OrbInternals): void => { try { o._update?.(0, performance.now() / 1000); } catch { } };
 const waiting = new Set<OrbInternals>();
 let polling = false;
-/* orbs in a content-visibility:hidden pane are not polled: this observer wakes them when they show */
 let wake: IntersectionObserver | null = null;
 const parked = new Set<OrbInternals>();
-/* only the page has layout to ask: in the orb worker `document` is a shim, so the test is the window's size */
 const onPage = (): boolean => typeof innerWidth === 'number';
 function waitForView(o: OrbInternals): void {
   waiting.add(o);
   if (!polling) { polling = true; requestAnimationFrame(drawOnceInView); }
 }
-/** each frame: an orb orb2 now sees is left to its loop; one in view it has not reported yet, or a still one, is drawn once here
-    (a jump scroll lands before orb2's observer reports). The layout scheduler's tick can follow the paint, so this runs in its own rAF */
+// HAZARD: an IntersectionObserver reports after the frame's paint, so an orb scrolled into view is looked for in a frame of its own.
 function drawOnceInView(): void {
   try {
     for (const o of [...waiting]) {
@@ -144,8 +108,6 @@ function drawOnceInView(): void {
     if (polling) requestAnimationFrame(drawOnceInView);
   }
 }
-/** a pane is about to show (the shell's landing pass, before its first frame): the orbs in it that wait for their view are drawn now,
-    not by the observer, which reports after the first paint. No layout is read. */
 export function flushParked(root: Element): void {
   for (const set of [parked, waiting]) for (const o of [...set]) {
     if (!root.contains(o)) continue;
@@ -153,8 +115,6 @@ export function flushParked(root: Element): void {
     if (o.isConnected) repaint(o);
   }
 }
-/** whether any of the orb's box shows (inside the window and inside every ancestor that clips: scrolls or hides overflow), or is
-    in a pane that skips its contents ('parked') */
 function viewOf(o: Element): 'in' | 'out' | 'parked' {
   const r = o.getBoundingClientRect();
   let l = Math.max(r.left, 0), t = Math.max(r.top, 0), rt = Math.min(r.right, innerWidth), b = Math.min(r.bottom, innerHeight);
@@ -169,7 +129,6 @@ function viewOf(o: Element): 'in' | 'out' | 'parked' {
 }
 const parentOf = (e: Element): Element | null => e.parentElement ?? ((e.getRootNode() as ShadowRoot).host || null);
 
-/** make a resized orb canvas repaint in the same task; returns whether the patch is in place */
 export function installOrbRuntime(): boolean {
   if (installed) return true;
   const ctor = customElements.get('orb-avatar');
@@ -179,11 +138,11 @@ export function installOrbRuntime(): boolean {
     return false;
   }
   const fit = proto._fit as (this: OrbInternals) => void;
+  // HAZARD: a browser clears a canvas the moment its width is assigned, so an orb not drawn again in the same task is painted empty.
   proto._fit = function patchedFit(this: OrbInternals): void {
     const before = this._cw;
     fit.call(this);
     if (this._cw !== before && (this._cw ?? 0) > 0 && this.isConnected) {
-      /* orb2's "out of view" lags a paint, so look before deferring; out of view it waits (`drawOnceInView`); a worker has no layout */
       if (this._visible === false && onPage() && viewOf(this) !== 'in') { this._sig = null; waitForView(this); }
       else { waiting.delete(this); repaint(this); }
     }
@@ -203,7 +162,7 @@ export function installOrbRuntime(): boolean {
         return;
       }
       if ((window as unknown as { OrbAvatar?: { qualityLevel?: number } }).OrbAvatar?.qualityLevel === 2) {
-        this._slot = ph;                               /* the ladder's own frame skip, by group instead of by orb */
+        this._slot = ph;
       } else if (((frame + ph) & 1) === 1 && ambient(this, now)) {
         this._owed = (this._owed ?? 0) + dt;
         return;

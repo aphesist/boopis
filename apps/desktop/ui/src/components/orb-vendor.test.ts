@@ -1,6 +1,4 @@
 // @vitest-environment node
-/* The vendored <orb-avatar> is orb3 at its pinned commit, byte for byte (ADR-0051): every file vendor/orb-avatar.VENDOR.json lists has
-   the sha256 recorded there. CI re-fetches the commit and compares every byte (scripts/vendor-orb.sh --check); this is the offline half. */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

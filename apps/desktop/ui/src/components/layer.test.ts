@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* A layer through a window resize (L-scroll-16): an open menu closes, as its anchor moves; a card the keyboard's focus opened
-   (a mention's card, `again`) is drawn again at its anchor's new place while the anchor keeps the focus */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closeLayer, popover } from './layer';
 

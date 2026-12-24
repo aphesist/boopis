@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { holdOutsideDock, installOrbRuntime, releaseOutsideDock } from './orb-runtime';
 
-/** a stand-in for orb2 with the members the patch reads, recording what reaches the real `_update` */
 class Fake extends HTMLElement {
   _cw = 0; _static = false; target = 0;
   _sig: unknown = [1]; _tp = 1; _btp = 1; _jx = [0, 0, 0, 0, 0, 0]; _jv = [0, 0, 0, 0, 0, 0];
@@ -18,7 +17,6 @@ const place = (inDock: boolean): Fake => {
   if (inDock) { const d = document.createElement('div'); d.id = 'hx-dock'; d.append(o); document.body.append(d); } else document.body.append(o);
   return o;
 };
-/** one frame of orb2's loop: every orb is called with the same timestamp */
 const frame = (n: number, orbs: Fake[], dt = 1 / 60): void => { for (const o of orbs) (o._update as (d: number, t: number) => void)(dt, 100 + n / 60); };
 
 beforeAll(() => { customElements.define('orb-avatar', Fake); expect(installOrbRuntime()).toBe(true); });
@@ -31,7 +29,7 @@ describe('the orb runtime patch', () => {
     expect(src).toContain('_update(');
     expect(src).toContain('customElements.define("orb-avatar"');
     for (const f of ['_sig', '_slot', '_target', '_override', '_customSeq', '_tp', '_btp', '_jx', '_jv', '_blinkAt', '_dblBlinkAt', '_spinAt', '_pokeAt', '_nextBlink', '_alive', '_restOn', '_hwT0', '_lfrom', '_fAmp', '_vey', '_vep', '_ver', '_vhy', '_vhp', '_vbr']) expect(src, f).toContain('this.' + f + '=');
-    expect(src).toMatch(/[A-Za-z$_]{1,3}\+t\._slot&1/);   /* the ladder's own frame skip, keyed on the slot (its counter is renamed by each build) */
+    expect(src).toMatch(/[A-Za-z$_]{1,3}\+t\._slot&1/);
   });
 
   it('may drop the drawing canvas of an orb at rest: the build makes it again when it is gone', () => {
@@ -44,15 +42,15 @@ describe('the orb runtime patch', () => {
     o.target = 100; o._fit();
     expect(o.calls).toEqual(['fit', 'draw0']);
     o.calls.length = 0;
-    o._fit();                                   /* same size: nothing was cleared, nothing to repaint */
+    o._fit();
     expect(o.calls).toEqual(['fit']);
     o.calls.length = 0;
-    o.target = 0; o._fit();                     /* hidden: width 0, nothing to draw */
+    o.target = 0; o._fit();
     expect(o.calls).toEqual(['fit']);
     o.calls.length = 0;
-    o._static = true; o.target = 50; o._fit();  /* a still orb is outside orb2's loop: nothing else would redraw it */
+    o._static = true; o.target = 50; o._fit();
     expect(o.calls).toEqual(['fit', 'draw0']);
-    expect(installOrbRuntime()).toBe(true);     /* idempotent */
+    expect(installOrbRuntime()).toBe(true);
   });
 });
 
@@ -62,7 +60,7 @@ describe('an orb resized out of view', () => {
   it('is not repainted, and is drawn once on the first frame it is in view', async () => {
     const o = place(false); (o as unknown as { _visible: boolean })._visible = false; at(o, 5000);
     o.target = 40; o._fit();
-    expect([o.calls, o._sig]).toEqual([['fit'], null]);   /* dirty, waiting for its view */
+    expect([o.calls, o._sig]).toEqual([['fit'], null]);
     await nextFrame(); expect(o.calls).toEqual(['fit']);
     at(o, 10); await nextFrame(); expect(o.calls).toEqual(['fit', 'draw0']);
     await nextFrame(); expect(o.calls).toEqual(['fit', 'draw0']);
@@ -83,7 +81,7 @@ describe('an orb resized out of view', () => {
     const pane = document.createElement('div'); pane.style.contentVisibility = 'hidden'; document.body.append(pane);
     const o = document.createElement('orb-avatar') as unknown as Fake; pane.append(o);
     const real = window.getComputedStyle; let reads = 0;
-    vi.stubGlobal('IntersectionObserver', class { observe(): void { /* never intersects */ } unobserve(): void { /* */ } });
+    vi.stubGlobal('IntersectionObserver', class { observe(): void { } unobserve(): void { } });
     window.getComputedStyle = ((e: Element) => { reads++; return e === pane ? ({ contentVisibility: 'hidden', overflowX: 'visible', overflowY: 'visible' } as CSSStyleDeclaration) : real(e); }) as typeof real;
     try {
       (o as unknown as { _visible: boolean })._visible = false; at(o, 10); o.target = 40; o._fit();
@@ -115,8 +113,7 @@ describe('ambient orbs update on alternate frames, by group', () => {
     for (let f = 1; f <= 6; f++) frame(f, [dock, side]);
     expect(dock.dts.length).toBe(3);
     expect(side.dts.length).toBe(3);
-    expect(dock.dts.every((d) => Math.abs(d - 2 / 60) < 1e-3)).toBe(true);   /* two frames of time per update */
-    /* never both on the same frame: that is the point */
+    expect(dock.dts.every((d) => Math.abs(d - 2 / 60) < 1e-3)).toBe(true);
     const a = place(true), b = place(false);
     for (let f = 1; f <= 8; f++) { frame(f, [a, b]); expect(a.dts.length + b.dts.length).toBe(f); }
   });
@@ -139,21 +136,35 @@ describe('ambient orbs update on alternate frames, by group', () => {
     holdOutsideDock();
     for (let f = 1; f <= 4; f++) { holdOutsideDock(); frame(f, [dock, side]); }
     expect(side.dts.length).toBe(0);
-    expect(dock.dts.length).toBe(2);               /* the dock's group keeps its alternate frames */
+    expect(dock.dts.length).toBe(2);
     const busy = place(false); busy._override = 'giggle';
     for (let f = 5; f <= 6; f++) { holdOutsideDock(); frame(f, [busy]); }
-    expect(busy.dts.length).toBe(2);               /* an orb being poked is not ambient: it is never held */
+    expect(busy.dts.length).toBe(2);
     releaseOutsideDock();
     const after = place(false);
     frame(7, [after]); frame(8, [after]);
-    expect(after.dts.length).toBeGreaterThan(0);   /* released at once when the dock settles */
+    expect(after.dts.length).toBeGreaterThan(0);
   });
 
+  it('a hold ends by itself 120 ms after the last call: a dock that never says it settled holds nothing for good', () => {
+    const now = vi.spyOn(performance, 'now'); now.mockReturnValue(5000);
+    const side = place(false);
+    holdOutsideDock();
+    now.mockReturnValue(5119); frame(21, [side]); frame(22, [side]);
+    expect(side.dts.length).toBe(0);
+    now.mockReturnValue(5121); frame(23, [side]); frame(24, [side]);
+    expect(side.dts.length).toBeGreaterThan(0);
+    now.mockRestore(); releaseOutsideDock();
+  });
   it('does nothing to an orb whose internals it cannot read, and passes a zero step straight through', () => {
     const o = place(false);
     delete (o as unknown as { _tp?: number })._tp;
     for (let f = 1; f <= 4; f++) frame(f, [o]);
     expect(o.dts.length).toBe(4);
+    const p = place(false);
+    delete (p as unknown as { _pokeAt?: number })._pokeAt;
+    for (let f = 1; f <= 4; f++) frame(f, [p]);
+    expect(p.dts.length).toBe(4);
     const z = place(false); (z._update as (d: number, t: number) => void)(0, 5); (z._update as (d: number, t: number) => void)(0, 5);
     expect(z.dts).toEqual([0, 0]);
   });
@@ -162,7 +173,7 @@ describe('ambient orbs update on alternate frames, by group', () => {
     (window as unknown as { OrbAvatar: { qualityLevel: number } }).OrbAvatar = { qualityLevel: 2 };
     const dock = place(true), side = place(false);
     for (let f = 1; f <= 4; f++) frame(f, [dock, side]);
-    expect(dock.dts.length + side.dts.length).toBe(8);   /* every call goes through: the library skips, not this */
+    expect(dock.dts.length + side.dts.length).toBe(8);
     expect((dock as unknown as { _slot: number })._slot).toBe(0);
     expect((side as unknown as { _slot: number })._slot).toBe(1);
     delete (window as unknown as { OrbAvatar?: unknown }).OrbAvatar;

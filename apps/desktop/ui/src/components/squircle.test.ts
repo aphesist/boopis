@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { squircle } from './squircle';
 
-/* jsdom has no layout: a ResizeObserver that reports the sizes a test gives it, and the radii the element declares */
 type Entry = { target: Element; borderBoxSize: { inlineSize: number; blockSize: number }[] };
 let cb: ((e: Entry[]) => void) | null = null;
-class FakeRO { constructor(fn: (e: Entry[]) => void) { cb = fn; } observe(): void { /* sized by the test */ } unobserve(): void { /* */ } disconnect(): void { /* */ } }
+class FakeRO { constructor(fn: (e: Entry[]) => void) { cb = fn; } observe(): void { } unobserve(): void { } disconnect(): void { } }
 const size = (el: Element, w: number, h: number): void => { cb?.([{ target: el, borderBoxSize: [{ inlineSize: w, blockSize: h }] }]); };
 
 afterEach(() => { document.body.replaceChildren(); });
@@ -21,7 +20,7 @@ describe('binding', () => {
     squircle.bind(btn); squircle.bind(card); squircle.bind(asked);
     expect(btn.dataset['sqMode']).toBe('clip');
     expect(card.dataset['sqMode']).toBe('frame');
-    expect(asked.dataset['sqMode']).toBe('frame');   /* clip is for leaf controls only, whoever asks */
+    expect(asked.dataset['sqMode']).toBe('frame');
     size(btn, 100, 40);
     expect(btn.hasAttribute('data-sq-on')).toBe(true);
     expect(btn.style.getPropertyValue('--sq-clip')).toMatch(/^path\("M/);
@@ -43,8 +42,6 @@ describe('binding', () => {
     expect(pill.hasAttribute('data-sq-on')).toBe(false);
   });
   it('draws a left and a right concave flare of one size each its own way', () => {
-    /* once drawn, a flare's own radii read 0 (it is clipped instead), so its side must be in the path's cache key, or the
-       right flare takes the left one's path (the owner's report: Typewriter's right corner curved the wrong way) */
     vi.spyOn(window, 'getComputedStyle').mockImplementation(() => ({ borderTopLeftRadius: '0px', borderTopRightRadius: '0px', borderBottomRightRadius: '0px', borderBottomLeftRadius: '0px', getPropertyValue: () => '', transitionProperty: 'none', transitionDuration: '0s' }) as unknown as CSSStyleDeclaration);
     const left = document.createElement('div'); left.className = 'ui-concave'; left.setAttribute('data-at', 'tl');
     const right = document.createElement('div'); right.className = 'ui-concave'; right.setAttribute('data-at', 'tr');
@@ -66,7 +63,6 @@ describe('binding', () => {
 });
 
 describe('re-snapping after a scroll (L-scroll-5)', () => {
-  /* WebKitGTK and Chromium have `scrollend`; an engine without it falls back to 120 ms after the last scroll. Fresh module each time, since the branch is taken at start */
   const run = async (withScrollend: boolean): Promise<() => number> => {
     vi.resetModules(); vi.useFakeTimers();
     vi.stubGlobal('ResizeObserver', FakeRO);

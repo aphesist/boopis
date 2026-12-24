@@ -1,6 +1,3 @@
-/* The corner engine's CSS (squircle.ts, corners.ts; DESIGN-SYSTEM.md §8.1 and §8.2) and the app root's behaviour: kept when the v6
-   component library (components.css) went at the repass's step 2b, because the kit draws on it. Tokens only. */
-
 :where(.ui-nest, .ui-codeblock) {
   --corner-size: var(--ctl-s);
   --r-in: min(var(--r-outer), max(var(--r-floor), calc(var(--r-outer) - var(--pad))));
@@ -10,43 +7,22 @@
 }
 .ui-nest { --r-outer: var(--r-m); --pad: 0px; border-radius: var(--r-outer); }
 .ui-fit { border-radius: var(--r-in, var(--r-s)); }
-/* a row along a container's edge whose ends are its corners (a composer's bar, a toast's actions): inset from both sides
-   and the edge it sits on (bottom by default; data-edge="top", or "both" for a one-row container) */
 .ui-corners { padding-inline: var(--corner-inset, 0px); padding-block: 0 var(--corner-inset, 0px); }
 .ui-corners[data-edge="top"] { padding-block: var(--corner-inset, 0px) 0; }
 .ui-corners[data-edge="both"] { padding-block: var(--corner-inset, 0px); }
-/* one control set into a corner on its own (the container is position: relative): data-corner="tl|tr|br|bl" */
 .ui-corner[data-corner] { position: absolute; }
 .ui-corner[data-corner^="t"] { top: var(--corner-inset, 0px); }
 .ui-corner[data-corner^="b"] { bottom: var(--corner-inset, 0px); }
 .ui-corner[data-corner$="l"] { left: var(--corner-inset, 0px); }
 .ui-corner[data-corner$="r"] { right: var(--corner-inset, 0px); }
 
-
-/* ───────────── root behaviour: put .ui-root on the app root (the shell's .hx) ───────────── */
 :where(.ui-root, [data-layer-host]) { caret-color: var(--brass); }
 :where(.ui-root) ::selection { background: var(--brass-soft); color: var(--text-strong); }
 :where(.ui-root, .ui-scope) :focus { outline: none; }
 :where(.ui-root, .ui-scope) :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-
-/* ───────────── squircle: the drawn corner (HX.ui.squircle binds these; DESIGN-SYSTEM.md §8.1) ─────────────
-   Bound elements carry data-sq-mode and, once their path is written, data-sq-on. The --sq-* properties are plain
-   (inheriting) custom properties: the pseudo-elements that draw the line, the ring and a surface's background read
-   them from their element. (Registered as non-inheriting with `inherit` on the pseudo-element, WebKitGTK 2.52 hands
-   the pseudo-element the grandparent's value.) Every bound element starts with no line and no surface of its own, so
-   it never shows its container's. The reset has no specificity, so a component's own --sq-bg or --sq-line (declared
-   anywhere) wins; a bound element inside it that declares nothing gets transparent, never its container's.
-
-   Owner rule: never clip-path a container whose content may overflow. Only leaf controls clip (buttons, icon
-   buttons, send, the segmented thumb, file chips: nothing inside reaches past their edge). Every other bound element
-   is a frame: its content is left alone and the corner is drawn by two layers, ::before (the fill, --sq-bg) and
-   ::after (the line, --sq-line, and the focus ring). A frame's component therefore writes its fill once, as
-   `--sq-bg: X; background: var(--sq-bg)`, so the same colour paints the element itself whenever it is not bound
-   (before the library runs, or when its corner is a capsule the browser draws). Floating surfaces (menus, popovers,
-   tips, toasts) are frames that keep their elevation shadow. */
-:where([data-sq-mode]) { --sq-line: transparent; --sq-bg: transparent; position: relative; }   /* position: set when it binds, before its first size, so writing the path never moves layout */
-/* clip (leaf controls): the element is clipped to the path; its inset line and its focus ring are drawn by ::after on a band of it */
+/* HAZARD: WebKitGTK 2.52 hands a pseudo-element its grandparent's value of a registered property that does not inherit, so --sq-* stay unregistered. */
+:where([data-sq-mode]) { --sq-line: transparent; --sq-bg: transparent; position: relative; }
 [data-sq-on][data-sq-mode="clip"]:not(#sq) { clip-path: var(--sq-clip); box-shadow: none; }
 [data-sq-on]:not([data-sq-mode="slab"]):not([data-sq-mode="concave"])::after {
   content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: 0;
@@ -54,13 +30,7 @@
 }
 [data-sq-on]:not(#sq):focus-visible { outline: none; }
 [data-sq-on]:is([data-sq-mode="clip"], [data-sq-mode="frame"]):focus-visible::after { background: var(--focus); clip-path: var(--sq-ring, var(--sq-edge)); }
-/* frame and surface: nothing is clipped (orbs, flags, popovers and shadows reach past the edge); the fill is a clipped
-   ::before that keeps the element's own transition. A frame drops box-shadow (its line is the ::after); a surface keeps
-   its elevation shadow. */
 [data-sq-on]:is([data-sq-mode="frame"], [data-sq-mode="surface"]):not(#sq) { background: none; isolation: isolate; }
 [data-sq-on][data-sq-mode="frame"]:not(#sq) { box-shadow: none; }
 [data-sq-on]:is([data-sq-mode="frame"], [data-sq-mode="surface"])::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--sq-bg); clip-path: var(--sq-clip); transition: inherit; }
-/* slab and concave: the path carves the flares and the concave corner out of plain squares */
 [data-sq-on][data-sq-mode="slab"]:not(#sq) { clip-path: var(--sq-clip); }
-
-/* what each bound component draws as its line (--sq-line) or paints as its surface (--sq-bg) */
