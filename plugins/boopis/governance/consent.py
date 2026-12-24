@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import difflib
 import hashlib
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Final
 
@@ -15,8 +16,10 @@ from .handover import Failure
 from .links import Refusal, WorkerLink
 
 _log = get_logger("governance.consent")
+Shown = tuple[str, dict[str, Any]]
 ASK_S: Final = 300.0
 GRACE_S: Final = 5.0
+NO_STEP_ASKS: Final = "auto"
 APPROVAL_GATE: Final = "T0.approval"
 MAX_SHOWN: Final = 60_000
 MAX_FILES: Final = 50
@@ -35,17 +38,40 @@ _SCHEMA: Final = {
 
 def decision_for(rt: Runtime, caller: Caller, tool: str, args: Mapping[str, Any]) -> policy.Decision:
     assert caller.link is not None
-    return policy.check(policy.ToolCall(tool, args, caller.link.session_id), rt.policy_for(caller))
+    call, session = policy.ToolCall(tool, args, caller.link.session_id), rt.policy_for(caller)
+    decision = policy.check(call, session)
+    if decision.reason == "careful" and _grant(session.careful, tool, decision) in caller.state.allowed_asks:
+        return policy.check(call, replace(session, careful=NO_STEP_ASKS))
+    return decision
 
 
-def ask(rt: Runtime, caller: Caller, decision: policy.Decision, title: str, about: dict[str, Any]) -> Refusal | None:
+def _grant(careful: str, tool: str, decision: policy.Decision) -> tuple[str, str, str]:
+    return careful, tool, decision.rule_key
+
+
+def require(
+    rt: Runtime, caller: Caller, tool: str, args: Mapping[str, Any], show: Callable[[], Shown]
+) -> dict[str, Any] | None:
+    decision = decision_for(rt, caller, tool, args)
+    if decision.kind == "approve":
+        refusal = ask(rt, caller, tool, decision, show)
+        if refusal is not None:
+            record_refused(rt, caller, tool, args, refusal)
+            return refuse(caller, refusal, over=tool == "ship")
+        decision = decision_for(rt, caller, tool, args)
+    if decision.kind == "block":
+        return {"status": "refused", "wrote_nothing": True, "code": decision.reason, "reason": decision.message}
+    return None
+
+
+def ask(rt: Runtime, caller: Caller, tool: str, decision: policy.Decision, show: Callable[[], Shown]) -> Refusal | None:
     link, state = caller.link, caller.state
     assert link is not None
-    grant = f"{state.careful}:{decision.rule_key}"
+    grant = _grant(state.careful, tool, decision)
     if grant in state.allowed_asks:
         return None
     try:
-        result = _answer(rt, caller, link, title, about)
+        result = _answer(rt, caller, link, *show())
     except Exception:  # noqa: BLE001 - a question that cannot be asked is a refusal
         _log.error("a worker's question could not be asked", exc_info=True)
         return _refusal("ask_failed")
@@ -53,7 +79,9 @@ def ask(rt: Runtime, caller: Caller, decision: policy.Decision, title: str, abou
         return _refusal("ask_withdrawn")
     choice = (result.get("values") or {}).get("choice") if result.get("status") == "submitted" else None
     if choice == "session":
-        state.allowed_asks.add(grant)
+        with state.lock:
+            if state.careful == grant[0]:
+                state.allowed_asks.add(grant)
     if choice in ("once", "session"):
         return None
     if result.get("status") == "cancelled":
@@ -126,7 +154,7 @@ def record_refused(rt: Runtime, caller: Caller, tool: str, args: Any, refusal: R
         _log.error("a refused call was not recorded", exc_info=True)
 
 
-def about_change(rt: Runtime, root: Path, edits: Sequence[Edit], planned: Sequence[FileChange]) -> dict[str, Any]:
+def about_change(rt: Runtime, root: Path, edits: Sequence[Edit], planned: Sequence[FileChange]) -> Shown:
     from ..ship.common import read_text
 
     files: list[dict[str, Any]] = [{"path": f.path} for f in planned]
@@ -135,18 +163,18 @@ def about_change(rt: Runtime, root: Path, edits: Sequence[Edit], planned: Sequen
         before = read_text(root / file.path) if file.sha256_before is not None else ""
         after = _after(before, [e for e in edits if e.path == file.path], file)
         if after is None:
-            return {"files": [{"path": f.path} for f in planned][:MAX_FILES], "total": len(files)} | _shown(
-                rt, _as_sent(edits), "diff"
-            )
+            bare = [{"path": f.path} for f in planned][:MAX_FILES]
+            return change_title(planned), {"files": bare, "total": len(files)} | _shown(rt, _as_sent(edits), "diff")
         lines = _unified(file, before, after)
         view["add"] = sum(1 for line in lines[2:] if line.startswith("+"))
         view["del"] = sum(1 for line in lines[2:] if line.startswith("-"))
         parts += lines
-    return {"files": files[:MAX_FILES], "total": len(files)} | _shown(rt, "\n".join(parts), "diff")
+    about = {"files": files[:MAX_FILES], "total": len(files)} | _shown(rt, "\n".join(parts), "diff")
+    return change_title(planned), about
 
 
-def about_code(rt: Runtime, code: str) -> dict[str, Any]:
-    return _shown(rt, code, "code")
+def about_code(rt: Runtime, code: str) -> Shown:
+    return "Run this code?", _shown(rt, code, "code")
 
 
 def change_title(planned: Sequence[FileChange]) -> str:

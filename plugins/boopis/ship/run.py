@@ -11,7 +11,6 @@ from ..hx import HxClient
 from ..hx.types import (
     ApplyParams,
     ApplyResult,
-    Edit,
     PathsData,
     RecoverParams,
     ValidateParams,
@@ -143,7 +142,9 @@ def _run(rt: Runtime, state: SessionState, args: Mapping[str, Any], worker: Work
     except HxCallError as exc:
         return _before_write(rt, state, worker, exc, protected)
     if worker is not None:
-        refused = _consent(rt, Caller(state, worker), args, root, edits, planned)
+        refused = consent.require(
+            rt, Caller(state, worker), "ship", args, lambda: consent.about_change(rt, root, edits, planned.files)
+        )
         if refused is not None:
             return refused
         try:
@@ -180,22 +181,6 @@ def _run(rt: Runtime, state: SessionState, args: Mapping[str, Any], worker: Work
         worker,
         kept,
     )
-
-
-def _consent(
-    rt: Runtime, caller: Caller, args: Mapping[str, Any], root: Path, edits: Sequence[Edit], planned: ValidateResult
-) -> dict[str, Any] | None:
-    decision = consent.decision_for(rt, caller, "ship", args)
-    if decision.allowed:
-        return None
-    if decision.kind != "approve":
-        return out.refused(decision.message, decision.reason)
-    about = consent.about_change(rt, root, edits, planned.files)
-    refusal = consent.ask(rt, caller, decision, consent.change_title(planned.files), about)
-    if refusal is None:
-        return None
-    consent.record_refused(rt, caller, "ship", args, refusal)
-    return consent.refuse(caller, refusal, over=True)
 
 
 def _stem(rt: Runtime, state: SessionState) -> str:

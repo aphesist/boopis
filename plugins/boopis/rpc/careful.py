@@ -67,6 +67,8 @@ def apply_step(rt: Any, state: Any, careful: str) -> None:
     was = state.careful
     state.careful = careful
     state.careful_next = None
+    if was != careful:
+        state.allowed_asks.clear()
     if was == careful or not state.locked:
         return
     rt.ledger(state).append("mode.changed", "plugin", {"from": was, "to": careful, "scope": "careful"})

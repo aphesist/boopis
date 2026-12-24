@@ -102,15 +102,12 @@ def exec_handler(args: Mapping[str, Any], **kw: Any) -> str:
         decision = policy.check(policy.ToolCall("exec", args, str(kw.get("session_id") or "")), rt.policy_for(caller))
         if decision.kind == "block":
             return json.dumps({"error": decision.message, "code": "hx.policy.denied"})
-        if decision.kind == "approve" and caller.worker:
+        if caller.worker:
             from ..governance import consent
 
-            code = args.get("code")
-            about = consent.about_code(rt, code if isinstance(code, str) else "")
-            refusal = consent.ask(rt, caller, decision, "Run this code?", about)
-            if refusal is not None:
-                consent.record_refused(rt, caller, "exec", args, refusal)
-                return json.dumps(consent.refuse(caller, refusal, over=False), ensure_ascii=False)
+            refused = consent.require(rt, caller, "exec", args, lambda: consent.about_code(rt, str(args.get("code"))))
+            if refused is not None:
+                return json.dumps(refused, ensure_ascii=False)
             started = time.monotonic()
         result = to_json(run_exec(rt, caller, args, kw))
         return _worker_call(caller, "exec", args, started, result)
