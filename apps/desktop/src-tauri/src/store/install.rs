@@ -366,8 +366,8 @@ impl Store {
         }
         let byte_staged = matches!(route, "bundle" | "bundle-file" | "plugin");
         let (tree_sha, scan) = if byte_staged {
-            let t = tree.to_owned();
-            let (h, s) = blocking(move || Ok((stage::tree_sha256(&t)?, stage::scan(&t)?))).await?;
+            let (t, id) = (tree.to_owned(), item.id.clone());
+            let (h, s) = blocking(move || stage::hashed(&t, &id)).await?;
             check_manifest(item, route, tree)?;
             (Some(h), s)
         } else {

@@ -382,7 +382,7 @@ def _governed(found: Found, switch: bool | None) -> dict[str, Any]:
     }
 
 
-def assemble(rt: Runtime, found: Found, *, tree: str, switch: bool | None, scope: Any) -> dict[str, Any]:
+def assemble(rt: Runtime, found: Found, *, item: str, tree: str, switch: bool | None, scope: Any) -> dict[str, Any]:
     comps = _components(found)
     runs: list[dict[str, Any]] = []
     texts: list[tuple[str, str]] = []
@@ -395,7 +395,7 @@ def assemble(rt: Runtime, found: Found, *, tree: str, switch: bool | None, scope
     runs += inj_runs + _scripts(found) + mod_runs
     texts += inj_texts
     comps += mod_comps
-    scan = scanner.scan_tree(found.root, texts)
+    scan = scanner.scan_tree(found.root, texts, item)
     if scan["verdict"] == "dangerous":
         raise StoreError(
             "hx.store.dangerous_verdict",
@@ -475,4 +475,4 @@ def build(rt: Runtime, params: Mapping[str, Any]) -> tuple[dict[str, Any], Found
             )
     pins.refuse_install_scripts(root, pin)
     found = analyse.discover(str(kind), root, item_id, rt)
-    return assemble(rt, found, tree=tree, switch=switch, scope=params.get("scope")), found
+    return assemble(rt, found, item=item_id, tree=tree, switch=switch, scope=params.get("scope")), found

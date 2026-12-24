@@ -15,5 +15,5 @@
     {"id": "eval", "pattern": "\\b(?:eval|exec)\\s", "text": "evaluates built text"},
     {"id": "env-dump", "pattern": "\\b(?:printenv|env)\\s*(?:\\||>|$)", "text": "reads every environment variable"}
   ],
-  "binary_magic": ["7f454c46", "cafebabe", "feedface", "feedfacf", "4d5a"]
+  "binary_magic": ["7f454c46", "cafebabe", "feedface", "feedfacf", "cefaedfe", "cffaedfe", "4d5a"]
 }

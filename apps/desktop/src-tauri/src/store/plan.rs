@@ -61,13 +61,10 @@ pub fn join_scans(a: &Scan, b: &Scan) -> Scan {
         | (ScanVerdict::Safe, ScanVerdict::NotScanned) => ScanVerdict::Safe,
         _ => verdict,
     };
-    let mut findings = a.findings.clone();
-    findings.extend(b.findings.iter().cloned());
-    findings.truncate(100);
     Scan {
         verdict,
         scanner: format!("{}; {}", a.scanner, b.scanner),
-        findings,
+        findings: super::shown::joined(&a.findings, &b.findings),
     }
 }
 

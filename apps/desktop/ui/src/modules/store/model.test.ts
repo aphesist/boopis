@@ -59,8 +59,9 @@ describe('the review card', () => {
   it('what a command in it deletes under the home folder is said first, by name and with its files', () => {
     const p = plan('boopis:firecrawl');
     const said = (text: string, path: string): { level: 'caution'; text: string; path: string } => ({ level: 'caution', text, path });
-    const first = reviewSpec({ ...p, scan: { ...p.scan, verdict: 'caution', findings: [said('this file deletes ~/.config/demo/skills', 'INSTALL.md'), said('scripts/x.sh: deletes ~/.config/demo/skills', 'scripts/x.sh'), said('this file pipes a download into a shell', 'INSTALL.md')] } }).review?.first ?? [];
-    expect(first[0]).toEqual(['A command in it deletes ~/.config/demo/skills', 'In INSTALL.md and scripts/x.sh.']);
+    const first = reviewSpec({ ...p, scan: { ...p.scan, verdict: 'caution', findings: [said('this file has a command that deletes ~/.config/demo', 'INSTALL.md'), said('scripts/x.sh: has a command that deletes ~/.config/demo', 'scripts/x.sh'), said('2 files were not checked to the end', ''), said('9 more findings are not shown', ''), said('this file pipes a download into a shell', 'INSTALL.md')] } }).review?.first ?? [];
+    expect(first[0]).toEqual(['A command in it deletes ~/.config/demo', 'In INSTALL.md and scripts/x.sh.']);
+    expect(first.slice(1, 3)).toEqual([['2 files were not checked to the end.'], ['9 more findings are not shown.']]);
     expect(first.filter(([l]) => l.includes('deletes')).length).toBe(1);
   });
   it('warns plainly for a hosted connector, in the plan and never hidden', () => {

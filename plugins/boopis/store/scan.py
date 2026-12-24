@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from .data import limit, table
-from .home_deletes import home_deletes
+from .errors import StoreError
+from .home_deletes import DELETES, home_deletes
 
 SCANNER = "boopis component scan (patterns, not a proof)"
 _CODE_SUFFIXES = frozenset(
@@ -22,16 +23,14 @@ def _rules(level: str) -> list[tuple[str, re.Pattern[str], str]]:
     return [(r["id"], re.compile(r["pattern"]), r["text"]) for r in table("scan_rules")[level]]
 
 
-def match_text(text: str, where: str, cut: bool = False) -> list[dict[str, str]]:
+def match_text(text: str, where: str, item: str = "", cut: bool = False) -> list[dict[str, str]]:
     found: list[dict[str, str]] = []
     for level in ("dangerous", "caution"):
         for _ident, pattern, message in _rules(level):
             if pattern.search(text):
                 found.append({"level": level, "text": f"{where}: {message}", "path": where})
-    deletes = home_deletes(text, cut)
-    if deletes.words and not any(f["text"].endswith("deletes the root or the home folder") for f in found):
-        level = "dangerous" if deletes.refused else "caution"
-        found.append({"level": level, "text": f"{where}: {deletes.words}", "path": where})
+    for refused, words in home_deletes(text, item, cut).said:
+        found.append({"level": "dangerous" if refused else "caution", "text": f"{where}: {words}", "path": where})
     return found
 
 
@@ -51,6 +50,8 @@ def _files(root: Path, unread: list[str]) -> Iterable[tuple[Path, Path, int]]:
         dirs[:] = [d for d in dirs if d != ".git"]
         for name in sorted(names):
             path = Path(current) / name
+            if any("\udc80" <= c <= "\udcff" for c in name):
+                raise StoreError("hx.store.unsafe_archive", "a file's name is not text")
             try:
                 info = path.stat()
             except OSError:
@@ -60,12 +61,26 @@ def _files(root: Path, unread: list[str]) -> Iterable[tuple[Path, Path, int]]:
                 yield path, path.relative_to(root), info.st_mode
 
 
-def scan_tree(root: Path, commands: Iterable[tuple[str, str]] = ()) -> dict[str, Any]:
+def _shown(unique: list[dict[str, str]], unread: int) -> list[dict[str, str]]:
+    kept = [f for f in unique if DELETES in f["text"]]
+    if unread:
+        files = "1 file was" if unread == 1 else f"{unread} files were"
+        kept.append({"level": "caution", "text": f"{files} not checked to the end"})
+    rest = [f for f in unique if DELETES not in f["text"]]
+    most = limit("findings_shown")
+    if len(rest) > most:
+        count = len(rest) - most
+        kept.append({"level": "info", "text": f"{count} more finding{'s are' if count != 1 else ' is'} not shown"})
+    return kept + rest[:most]
+
+
+def scan_tree(root: Path, commands: Iterable[tuple[str, str]] = (), item: str = "") -> dict[str, Any]:
     findings: list[dict[str, str]] = []
     for where, command in commands:
-        findings.extend(match_text(command, where))
+        findings.extend(match_text(command, where, item))
     magics = [bytes.fromhex(m) for m in table("scan_rules")["binary_magic"]]
     unread: list[str] = []
+    partly = 0
     for path, rel, mode in sorted(_files(root, unread), key=lambda t: t[1].as_posix()):
         try:
             with path.open("rb") as f:
@@ -74,21 +89,19 @@ def scan_tree(root: Path, commands: Iterable[tuple[str, str]] = ()) -> dict[str,
             unread.append(rel.as_posix())
             continue
         if any(head.startswith(m) for m in magics):
+            partly += 1
             findings.append(
                 {"level": "caution", "text": f"{rel.as_posix()}: is a compiled program", "path": rel.as_posix()}
             )
             continue
-        if not (_is_code(rel, mode) or head.startswith(_SHEBANG)):
-            continue
         cut = len(head) > limit("max_script_bytes")
         if cut:
+            partly += 1
             findings.append(_unchecked(rel.as_posix(), "is too big to check in full"))
-        findings.extend(match_text(head.decode("utf-8", errors="replace"), rel.as_posix(), cut))
+        if _is_code(rel, mode) or head.startswith(_SHEBANG):
+            findings.extend(match_text(head.decode("utf-8", errors="replace"), rel.as_posix(), item, cut))
     findings.extend(_unchecked(where, "cannot be read") for where in unread)
     unique = list({(f["level"], f["text"]): f for f in findings}.values())
     unique.sort(key=lambda f: (f["level"] != "dangerous", f["text"]))
-    shown = unique[: limit("findings_shown")]
-    if len(unique) > len(shown):
-        shown.append({"level": "info", "text": f"and {len(unique) - len(shown)} more findings"})
     verdict = "dangerous" if any(f["level"] == "dangerous" for f in unique) else "caution" if unique else "safe"
-    return {"verdict": verdict, "scanner": SCANNER, "findings": shown}
+    return {"verdict": verdict, "scanner": SCANNER, "findings": _shown(unique, partly + len(unread))}

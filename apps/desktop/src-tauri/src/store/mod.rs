@@ -39,6 +39,7 @@ pub mod recommended;
 pub mod search;
 pub mod servers;
 pub mod service;
+mod shown;
 pub mod stage;
 pub mod time;
 pub mod types;

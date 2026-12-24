@@ -1,8 +1,588 @@
 {
-  "_comment": "What the store's two checks say of a line that deletes under the home folder: `home` deletes all of it, `unread` cannot be read to its end, `whole` is a folder that is refused by name, `named` is a place a person can accept, `none` is not about the home folder. Both sides' tests read it.",
-  "home": ["rm -rf ~", "rm -rf ~/", "rm -rf ~//", "rm -rf ~/.", "rm -rf ~/ ", "rm -rf ~;", "RM -RF ~", "rm -fr ~", "rm -r -f ~", "rm --recursive --force ~", "rm  -rf\t~", "rm ~ -rf", "rm -rf -- ~", "rm -rf $HOME", "rm -rf ${HOME}", "rm -rf \"$HOME\"", "rm -rf \"$HOME\"/", "rm -rf \"${HOME}/\"", "rm -rf ~/*", "rm -rf ~/.*", "rm -rf \"$HOME\"/*", "rm -rf ~/.config/..", "rm -rf ~/.cache/demo ~", "rm -rf ~/.cache/demo >/dev/null ~", "true && rm -rf ~ && true", "rm -rf ~/.cache/demo\nrm -rf ~\n", "run(\"rm -rf ~\")", "a test of `; rm -rf ~`, and more"],
-  "unread": ["rm -rf ~/$NAME", "rm -rf ~/\"$NAME\"", "rm -rf ~/.cache/$NAME", "rm -rf ~/.cache/${NAME:-x}", "rm -rf $HOME/$NAME", "rm -rf \"$HOME/$NAME\"", "rm -rf ~/$(cat name)", "rm -rf ~/`cat name`", "rm -rf ~/.cache/demo/*", "rm -rf ~/{a,b}", "rm -rf ~someone", "rm -rf ~someone/x", "rm -rf ~/.cache/demo\\\n/..", "rm -rf ~/.cache/demo $NAME", "rm -rf ~/.cache/demo /", "rm -rf ~/.cache/demo ./dist", "rm -rf ~/.cache/../.config/demo", "rm -rf ~/.cache/\"demo", "rm -rf ~\"/.cache/demo\"", "run(\"rm -rf ~/.cache/demo\" + rest)", "rm -rf ${HOME:-/x}/demo", "rm -rf \"$HOME\"demo", "rm -rf ~/.cache/demo > \"$LOG\""],
-  "whole": [["rm -rf ~/Documents", "~/Documents"], ["rm -rf ~/code/", "~/code"], ["rm -rf \"$HOME\"/Pictures", "~/Pictures"], ["rm -rf ~/.config", "~/.config"], ["rm -rf ~/.local/share", "~/.local/share"], ["rm -rf \"$HOME/Library/Application Support\"", "~/Library/Application Support"], ["rm -rf ~/.ssh", "~/.ssh"], ["rm -rf ~/.ssh/old", "~/.ssh/old"], ["rm -rf ~/.cache/demo ~/Desktop", "~/Desktop"]],
-  "named": [["rm -rf ~/.config/opencode/skills/superpowers", "~/.config/opencode/skills/superpowers"], ["rm -rf ~/.demo", "~/.demo"], ["rm -rf ~/.demo/", "~/.demo"], ["rm -rf $HOME/.cache/demo", "~/.cache/demo"], ["rm -rf ${HOME}/.cache/demo", "~/.cache/demo"], ["rm -rf \"$HOME\"/.cache/demo", "~/.cache/demo"], ["rm -rf \"$HOME/.cache/demo\"", "~/.cache/demo"], ["rm -rf \"$HOME/Library/Application Support/Demo\"", "~/Library/Application Support/Demo"], ["rm -rf ~/.cache/demo 2>/dev/null || true", "~/.cache/demo"], ["rm -rf ~/.cache/demo >/dev/null 2>&1", "~/.cache/demo"], ["(rm -rf ~/.cache/demo)", "~/.cache/demo"], ["rm -rf ~/.cache/demo # the old copy", "~/.cache/demo"], ["rm -rf ~/.cache/demo ~/.config/demo", "~/.cache/demo and ~/.config/demo"], ["rm -rf ~/.a/one\nrm -rf ~/.a/two\nrm -rf ~/.a/one\nrm -rf ~/.a/three", "~/.a/one, ~/.a/two and ~/.a/three"]],
-  "none": ["rm -rf dist", "rm -rf \"$TMP\"", "rm -rf /tmp/demo", "ls ~", "a form ~ here", "rm -rf '~'", "rm -rf $HOMEBREW/demo", "rm -rf dist; ls ~"]
+  "_comment": "What the store's two checks say of a command that deletes under the home folder, for an item named `item`: `home` deletes all of it, `unread` cannot be read to its end, `refused` names what is deleted, `own` is the item's own folder, a caution; `none` is not about the home folder. `places` is every place the lists refuse by name. Both sides' tests read it.",
+  "item": "boopis:plugins/demo-kit",
+  "home": [
+    "rm -rf ~",
+    "rm -rf ~/",
+    "rm -rf ~//",
+    "rm -rf ~/.",
+    "rm -rf ~/ ",
+    "rm -rf ~;",
+    "RM -RF ~",
+    "rm -fr ~",
+    "rm -r -f ~",
+    "rm --recursive --force ~",
+    "rm  -rf\t~",
+    "rm ~ -rf",
+    "rm -rf -- ~",
+    "rm -rf $HOME",
+    "rm -rf ${HOME}",
+    "rm -rf \"$HOME\"",
+    "rm -rf \"$HOME\"/",
+    "rm -rf \"${HOME}/\"",
+    "rm -rf ~/*",
+    "rm -rf ~/.*",
+    "rm -rf \"$HOME\"/*",
+    "rm -rf ~/.config/..",
+    "rm -rf ~/.cache/demo ~",
+    "rm -rf ~/.cache/demo >/dev/null ~",
+    "true && rm -rf ~ && true",
+    "rm -rf ~/.cache/demo\nrm -rf ~\n",
+    "run(\"rm -rf ~\")",
+    "a test of `; rm -rf ~`, and more",
+    "rm -rf \\\n  ~"
+  ],
+  "unread": [
+    "rm -rf ~/$NAME",
+    "rm -rf ~/\"$NAME\"",
+    "rm -rf ~/.cache/$NAME",
+    "rm -rf ~/.cache/${NAME:-x}",
+    "rm -rf $HOME/$NAME",
+    "rm -rf \"$HOME/$NAME\"",
+    "rm -rf ~/$(cat name)",
+    "rm -rf ~/`cat name`",
+    "rm -rf ~/.cache/demo/*",
+    "rm -rf ~/{a,b}",
+    "rm -rf ~someone",
+    "rm -rf ~someone/x",
+    "rm -rf ~/.cache/demo\\\n/..",
+    "rm -rf ~/.cache/demo $NAME",
+    "rm -rf ~/.cache/demo /",
+    "rm -rf ~/.cache/demo ./dist",
+    "rm -rf ~/.cache/../.config/demo",
+    "rm -rf ~/.cache/\"demo",
+    "rm -rf ~\"/.cache/demo\"",
+    "run(\"rm -rf ~/.cache/demo\" + rest)",
+    "rm -rf ${HOME:-/x}/demo",
+    "rm -rf \"$HOME\"demo",
+    "rm -rf ~/.cache/demo > \"$LOG\""
+  ],
+  "refused": [
+    [
+      "rm -rf ~/Documents",
+      [
+        "~/Documents"
+      ]
+    ],
+    [
+      "rm -rf ~/code/",
+      [
+        "~/code"
+      ]
+    ],
+    [
+      "rm -rf \"$HOME\"/Pictures",
+      [
+        "~/Pictures"
+      ]
+    ],
+    [
+      "rm -rf ~/.config",
+      [
+        "~/.config"
+      ]
+    ],
+    [
+      "rm -rf ~/.local/share",
+      [
+        "~/.local/share"
+      ]
+    ],
+    [
+      "rm -rf \"$HOME/Library/Application Support\"",
+      [
+        "~/Library/Application Support"
+      ]
+    ],
+    [
+      "rm -rf ~/.ssh",
+      [
+        "~/.ssh"
+      ]
+    ],
+    [
+      "rm -rf ~/.ssh/old",
+      [
+        "~/.ssh/old"
+      ]
+    ],
+    [
+      "rm -rf ~/.cache/demo ~/Desktop",
+      [
+        "~/.cache/demo",
+        "~/Desktop"
+      ]
+    ],
+    [
+      "rm -rf ~/.config/opencode/skills/superpowers",
+      [
+        "~/.config/opencode/skills/superpowers"
+      ]
+    ],
+    [
+      "rm -rf ~/.demo",
+      [
+        "~/.demo"
+      ]
+    ],
+    [
+      "rm -rf ~/.demo/",
+      [
+        "~/.demo"
+      ]
+    ],
+    [
+      "rm -rf $HOME/.cache/demo",
+      [
+        "~/.cache/demo"
+      ]
+    ],
+    [
+      "rm -rf ${HOME}/.cache/demo",
+      [
+        "~/.cache/demo"
+      ]
+    ],
+    [
+      "rm -rf \"$HOME\"/.cache/demo",
+      [
+        "~/.cache/demo"
+      ]
+    ],
+    [
+      "rm -rf \"$HOME/.cache/demo\"",
+      [
+        "~/.cache/demo"
+      ]
+    ],
+    [
+      "rm -rf \"$HOME/Library/Application Support/Demo\"",
+      [
+        "~/Library/Application Support/Demo"
+      ]
+    ],
+    [
+      "rm -rf ~/.cache/demo 2>/dev/null || true",
+      [
+        "~/.cache/demo"
+      ]
+    ],
+    [
+      "rm -rf ~/.cache/demo >/dev/null 2>&1",
+      [
+        "~/.cache/demo"
+      ]
+    ],
+    [
+      "(rm -rf ~/.cache/demo)",
+      [
+        "~/.cache/demo"
+      ]
+    ],
+    [
+      "rm -rf ~/.cache/demo # the old copy",
+      [
+        "~/.cache/demo"
+      ]
+    ],
+    [
+      "rm -rf ~/.cache/demo ~/.config/demo",
+      [
+        "~/.cache/demo",
+        "~/.config/demo"
+      ]
+    ],
+    [
+      "rm -rf ~/.a/one\nrm -rf ~/.a/two\nrm -rf ~/.a/one\nrm -rf ~/.a/three",
+      [
+        "~/.a/one",
+        "~/.a/two",
+        "~/.a/three"
+      ]
+    ],
+    [
+      "rm -rf ~/Documents/work",
+      [
+        "~/Documents/work"
+      ]
+    ],
+    [
+      "rm -rf ~/code/demo-kit",
+      [
+        "~/code/demo-kit"
+      ]
+    ],
+    [
+      "rm -rf ~/.demo-kit",
+      [
+        "~/.demo-kit"
+      ]
+    ],
+    [
+      "rm -rf ~/Library/demo-kit",
+      [
+        "~/Library/demo-kit"
+      ]
+    ],
+    [
+      "rm -rf ~/.config/demo-kit/",
+      [
+        "~/.config/demo-kit"
+      ]
+    ],
+    [
+      "rm -rf ~/.config//demo-kit",
+      [
+        "~/.config/demo-kit"
+      ]
+    ],
+    [
+      "rm -rf ~/.config/demo-kit/cache",
+      [
+        "~/.config/demo-kit/cache"
+      ]
+    ],
+    [
+      "rm -rf ~/.config/demo-kit-old",
+      [
+        "~/.config/demo-kit-old"
+      ]
+    ],
+    [
+      " rm -rf ~/.config/demo-kit",
+      [
+        "~/.config/demo-kit"
+      ]
+    ],
+    [
+      "sudo rm -rf ~/.config/demo-kit",
+      [
+        "~/.config/demo-kit"
+      ]
+    ],
+    [
+      "rm -rf ~/.config/demo-kit && ls",
+      [
+        "~/.config/demo-kit"
+      ]
+    ],
+    [
+      "rm -rf ~/.config/demo-kit; ls",
+      [
+        "~/.config/demo-kit"
+      ]
+    ],
+    [
+      "rm -rf ~/.config/demo-kit | cat",
+      [
+        "~/.config/demo-kit"
+      ]
+    ],
+    [
+      "rm -rf ~/.config/demo-kit # old",
+      [
+        "~/.config/demo-kit"
+      ]
+    ],
+    [
+      "rm -rf ~/.config/demo-kit 2>/dev/null",
+      [
+        "~/.config/demo-kit"
+      ]
+    ],
+    [
+      "rm -rf ~/.config/demo-kit \\\n",
+      [
+        "~/.config/demo-kit"
+      ]
+    ],
+    [
+      "rm -rf --one-file-system ~/.config/demo-kit",
+      [
+        "~/.config/demo-kit"
+      ]
+    ],
+    [
+      "rm -rf ~/.config/demo-kit ~/.config/other",
+      [
+        "~/.config/demo-kit",
+        "~/.config/other"
+      ]
+    ],
+    [
+      "rm -rf \\\n  ~/.config/other",
+      [
+        "~/.config/other"
+      ]
+    ],
+    [
+      "rm -rf \\\r\n  ~/.config/other",
+      [
+        "~/.config/other"
+      ]
+    ],
+    [
+      "rm \\\n  -rf \\\n  ~/.config/other",
+      [
+        "~/.config/other"
+      ]
+    ],
+    [
+      "rm\\\n -rf ~/.config/other",
+      [
+        "~/.config/other"
+      ]
+    ]
+  ],
+  "own": [
+    [
+      "rm -rf ~/.config/demo-kit",
+      [
+        "~/.config/demo-kit"
+      ]
+    ],
+    [
+      "rm -rf ~/.config/demo-kit\n",
+      [
+        "~/.config/demo-kit"
+      ]
+    ],
+    [
+      "echo hi\nrm -fr $HOME/.local/share/demo-kit\necho bye",
+      [
+        "~/.local/share/demo-kit"
+      ]
+    ],
+    [
+      "rm -r -f \"$HOME/.cache/demo-kit\"",
+      [
+        "~/.cache/demo-kit"
+      ]
+    ],
+    [
+      "rm -rf ~/.config/other/skills/demo-kit",
+      [
+        "~/.config/other/skills/demo-kit"
+      ]
+    ],
+    [
+      "rm -rf ~/.config/Demo-Kit ~/.cache/demo-kit",
+      [
+        "~/.config/Demo-Kit",
+        "~/.cache/demo-kit"
+      ]
+    ],
+    [
+      "rm -rf \"$HOME/Library/Application Support/demo-kit\"",
+      [
+        "~/Library/Application Support/demo-kit"
+      ]
+    ]
+  ],
+  "none": [
+    "rm -rf dist",
+    "rm -rf \"$TMP\"",
+    "rm -rf /tmp/demo",
+    "ls ~",
+    "a form ~ here",
+    "rm -rf $HOMEBREW/demo",
+    "rm -rf dist; ls ~"
+  ],
+  "places": {
+    "programs": [
+      ".config",
+      ".cache",
+      ".local/share",
+      ".local/state",
+      "library/application support",
+      "library/caches",
+      "appdata/local",
+      "appdata/roaming"
+    ],
+    "generic": [
+      "app",
+      "apps",
+      "backup",
+      "backups",
+      "bin",
+      "cache",
+      "cloud",
+      "code",
+      "config",
+      "core",
+      "data",
+      "default",
+      "desktop",
+      "extensions",
+      "files",
+      "home",
+      "keys",
+      "lib",
+      "local",
+      "logs",
+      "mail",
+      "main",
+      "packages",
+      "plugin",
+      "plugins",
+      "profile",
+      "profiles",
+      "projects",
+      "safe",
+      "secret",
+      "secrets",
+      "session",
+      "sessions",
+      "settings",
+      "share",
+      "skill",
+      "skills",
+      "state",
+      "storage",
+      "store",
+      "sync",
+      "system",
+      "temp",
+      "tools",
+      "user",
+      "users",
+      "vault",
+      "wallet",
+      "wallets",
+      "work",
+      "workspace"
+    ],
+    "whole": [
+      ".config",
+      ".local",
+      ".local/share",
+      ".local/state",
+      ".local/bin",
+      ".local/lib",
+      ".cache",
+      ".var",
+      ".var/app",
+      ".config/opencode",
+      ".config/opencode/skills",
+      ".config/opencode/plugins",
+      ".local/share/flatpak",
+      ".local/share/applications",
+      ".local/share/fonts",
+      ".local/share/icons",
+      ".local/share/themes",
+      "library",
+      "library/application support",
+      "library/caches",
+      "library/containers",
+      "appdata",
+      "appdata/local",
+      "appdata/local/programs",
+      "appdata/local/packages",
+      "appdata/roaming"
+    ],
+    "keys": [
+      ".ssh",
+      ".gnupg",
+      ".aws",
+      ".azure",
+      ".kube",
+      ".docker",
+      ".oci",
+      ".terraform.d",
+      ".vault-token",
+      ".netrc",
+      ".npmrc",
+      ".pypirc",
+      ".cargo",
+      ".git-credentials",
+      ".pki",
+      ".password-store",
+      ".electrum",
+      ".bitcoin",
+      ".mozilla",
+      ".thunderbird",
+      ".gitconfig",
+      ".bashrc",
+      ".bash_profile",
+      ".bash_history",
+      ".profile",
+      ".zshrc",
+      ".zprofile",
+      ".zsh_history",
+      ".claude",
+      ".codex",
+      ".hermes",
+      ".gemini",
+      ".cursor",
+      ".config/gcloud",
+      ".config/gh",
+      ".config/rclone",
+      ".config/op",
+      ".config/1password",
+      ".config/keepassxc",
+      ".config/bitwarden",
+      ".config/sops",
+      ".config/age",
+      ".config/google-chrome",
+      ".config/chromium",
+      ".config/bravesoftware",
+      ".config/microsoft-edge",
+      ".config/git",
+      ".config/fish",
+      ".config/autostart",
+      ".config/systemd",
+      ".config/environment.d",
+      ".config/claude",
+      ".config/code",
+      ".config/dev.aphesist.boopis",
+      ".config/configstore",
+      ".cache/dev.aphesist.boopis",
+      ".cache/mozilla",
+      ".cache/google-chrome",
+      ".cache/chromium",
+      ".local/share/dev.aphesist.boopis",
+      ".local/share/keyrings",
+      ".local/share/kwalletd",
+      ".local/share/gnupg",
+      ".local/share/systemd",
+      ".local/share/containers",
+      ".local/share/opencode",
+      ".local/state/dev.aphesist.boopis",
+      ".var/app/org.mozilla.firefox",
+      "library/keychains",
+      "library/mail",
+      "library/mobile documents",
+      "library/cloudstorage",
+      "library/messages",
+      "library/accounts",
+      "library/cookies",
+      "library/group containers",
+      "library/launchagents",
+      "library/preferences",
+      "library/safari",
+      "library/application support/google",
+      "library/application support/chromium",
+      "library/application support/bravesoftware",
+      "library/application support/microsoft edge",
+      "library/application support/firefox",
+      "library/application support/thunderbird",
+      "library/application support/1password",
+      "library/application support/bitwarden",
+      "library/application support/claude",
+      "library/application support/code",
+      "library/application support/cursor",
+      "library/application support/dev.aphesist.boopis",
+      "appdata/local/google",
+      "appdata/local/microsoft",
+      "appdata/local/dev.aphesist.boopis",
+      "appdata/roaming/mozilla",
+      "appdata/roaming/thunderbird",
+      "appdata/roaming/microsoft",
+      "appdata/roaming/gnupg",
+      "appdata/roaming/claude",
+      "appdata/roaming/code",
+      "appdata/roaming/bitwarden",
+      "appdata/roaming/dev.aphesist.boopis"
+    ]
+  }
 }

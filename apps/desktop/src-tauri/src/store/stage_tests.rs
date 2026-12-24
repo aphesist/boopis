@@ -724,7 +724,7 @@ fn the_check_flags_what_it_lists_and_says_it_is_only_patterns() {
             ("bin/tool", b"\x7fELF\x02\x01"),
         ],
     );
-    let s = scan(d.path()).unwrap();
+    let s = scan(d.path(), "").unwrap();
     assert_eq!(s.verdict, ScanVerdict::Dangerous);
     assert!(s.scanner.contains("patterns only"));
     let at = |p: &str, l: FindingLevel| {
@@ -745,7 +745,7 @@ fn the_check_flags_what_it_lists_and_says_it_is_only_patterns() {
             b"---\nname: x\ndescription: y\n---\nWrite notes.\n",
         )],
     );
-    assert_eq!(scan(clean.path()).unwrap().verdict, ScanVerdict::Safe);
+    assert_eq!(scan(clean.path(), "").unwrap().verdict, ScanVerdict::Safe);
 }
 
 #[test]

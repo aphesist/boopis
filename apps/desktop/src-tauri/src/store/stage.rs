@@ -20,6 +20,7 @@ use flate2::read::{DeflateDecoder, GzDecoder};
 use sha2::{Digest, Sha256};
 
 use super::home_deletes::home_deletes;
+use super::shown;
 use super::types::{FindingLevel, Scan, ScanFinding, ScanVerdict};
 use crate::config::StoreLimits;
 use crate::error::{Error, Result};
@@ -526,7 +527,10 @@ pub fn tree_sha256(root: &Path) -> Result<String> {
 fn walk(dir: &Path, prefix: &mut Vec<String>, out: &mut Vec<(Vec<String>, PathBuf)>) -> Result<()> {
     for entry in fs::read_dir(dir).map_err(|e| Error::Io(e.to_string()))? {
         let entry = entry.map_err(|e| Error::Io(e.to_string()))?;
-        let name = entry.file_name().to_string_lossy().into_owned();
+        let name = entry
+            .file_name()
+            .into_string()
+            .map_err(|_| unsafe_archive("a file's name is not text"))?;
         if name == ".git" {
             continue;
         }
@@ -601,35 +605,42 @@ const CAUTION: &[(&str, &str)] = &[
 const MAX_SCAN_FILE: u64 = 1024 * 1024;
 const MAX_FINDINGS: usize = 50;
 
+pub(super) fn hashed(root: &Path, item: &str) -> Result<(String, Scan)> {
+    Ok((tree_sha256(root)?, scan(root, item)?))
+}
+
 /// A pattern check over a staged tree: text files for what [`DANGEROUS`] and [`CAUTION`] name, and compiled programs. It is a
 /// list of patterns and says so; it is not a review. The verdict is the highest level found.
 ///
 /// # Errors
 /// `Io`.
-pub fn scan(root: &Path) -> Result<Scan> {
+pub fn scan(root: &Path, item: &str) -> Result<Scan> {
     let mut findings = Vec::new();
+    let mut unread = 0;
     for rel in list_files(root)? {
         let path = root.join(&rel);
-        let Ok(meta) = fs::metadata(&path) else {
-            continue;
-        };
         let mut head = Vec::new();
         if File::open(&path)
-            .and_then(|f| f.take(meta.len().min(MAX_SCAN_FILE)).read_to_end(&mut head))
+            .and_then(|f| f.take(MAX_SCAN_FILE + 1).read_to_end(&mut head))
             .is_err()
         {
+            unread += 1;
+            findings.push(shown::caution("cannot be read", &rel));
             continue;
         }
-        if head.starts_with(b"\x7fELF")
-            || head.starts_with(b"MZ")
-            || head.starts_with(&[0xCF, 0xFA, 0xED, 0xFE])
-        {
+        if shown::compiled(&head) {
+            unread += 1;
             findings.push(ScanFinding {
                 level: FindingLevel::Caution,
                 text: "contains a compiled program, which boopis cannot read".into(),
                 path: Some(rel.clone()),
             });
             continue;
+        }
+        let cut = head.len() as u64 > MAX_SCAN_FILE;
+        if cut {
+            unread += 1;
+            findings.push(shown::caution("is too big to check in full", &rel));
         }
         let whole = String::from_utf8_lossy(&head);
         let text = whole.to_ascii_lowercase();
@@ -650,18 +661,8 @@ pub fn scan(root: &Path) -> Result<Scan> {
         };
         hit(FindingLevel::Dangerous, "this file", DANGEROUS);
         hit(FindingLevel::Caution, "this file", CAUTION);
-        findings.extend(home_deletes(&whole, meta.len() > MAX_SCAN_FILE).finding(&rel));
-        if rel.starts_with("scripts/")
-            || rel.ends_with(".sh")
-            || rel.ends_with(".py")
-            || rel.ends_with(".js")
-        {
-            findings.push(ScanFinding {
-                level: FindingLevel::Info,
-                text: "is a script that can run once the item is active".into(),
-                path: Some(rel.clone()),
-            });
-        }
+        findings.extend(home_deletes(&whole, item, cut).findings(&rel));
+        findings.extend(shown::script(&rel));
     }
     let verdict = if findings.iter().any(|f| f.level == FindingLevel::Dangerous) {
         ScanVerdict::Dangerous
@@ -670,12 +671,10 @@ pub fn scan(root: &Path) -> Result<Scan> {
     } else {
         ScanVerdict::Safe
     };
-    findings.sort_by_key(|f| std::cmp::Reverse(f.level as u8));
-    findings.truncate(MAX_FINDINGS);
     Ok(Scan {
         verdict,
         scanner: SCANNER.to_owned(),
-        findings,
+        findings: shown::shown(findings, unread, MAX_FINDINGS),
     })
 }
 
