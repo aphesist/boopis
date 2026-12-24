@@ -64,9 +64,10 @@ describe('this computer', () => {
     const pairing = vi.fn((_a: string) => Promise.resolve({ step: 'connecting', code: null }));
     openPair(src({ discover: () => Promise.resolve([{ name: 'Mac mini', address: '192.168.1.20' }]), pair: () => new Promise(() => undefined), pairing } as unknown as Partial<PlacesSource>));
     await tick();
-    const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-step="code-here"] .k7-dialog__foot .k7-btn')];
-    expect(buttons.length).toBeGreaterThan(1);
-    buttons.at(-1)?.click(); await tick();
+    const yes = [...document.querySelectorAll<HTMLButtonElement>('[data-step="code-here"] button')].find((b) => b.textContent?.trim() === 'They match');
+    expect(yes, 'the button that says the codes match').toBeDefined();
+    expect(yes?.matches(':disabled, [aria-disabled="true"], [aria-busy="true"]')).toBe(true);
+    yes?.click(); await tick();
     expect(pairing).not.toHaveBeenCalledWith('yes');
   });
   it('takes an address and a name when it is on another network, and "They don\'t match" ends the attempt', async () => {
