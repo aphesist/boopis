@@ -1,8 +1,3 @@
-//! Wire types for the `txn.*` methods.
-//!
-//! Wire types ignore unknown fields on read, so new optional fields are additive.
-//! Paths are workspace-relative, `/`-separated, and never absolute or containing `..`.
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 

@@ -1,5 +1,3 @@
-//! Generates `codes.rs` from `errors.json`, so the code strings are typed once, in the data file.
-// A build script has no better failure channel than aborting the build, so `expect` is the intent here.
 #![allow(clippy::expect_used)]
 
 use std::fmt::Write as _;

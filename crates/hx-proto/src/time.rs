@@ -1,8 +1,5 @@
-//! RFC 3339 UTC timestamps with milliseconds and `Z`, without a date-time dependency.
-
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Formats a time as `YYYY-MM-DDTHH:MM:SS.mmmZ`. Times before 1970 clamp to the epoch.
 #[must_use]
 pub fn rfc3339(t: SystemTime) -> String {
     let d = t.duration_since(UNIX_EPOCH).unwrap_or_default();
@@ -19,13 +16,11 @@ pub fn rfc3339(t: SystemTime) -> String {
     )
 }
 
-/// The current time, formatted by [`rfc3339`].
 #[must_use]
 pub fn now_rfc3339() -> String {
     rfc3339(SystemTime::now())
 }
 
-/// Days since 1970-01-01 to a proleptic Gregorian date (Howard Hinnant's algorithm).
 fn civil_from_days(z: i64) -> (i64, i64, i64) {
     let z = z + 719_468;
     let era = z.div_euclid(146_097);
@@ -51,10 +46,8 @@ mod tests {
 
     #[test]
     fn known_instants() {
-        // 2026-11-18T12:34:56.789Z
         let t = UNIX_EPOCH + Duration::new(1_795_005_296, 789_000_000);
         assert_eq!(rfc3339(t), "2026-11-18T12:34:56.789Z");
-        // Leap day.
         let t = UNIX_EPOCH + Duration::from_hours(474_768);
         assert_eq!(rfc3339(t), "2024-02-29T00:00:00.000Z");
     }

@@ -1,9 +1,6 @@
-//! `hx.describe`.
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// The protocol identifier. Peers gate features on capabilities, not on this string.
 pub const PROTOCOL: &str = "hx-v1";
 
 /// Result of `hx.describe`.

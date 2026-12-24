@@ -1,23 +1,14 @@
-//! JSON-RPC 2.0 framing: newline-delimited JSON over stdio.
-//!
-//! One frame is one line of JSON terminated by `\n`. A frame never contains a raw newline
-//! (`serde_json` escapes them), so the framing is unambiguous.
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::{AppError, codes};
 
-/// The only protocol version string accepted and produced.
 pub const JSONRPC_VERSION: &str = "2.0";
 
-/// A request or response id: a number or a string.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Id {
-    /// A numeric id.
     Num(i64),
-    /// A string id.
     Str(String),
 }
 
@@ -30,23 +21,17 @@ impl std::fmt::Display for Id {
     }
 }
 
-/// A request, or a notification when `id` is absent.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Request {
-    /// Always `"2.0"`.
     pub jsonrpc: String,
-    /// Absent for notifications.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<Id>,
-    /// The method name, `area.verb`.
     pub method: String,
-    /// The method's parameters, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub params: Option<Value>,
 }
 
 impl Request {
-    /// Builds a request that expects a response.
     #[must_use]
     pub fn new(id: Id, method: impl Into<String>, params: Option<Value>) -> Self {
         Self {
@@ -57,27 +42,21 @@ impl Request {
         }
     }
 
-    /// True when the sender expects no response.
     #[must_use]
     pub fn is_notification(&self) -> bool {
         self.id.is_none()
     }
 }
 
-/// A notification sent by `hx` to the client (never answered).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Notification {
-    /// Always `"2.0"`.
     pub jsonrpc: String,
-    /// The notification name, `area.noun_or_past_participle`.
     pub method: String,
-    /// The payload, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub params: Option<Value>,
 }
 
 impl Notification {
-    /// Builds a notification.
     #[must_use]
     pub fn new(method: impl Into<String>, params: Option<Value>) -> Self {
         Self {
@@ -88,44 +67,32 @@ impl Notification {
     }
 }
 
-/// The JSON-RPC error object. Application errors use `-32000` and put the stable string code
-/// in `data.code`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RpcError {
-    /// Numeric code: the spec's for protocol errors, `-32000` for application errors.
     pub code: i64,
-    /// A human-readable summary. Never parsed by clients.
     pub message: String,
-    /// `{code: "<stable string>", ...details}`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data: Option<Value>,
 }
 
 impl RpcError {
-    /// The stable string code from `data.code`, if present.
     #[must_use]
     pub fn string_code(&self) -> Option<&str> {
         self.data.as_ref()?.get("code")?.as_str()
     }
 }
 
-/// A response: exactly one of `result` and `error` is set.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Response {
-    /// Always `"2.0"`.
     pub jsonrpc: String,
-    /// The request's id, or `null` when it could not be read.
     pub id: Option<Id>,
-    /// The success value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub result: Option<Value>,
-    /// The failure.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<RpcError>,
 }
 
 impl Response {
-    /// A success response.
     #[must_use]
     pub fn ok(id: Option<Id>, result: Value) -> Self {
         Self {
@@ -136,7 +103,6 @@ impl Response {
         }
     }
 
-    /// A failure response.
     #[must_use]
     pub fn err(id: Option<Id>, error: &AppError) -> Self {
         Self {
@@ -147,22 +113,11 @@ impl Response {
         }
     }
 
-    /// Serialises to one frame, without the trailing newline.
-    ///
-    /// # Errors
-    /// Fails only if a `result` value cannot be serialised, which `serde_json::Value` never does.
     pub fn to_frame(&self) -> Result<String, serde_json::Error> {
         serde_json::to_string(self)
     }
 }
 
-/// Parses one incoming frame into a [`Request`].
-///
-/// Returns the protocol error to send back, with the id when it could be read.
-///
-/// # Errors
-/// - invalid JSON: `hx.parse_error`;
-/// - a batch, a non-object, a missing method or a wrong version: `hx.invalid_request`.
 pub fn parse_request(frame: &str) -> Result<Request, (Option<Id>, AppError)> {
     let value: Value = serde_json::from_str(frame)
         .map_err(|e| (None, AppError::new(codes::HX_PARSE_ERROR, e.to_string())))?;

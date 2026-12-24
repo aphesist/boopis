@@ -1,11 +1,3 @@
-//! Logging setup: `tracing` with JSON lines to a rotating file (or stderr), through a redactor.
-//!
-//! - Stdout is never used: it carries protocol frames only.
-//! - Every line passes a [`Redactor`] before it is written. The rules come from `hx-pack`
-//!   later; this crate only defines the trait.
-//! - The file rotates at 10 MiB and keeps 5 files (`hx.log`, `hx.log.1` .. `hx.log.5`).
-//! - Prompts, file contents and tool payloads are never logged above `trace`.
-
 use std::borrow::Cow;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
@@ -15,14 +7,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::MakeWriter;
 
-/// Rewrites one log line, removing secrets. Implemented by `hx-pack`'s redactor.
 pub trait Redactor: Send + Sync {
-    /// Returns the line with secrets removed. The line has no trailing newline.
     fn redact<'a>(&self, line: &'a str) -> Cow<'a, str>;
 }
 
-/// A redactor with no rules. It exists so a binary can start before `hx-pack`'s rules are
-/// wired in. It is safe only because `hx` logs paths and counts, never contents.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NoRules;
 
@@ -32,32 +20,22 @@ impl Redactor for NoRules {
     }
 }
 
-/// Where logs go.
 #[derive(Debug, Clone)]
 pub enum LogSink {
-    /// A rotating file at this path (the directory is created).
     File(PathBuf),
-    /// Standard error.
     Stderr,
 }
 
-/// Logging configuration.
 #[derive(Clone)]
 pub struct LogConfig {
-    /// The destination.
     pub sink: LogSink,
-    /// An `EnvFilter` directive such as `info` or `hx_txn=debug`.
     pub filter: String,
-    /// Applied to every line before it is written.
     pub redactor: Arc<dyn Redactor>,
-    /// Rotate when the file reaches this many bytes.
     pub max_bytes: u64,
-    /// How many rotated files to keep.
     pub keep: usize,
 }
 
 impl LogConfig {
-    /// Defaults: stderr, `info`, no rules, 10 MiB, 5 files.
     #[must_use]
     pub fn new(redactor: Arc<dyn Redactor>) -> Self {
         Self {
@@ -70,12 +48,6 @@ impl LogConfig {
     }
 }
 
-/// Installs the global subscriber.
-///
-/// # Errors
-/// - the log file cannot be opened;
-/// - the filter does not parse;
-/// - a subscriber is already installed.
 pub fn init(config: &LogConfig) -> io::Result<()> {
     let filter = EnvFilter::try_new(&config.filter)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e.to_string()))?;
@@ -89,7 +61,6 @@ pub fn init(config: &LogConfig) -> io::Result<()> {
         .map_err(|e| io::Error::other(e.to_string()))
 }
 
-/// A `MakeWriter` that buffers one event, redacts it, and writes it to the sink.
 #[derive(Clone)]
 pub struct RedactingMakeWriter {
     sink: Arc<Sink>,
@@ -102,10 +73,6 @@ enum Sink {
 }
 
 impl RedactingMakeWriter {
-    /// Opens the sink described by `config`.
-    ///
-    /// # Errors
-    /// The log file or its directory cannot be created.
     pub fn new(config: &LogConfig) -> io::Result<Self> {
         let sink = match &config.sink {
             LogSink::Stderr => Sink::Stderr,
@@ -133,7 +100,6 @@ impl<'a> MakeWriter<'a> for RedactingMakeWriter {
     }
 }
 
-/// Collects bytes and, at each newline, redacts and writes the finished line.
 pub struct LineWriter {
     target: RedactingMakeWriter,
     buf: Vec<u8>,
@@ -175,7 +141,6 @@ impl Write for LineWriter {
 
 impl Drop for LineWriter {
     fn drop(&mut self) {
-        // An event that ended without a newline is still a line.
         if !self.buf.is_empty() {
             self.buf.push(b'\n');
             let _ = self.emit_complete_lines();
@@ -183,7 +148,6 @@ impl Drop for LineWriter {
     }
 }
 
-/// An append-only log file that rotates by size.
 #[derive(Debug)]
 pub struct RotatingFile {
     path: PathBuf,
@@ -194,10 +158,6 @@ pub struct RotatingFile {
 }
 
 impl RotatingFile {
-    /// Opens (creating directories and the file, mode 0600 on Unix).
-    ///
-    /// # Errors
-    /// The directory or file cannot be created.
     pub fn open(path: &Path, max_bytes: u64, keep: usize) -> io::Result<Self> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
@@ -213,10 +173,6 @@ impl RotatingFile {
         })
     }
 
-    /// Writes one complete line, rotating first if it would pass the size limit.
-    ///
-    /// # Errors
-    /// Rotation or the write fails.
     pub fn write_line(&mut self, line: &[u8]) -> io::Result<()> {
         if self.written > 0 && self.written + line.len() as u64 > self.max_bytes {
             self.rotate()?;

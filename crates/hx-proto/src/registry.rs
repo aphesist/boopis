@@ -1,15 +1,3 @@
-//! The extensible method registry: [`Handler`] and [`Dispatcher`].
-//!
-//! Each crate that serves methods (`hx-txn`, later `hx-pack` and `hx-sandbox`) implements
-//! [`Handler`] and registers it. The binary builds one [`Dispatcher`]; the stdio server and the
-//! one-shot subcommands both go through it.
-//!
-//! # Cancellation contract
-//! A handler receives a [`CancellationToken`] in its [`CallContext`]. It must poll the token at
-//! safe points and return [`AppError::cancelled`] only if it has **not** changed anything. The
-//! dispatcher never drops a running handler future, so a response always tells the truth about
-//! what happened.
-
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::Pin;
@@ -25,23 +13,17 @@ use crate::error::{AppError, codes};
 use crate::jsonrpc::{Id, Request, Response};
 use crate::method::{self, Namespace};
 
-/// A boxed, sendable future. The registry's object-safe stand-in for `async fn` in a trait.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
-/// What a handler returns: a JSON result or an [`AppError`].
 pub type HandlerResult = Result<Value, AppError>;
 
-/// Per-request context handed to a handler.
 #[derive(Debug, Clone)]
 pub struct CallContext {
-    /// Cancelled when the client sends `$/cancelRequest` for this request, or on shutdown.
     pub cancel: CancellationToken,
-    /// The request id (absent for one-shot calls that have none).
     pub id: Option<Id>,
 }
 
 impl CallContext {
-    /// A context that is never cancelled, for one-shot calls and tests.
     #[must_use]
     pub fn detached() -> Self {
         Self {
@@ -51,18 +33,13 @@ impl CallContext {
     }
 }
 
-/// A set of methods in one namespace.
 pub trait Handler: Send + Sync + 'static {
-    /// The namespace every method of this handler belongs to.
     fn namespace(&self) -> Namespace;
 
-    /// The full method names served, such as `"txn.apply"`. Each must be in [`Self::namespace`].
     fn methods(&self) -> &'static [&'static str];
 
-    /// Capability strings advertised by `hx.describe`.
     fn capabilities(&self) -> Vec<String>;
 
-    /// Handles one call. `method` is one of [`Self::methods`].
     fn call<'a>(
         &'a self,
         method: &'a str,
@@ -71,43 +48,28 @@ pub trait Handler: Send + Sync + 'static {
     ) -> BoxFuture<'a, HandlerResult>;
 }
 
-/// Deserialises request params. Missing params read as `null`, so a params-free type works.
-///
-/// # Errors
-/// `hx.invalid_params` with serde's message.
 pub fn parse_params<T: DeserializeOwned>(params: Value) -> Result<T, AppError> {
     serde_json::from_value(params).map_err(|e| AppError::invalid_params(e.to_string()))
 }
 
-/// Serialises a result value.
-///
-/// # Errors
-/// `hx.internal_error` if serialisation fails, which plain data types never do.
 pub fn to_result<T: Serialize>(value: &T) -> HandlerResult {
     serde_json::to_value(value).map_err(|e| AppError::internal(e.to_string()))
 }
 
-/// Why a handler could not be registered.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum RegisterError {
-    /// A method is outside the handler's declared namespace.
     #[error("method `{method}` is not in namespace `{namespace}`")]
     WrongNamespace {
-        /// The offending method.
         method: String,
-        /// The declared namespace prefix.
         namespace: &'static str,
     },
-    /// Two handlers claim the same method.
     #[error("method `{0}` is already registered")]
     Duplicate(String),
-    /// The `hx.*` namespace belongs to the dispatcher itself.
     #[error("the `hx` namespace is reserved for the dispatcher")]
     ReservedNamespace,
 }
 
-/// Routes requests to registered handlers and answers `hx.describe` itself.
 pub struct Dispatcher {
     version: String,
     routes: BTreeMap<&'static str, Arc<dyn Handler>>,
@@ -125,7 +87,6 @@ impl std::fmt::Debug for Dispatcher {
 }
 
 impl Dispatcher {
-    /// An empty dispatcher that reports `version` in `hx.describe`.
     #[must_use]
     pub fn new(version: impl Into<String>) -> Self {
         Self {
@@ -135,15 +96,7 @@ impl Dispatcher {
         }
     }
 
-    /// Registers a handler for every method it declares.
-    ///
-    /// # Errors
-    /// - a method outside the handler's namespace;
-    /// - a method already registered;
-    /// - a handler in the reserved `hx` namespace.
-    ///
-    /// On error nothing is registered.
-    #[allow(clippy::needless_pass_by_value)] // Callers hand over ownership: `register(Arc::new(h))`.
+    #[allow(clippy::needless_pass_by_value)]
     pub fn register(&mut self, handler: Arc<dyn Handler>) -> Result<(), RegisterError> {
         let ns = handler.namespace();
         if ns == Namespace::Hx {
@@ -171,7 +124,6 @@ impl Dispatcher {
         Ok(())
     }
 
-    /// What `hx.describe` returns.
     #[must_use]
     pub fn describe(&self) -> DescribeResult {
         let mut capabilities = self.capabilities.clone();
@@ -184,7 +136,6 @@ impl Dispatcher {
         }
     }
 
-    /// The registered method names, sorted.
     #[must_use]
     pub fn methods(&self) -> Vec<&'static str> {
         let mut v = vec![method::DESCRIBE];
@@ -193,8 +144,6 @@ impl Dispatcher {
         v
     }
 
-    /// Handles one request and builds its response. Never panics the caller: a handler error
-    /// becomes an error response.
     pub async fn handle(&self, req: Request, cancel: CancellationToken) -> Response {
         let id = req.id.clone();
         let span = tracing::debug_span!("request", method = %req.method, id = id.as_ref().map(ToString::to_string));
@@ -318,7 +267,6 @@ mod tests {
             d.register(Arc::new(Echo(Namespace::Txn, &["txn.b", "txn.a"]))),
             Err(RegisterError::Duplicate("txn.a".into()))
         );
-        // The failed registration left nothing behind.
         assert_eq!(d.methods(), vec!["hx.describe", "txn.a"]);
     }
 }
