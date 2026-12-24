@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 import pytest
-from started import holder_of, refuse_if_held
+from started import Started, holder_of, refuse_if_held, running
 
 HERE = Path(__file__).parent
 WRAPPED = (
@@ -61,3 +61,16 @@ def test_a_held_port_is_refused_by_name() -> None:
         s.listen()
         with pytest.raises(SystemExit, match=f"is held by pid {os.getpid()} "):
             refuse_if_held(s.getsockname()[1])
+
+
+def test_a_program_that_ended_is_no_longer_running() -> None:
+    started = Started()
+    try:
+        proc = started.run(["sleep", "60"])
+        assert running(proc, "sleep") == {proc.pid}
+        assert running(proc, "WebKitWebProcess") == set()
+        os.kill(proc.pid, signal.SIGKILL)
+        os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT)
+        assert running(proc, "sleep") == set()
+    finally:
+        started.stop()

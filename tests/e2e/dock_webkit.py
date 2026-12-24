@@ -77,6 +77,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -84,7 +85,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from started import Started
+from started import Started, running
 
 HERE = Path(__file__).parent
 DEFAULT_DIST = HERE.parent.parent / "apps" / "desktop" / "ui" / "dist-e2e"
@@ -118,6 +119,12 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+class DriverError(RuntimeError):
+    def __init__(self, words: str, error: object, message: object) -> None:
+        super().__init__(words)
+        self.nameless = error == "unknown error" and not message
+
+
 class Static(http.server.SimpleHTTPRequestHandler):
     extensions_map = {
         **http.server.SimpleHTTPRequestHandler.extensions_map,
@@ -144,7 +151,9 @@ class Page:
         env = {**os.environ, "GDK_BACKEND": "x11", "LIBGL_ALWAYS_SOFTWARE": "1"}
         self.started = Started()
         self.sid = ""
-        self.started.run(
+        self.pages: set[int] = set()
+        self.said = tempfile.TemporaryFile()  # noqa: SIM115
+        self.driver = self.started.run(
             [
                 *(["xvfb-run", "-a", "-s", "-screen 0 1440x900x24"] if own_screen else []),
                 "WebKitWebDriver",
@@ -152,7 +161,7 @@ class Page:
             ],
             env=env,
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stderr=self.said,
         )
         try:
             self.wait_ready()
@@ -171,11 +180,36 @@ class Page:
         )
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
-                return json.loads(r.read() or b"{}")
+                answer = json.loads(r.read() or b"{}")
         except urllib.error.HTTPError as e:
-            # the driver's error body says what failed (a script error, a crashed web process); keep it in the log
             detail = e.read()[:2000].decode(errors="replace")
-            raise RuntimeError(f"WebDriver {method} {path}: HTTP {e.code} {detail}") from e
+            value: Any = {}
+            with contextlib.suppress(ValueError):
+                value = json.loads(detail)["value"]
+            words = f"WebDriver {method} {path}: HTTP {e.code} {detail}{self.crashed()}"
+            raise DriverError(words, value.get("error"), value.get("message")) from e
+        if path.endswith("/url"):
+            self.pages = running(self.driver, "WebKitWebProcess")
+        return answer
+
+    def crashed(self) -> str:
+        gone = sorted(self.pages - running(self.driver, "WebKitWebProcess"))
+        if not gone:
+            return ""
+        self.said.seek(0)
+        said = self.said.read()[-2000:].decode(errors="replace").strip() or "nothing"
+        return f"\nWebKit's page process {gone} ended under this call, so the browser failed. It said:\n{said}"
+
+    def picture(self) -> str:
+        path = f"/session/{self.sid}/screenshot"
+        try:
+            return self.call("GET", path)["value"]
+        except DriverError as e:
+            if not e.nameless or self.crashed():
+                raise
+            print(f"ASKED AGAIN  no screenshot and no reason given; the page's process lives: {e}", flush=True)
+            time.sleep(1)
+            return self.call("GET", path)["value"]
 
     def wait_ready(self) -> None:
         for _ in range(60):
@@ -343,7 +377,7 @@ class Page:
         """The window as the page has drawn it: never a frame from before the last script (`presented`)."""
         image = importlib.import_module("PIL.Image")
         self.presented()
-        png = base64.b64decode(self.call("GET", f"/session/{self.sid}/screenshot")["value"])
+        png = base64.b64decode(self.picture())
         return image.open(io.BytesIO(png)).convert("RGB")
 
     def screen_follows(self, flips: int = 24) -> list[int]:

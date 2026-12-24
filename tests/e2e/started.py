@@ -66,6 +66,15 @@ def left_of(proc: subprocess.Popen[Any]) -> list[int]:
     return [int(p.name) for p in PROC.iterdir() if p.name.isdigit() and session_of(int(p.name)) == proc.pid]
 
 
+def running(proc: subprocess.Popen[Any], program: str) -> set[int]:
+    found = set()
+    for pid in left_of(proc):
+        with contextlib.suppress(OSError):
+            if program.encode() in (PROC / str(pid) / "cmdline").read_bytes().split(b"\0")[0]:
+                found.add(pid)
+    return found
+
+
 def ended_within(proc: subprocess.Popen[Any], seconds: float) -> bool:
     end = time.monotonic() + seconds
     while left_of(proc):

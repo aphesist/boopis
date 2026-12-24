@@ -1342,7 +1342,7 @@
   "scripts/check-q1.mjs": 11,
   "scripts/check-structure.mjs": 10,
   "tests/e2e/conftest.py": 5,
-  "tests/e2e/dock_webkit.py": 136,
+  "tests/e2e/dock_webkit.py": 135,
   "tests/e2e/fake_claude.py": 6,
   "tests/e2e/fake_mcp_oauth.py": 11,
   "tests/e2e/fake_mcp_server.py": 6,
