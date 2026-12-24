@@ -5,8 +5,8 @@ not need to be sent it). The lead reads it at the start of every working turn an
 writes in it every time something happens: a decision, a report, a finding, a change of plan. Builders read `docs/design/v7/REPASS.md` on `w33/repass` (their rules);
 this file holds the wider picture: the goal, what went wrong, the plan, the guards and the current state.
 
-Last updated: 23 December 2026 (section 13, the repass; section 12 is the hand-over; sections 1 to 11 are as they
-stood on 4 December).
+Last updated: 24 December 2026 (section 13: the work is paused at the owner's word, and "Paused on 24 December" there
+says where to pick up; section 12 is the hand-over; sections 1 to 11 are as they stood on 4 December).
 
 ## 1. The goal (the owner's words)
 
@@ -645,6 +645,66 @@ here, brought up to the two Anthropic posts ("Rethinking Claude Code best practi
 most out of Opus 5.6", 21 December); (2) a full repass of the app: nothing there twice, and measurably smoother and
 faster; (3) the product knows Opus 5.6 and Sonnet 5.6; (4) the release film.
 
+### Paused on 24 December at the owner's word: where to pick up
+
+The owner, 24 December, about 19:33 UTC: "as soon as these jobs finish, you can pause work." The jobs then running
+were one CI run and five builders. The last of the six reported shortly after 21:04 UTC. Nothing was started after
+his word, and nothing is left running. A lead that resumes reads this first.
+
+**On GitHub and green.** `w33/repass` = `45ef7a96`; CI run 51652214087 on it is green in all 30 jobs. The owner has
+the third build (the Arch package of `39658629`). What was merged after it (the memory fix, the Store's reviewed
+copy, the UI's comments out, the budget's wording, the crash rerun) is in no build, and a fourth build needs its
+own recorded pass.
+
+**Built, not reviewed in its last state, not merged, not on GitHub.** Six branches, each with its builder's report:
+- `work/kit-dark-line` (2 commits): the hairline in dark at the tokens' strength, icon buttons that keep their size
+  when pressed inside a container, the boopis mark at rest after 5 s in which nothing happens (the page's CPU with
+  Bots open, by the builder's measure in WebKitGTK: 2.80 s a minute down to 0.15). 540 of the lab's 1,564 states
+  change, in dark only; its `changed-states.md` lists them.
+- `work/next-sessions-4` (6 commits): the owner's two changes to the words of a worker's question; what a person
+  keeps when the window's page stops (the words typed, a message already sent, the session they were in, a
+  sentence while the window waits to reload); ctrl+Enter in the background keeps the words and the chosen step.
+- `work/webkit-crash` (1 new commit, tests only): a page check runs once more when the browser's page process ended
+  by itself, whatever it wrote last. Ready to push once the lead has read it.
+- three follow-up branches whose details stay out of this file until they are merged. Two had a review that asked
+  for changes; the changes are built and not yet read again.
+
+They exist on the lead's machine, which can be reclaimed while the work is paused. So on 24 December the owner was
+sent one archive privately: `boopis-paused-2026-12-24.tar.gz` (3,083,945 bytes, sha256
+`2b370d2022bcb7b6009910a9fb685341e3a9c2164c026e715b826123a9d73cf1`). It holds a git bundle of every local work
+branch (41), a note on how to restore them (`git fetch branches.bundle 'refs/heads/work/*:refs/heads/work/*'` in a
+clone that has `origin/w33/repass`; tested in a clone that held only the pushed history), each branch's report and
+review, the stills, the briefs and the lead's log. A lead on a new machine asks the owner for that file.
+
+**In order, when the owner says go on:**
+1. Read the second commit of `work/webkit-crash` and push it.
+2. A review from doubt of each of the other five in its last state, by a fresh reviewer, with the real engine
+   where the builder ran none. Then one branch a push and a CI run. For the two that change pictures, the goldens
+   are re-taken on the runner (`lab_goldens`), and the list of states that differ is compared with the builder's
+   before any is committed.
+3. The new words and the parts built from kit parts go to the owner as stills. They are undecided until he has
+   seen them.
+4. Then what was not started: the host's comments (11,948 lines in 362 files), the list of UI faults, the orbs'
+   frames on an old WebKitGTK (below), a fourth build with its recorded pass, the motion passes, macOS.
+
+**The window's page stopping, traced.** Probably an upstream WebKitGTK race (WebKit bug 333432, fixed in 2.54.5)
+that the worker-drawn orbs run into. CI's runner and the AppImage carry 2.50.4, Arch 2.54.6. Not known: how often
+people meet it, and whether CI's three crashes were this race (it needs GL compositing, which the packaged-app
+smoke turns off, so that smoke's crash is probably something else). Drawing orbs without the worker was measured
+on the packaged 2.50.4 and costs too much in a room (the main thread goes from 1 ms a frame to 8.5), so nothing
+was built. The builder recommends keeping the worker and handing frames over as `ImageBitmap`; that was tried on a
+made-up page only. The AppImage's WebKitGTK is Ubuntu 22.04's package, and a newer base would not start on Ubuntu
+24.04 and Debian 13.
+
+**Waiting for the owner** (sent to him in chat on 24 December, numbered 7 to 16, each with the lead's suggestion):
+the mods follow-up whose commit the permission check refused; how a project with no gate command gets one
+(`docs/orchestrator/OPTIONS-gate.md`); what a relaunch shows while the engine starts; a line for a slow start; the
+wording of the update's launch page; the 20.6 MB larger download; one more line on the approval form on
+Supervised; 20 questions a worker; a way out for a bot whose settings cannot be read; what a parked step offers.
+And from the last hours: the words of the paused branches; whether the dock card's composer gets the outline its
+board draws; orbs at rest (his earlier answer keeps them breathing, and as built a resting bot stands still);
+which way to take for an old WebKitGTK; the film's fourth cut, on which he has not yet said what he thinks.
+
 ### How this lead applies the rules
 
 - Section 12's standing rules bind this lead and every agent it starts. Each brief carries them (one shared rules
@@ -804,6 +864,12 @@ repository at the pinned tag and at its main branch, the subscription plugin at 
   folder, with a fixed list of the person's sensitive files out of its reach and one sentence of caution when the
   folder is picked; the three refusals stand; the fourth cut was sent to him again and he has not yet said what he
   thinks of it.
+
+- **24 December, about 19:33 UTC**, unasked: "as soon as these jobs finish, you can pause work."
+  The lead told him what it took "these jobs" to be (the CI run on `45ef7a96` and the five builders then out), that
+  it would start nothing new, and that the builders' work would stay on its branches unreviewed and unmerged unless
+  he said otherwise. He did not answer that. So: the work stopped when the sixth job was in. "Paused on 24 December"
+  at the top of this section says where things stand.
 
 ### Comments: the census and the policy (23 December)
 
@@ -1142,3 +1208,4 @@ In the scratch folder (`reports/film/TREATMENT.md`, `storyboard.png`, a 2.5 s pi
 | 24 Dec, 14:45 | **The third build went to the owner: the Arch package of `39658629`** (`boopis-0.1.10-1-x86_64.pkg.tar.zst`, 129.6 MB, sha256 `cbac5da987cf06eb4772d880030d32e7b795acc7d4c5b11ec5f0468dd3cb398d`; package build 51594602270: Arch, its smoke, Linux, its smoke and Windows green, macOS cancelled once more). **CI run 51586128951 on that head: green in all 30 jobs**; with `cargo test --no-fail-fast` the Rust job ran 67 test binaries and 2,474 tests, none failed, so nothing machine-dependent is left hiding in the crates; 0 screenshot differences with the check blocking. The red run before it (51575962373 on `d99e3349`) had two causes: a new peer test that named pid 1 as the host, which on any systemd machine gives the stand-in gateway a cgroup of its own that the client shares (the lead's fix, `7f847f2b`), and the packaged-app smoke losing its window, which passed on a rerun of the same commit and image. **The fifth recorded pass on CI's build: "Yes, send it"** (`docs/orchestrator/realpass-39658629/REPORT.md`): the fourth pass's five faults are gone; nothing new and bad. The update over a home used with `6be29396`: no first run, a message answered 1.8 s after it was sent; 29 s and 65 s on a loaded machine. No key changes how a question ended. A quit with a question open: the next start took 14.6, 14.5 and 19.5 s against 16.0 s for a plain one (41 s before). Code in the sandbox as a worker and on Full access, a gate that passes and one that fails, ship and Undo, two sessions shipping 0.56 s apart: right. Bots, a room, a mention, a stop, a relaunch in mid-reply: right. **What the pass found that is old and in the owner's build too:** when the window's page dies the host brings it back in about 2 s and saved sessions and running replies survive, but a message sent in that instant and unsent words are lost while the notice says the sessions are as they were; the window opens the newest session, not the one the person was in; a fourth death within about three minutes leaves the window frozen for 50 s, looking normal. And "ctrl Enter starts it in the background" with a step other than the default keeps the text and sets the step back. **The page's death is what CI lost its window to twice today** (a builder reproduced CI's exact words by ending the page process; what ends it on the runner is not known); the page checks and both smokes now say which process ended and print what the app and the browser wrote (`39658629..3639917f`, pushed, CI run 51606614354). **Running:** the UI's comments in three parts (12,624 lines in 975 files; part A, the kit, came back from review to hold twelve rules that nothing held and to rework tests that pinned the code as written; its production build is byte-identical); the memory fix after its review found it had moved what decides an install from memory to disk (reworked; second review). |
 | 24 Dec, 16:40 | **Three green CI runs in a row, then two more pushes.** Run 51606614354 on `3639917f` (the smokes say which process ended) and run 51619889270 on `0777e7b7` (**the memory fix**, two commits after two review rounds) were both green in all 30 jobs. The memory fix: the host loads the Store's catalogue when the Store is used and lets it go after five idle minutes, while everything that decides an install (boopis's own records, every pin, the takedown list, a hash of each saved copy) stays in memory; its first version had moved those to disk and a reviewer made an edited file change what installs, which is why it went back. A home in use: host plus UI 434 MB before, 339 after (the reviewer's three runs; the builder's 430 and 322). **Pushed `0777e7b7..065a47f9`:** the first of three parts of the UI's comment sweep (the kit, styles, the lab's stories and the guards: 4,023 comment lines to 0; the production build byte-identical in the builder's, the reviewer's and the lead's own comparison, 83 files; the reviewer broke the code under twelve rules that nothing held and found a third of a sample of the new tests pinned the code as written, both corrected; two of the owner's recorded decisions had lost their holders and have them back), and a fix in the Store's install path that came out of the memory fix's review (what installs is the copy that was reviewed; review: merge). CI run 51626643710 on `065a47f9`. **The other two sweep parts are built and under review:** the modules (4,004 lines to 0, 469 rules broken one at a time) and the bridge to the host with the data layer and the UI's test machinery (about 4,560 lines to 18, 522 rules broken). **Seen on the way and not fixed, with the owner:** in dark, five floating surfaces have no hairline because two shadow tokens are `none` (a sheet went to him); icon buttons scale when pressed inside a container, against the kit's rule; in the Store a late answer to an earlier filter can replace the newer list; a redraw in a room with two questions would end a hold. **An investigation started:** what a governed session's command can write, read and reach outside its project, in every step and in the sandbox's degraded modes, because several reviews today ended on what the app trusts in its own folders. **The machine:** three sweep builders and their reviewers kept its load between 8 and 24 for hours; two host tests and four UI tests failed on time limits in the lead's full runs and passed alone each time. The guards that read the whole source tree now have a time limit of their own. |
 | 24 Dec, 18:25 | **The UI's comments are out: 12,624 lines in 975 files down to 42**, in three parts by three builders, each reviewed twice by a reviewer of its own and compared by the lead (`pnpm exec vite build` before and after: 83 files, every one identical, except `index.html`, which lost exactly its ten comment lines). **Pushed `065a47f9..89c60815`** (the modules, then the bridge to the host with the data layer and the UI's test machinery; the kit went in with `065a47f9`). CI run 51626643710 on `065a47f9` was green after one rerun of the `ui` job; run 51642916176 is on `89c60815`. **What the reviews were for:** the three builders broke the code 252, 469 and 522 times, one rule at a time, and each review still found rules that a removed comment had stated and that nothing held (12, 14 and 15); every one has a test now, as do nine more behaviours that no comment stated; and tests that pinned the code as it is written were reworked (a third of one sample in the first part). The UI suite went from 3,885 to 4,387 tests. Reasons no test can hold are one line each in `docs/ui-notes/`, and the UI guide points there. **The repository now has 12,923 comment lines, from 30,932 this morning:** the host's 11,948, 885 in the top-level tests, and what tools read. **The page deaths have a cause:** the smokes' new reporting printed, on its second run, WebKitGTK 2.50.4's page process panicking in its own allocator while a room was read; a builder is making a check that fails on that panic run once more, loudly, and is looking for what on a room's page sets it off. The AppImage carries that WebKitGTK. **Fixes built today and in review, their accounts kept out of this repository until they are merged:** what a governed Session can reach when its folder is chosen wide; a bot's governed setting when its record cannot be read. **The owner** answered the lead's question on what is left, had the agents' leftovers deleted, and was sent six decisions to make, numbered, each with the lead's recommendation. |
+| 24 Dec, 21:40 | **Paused at the owner's word** ("as soon as these jobs finish, you can pause work.", about 19:33). Since the last entry: CI run 51642916176 on `89c60815` (the UI's comments out) was green in all 30 jobs. **Pushed `89c60815..45ef7a96`**: the memory budget counts the app's private memory, as the owner decided (`docs/STANDARDS.md`, `docs/refactor/PLAN.md`, with his answers of the day in `docs/refactor/OWNER.md`), and a WebKit check that died of the browser allocator's own panic runs once more and says so. **CI run 51652214087 on `45ef7a96`: green in all 30 jobs**, and no check had to run again. The owner's six answers went to four builders; two reviews came back "change first" and their changes were built; the page that stops was traced to an upstream WebKitGTK race. Six branches wait for review, unmerged and not on GitHub, and the owner holds an archive of them ("Paused on 24 December" above). Nothing is running. |
