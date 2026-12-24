@@ -223,3 +223,43 @@ describe('rewind', () => {
     expect(await provider.sessionControls?.rewind(OLD, null)).toMatchObject({ status: 'refused', why: 'Another session is working in this folder.' });
   });
 });
+
+describe('a first message sent while the app has not heard from the plugin', () => {
+  const NEW_ID = 'new-1';
+  async function start(refusals: number): Promise<void> {
+    let left = refusals;
+    localStorage.clear();
+    host = new FakeHost();
+    host.describe = { instance_id: 'inst', capabilities: ['plugin-rpc-v1'], session_create: { parameters: S0_CREATE_PARAMS } };
+    host.autoReply = (f) => {
+      const p = (f['params'] ?? {}) as Record<string, unknown>;
+      if (f['method'] === 'plugin.boopis.describe' && !p['session_id'] && left-- > 0) host.error(f['id'], -32601, 'unknown method');
+      else gateway(f);
+    };
+    const client = new GatewayClient(host);
+    await client.connect();
+    provider = createLiveProvider({ defaultFolder: '/work/proj', client, mock: createMockProvider({ simulate: false }) });
+    await provider.ready;
+  }
+  const texts = (seen: ConversationEvent[]): string => JSON.stringify(seen.filter((e) => e.type === 'line'));
+
+  it('waits for the plugin, asked again, and is sent', async () => {
+    await start(4);
+    const seen: ConversationEvent[] = [];
+    provider.sessions.conversation(NEW_ID).subscribe((e) => seen.push(e));
+    provider.details.follow(NEW_ID);
+    provider.sessions.send(NEW_ID, 'go', { governed: true, smart: false, model: '', assume: [] });
+    await expect.poll(() => calls('prompt.submit').length, { timeout: 9000 }).toBe(1);
+    expect(texts(seen)).not.toContain('Not sent');
+    expect(provider.sessionControls?.capabilities.get().plugin.present).toBe(true);
+  }, 10000);
+  it('is refused with the reason when the plugin never answers', async () => {
+    await start(Infinity);
+    const seen: ConversationEvent[] = [];
+    provider.sessions.conversation(NEW_ID).subscribe((e) => seen.push(e));
+    provider.details.follow(NEW_ID);
+    provider.sessions.send(NEW_ID, 'go', { governed: true, smart: false, model: '', assume: [] });
+    await expect.poll(() => texts(seen), { timeout: 9000 }).toContain('until boopis’s plugin loads');
+    expect(calls('session.create')).toEqual([]);
+  }, 10000);
+});

@@ -76,6 +76,8 @@ export interface LiveControls extends SessionControls {
   settled(): Promise<void>;
 }
 
+const ASK_AGAIN_MS = [200, 800, 2000];
+
 export function createControls(deps: ControlsDeps): LiveControls {
   const { client, details } = deps;
   const launches = new Map<string, { folder: string | null; pick: CarefulStep | null; effort: string | null }>();
@@ -157,6 +159,21 @@ export function createControls(deps: ControlsDeps): LiveControls {
     ));
     reading.set(folder, p);
     return p;
+  }
+
+  async function askPlugin(): Promise<boolean> {
+    try { plugin = (await client.requestRaw(PLUGIN + 'describe', {})) as PluginDescribe; } catch (e) { log.warn('the plugin\'s describe was not read', e); }
+    return plugin !== null;
+  }
+  let knowing: Promise<void> | null = null;
+  function knowPlugin(): Promise<void> {
+    if (plugin) return Promise.resolve();
+    return (knowing ??= (async () => {
+      for (const wait of ASK_AGAIN_MS) {
+        await new Promise((done) => { setTimeout(done, wait); });
+        if (await askPlugin()) { await details.pluginAnswered(); controls.refresh(); return; }
+      }
+    })().finally(() => { knowing = null; }));
   }
 
   async function mendFolder(): Promise<void> {
@@ -261,7 +278,7 @@ export function createControls(deps: ControlsDeps): LiveControls {
       if (effort && p.has('reasoning')) params['reasoning'] = effort;
       return { params };
     },
-    prepare: (uiId) => readFolder(deps.started(uiId) ? details.model(uiId).info?.cwd ?? null : launchOf(uiId).folder),
+    async prepare(uiId) { await knowPlugin(); await readFolder(deps.started(uiId) ? details.model(uiId).info?.cwd ?? null : launchOf(uiId).folder); },
     modeParams(uiId, gw) {
       const step = startView(uiId).careful;
       return { session_id: gw, mode: step === 'full' ? 'ungoverned' : 'governed', careful: step, surface: 'session' };
@@ -286,8 +303,7 @@ export function createControls(deps: ControlsDeps): LiveControls {
     },
     async start() {
       await mendFolder();
-      try { plugin = (await client.requestRaw(PLUGIN + 'describe', {})) as PluginDescribe; }
-      catch (e) { plugin = null; log.info('the plugin\'s describe was not read: Session tab sessions cannot start', e); }
+      if (!(await askPlugin())) void track(knowPlugin());
       controls.refresh();
     },
     async settled() { while (inflight.size) await Promise.allSettled([...inflight]); }

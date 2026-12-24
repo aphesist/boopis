@@ -92,7 +92,7 @@ export interface LiveDetails {
    *  governed toolset. False when the plugin is not loaded (there is nothing to govern with). */
   governedAtCreation(uiId: string): boolean;
   /** the read of the global things (default mode, MCP servers, what this Hermes can do); part of `ready` */
-  start(): Promise<void>; readModels(): Promise<void>;
+  start(): Promise<void>; readModels(): Promise<void>; pluginAnswered(): Promise<void>;
   /** tests: every read in flight and every scheduled refresh done */
   settled(): Promise<void>;
   followedId(): string;
@@ -141,7 +141,6 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
   /** a session nobody has chosen a mode for starts in the plugin's default mode, unless governed mode cannot run (it never starts governed then) */
   const defaultGoverned = (m: SessionModel): boolean => defaultMode === 'governed' && frontierOf(m)?.available !== false;
   const governedOf = (m: SessionModel): boolean => (locked(m) ? m.describe?.session?.mode === 'governed' : (m.wantGoverned ?? m.describe?.session?.mode === 'governed') || (m.describe?.session == null && m.wantGoverned == null && defaultGoverned(m)));
-  /** the "@" message is over: the engine has put the session's model back, so what the info says is the default again */
   const endOnce = (m: SessionModel): void => { if (!m.once) return; const s = splitValue(m.once.default); m.info = { ...(m.info ?? {}), model: s.model, ...(s.provider ? { provider: s.provider } : {}) }; m.once = null; };
   const engineModel = (m: SessionModel): string => m.once ? m.once.default : (m.info?.model ? valueOf(m.info.provider ?? '', m.info.model) : m.usage?.model ?? (options?.model ? valueOf(options.provider ?? '', options.model) : ''));
   const modelOf = (m: SessionModel): string => m.wantModel ?? engineModel(m);
@@ -257,7 +256,7 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
     const caps = ((client.describe as { capabilities?: string[] } | null)?.capabilities) ?? [];
     pluginOk = caps.length === 0 || caps.includes('plugin-rpc-v1');
     const jobs: Promise<void>[] = [];
-    if (pluginOk) jobs.push(read<DescribeWire>(PLUGIN + 'describe', {}).then((r) => { defaultMode = r?.config?.mode ?? null; pluginFrontier = r?.frontier ?? null; }));
+    if (pluginOk) jobs.push(readDefaults());
     jobs.push(read<McpStatusWire>('mcp.servers.status', {}).then((r) => { mcp = r; }));
     if (deps.hostGoverned) jobs.push(deps.hostGoverned().then((g) => { hostGoverned = g; }).catch((e: unknown) => { log.warn('whether governed mode can run was not read from the host', e); }));
     if (deps.hostLadder) jobs.push(deps.hostLadder().then((t) => { hostTiers = t; }).catch((e: unknown) => { log.warn('the saved ladder could not be read', e); }));
@@ -272,8 +271,9 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
     publishFollowed(['cascade']);   /* who answers next is known before any session (the engine's model): the first run's Try it reads with it */
     publishChoices(model(followed));
   }
+  const readDefaults = (): Promise<void> => read<DescribeWire>(PLUGIN + 'describe', {}).then((r) => { defaultMode = r?.config?.mode ?? null; pluginFrontier = r?.frontier ?? null; });
+  const pluginAnswered = async (): Promise<void> => { pluginOk = true; await readDefaults(); publishFollowed(['info', 'cascade']); };
   const readModels = async (): Promise<void> => { options = await (client.requestRaw('model.options', {}) as Promise<ModelOptionsWire>).catch((e: unknown) => { log.info('model.options was not read, so only the ladder is offered', e); return options; }); publishFollowed(['info', 'cascade']); };
-  /** the servers' state again, after the host changed one */
   async function reloadMcp(): Promise<void> {
     mcp = await read<McpStatusWire>('mcp.servers.status', {});
     publishFollowed([]);
@@ -343,7 +343,7 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
   };
 
   const api: LiveDetails = {
-    source, run: runSource, unavailable, model, start, readModels, diffFiles: (id) => diffFilesFrom(model(id).diff),
+    source, run: runSource, unavailable, model, start, readModels, pluginAnswered, diffFiles: (id) => diffFilesFrom(model(id).diff),
     files: {
       async complete(word, uiId, cwd) {
         const gw = uiId ? deps.gwId(uiId) : null;
