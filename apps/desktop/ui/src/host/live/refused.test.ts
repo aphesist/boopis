@@ -76,3 +76,24 @@ it('a message written before yesterday\'s thread could be read stays in it', asy
   await tick(20);
   expect(texts(p, 'local-old')).toEqual(['one', 'the answer', 'what do you think now']);
 });
+
+it('nothing is shown of a turn nobody asked for, and the next one is', async () => {
+  const { id } = p.sessions.create(null);
+  p.details.follow(id);
+  p.sessions.send(id, 'fix add', META);
+  await tick();
+  const gw = [...engine.rows.keys()].at(-1) as string, said = 'This is still being worked on.';
+  engine.event('message.start', gw);
+  engine.event('message.complete', gw, { text: 'Handed over.', status: 'complete' });
+  engine.event('message.start', gw);
+  engine.event('plugin.boopis.turn.refused', gw, { turn_id: 't', message: said, interim: true });
+  engine.event('message.delta', gw, { text: said });
+  engine.event('message.complete', gw, { text: said, status: 'complete' });
+  await tick();
+  expect(texts(p, id)).toEqual(['fix add', 'Handed over.']);
+  expect(failures(p, id)).toEqual([]);
+  engine.event('message.start', gw);
+  engine.event('message.complete', gw, { text: 'Done.', status: 'complete' });
+  await tick();
+  expect(texts(p, id)).toEqual(['fix add', 'Handed over.', 'Done.']);
+});

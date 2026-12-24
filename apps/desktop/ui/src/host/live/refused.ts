@@ -1,5 +1,5 @@
 import type { NewLine, ThreadLine } from '../../data/session-s0';
-import type { Turn } from '../../data/types';
+import type { ConversationEvent, Turn } from '../../data/types';
 import { keepDetail, unlessEngine } from '../errors';
 
 const CODE = 'hx.policy.denied';
@@ -18,3 +18,13 @@ export function refusedWords(said: string): string {
 }
 
 export const refusedLines = (turns: readonly Turn[]): ThreadLine[] => turns.flatMap((t, i) => (t.role === 'assistant' && t.refused ? [{ ...refusedLine(t.refused, i === turns.length - 1), id: t.id + ':refused', afterTurn: t.id }] : []));
+
+interface Dropping { turns: Turn[]; running: { turn: { id: string } } | null; dropping: boolean; events: { emit(e: ConversationEvent): void } }
+export function dropTurn(c: Dropping): void {
+  const gone = c.running?.turn.id;
+  c.dropping = true;
+  if (!gone) return;
+  c.turns = c.turns.filter((t) => t.id !== gone);
+  c.running = null;
+  c.events.emit({ type: 'reset' });
+}

@@ -71,7 +71,7 @@ import { turnFailedCode, turnFailedLine } from './live/turn-failed';
 import { gateOutput } from './live/gate-output';
 import { listenHost, listenHostWith } from './listen';
 import { stoppedWords } from './live/interrupted';
-import { refusedLine, refusedLines } from './live/refused';
+import { dropTurn, refusedLine, refusedLines } from './live/refused';
 import type { LedgerTotals } from './map';
 import { callOutcome, settled } from '../data/call-outcome';
 import type { CallOutcome } from '../data/call-outcome';
@@ -341,16 +341,6 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     return done;
   }
 
-  function dropTurn(c: Convo): void {
-    const gone = c.running?.turn;
-    c.dropping = true;
-    if (!gone) return;
-    c.turns = c.turns.filter((t) => t.id !== gone.id);
-    c.running = null;
-    patchSession(c.uiId, { running: false });
-    c.events.emit({ type: 'reset' });
-  }
-
   const waitList: Wait[] = [];
   /* the session each wait belongs to: a session with one shows "Needs you" in the list (QA B9, board S17), as a bot does */
   const waitOwner = new Map<string, string>();
@@ -448,7 +438,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       }
       case 'tool.start': goesOn(c); addStep(c, startTurn(c), toolStep(p)); break;
       case 'plugin.boopis.tool.refused': addStep(c, startTurn(c), refusedStep(p)); break;
-      case 'plugin.boopis.turn.refused': if (p['interim'] === true) dropTurn(c); else if (typeof p['message'] === 'string' && p['message']) startTurn(c).refused = p['message']; break;
+      case 'plugin.boopis.turn.refused': if (p['interim'] === true) { dropTurn(c); patchSession(c.uiId, { running: false }); } else if (typeof p['message'] === 'string' && p['message']) startTurn(c).refused = p['message']; break;
       case 'tool.complete': {
         const name = String(p['name'] ?? ''), answer = p['result'] ?? p['result_text'], outcome = callOutcome(name, answer);
         if (outcome) settleStep(c, name, outcome); else if (p['is_error'] === true) addStep(c, startTurn(c), failedStep(p));
@@ -820,8 +810,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     },
     answerBlank, blankToAnswer: (id) => blanks.sendAnswers(id),
     stopChild(id, childId) {
-      const hit = childOf(id, childId);
-      if (!hit?.child.subagentId) return;
+      const hit = childOf(id, childId); if (!hit?.child.subagentId) return;
       if (hit.child.childSession) client.requestRaw('plugin.boopis.worker.stop', { session_id: hit.gw, child_session_id: hit.child.childSession }).catch((e: unknown) => { log.warn('the plugin was not told of the stop', e); });
       client.request('subagent.interrupt', { session_id: hit.gw, subagent_id: hit.child.subagentId }).catch((e: unknown) => { log.warn('could not stop the task', e); });
     },
