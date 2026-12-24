@@ -47,6 +47,7 @@ class Credentials:
 
 _lock = threading.Lock()
 _captured: Credentials | None = None
+_answered: set[Credentials] = set()
 SLOT = "_boopis_host_channel"
 
 
@@ -128,12 +129,14 @@ class HostChannel:
         return reply.get("found") is True
 
     def app_gone(self) -> bool:
-        if capture_environment() is None:
+        held = capture_environment()
+        if held is None:
             return False
         try:
             self._ask("ping")
         except ChannelError as exc:
-            return exc.kind in ("no_host", "unauthorized")
+            return held in _answered and exc.kind in ("no_host", "unauthorized")
+        _answered.add(held)
         return False
 
 

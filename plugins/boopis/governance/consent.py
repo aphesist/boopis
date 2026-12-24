@@ -199,6 +199,7 @@ def _answer(
 
     forms = service(rt)
     draft = Draft("permission", title, "", _schema(about.get("whole") is True), about=about)
+    HostChannel().app_gone()
     with link.lock:
         if link.ended:
             return {}

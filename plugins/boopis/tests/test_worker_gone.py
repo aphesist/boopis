@@ -25,12 +25,14 @@ pytestmark = pytest.mark.skipif(not HX_BIN, reason="set HX_BIN to a built hx (ca
 
 class App:
     def __init__(self, folder: Path) -> None:
+        self.slow = 0.0
         self.code, self.folder, self.asked = "", folder, list[dict[str, Any]]()
         app = self
 
         class Answer(socketserver.StreamRequestHandler):
             def handle(self) -> None:
                 app.asked.append(json.loads(self.rfile.readline()))
+                time.sleep(app.slow)
                 reply = {"v": 1, "protocol": channel.PROTOCOL, "ok": not app.code} | (
                     {"code": app.code} if app.code else {}
                 )
@@ -98,6 +100,35 @@ def test_the_look_for_the_app_names_no_secret_and_reads_none(world: World, app: 
 def test_an_app_that_does_not_know_the_look_is_not_gone(app: App, code: str) -> None:
     app.code = code
     assert channel.HostChannel().app_gone() is False
+
+
+def waits_and_can_be_allowed(world: World) -> None:
+    world.dispatch()
+    ship = world.ship()
+    form = world.question()
+    time.sleep(1)
+    assert ship.is_alive()
+    form_submit({"form_id": form["form_id"], "values": {"choice": "once"}})
+    assert ship.done()["status"] == "shipped"
+    assert world.text == AFTER
+
+
+@pytest.mark.parametrize("how", ["no channel", "unauthorized"])
+def test_a_channel_that_never_answered_is_no_app_that_went(world: World, app: App, how: str) -> None:
+    if how == "no channel":
+        app.quit()
+    else:
+        app.code = "hx.host.unauthorized"
+    waits_and_can_be_allowed(world)
+    assert channel.HostChannel().app_gone() is False
+
+
+def test_an_app_that_answers_slowly_is_not_gone(world: World, app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert channel.HostChannel().app_gone() is False
+    monkeypatch.setattr(channel.HostChannel.__init__, "__defaults__", (None, 0.05))
+    app.slow = 0.3
+    waits_and_can_be_allowed(world)
+    assert len(app.asked) > 3
 
 
 def test_one_look_that_fails_ends_nothing(world: World, app: App, monkeypatch: pytest.MonkeyPatch) -> None:
