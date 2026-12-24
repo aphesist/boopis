@@ -57,6 +57,12 @@ Reading confirmed (4 Dec): "second option there would be "b" in both (fade only,
 - Asked whether a screen or state that no board covers still waits for him, or is built from kit parts after the nearest board, shown to him in batches and treated as undecided until he has seen it: "didnt quite understood this one. again, do your thing." The lead's reading is in PLAN.md section 4.
 - Asked whether he confirms banning most code comments as a direction (agents follow them as rules): "sure". The policy and its check are in the root `AGENTS.md` and `scripts/check-comments.mjs`.
 
+## 24 December 2026
+
+- Memory at rest was measured on the packaged app: host plus UI 340 to 419 MB in six states, about 170 MB of it the web view's own libraries; the app's private memory 156 to 243 MB. Asked whether to count private memory against the plan's 250 MB, draw long threads only where they are visible together with the motion work, leave closed Settings and Store pages as they are, and let the boopis mark rest after a few seconds of nothing happening (with Bots open the page used 4 to 6% of a core at rest): "Follow your reccomendation".
+- Asked whether the hairline that five floating surfaces have in light and lack in dark comes back, and whether icon buttons stop scaling when pressed inside a container, as the kit's rule says: "Follow your recommendation".
+- Asked whether the words of the new states of a worker's question and of the Store's unreadable source stay as built, with two changes (after a quit with a question open, say that boopis was closed; no "What changes" on a row whose lines were not kept): "Keep them and your changes".
+
 ## Standing decisions that still hold (from earlier rounds, recorded in COVERAGE and the decisions list)
 
 - No visible orb is ever redrawn; an orb morphs in place.

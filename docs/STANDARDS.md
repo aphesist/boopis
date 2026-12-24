@@ -98,7 +98,7 @@ The four goals, in order when they conflict: **security, correctness, performanc
 |---|---|
 | App window to interactive (Hermes already running) | < 800 ms |
 | Ledger append (lock, verify tail, fsync) | < 5 ms p95. Verification is incremental: tail hash plus periodic full verify, never a full re-read per append |
-| Idle memory: host + UI | < 250 MB |
+| Idle memory: host + UI, private (what the app itself holds; the web view's shared libraries, about 170 MB, are not counted) | < 250 MB |
 
 Motion rules (ADR-0025):
 - Animate only `transform` and `opacity` (and `filter` where needed) on composited layers, so the compositor thread runs the motion and a busy main thread can't drop it. Springs become CSS `linear()` curves or Web Animations, not per-frame JavaScript. One exception (owner Q-7, 4 December 2026): a kit control's hover, press or focus colour (`background-color`, `color`, `box-shadow`) may fade over `--dur-out` or `--dur-1`; the R1 guard names it.

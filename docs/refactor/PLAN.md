@@ -29,7 +29,7 @@ Done means all of these hold, measured by the checks in section 6.
 | G2 no snap | Everything that moves shows at least 5 intermediate positions, with no one-frame jump over 24 px. The first visible response comes within one frame of the input. Nothing pops in after its surface opened. |
 | G3 scroll | The scroll position changes on at least 90% of frames while scrolling, and no step is over twice the median step. |
 | G4 rest | Nothing runs while nothing changes on screen: no rAF, no timer, no infinite animation. CPU stays under 1% at rest with six bots in view. |
-| G5 start | Interactive in under 800 ms; host plus UI under 250 MB at rest (STANDARDS §6). |
+| G5 start | Interactive in under 800 ms; host plus UI under 250 MB of private memory at rest (STANDARDS §6). |
 
 Note on G2, how the 24 px limit is read (lead, 4 Dec 2026): "A frame counts as a snap when its displacement is over 24 px and either neighbouring frame moved less than a quarter of it, or when the move takes fewer than 3 frames from start to rest. Continuous motion over 24 px a frame passes only if it rises and settles across at least 3 frames on each side of the peak." Read as (lead, 4 Dec): at least 3 moving frames (over 0.5 px) on each side of the peak, not a strictly monotonic rise and fall. Reason: the owner's Smooth spring peaks about 27 px a frame on the 356 px details pane; the measured faults were single-frame jumps of 157-700 px. The harness applies it in `apps/desktop/ui/tests/perf/snap.js` (G2 and R3).
 
