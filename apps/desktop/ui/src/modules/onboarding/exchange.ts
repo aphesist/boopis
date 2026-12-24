@@ -1,5 +1,3 @@
-/* The boopis bot's first-run chat (bots.ts): the exchange asked now as kit markup, and each one answered as the thread keeps it, its card
-   collapsed to the answer given (the owner, 15 December: a chat keeps what was said). */
 import { kit } from '@boopis/ui';
 import type { Tile } from '@boopis/ui';
 import { data } from '../../data';
@@ -11,19 +9,14 @@ import { botsClock, EXAMPLES, GOALS, hhmm, S, say, you, type Past, type Said } f
 import { builtExchange, builtLine, connectorCard, teamExchange } from './team-step';
 import { setupLine } from './setup-line';
 
-/* an example bot: at rest at the home angle, or alive where it moves (O-M3's wake, O-M7's free bots and their flight) */
 const orbOf = (b: { id: string; color: string; shape: string }, size: number, live = false): string => kit.html.avatar({ bot: { id: b.id, name: b.id, color: b.color, shape: b.shape, state: 'idle', attention: null } as never, size, ...(live ? {} : { still: true }) });
-/** the head of the bot's chat where the first run starts (O-B01, O01's morph lands here): its orb at 64, alive, its name, what it is */
 function head(): string {
   return '<div class="hx-ob__head">' + kit.html.avatar({ bot: { id: 'boopis', name: 'boopis', state: 'idle', attention: null } as never, size: 64, ink: true }) +
     '<p class="k7-type-l hx-ob__name">boopis</p><p class="k7-type-xs hx-ob__what">Your main bot. It makes and runs the others.</p></div>';
 }
 
-/** the thread's head and its time line, over the greeting: drawn once, the first exchange's */
 const headTime = (t: string): string => head() + kit.html.timeSeparator({ text: 'Today ' + t });
-/** the boopis bot's greeting (O-B01): its two lines */
 const greeting = (c: Said): string => c.say('Hi again. Same eyes, now with a body.') + c.say('I’m the boopis bot. I make your bots, hand them work, and tell you what it cost. Shall we build your team?');
-/** the exchange asked now, as kit markup; what it says is kept in `c` for the thread once it is answered */
 export async function exchange(src: OnboardingSource, c: Said, redraw: () => void): Promise<string> {
   const first = !S.past.length;
   const time = first ? headTime(hhmm(botsClock.now())) : '';
@@ -52,7 +45,6 @@ export async function exchange(src: OnboardingSource, c: Said, redraw: () => voi
       const box = data().places?.list.get().find((p) => p.kind === 'container');
       const lead = time + you(S.you) + c.say('Good picks. Your bots need a computer to work on. Where should it be?');
       c.ask = 'Where should your bots work?';
-      /* the three places as equals and Later; a pick opens its setup under the tiles (stories 8a to 8g) */
       if (data().places) return lead + '<div data-ob="place" style="display: flex; flex-direction: column; gap: var(--sp-3); width: 100%;">' + kindTiles(S.kind ?? undefined) +
         (S.kind === 'here' && box ? setupCard(box) : S.kind === 'server' || S.kind === 'yours' ? otherCard(S.kind) : laterRow) + '</div>';
       return lead +
@@ -78,12 +70,10 @@ export async function exchange(src: OnboardingSource, c: Said, redraw: () => voi
   }
 }
 const logomark = (): string => kit.html.avatar({ variant: 'logomark', label: 'boopis' });
-/** a card once it is answered: one row, its question and the answer given (as a bot's chat shows an answered card); never a control */
 function answered(p: Past, i: number): string {
   if (!p.ask) return '';
   return kit.html.askCard({ variant: p.plan ? 'form' : 'choices', state: 'answered', ask: p.ask, ...(p.receipt ? { receipt: p.receipt } : {}), ...(p.plan ? { lead: logomark() } : {}), attrs: { 'data-ob-past': p.step, 'data-key': 'past-' + String(i) } });
 }
-/** an exchange that was answered, as the thread keeps it */
 export function pastHTML(p: Past, i: number): string {
   const top = i === 0 && p.step === 'greet' ? headTime(p.t ?? hhmm(botsClock.now())) : '';
   const note = p.note ? kit.html.systemLine({ icon: 'check', text: p.note }) : '';

@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* The first run's lock (lock.ts): the Sessions part holds everything but its step, the bot's part holds Sessions, the end or an error frees it. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -17,7 +16,7 @@ describe('story: the first run is locked until it finishes', () => {
     const app = document.getElementById('hx-app') as HTMLElement;
     expect(app.getAttribute('data-first-run')).toBe('sessions');
     for (const id of ['hx-seg', 'hx-btn-new', 'hx-sidebar-list', 'hx-foot']) expect(document.getElementById(id)?.hasAttribute('inert'), id).toBe(true);
-    expect(document.querySelector('.k7-chrome__wc')?.hasAttribute('inert'), 'the window\'s glyphs stay').toBe(false);
+    expect(document.querySelector('.k7-chrome__wc')?.closest('[inert]'), 'the window\'s glyphs stay').toBeNull();
     showSwitch();
     expect(document.getElementById('hx-seg')?.hasAttribute('data-shown')).toBe(true);
     writeLedger({ sessions: 'done' }); meetBoopis(); syncLock();
@@ -41,10 +40,10 @@ describe('story: the first run is locked until it finishes', () => {
     expect(document.getElementById('hx-app')?.hasAttribute('data-first-run')).toBe(false);
     runFirstRunAgain('test');
     expect(document.getElementById('hx-app')?.getAttribute('data-first-run')).toBe('sessions');
-    writeLedger({ sessions: 'done', bots: 'done' });   /* played through: its copy ends */
+    writeLedger({ sessions: 'done', bots: 'done' });
   });
   it('a relaunch in the bot\'s part (pick-up question standing) comes back locked: Sessions, New, Settings, Store and Search take nothing', () => {
-    writeLedger({ sessions: 'done', bots: 'todo' }); meetBoopis();   /* the record a relaunch finds mid-way, before anything else runs */
+    writeLedger({ sessions: 'done', bots: 'todo' }); meetBoopis();
     document.body.innerHTML = SHELL.replace('<div id="hx-foot"></div>', '<div id="hx-foot"><button id="hx-btn-store"></button><button id="hx-btn-settings"></button></div>').replace('<div class="k7-chrome__start"></div>', '<div class="k7-chrome__start"><button id="hx-btn-left"></button></div><div class="k7-chrome__centre"><button id="hx-btn-search"></button></div>');
     installLock(); syncLock();
     expect(document.getElementById('hx-app')?.getAttribute('data-first-run')).toBe('bots');

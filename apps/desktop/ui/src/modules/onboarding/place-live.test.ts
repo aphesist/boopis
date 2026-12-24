@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The bots built while their computer is still being set up (the owner's pass, 15 December: neither line showed in the real app): the
-   chat reads the host's own `places_list` JSON (places/view.rs) through the live places source, at the three moments that matter. */
 import { describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -13,7 +11,6 @@ import { S } from './chat-state';
 import { writeLedger } from './ledger';
 
 const tick = (ms = 60): Promise<void> => new Promise((r) => setTimeout(r, ms));
-/* This computer as places_list says it: the image arriving, kai waiting; then ready and kai moved; or ready and kai's move failed */
 const box = (state: string, waiting: string[], moveFailed: string[], bots: string[]): unknown => ({ id: 'container', kind: 'container', label: 'This computer', hint: 'Uses your own computer\'s power.',
   recommended: true, image: 'nousresearch/hermes-sandbox:desktop', bots, state, runtime: 'Docker', default: false, waiting, move_failed: moveFailed });
 const here = { id: 'here', kind: 'here', label: 'Directly on this computer', hint: '', state: 'ready', bots: ['boopis', 'kai'], hidden: true, default: true, waiting: [], move_failed: [] };
@@ -30,7 +27,6 @@ async function built(h: ReturnType<typeof live>): Promise<HTMLElement> {
   botsAt('team', { you: 'root', name: 'root', goals: ['Code and reviews'], plan: null }); S.placeId = 'container';
   const el = document.createElement('div'); document.body.replaceChildren(el);
   mountBotsPart(el, { ask: () => undefined, redraw: () => undefined }); await tick(120);
-  /* the host recorded kai as waiting during the apply, and sent no place event for it: the chat reads the list again when the build ends */
   h.now([box('downloading', ['kai'], [], []), here]);
   el.querySelector('[data-ob="team"] [data-value="build"]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true }));
   await vi.waitFor(() => { expect(el.textContent).toContain(' are ready.'); }, { timeout: 4000 });

@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* A bot a build makes is one event, in the host's own order (announced, unfinished, made, unfinished dropped): held back from the build's
-   start, it comes with its flight only when its action says made; one whose making failed never flies. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -39,6 +37,7 @@ describe('scene: each bot a build makes flies as it is made', { timeout: 15000 }
     roster[0] = { id: 'kai', name: 'kai' };
     expect(botHidden(roster[0]), 'made: its row comes').toBe(false);
     expect(fly, 'and its newborn flies to it, once').toHaveBeenCalledTimes(1);
+    roster.push({ id: 'moss', name: 'moss', unfinished: true });
     told({ hash: plan.hash, id: 'a1', index: 1, target: 'bot moss', name: 'moss', state: 'failed', reason: 'Enabling boopis.' });
     end({ ...plan, state: 'failed', result: { summary: 'moss could not be made.', made: 1, failed: 1, skipped: 0, warnings: [], done: [{ id: 'a0', name: 'kai', kind: 'create_bot', state: 'made', target: 'bot kai', tookMs: 1 }, { id: 'a1', name: 'moss', kind: 'create_bot', state: 'failed', target: 'bot moss', tookMs: 1 }] } }); await pause();
     expect(fly, 'a failed one never flies').toHaveBeenCalledTimes(1);

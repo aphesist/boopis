@@ -1,30 +1,18 @@
-/* The first run's placement (onboarding round 3: ob3.css). Its looks are the kit's (SetupPage, Block, OptionRow, Card, Composer, Menu,
-   Notice, AskCard, Tiles); this file only places them. */
-
-/* ── (a) setup: the layer over the whole window ── */
 .hx-first-run { position: fixed; inset: 0; z-index: var(--z-palette); font-family: var(--sans); transition: opacity var(--dur-2) var(--ease-sharp); }
-/* the hand-off: over the app until its first frame, then fading into it (motion.ts openApp) */
 .hx-first-run[data-leaving] { opacity: 0; pointer-events: none; }
-/* a logo nobody sees, drawn once to work out the faces the first run's pages wear (motion.ts warmFaces) */
 .hx-fr-warm { position: fixed; inset: 0 auto auto 0; inline-size: 0; block-size: 0; overflow: hidden; opacity: 0; pointer-events: none; }
-/* the drag strip along the window's top, under the window's glyphs */
 .hx-fr__bar { position: absolute; inset: 0 0 auto; height: var(--drag-h); z-index: 1; }
 .hx-first-run .k7-setup__wc { z-index: 2; }
-/* O-P02: each setting's check, in the accent (ob3 consent) */
-/* O-P03: what this computer has, the rows in the Block, 2 apart */
 .hx-fr__rows { display: flex; flex-direction: column; gap: var(--gap-hair); }
 .hx-fr__rows > [data-kit~="OptionRow"] { width: 100%; }
 .hx-fr__extras { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
 .hx-fr__say { margin: 0; color: var(--text-dim); }
 .hx-fr__out { margin: 0; white-space: pre-wrap; color: var(--text-dim); }
-/* "Add another" (2c, derived): the two parts on the page, each a quiet head over its tiles; a key's field 8 under the tiles. The parts
-   come in once, 55 apart on the sharp ease, 8 up (onboarding's motion, ob2-boards.js C01); reduced motion: a dip, nothing travels */
 .hx-fr__add { display: flex; flex-direction: column; }
-.hx-fr__add > .hx-fr__part > .k7-shead { padding: 0 0 var(--sp-2); }   /* the head starts at the tiles' left edge */
+.hx-fr__add > .hx-fr__part > .k7-shead { padding: 0 0 var(--sp-2); }
 .hx-fr__add > [data-fr-keys] { margin-bottom: 0; }
 .hx-fr__add > .hx-fr__part:not(:first-child) { margin-top: var(--setup-gap); }
 .hx-fr__keyin { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
-/* a short window: the parts and the key's field sit closer, so the page holds with no scroll at the smallest window */
 @media (max-height: 760px) { .hx-fr__add > .hx-fr__part:not(:first-child) { margin-top: var(--sp-4); } .hx-fr__keyin { margin-top: var(--sp-2); } }
 .hx-fr__keyin > [data-kit~="Segmented"] { align-self: flex-start; }
 .hx-fr__add[data-enter] > .hx-fr__part, .hx-first-run [data-flow] .k7-setup__acts[style] { animation: hx-fr-in var(--dur-2) var(--ease-sharp) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
@@ -32,16 +20,13 @@
 @keyframes hx-fr-in { from { opacity: 0; transform: translateY(var(--sp-2)); } }
 @media (prefers-reduced-motion: reduce) { .hx-fr__add[data-enter] > .hx-fr__part, .hx-first-run [data-flow] .k7-setup__acts[style], .hx-fr__keyin[data-enter] { animation-name: hx-fr-dip; } }
 @keyframes hx-fr-dip { from { opacity: 0; } }
-/* O-P04: the composer 40 over the scene's foot, the recorded example's Notice 8 under it, the reading's menu above its mark */
 .hx-fr__try { position: absolute; inset: 0; }
-/* the model's wait: one StatusLine centred under the lede, at the lede's size */
 .hx-fr__applying { display: flex; justify-content: center; }
 .hx-fr__applying > .k7-status { font-size: var(--fs-l); line-height: var(--lh-l); }
 .hx-fr__trycomp { position: absolute; left: 50%; bottom: calc(var(--sp-6) + var(--sp-2)); translate: -50% 0; width: min(var(--col-w), calc(100% - 2 * var(--sp-5))); display: flex; flex-direction: column; }
 .hx-fr__trycomp > [data-kit~="Notice"] { position: absolute; left: 0; right: 0; top: calc(100% + var(--sp-2)); }
 .hx-fr__try > [data-fr-reading] { position: absolute; z-index: 1; }
 
-/* ── (d) the boopis bot's chat: its exchange stands in the log as its own messages; its head centred over them (ob3 .ob3-chathead) ── */
 .hx-ob { display: contents; }
 .hx-ob__head { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); margin: var(--sp-2) 0 calc(var(--sp-5) - var(--sp-1)); text-align: center; align-self: stretch; }
 .hx-ob__head > .k7-avatar { width: var(--chat-head-orb-w); height: var(--chat-head-orb-h); }
@@ -49,74 +34,53 @@
 .hx-ob__what { color: var(--text-dim); }
 .hx-ob__glyph { display: inline-flex; color: var(--text-dim); }
 .hx-ob > .k7-tiles, .hx-ob > .k7-ask { align-self: stretch; }
-/* the exchange stacks as the kit's thread does (bubble.css): any block stands the gap under a bubble, a bubble apart from the block above it */
 .hx-ob > :is(.k7-bubble, [data-kit~="Bubble"]) + :not(.k7-bubble, [data-kit~="Bubble"], .k7-time, .k7-sys, .k7-status) { margin-top: var(--gap-s); }
 .hx-ob > :is(.k7-bubble, [data-kit~="Bubble"]) + :is(.k7-bubble, [data-kit~="Bubble"]) { margin-top: var(--gap-s); }
 .hx-ob > :not(.k7-bubble, [data-kit~="Bubble"], .k7-time, .hx-ob__head) + :is(.k7-bubble, [data-kit~="Bubble"])[data-kind="agent"] { margin-top: var(--sp-4); }
-/* your answer, then the bot's first line 16 under it (ob3-screens.js: bsay(…, 'margin-top:16px') after `you`) */
 .hx-ob > [data-kit~="Bubble"][data-kind="user"] + [data-kit~="Bubble"][data-kind="agent"] { margin-top: var(--sp-4); }
-/* the thread keeps every exchange (bots.ts): each one added under the last begins with your answer, a turn's gap under what came before */
 .hx-ob[data-ob-x] > :first-child { margin-top: var(--sp-4); }
-/* the boopis bot at work at the thread's tail, as a bot's chat draws its line (bots.css `.bt-log > .k7-status`) */
 .hx-ob > .k7-status { margin-top: var(--sp-3); }
-/* O-B05's download: the bot at work over its bar and size, as wide as the card (L-onboard-1) */
 .hx-ob__setup { display: flex; flex-direction: column; gap: var(--sp-2); align-self: flex-start; width: min(100%, var(--bubble-max)); margin-top: var(--gap-s); }
-/* the hand-off (O-M8): the boopis bot born where the oo mark stood, over everything until it travels to its chat's head (motion.ts) */
-/* the Sessions part's step it leaves, as a picture where it stood while the next comes in (motion.ts stepCanvas) */
 .hx-ob-ghost, .hx-ob-ghost * { pointer-events: none !important; }
 .hx-ob-ghost { position: fixed; box-sizing: border-box; margin: 0; }
 .hx-ob-born { position: fixed; z-index: var(--z-palette); display: grid; place-items: center; pointer-events: none; }
-/* O-M6b: the app opens round the speaker; the page's ground is the app's own from that frame (motion.ts openApp) */
 .hx-first-run[data-opening] .k7-setup { background: none; }
-/* reduced motion's dip: the face where it stood, fading out over the page before it shows where it is (motion.ts dipAcross) */
 .hx-fr-dip { position: fixed; z-index: 2; display: grid; place-items: center; color: var(--text-strong); pointer-events: none; }
-/* O-X01 and O-X03 (ledger-pages.ts): the receipts centred under the lede as the boards draw them, the one new thing in a Block under them */
 .hx-fr__rcpts { display: flex; justify-content: center; }
 .hx-fr__rcpts > .k7-steps { margin: 0; }
 .hx-first-run [data-fr-new] { width: var(--setup-lede-w); max-width: 100%; box-sizing: border-box; margin: var(--sp-5) auto 0; text-align: center; }
 .hx-fr__news { margin: 0; color: var(--text-strong); }
 .hx-fr__news-sub { margin: 0; color: var(--text-dim); }
-/* O-M4: the room a newborn is made in at the log's foot, so the log can scroll up to leave empty ground (motion.ts makeRoom) */
 .hx-ob-room { flex: none; pointer-events: none; }
-/* O-X01's receipt in the boopis bot's chat: a little air round it, above the question */
 .hx-ob > .hx-fr__rcpts { margin-block: var(--sp-3); }
 
-/* the first run's lock (lock.ts): while the Sessions part plays the Sessions/Bots switch is not there; it comes in at the hand-off */
 #hx-app[data-first-run="sessions"] #hx-seg:not([data-shown]), #hx-app[data-first-run] #hx-rail [data-rail-tabs] { visibility: hidden; }
-/* the walk through Sessions (tour.ts): the mark stands by the part it talks about, that part lit and the rest quiet (opacity only) */
-.ss-new__canvas[data-tour="list"] { align-items: flex-start; justify-content: flex-start; padding: var(--sp-6) var(--sp-6) 0; }   /* its top from the list's own (new.ts placeBeat) */
+.ss-new__canvas[data-tour="list"] { align-items: flex-start; justify-content: flex-start; padding: var(--sp-6) var(--sp-6) 0; }
 .ss-new__canvas[data-tour="list"] .ss-new__say { text-align: start; }
 .ss-new__canvas[data-tour="composer"] { justify-content: flex-end; padding-bottom: var(--sp-4); }
 .hx-tour__progress { width: var(--ns-q-w); max-width: 100%; margin-top: var(--sp-4); }
 .ss-new__canvas[data-tour="list"] .hx-tour__progress { width: calc(var(--ns-q-w) / 2); }
-/* one clock with the words (new.ts lightFor): a part goes quiet as the words leave (--dur-1, out) and is lit as the next come (--dur-2) */
 #hx-app[data-tour-lit] :is(#hx-side, #hx-chrome, .ss-new__zone) { opacity: .25; transition: opacity var(--dur-1) var(--ease-out); }
 #hx-app[data-tour-lit="list"] #hx-side, #hx-app[data-tour-lit="composer"] #hx-view-session .ss-new__zone,
 #hx-app[data-tour-lit="off"] :is(#hx-side, #hx-chrome, .ss-new__zone) { opacity: 1; transition: opacity var(--dur-2) var(--ease-sharp); }
 #hx-app[data-tour] .ss-new__canvas[data-tour] { cursor: pointer; }
-/* how careful's count while the person is at the card (new.ts stir): not shown, its place kept; back with its full length */
 .ss-new__auto { transition: opacity var(--dur-2) var(--ease-sharp); }
 .ss-new__auto[data-paused] { opacity: 0; transition-duration: var(--dur-out); }
 @media (prefers-reduced-motion: reduce) { #hx-app[data-tour-lit] :is(#hx-side, #hx-chrome, .ss-new__zone) { transition: none; } }
-/* a short window: how careful starts at the canvas's top rather than under the title bar (where `safe` is understood) */
 .ss-new__canvas:has(> [data-first-q]) { justify-content: safe center; }
-.ss-new__canvas:is([data-tour], :has(> [data-first-q])) > * { flex-shrink: 0; }   /* a short window never squeezes the heading away */
-#hx-list-session:has(> .hx-tour__rows) > :not(.hx-tour__rows) { display: none; }   /* the list's beat: the example rows in place of what is there */
+.ss-new__canvas:is([data-tour], :has(> [data-first-q])) > * { flex-shrink: 0; }
+#hx-list-session:has(> .hx-tour__rows) > :not(.hx-tour__rows) { display: none; }
 
-/* the hand-off's switch (handoff.ts): views and lists cross-fade, opacity only, even (linear) over the bot's glide, so a slow frame never
-   takes a view whole; the leaving one stays drawn until faded (WebKitGTK drops it at once). Reduced motion keeps this plain fade */
+/* HAZARD: WebKitGTK drops a view that stops being rendered at once, so the leaving one stays rendered until it has faded. */
 #hx-app[data-handoff] :is(.hx-view, .hx-list) { --hx-shift: 0px; transform: none; content-visibility: visible; }
-/* held as they stood while the tab change is drawn ("hold"), so no frame WebKitGTK spends on it is part of the fade */
 #hx-app[data-handoff="hold"] :is(.hx-view, .hx-list):not(.is-active) { opacity: 1; visibility: visible; transition: none; }
 #hx-app[data-handoff="hold"] :is(.hx-view, .hx-list).is-active, #hx-app[data-handoff="hold"] .hx-foot .k7-sfoot__me { opacity: 0; transition: none; animation: none; }
 #hx-app[data-handoff=""] :is(.hx-view, .hx-list):not(.is-active) { transition: opacity var(--dur-land) linear, visibility 0s linear var(--dur-land); }
 #hx-app[data-handoff=""] :is(.hx-view, .hx-list).is-active { transition: opacity var(--dur-land) linear, visibility 0s; }
-/* words never over words: where both views write in the same place (the composer's words and the line under it, the sidebar's list) the
-   leaving words go in the fade's first half and the arriving ones come in its second; the boxes themselves cross-fade whole */
 #hx-app[data-handoff="hold"] .hx-view.is-active :is(.k7-composer__text, .k7-composer__line) { opacity: 0; transition: none; }
 #hx-app:is([data-handoff=""], [data-handoff="dip"]) .hx-view:not(.is-active) :is(.k7-composer__text, .k7-composer__line) { opacity: 0; transition: opacity calc(var(--dur-land) / 2) linear; }
 #hx-app:is([data-handoff=""], [data-handoff="dip"]) .hx-view.is-active :is(.k7-composer__text, .k7-composer__line) { transition: opacity calc(var(--dur-land) / 2) linear calc(var(--dur-land) / 2); }
 #hx-app[data-handoff=""] .hx-list:not(.is-active) { transition: opacity calc(var(--dur-land) / 2) linear, visibility 0s linear var(--dur-land); }
 #hx-app[data-handoff=""] .hx-list.is-active { transition: opacity calc(var(--dur-land) / 2) linear calc(var(--dur-land) / 2), visibility 0s; }
-#hx-app[data-handoff="dip"] :is(.hx-view, .hx-list):not(.is-active) { visibility: visible; }   /* reduced motion: drawn while its fade (handoff.ts) runs */
-#hx-app[data-handoff=""] .hx-foot .k7-sfoot__me { animation: hx-fr-dip var(--dur-land) linear both; }   /* "you", which Sessions does not show */
+#hx-app[data-handoff="dip"] :is(.hx-view, .hx-list):not(.is-active) { visibility: visible; }
+#hx-app[data-handoff=""] .hx-foot .k7-sfoot__me { animation: hx-fr-dip var(--dur-land) linear both; }

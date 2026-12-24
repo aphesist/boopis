@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The ledger's screens (ONBOARDING.md "The ledger"; boards O-X01, O-X03): picking up where the first run stopped, on a setup page, the
-   canvas and the boopis bot's chat, and the one page a returning user gets. No part starts in this file, so each is "from an earlier launch". */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runFirstRun } from './setup';
 import { TRY_DRAFT } from './try-it';
@@ -30,11 +28,10 @@ const controls: WindowControls = { attach: () => () => undefined } as unknown as
 const press = (sel: string): void => { document.querySelector<HTMLElement>(sel)?.click(); };
 const title = (): string => document.querySelector('#k7-setup-title')?.textContent ?? '';
 const open = (o: Parameters<typeof runFirstRun>[2] = {}): void => { void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls, ...o }); };
-beforeEach(() => { tour.beat = 0; tour.done = true; });   /* the walk through Sessions is tested on its own (tour.test.ts) */
+beforeEach(() => { tour.beat = 0; tour.done = true; });
 beforeEach(() => { document.body.replaceChildren(); localStorage.clear(); canvasResume.asked = false; });
 afterEach(() => { document.body.replaceChildren(); });
 
-/* first: a setup page that opens the app starts the parts in this launch, after which the canvas no longer asks */
 describe('scene: O-X01 on the canvas', () => {
   const V: LaunchView = { folder: 'boopis', model: 'opus', effort: 'Default', effortTicks: 3, careful: 'auto_edits', fellBack: false, worktree: true, waiting: [] };
   it('a Sessions part from an earlier launch asks first; once answered it is the part again, and Finish later keeps the canvas plain', () => {

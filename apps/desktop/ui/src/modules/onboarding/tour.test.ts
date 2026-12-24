@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The walk through Sessions (tour.ts, session/new.ts): each beat lit and spoken, hurried by a press or going on by itself, the composer's
-   example shown and cleared, how careful kept untouched, then the hand-off; nothing of it is left after. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -9,7 +7,6 @@ import { mountNew, tour } from '../session/new';
 import type { LaunchView } from '../session/s0';
 import { BEATS, beatMs } from './tour';
 import { TYPE_MS } from './try-live';
-/** a beat's whole time: its line written in, then its stand */
 const whole = (i: number): number => (BEATS[i]?.line.length ?? 0) * TYPE_MS + 100 + beatMs(BEATS[i] as never);
 import { ledger, startParts, writeLedger } from './ledger';
 import { TRY_DRAFT } from './try-it';
@@ -70,16 +67,15 @@ describe('scene: the mark walks the person through Sessions', () => {
   });
 });
 
-/** how careful, reached by pressing through the walk; its countdown line, the row lit and the button */
 const toCareful = (): void => { for (let i = 0; i < BEATS.length; i++) root.querySelector<HTMLElement>('.ss-new__slot')?.click(); };
 const count = (): HTMLElement | null => root.querySelector<HTMLElement>('.ss-new__auto:not([data-paused]) [data-first-count]');
 const move = (t: Element | null, x: number, y: number): void => { (t ?? document.body).dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: x, clientY: y })); };
 const named = (): string[] => [root.querySelector('[data-first-careful][aria-checked="true"] .k7-orow__label, [data-first-careful][aria-checked="true"]')?.textContent ?? '', root.querySelector('[data-first="careful"]')?.textContent ?? '', count()?.textContent ?? ''];
 describe('how careful goes on only while nobody is at it (CI upgrade pass: a pointer resting mid-window held it for good)', () => {
   it('a pointer resting where the card is drawn does not pause it; the line, the lit row and the button name one level', async () => {
-    move(root.querySelector('.ss-new__slot'), 400, 300);   /* the pointer stood here before the card came */
+    move(root.querySelector('.ss-new__slot'), 400, 300);
     toCareful();
-    move(root.querySelector('[data-first-careful]'), 400, 300);   /* the engine's check of a pointer that did not move */
+    move(root.querySelector('[data-first-careful]'), 400, 300);
     const [row, button, line] = named();
     expect(row).toContain('Auto-accept edits'); expect(button).toBe('Use Auto-accept edits'); expect(line).toContain('Going on with Auto-accept edits in 6 s');
     await vi.advanceTimersByTimeAsync(6500);
@@ -106,7 +102,6 @@ describe('how careful goes on only while nobody is at it (CI upgrade pass: a poi
   });
 });
 
-/** quit at the composer's beat and launched again: the modules as a relaunch finds them */
 async function relaunch(): Promise<void> {
   root.querySelector<HTMLElement>('.ss-new__slot')?.click(); root.querySelector<HTMLElement>('.ss-new__slot')?.click();
   expect(h()).toBe('Say what should change');

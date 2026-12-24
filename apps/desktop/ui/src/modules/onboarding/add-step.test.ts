@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* The store row's Add asks which way to run as the chat asks (each way's words whole, never cut), and says adding only once the add runs. */
 import { describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';

@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* Proposing again after Change it (the owner's pass: the same plan came back and no card did): a card that can be held, whether the hash is
-   new or the same, once the host says it is ready; a proposal that fails ends the wait with the reason and a way on. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -11,7 +9,6 @@ import { writeLedger } from './ledger';
 
 const wait = (ms = 60): Promise<void> => new Promise((r) => setTimeout(r, ms));
 let el: HTMLElement, n = 0;
-/** the first run over a host whose second proposal is `again` (the same hash, or one that never comes and is told by its events) */
 function open(again: (tell: (e: ProposeProgress) => void) => Promise<string>): { reject: ReturnType<typeof vi.fn> } {
   const plan: TeamPlan = { ...FIRST_RUN_PLAN, hash: 'p-same-' + String(++n) };
   const base = boardFirstRunBots(false)(createMockProvider()) as DataProvider & { onboarding: NonNullable<DataProvider['onboarding']>; teamPlans: NonNullable<DataProvider['teamPlans']> };

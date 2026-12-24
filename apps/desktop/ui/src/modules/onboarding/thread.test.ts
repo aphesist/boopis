@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The boopis bot's first-run chat keeps what was said (the owner, 15 December): each exchange stays, its card answered; Hold to try again
-   builds again; the team waits for its computer; every control does its job. Holds are pressed for their real second. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -23,7 +21,6 @@ const mount = async (): Promise<void> => {
 const said = (): string[] => [...box.querySelectorAll('[data-kit~="Bubble"]')].map((b) => (b.getAttribute('data-kind') === 'user' ? '> ' : '') + (b.textContent ?? ''));
 const past = (): string[] => [...box.querySelectorAll('[data-ob-past]')].map((c) => (c.getAttribute('data-ob-past') ?? '') + ': ' + (c.textContent ?? ''));
 const click = (sel: string): void => { const el = box.querySelector<HTMLElement>(sel); expect(el, sel).toBeTruthy(); el?.click(); };
-/** press and hold a hold control as a person does, for `ms` (the hold is 1 s) */
 async function hold(sel: string, ms = 1150): Promise<void> {
   const b = box.querySelector<HTMLElement>(sel); expect(b, sel).toBeTruthy();
   b?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
@@ -32,7 +29,6 @@ async function hold(sel: string, ms = 1150): Promise<void> {
   await tick();
 }
 type Host = DataProvider & { teamPlans: NonNullable<DataProvider['teamPlans']>; onboarding: NonNullable<DataProvider['onboarding']> };
-/* each test's plan has its own hash: what one test's retries noted (team-card's successors) never follows another's plan */
 let uid = 0, PLAN: TeamPlan = FIRST_RUN_PLAN;
 type Add = NonNullable<NonNullable<DataProvider['onboarding']>['addConnector']>;
 function host(o: { add?: Add | null; apply?: (h: string) => Promise<TeamPlan>; retry?: (h: string) => Promise<TeamPlan>; undo?: (h: string) => Promise<TeamPlan>; places?: PlacesSource; setup?: { label: string; done: number; total: number } | null; plans?: TeamPlan[] } = {}): Host {
@@ -85,7 +81,6 @@ describe('scene: the thread keeps what was said', { timeout: 20000 }, () => {
     click('[data-ob="reach"] [data-value="done"]'); await tick();
     expect(ledger().bots).toBe('done');
     expect(botsThreadKept({ id: 'boopis' }), 'the part is over and its thread stays').toBe(true);
-    /* opened again (the app relaunched: this launch's state is gone): the same thread, at once, nothing arriving */
     Object.assign(S, { past: [], step: 'greet' });
     const had = Element.prototype.animate, animate = vi.fn(function (this: Element, ...a: Parameters<Element['animate']>) { return typeof had === 'function' ? had.apply(this, a) : ({} as Animation); });
     Element.prototype.animate = animate as never;
@@ -121,7 +116,7 @@ describe('scene: what is said in the chat meanwhile keeps its place', () => {
       await tick();
     };
     botsAt('greet', { goals: [] }); await open();
-    n = 2;   /* two messages said in the chat while the greeting waited */
+    n = 2;
     click('[data-ob="greet"] [data-value="yes"]'); await tick();
     expect(placed, 'a new exchange goes at the end').toEqual([undefined]);
     n = 3;
@@ -144,13 +139,11 @@ describe('scene: Hold to try again', { timeout: 20000 }, () => {
     botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(60);
     await hold('[data-ob="team"] [data-value="build"]');
     await vi.waitFor(() => { expect(box.querySelector('[data-ob="team"][data-plan-state="failed"] [data-value="retry"]')).toBeTruthy(); });
-    /* released early, nothing is tried */
     await hold('[data-ob="team"][data-plan-state="failed"] [data-value="retry"]', 300);
     expect(retry).not.toHaveBeenCalled();
     for (const round of [1, 2]) {
       await hold('[data-ob="team"][data-plan-state="failed"] [data-value="retry"]');
       expect(retry).toHaveBeenCalledTimes(round);
-      /* within the second: the try is said, and the boopis bot works where you see it */
       const line = box.querySelector('[data-ob-build]');
       expect(line, 'the building state').toBeTruthy();
       expect(line?.hasAttribute('data-working')).toBe(true);
@@ -345,7 +338,6 @@ describe('scene: every other control does its job', { timeout: 20000 }, () => {
     host({ add: null, setup: null }); botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(80);
     expect([!!box.querySelector('[data-ob="team"] [data-value="build"]'), !!box.querySelector('[data-ob="connector"]')]).toEqual([true, false]);
   });
-  /* Undo is offered once the part is over, where its way back can be held (kept.test.ts): while the part runs, no Undo */
   it('Show me opens Sessions; Skip ends the part; no Undo while the part runs', async () => {
     const undo = vi.fn(() => Promise.resolve(PLAN));
     host({ undo });
@@ -379,7 +371,7 @@ describe('scene: the team waits for the computer it will work on', { timeout: 20
     pl.list.set([{ ...placeOf('downloading'), waiting: ['kai', 'moss', 'iris'] }]); await tick();
     await hold('[data-ob="team"] [data-value="build"]');
     await vi.waitFor(() => { expect(box.textContent).toContain('They work on this computer for now and move to their container once it’s ready.'); });
-    pl.list.set([{ ...placeOf('downloading'), waiting: ['kai', 'moss', 'iris'], moveFailed: ['kai'] }]); await tick(80);   /* a move that failed: still here, and why, once */
+    pl.list.set([{ ...placeOf('downloading'), waiting: ['kai', 'moss', 'iris'], moveFailed: ['kai'] }]); await tick(80);
     expect([box.textContent?.split('kai is still on this computer: That place is not here any more.').length, box.textContent?.includes('moved to')]).toEqual([2, false]);
     pl.list.set([{ ...placeOf('ready'), waiting: [] }]); await tick(80);
     const notes = [...box.querySelectorAll('[data-kit~="SystemLine"]')].map((n) => n.textContent ?? '');

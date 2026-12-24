@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* An exchange of the boopis bot's chat arrives staged (stage.ts): the clips' beats from the tokens, nothing in reach before it has arrived,
-   and reduced motion a dip at the same beats. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { beats, keepHeld, signature, stage } from './stage';
 
@@ -44,6 +42,14 @@ describe('story: an exchange arrives as the clips stage it', () => {
     vi.advanceTimersByTime(500);
     expect(card.hasAttribute('inert')).toBe(false);
     await done;
+  });
+  it('a part that has arrived is let through by a patch, though its own timer has not run yet', () => {
+    const parts = html(SAY + CARD), card = parts[1] as HTMLElement;
+    void stage(parts);
+    vi.spyOn(performance, 'now').mockReturnValue(60_000);
+    keepHeld(card.parentElement as Element);
+    expect(card.hasAttribute('inert')).toBe(false);
+    vi.mocked(performance.now).mockRestore();
   });
   it('the team card and the store row: each enters as the one above it has arrived, so no room stands empty', () => {
     const parts = html(SAY + CARD + SAY + CARD);

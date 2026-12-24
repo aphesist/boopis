@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The setup pages' waits (waits.ts, boards O-P01b and O-P03c), against hosts that take their time: the owner's recording of 15 December
-   showed "Getting boopis ready 100%" for twenty seconds, then a spinner in "Use Claude" for twenty-four. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runFirstRun } from './setup';
 import { AT_MODELS, DONE, FOUND, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';

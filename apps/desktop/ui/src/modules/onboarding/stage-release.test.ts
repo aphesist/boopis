@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The bot's chat staging (stage.ts) and a provider's patch after a part arrived: the part is released on its timer, and a patch after
-   that never holds it again (the owner, 15 Dec, WebKitGTK: "can't click here. it's locked."). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keepHeld, stage } from './stage';
 
@@ -14,7 +12,7 @@ describe('story: held until it has arrived, never longer', () => {
     expect(card.hasAttribute('inert')).toBe(true);
     await vi.advanceTimersByTimeAsync(5000);
     expect(card.hasAttribute('inert')).toBe(false);
-    keepHeld(box);   /* the provider's update patched the exchange after it arrived */
+    keepHeld(box);
     expect(card.hasAttribute('inert')).toBe(false);
   });
 });

@@ -1,5 +1,3 @@
-/* What Try it asks the reader right after the model step (feedforward section 13): no session exists yet, so the model that would
-   answer is the engine's own, and the plugin is told the models before the first read (try-reader.ts, host/live/feedforward.ts). */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -64,7 +62,7 @@ describe('Try it right after the model step, before any session', () => {
     await r?.read({ sessionId: null, draftId: 'd1', rev: 1, draft: TRY_DRAFT, cursor: 0, prior: [], answering: { provider: SUB, model: 'sonnet' }, governed: false });
     await r?.read({ sessionId: null, draftId: 'd1', rev: 2, draft: TRY_DRAFT + ' ', cursor: 0, prior: [], answering: { provider: SUB, model: 'sonnet' }, governed: false });
     await tick();
-    expect(methods()).toEqual(['plugin.boopis.dispatch.roster', 'plugin.boopis.feedforward.read', 'plugin.boopis.feedforward.read']);   /* told once, while the models stay the same */
+    expect(methods()).toEqual(['plugin.boopis.dispatch.roster', 'plugin.boopis.feedforward.read', 'plugin.boopis.feedforward.read']);
     expect((host.last('plugin.boopis.dispatch.roster')?.['params'] as { models: unknown[] }).models).toEqual([{ provider: SUB, model: 'haiku' }, { provider: SUB, model: 'sonnet' }, { provider: SUB, model: 'opus' }]);
     expect(provider.details.governance.get().model).toBe(SUB + '/sonnet');
   });

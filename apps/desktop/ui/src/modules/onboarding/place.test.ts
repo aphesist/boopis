@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* The first run's "where bots work" with no containers yet: the pick opens its setup, and containers that answer are the answer. */
 import { describe, expect, it } from 'vitest';
 import type { Place } from '../../data';
 import { kindTiles, laterRow, needsSetup, otherCard, ready, setupCard } from './place';

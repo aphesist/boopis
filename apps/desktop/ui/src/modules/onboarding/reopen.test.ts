@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* A card the person answered comes back answered when the chat is opened again (the owner's pass: after a failed build, Just you and me
-   and a relaunch, the failed card was live again with Hold to try again). */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -13,7 +11,6 @@ import { ledger, writeLedger } from './ledger';
 const pause = (ms = 60): Promise<void> => new Promise((r) => setTimeout(r, ms));
 let el: HTMLElement;
 let scrolledTo = -1;
-/* the chat's scroller, with a height to scroll: where the chat is left when it opens */
 const mount = async (): Promise<void> => {
   const sc = document.createElement('div'); sc.className = 'bt-scroll'; scrolledTo = -1;
   Object.defineProperty(sc, 'scrollHeight', { get: () => 2000 }); Object.defineProperty(sc, 'scrollTop', { get: () => Math.max(0, scrolledTo), set: (v: number) => { scrolledTo = v; } });

@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* What the kept thread says outside its cards comes back true (the owner's pass: "Add Context7" offered again after a relaunch, though it was
-   added): the store row's end state is kept and checked against what is installed; a receipt's Undo only while the host still offers it. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -12,20 +10,15 @@ import { writeLedger } from './ledger';
 
 const pause = (ms = 80): Promise<void> => new Promise((r) => setTimeout(r, ms));
 let el: HTMLElement;
-/* the chat's log, as room.ts gives it: each later exchange put at the thread's end, beside the first */
 const mount = async (): Promise<void> => {
   el = document.createElement('div'); const box = document.createElement('div'); el.append(box); document.body.replaceChildren(el);
   mountBotsPart(box, { ask: () => undefined, redraw: () => undefined, place: (n) => { el.append(n); } }); await pause(150);
 };
 const relaunch = (): void => { Object.assign(S, { past: [], step: 'greet', plan: null, conn: { state: 'idle', why: '' } }); undoable.clear(); };
-/** the first run over a host where the connector is `installed` (or the host cannot say) and the plans are `plans`: its bots are there
-    once the plan is applied, and the add waits for them (`to`: the bots it went to) */
 const to: string[][] = [];
 const BROKEN = 'Install Node.js, then test it again.', TIMED = 'Wait a moment, then test this connector again.';
-/* what the host says when the row asks again (`again`), and what it was asked; `hold` keeps the next answer back until it is let go */
 let there: { broken?: string; signin?: boolean; unsure?: boolean } = { broken: BROKEN };
 const asked: string[] = [], hold: { go: (() => void) | null } = { go: null };
-/* `wait`: the plans are read only once it settles; `reads`: what the read-back of a broken row says (`unsure`: its test named no cause) */
 const gate: { wait: Promise<void> | null; reads: { broken: string; unsure?: boolean } } = { wait: null, reads: { broken: BROKEN } };
 function host(installed: boolean | null, plans: TeamPlan[], broken = false, bots?: string[]): void {
   const base = boardFirstRunBots(false)(createMockProvider()) as DataProvider & { onboarding: NonNullable<DataProvider['onboarding']>; teamPlans: NonNullable<DataProvider['teamPlans']> };
@@ -109,7 +102,7 @@ describe('scene: the kept thread\'s rows tell the truth when the chat opens', { 
     await vi.waitFor(() => { expect(el.querySelector('[data-ob="reach"]')).toBeTruthy(); }, { timeout: 3000 });
     let go = (): void => undefined; gate.wait = new Promise((r) => { go = r; });
     el.querySelector<HTMLElement>('[data-ob="reach"] [data-value="done"]')?.click();
-    await mount();   /* the room draws the chat again at Done, while the part's end still reads the plans */
+    await mount();
     go();
     await vi.waitFor(() => { expect(el.querySelector('[data-ob-act="undo"][data-plan="p-kept-7"]')).toBeTruthy(); }, { timeout: 2000 });
   });
@@ -120,7 +113,7 @@ describe('scene: the kept thread\'s rows tell the truth when the chat opens', { 
     expect(rowSays()).toContain(BROKEN);
     await pause(200);
     expect([rowSays().includes(BROKEN), rowSays().includes('It did not connect.')]).toEqual([true, false]);
-    S.conn = { state: 'broken', why: 'It did not connect.' }; savePast(); relaunch(); gate.reads = { broken: BROKEN };   /* build 17: kept generic */
+    S.conn = { state: 'broken', why: 'It did not connect.' }; savePast(); relaunch(); gate.reads = { broken: BROKEN };
     await mount(); await pause(200);
     expect([rowSays().includes(BROKEN), rowSays().includes('It did not connect.')], 'the cause comes back with the next read').toEqual([true, false]);
   });

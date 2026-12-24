@@ -1,12 +1,9 @@
 // @vitest-environment jsdom
-/* ADR-0073: the first run played again, from Settings' Sessions row or at the boopis bot's ask (the host's `onboarding-replay-event`,
-   heard in main.ts), on a copy for this launch: the record a relaunch reads stays finished, a quit in the middle opens the normal app. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KEYS, readJSON, writeJSON } from '../../core/settings';
 
 type Ledger = typeof import('./ledger');
 let L: Ledger, A: typeof import('./again'), opened: string[] = [], off: () => void = () => undefined;
-/** a launch: the modules as a relaunch finds them, nothing held from before but what is on disk */
 async function launch(): Promise<void> {
   vi.resetModules();
   L = await import('./ledger'); A = await import('./again');
@@ -35,10 +32,10 @@ describe('the first run again', () => {
   it("the boopis bot's ask plays the Sessions part, then its own, and touches nothing else", () => {
     A.runFirstRunAgain('boopis');
     expect(L.ledger()).toEqual({ sessions: 'careful', bots: 'todo' });
-    expect(L.metBoopis()).toBe(false);   /* it is met again at the hand-off */
-    expect(L.partsStartedNow()).toBe(true);   /* played now: the canvas does not ask whether to pick it up */
+    expect(L.metBoopis()).toBe(false);
+    expect(L.partsStartedNow()).toBe(true);
     expect(opened).toEqual(['boopis']);
-    expect(record()?.['setup']).toBe('started');   /* the model setup's record stays */
+    expect(record()?.['setup']).toBe('started');
     expect(record()?.['refused']).toEqual(['x']);
   });
 
@@ -46,9 +43,9 @@ describe('the first run again', () => {
     A.runFirstRunAgain('boopis');
     L.saveBeat(2); L.writeLedger({ sessions: 'ready' }); L.meetBoopis(); L.saveStep('goals', { goals: ['ship'] });
     L.writeLedger({ sessions: 'done', bots: 'later' });
-    expect(record()).toMatchObject({ sessions: 'done', bots: 'done', met: true, beat: 4 });   /* nothing of the replay on disk */
+    expect(record()).toMatchObject({ sessions: 'done', bots: 'done', met: true, beat: 4 });
     expect(record()?.['step']).toBeUndefined();
-    await launch();   /* quit, launched again */
+    await launch();
     expect(L.ledger()).toEqual({ sessions: 'done', bots: 'done' });
     expect(L.metBoopis()).toBe(true);
     expect(L.savedAnswers()).toEqual({});

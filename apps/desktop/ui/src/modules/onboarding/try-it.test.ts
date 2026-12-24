@@ -1,5 +1,3 @@
-/* Try it, live (feedforward section 13, boards O-P04a to O-P04d): the app's reader on the pre-typed draft, the recording when it
-   cannot read, and the reading setting each answer writes. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { kit } from '@boopis/ui';
 import { runFirstRun } from './setup';
@@ -22,13 +20,11 @@ const press = (sel: string): void => { document.querySelector<HTMLElement>(sel)?
 const title = (): string => document.querySelector('#k7-setup-title')?.textContent ?? '';
 beforeEach(() => {
   document.body.replaceChildren(); localStorage.clear();
-  /* the session composer's reading asks the provider which model answers (a model of the provider's reader) */
   setProvider({ details: { governance: { get: () => ({ smart: false, governed: false, model: 'prov/m' }) }, choices: { get: () => [{ value: 'prov/m', provider: 'prov', model: 'm', providerName: 'Prov' }] } } } as unknown as DataProvider);
 });
 afterEach(() => { document.body.replaceChildren(); });
 
 describe('scene: Try it, live', { timeout: 20000 }, () => {
-  /* the reader's answer, wherever the draft has the words */
   const answer = (req: ReadRequest): ReadResult => {
     const at = (w: string): number => req.draft.indexOf(w);
     const marks = [
@@ -65,7 +61,6 @@ describe('scene: Try it, live', { timeout: 20000 }, () => {
     expect(hint?.textContent, 'the board\'s line: only what is assumed without asking').toBe('Will assume: The helpers in billing/');
     expect(hint?.querySelector('svg'), 'the pen').not.toBeNull();
     expect(hint?.querySelector('.k7-mono')?.textContent).toBe('billing/');
-    /* the second mark, not only the first */
     document.querySelectorAll<HTMLElement>('[data-fr-try] .k7-composer__text [data-kit~="Mark"]')[1]!.click(); await tick(50);
     const menu = document.querySelector<HTMLElement>('.k7-menu[data-floating]');
     expect(menu?.textContent).toContain('What does “ship it” mean here?');
@@ -109,7 +104,7 @@ describe('scene: Try it, live', { timeout: 20000 }, () => {
   it('Keep it on writes the setting on', async () => {
     saveFeedforward({ ...loadFeedforward(), on: false });
     await toTry(() => Promise.resolve({ model: true, read: (req) => Promise.resolve(answer(req)) }));
-    saveFeedforward({ ...loadFeedforward(), on: true });   /* reading off reads nothing: on for the example, then the answer writes it */
+    saveFeedforward({ ...loadFeedforward(), on: true });
     await settle();
     expect(marks().length).toBeGreaterThan(0);
   });
@@ -158,10 +153,8 @@ describe('scene: Try it, live', { timeout: 20000 }, () => {
     press('[data-setup="keep"]'); await flush();
     expect(document.querySelector('.hx-first-run')).toBeNull();
   });
-  /* the owner's recording (15 December): written in, a wait, "could not read", then written in again as the recording */
   const ASKING = { provider: 'prov', model: 'm' };
   const later = <T,>(ms: number, v: () => T | Promise<T>): Promise<T> => new Promise((res, rej) => { setTimeout(() => { Promise.resolve().then(v).then(res, rej); }, ms); });
-  /** every length the composer's text had, sampled: written once means it only ever grew */
   const watchText = (): { lengths: number[]; stop: () => void } => {
     const lengths: number[] = [];
     const id = setInterval(() => { const t = document.querySelector('[data-fr-try] .k7-composer__text'); if (t) lengths.push((t.textContent ?? '').length); }, 25);

@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
+import { KEYS, writeJSON } from '../../core/settings';
+import { setProvider } from '../../data';
+import type { DataProvider } from '../../data';
+import { createMockProvider } from '../../data/mock-provider';
 import { beginReplay, ledger, putOffParts, saveBeat, savedBeat, startParts, writeLedger } from './ledger';
+import type { BotsPart } from './ledger';
 
 describe('the first run’s record when setup has run', () => {
   beforeEach(() => { localStorage.clear(); });
@@ -44,3 +49,28 @@ describe('the first run’s record when setup has run', () => {
     expect(ledger()).toEqual({ sessions: 'done', bots: 'todo' });
   });
 });
+
+describe('a host that keeps the bots part', () => {
+  const told: string[] = [];
+  let part: BotsPart = 'later';
+  beforeEach(() => {
+    localStorage.clear(); told.length = 0; part = 'later';
+    const base = createMockProvider({ simulate: false });
+    setProvider({ ...base, onboarding: { ...base.onboarding, part: { get: () => part, subscribe: () => () => undefined }, answer: (what: string, value: string) => { told.push(what + ':' + value); part = value as BotsPart; return Promise.resolve(); } } } as unknown as DataProvider);
+  });
+  it('has the last word on it, and is told of each change', () => {
+    writeJSON(KEYS.onboarding, { version: 4, sessions: 'done', bots: 'done' });
+    expect(ledger()).toEqual({ sessions: 'done', bots: 'later' });
+    writeLedger({ bots: 'todo' });
+    writeLedger({ sessions: 'done' });
+    expect(told).toEqual(['bots:todo']);
+    expect(ledger().bots).toBe('todo');
+  });
+  it('hears nothing of a replay', () => {
+    part = 'done';
+    beginReplay(); startParts(false); putOffParts();
+    expect(told).toEqual([]);
+    expect(ledger()).toEqual({ sessions: 'done', bots: 'done' });
+  });
+});
+

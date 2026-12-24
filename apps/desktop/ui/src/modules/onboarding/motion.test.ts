@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* The first run's motion (motion.ts): the travels and the morph take the spec's times from the tokens (ONBOARDING.md, Motion spec). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emit } from '../../core/bus';
 import { assemble, flyIn, keepSpeaker, landed, landedAll, morphMark, openApp, seatSpeaker, stepCanvas, warmFaces } from './motion';
@@ -64,7 +63,6 @@ describe('story: the morph', () => {
   });
 });
 
-/* O-M4 over a long log: the log scrolls up first, the bot is born on empty ground and flies along it, out of the chat's area, then up */
 describe('story: a newborn is never over the chat', () => {
   const at = (el: Element, l: number, t: number, w: number, h: number): void => { el.getBoundingClientRect = () => ({ left: l, top: t, width: w, height: h, right: l + w, bottom: t + h, x: l, y: t, toJSON: () => ({}) }) as DOMRect; };
   const scene = (): { row: HTMLElement; zone: HTMLElement; scroller: HTMLElement; scrolls: ScrollToOptions[] } => {
@@ -72,17 +70,16 @@ describe('story: a newborn is never over the chat', () => {
     at(row.querySelector('orb-avatar') as Element, 20, 200, 28, 28);
     const zone = document.createElement('div'); at(zone, 400, 600, 400, 72); document.body.append(zone);
     const scroller = document.createElement('div'); scroller.innerHTML = '<div class="bt-col"><div class="bt-log"><div class="card"></div></div></div>'; document.body.append(scroller);
-    at(scroller, 300, 0, 980, 800); at(scroller.querySelector('.card') as Element, 400, 300, 400, 290);   /* the last card ends at 590 */
+    at(scroller, 300, 0, 980, 800); at(scroller.querySelector('.card') as Element, 400, 300, 400, 290);
     Object.defineProperties(scroller, { scrollHeight: { value: 2000 }, clientHeight: { value: 800 } });
     const scrolls: ScrollToOptions[] = [];
-    scroller.scrollTo = ((o: ScrollToOptions) => { scrolls.push(o); if (o.behavior === 'auto') scroller.scrollTop = o.top ?? 0; }) as never;   /* a smooth one arrives later, as the test says */
+    scroller.scrollTo = ((o: ScrollToOptions) => { scrolls.push(o); if (o.behavior === 'auto') scroller.scrollTop = o.top ?? 0; }) as never;
     return { row, zone, scroller, scrolls };
   };
   it('scrolls the log up by what the bot\'s place needs before it is born', async () => {
     const { row, zone, scroller, scrolls } = scene();
     void assemble(row, () => '<orb-avatar></orb-avatar>', zone, null, scroller);
     await vi.advanceTimersByTimeAsync(0);
-    /* born 48 over the composer (600), 44 tall: its top is 508; the card ends at 590 and keeps 16 */
     expect(scrolls, 'smooth').toEqual([{ top: 98, behavior: 'smooth' }]);
     expect(document.querySelector('.hx-ob-born'), 'not born while the log is still scrolling').toBeNull();
     scroller.scrollTop = 98; await vi.advanceTimersByTimeAsync(100);
@@ -104,7 +101,6 @@ describe('story: a newborn is never over the chat', () => {
     const done = assemble(row, () => '<orb-avatar></orb-avatar>', zone, null, scroller);
     await vi.advanceTimersByTimeAsync(200); scroller.scrollTop = 98; await vi.advanceTimersByTimeAsync(2000);
     const fly = calls.find((c) => c.o.duration === 640 && c.keyframes.length === 3);
-    /* from (600, 530) to the edge at x 300 with y unchanged, then to the row's orb (34, 214) */
     expect(fly?.keyframes[1]).toMatchObject({ transform: expect.stringMatching(/^translate\(-300px, 0px\) scale\(/) });
     expect(fly?.keyframes[2]).toMatchObject({ transform: expect.stringMatching(/^translate\(-566px, -316px\) scale\(0\.636/) });
     await vi.advanceTimersByTimeAsync(700); await done;
@@ -144,8 +140,6 @@ describe('story: one speaker, and the team assembling', () => {
   });
 });
 
-/* O-M6b's hand-off waits up to --dur-hold for mark A, the logomark of the new session's canvas. Where the app opens on an existing session
-   (the e2e mock has no launch controls, so its session view never draws a canvas; an upgrader has sessions) there is no mark A to wait for. */
 describe('story: the app opens round the speaker (O-M6b)', () => {
   const ready = (): void => { emit('hx:ready', { state: {} } as never); vi.advanceTimersByTime(20); };
   const setup = (): { root: HTMLElement; part: HTMLElement; app: HTMLElement } => {
@@ -162,7 +156,9 @@ describe('story: the app opens round the speaker (O-M6b)', () => {
   const travel = (part: HTMLElement): Call | undefined => calls.find((c) => c.el === part && c.o.duration === 680);
   it('mark A there at the shell\'s first frame: the speaker travels into it for 680 from 120, with no waiting out the hold', () => {
     const { root, part, app } = setup(); const a = markA(app);
-    openApp(root); ready();
+    openApp(root);
+    expect([root.hasAttribute('inert'), root.style.pointerEvents], 'nothing of the page that hands over takes a press').toEqual([true, 'none']);
+    ready();
     expect(travel(part)?.o).toMatchObject({ delay: 120, easing: TOKENS['--ease-travel'], fill: 'forwards' });
     expect(String(travel(part)?.keyframes[1]?.transform)).toMatch(/scale\(0\.5\)/);
     expect(a.style.visibility, 'mark A shows the frame the speaker lands').toBe('hidden');
@@ -223,7 +219,6 @@ describe('story: the app opens round the speaker (O-M6b)', () => {
   });
 });
 
-/* the logo works out a face the first time it wears a state (~30 ms for `compute`); done at rest on a logo nobody sees, never as Start is pressed */
 describe('story: the faces worked out at rest', () => {
   it('after the hold, on a hidden logo that is gone again, each face the pages wear is worn once', () => {
     const worn: string[] = [], was = Element.prototype.setAttribute;
@@ -270,7 +265,7 @@ describe('story: the Sessions part\'s steps (clip O-M6b)', () => {
     const c = document.createElement('div'); c.className = 'ss-new__canvas';
     c.innerHTML = '<div class="k7-logomark"><boopis-logo state="idle"></boopis-logo></div><p class="ss-new__h">' + h + '</p><div class="ss-new__launch"></div>';
     const logo = c.querySelector('boopis-logo') as HTMLElement;
-    c.dataset['y'] = String(y);   /* the eyes stand where the canvas they are in holds them */
+    c.dataset['y'] = String(y);
     logo.getBoundingClientRect = () => { const t = Number(logo.closest<HTMLElement>('.ss-new__canvas')?.dataset['y']); return ({ left: 100, top: t, width: 44, height: 44, right: 144, bottom: t + 44, x: 100, y: t, toJSON: () => ({}) }) as DOMRect; };
     box(c, 600);
     return c;
@@ -312,7 +307,7 @@ describe('story: a step that has arrived takes the pointer, whatever the engine 
     const fresh = document.createElement('div'); fresh.className = 'ss-new__canvas'; fresh.innerHTML = '<div class="k7-logomark"><boopis-logo></boopis-logo></div><div class="k7-block"><button>Use Auto-accept edits</button></div>';
     for (const l of [old, fresh]) { const g = l.querySelector('boopis-logo') as HTMLElement; g.getBoundingClientRect = () => ({ left: 100, top: 100, width: 44, height: 44, right: 144, bottom: 144, x: 100, y: 100, toJSON: () => ({}) }) as DOMRect; box(l, 600); }
     slot.append(old);
-    stepCanvas(old, fresh, slot);   /* the stub's animations have no \`finished\`: they never end */
+    stepCanvas(old, fresh, slot);
     expect(old.style.pointerEvents).toBe('none');
     vi.advanceTimersByTime(120);
     expect(old.isConnected, 'removed on the timer').toBe(false);

@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-/* The boopis bot's part of the first run (modules/onboarding/bots.ts): hidden without a host that keeps its answers; with one, each step's
-   exchange, the goals picked, the team built only by the hold, and the rules for every bot. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { on } from '../../core/bus';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import type { DataProvider, ProposeProgress, TeamPlan } from '../../data';
@@ -47,6 +46,18 @@ describe('scene: the boopis bot\'s part', () => {
     box.querySelector<HTMLElement>('[data-tiles-act]')?.click(); await tick();
     expect(box.querySelector('[data-ob="place"] .k7-ask__title')?.textContent).toBe('Where should your bots work?');
     expect(box.textContent).toContain('Code and reviews');
+  });
+  it('a place the host refuses is said, and its card stays: the talk does not go on without it', async () => {
+    const base = boardFirstRunBots(false)(createMockProvider()) as DataProvider & { onboarding: NonNullable<DataProvider['onboarding']> };
+    const here = { id: 'container', kind: 'container', label: 'This computer', hint: '', state: 'ready', reason: null, bots: [], engine: true, needs: null };
+    setProvider({ ...base, places: { list: { get: () => [here], subscribe: () => () => undefined }, refresh: () => Promise.resolve() } as never, onboarding: { ...base.onboarding, answer: (what: string, v: string) => (what === 'place' ? Promise.reject(new Error('That place is not here any more.')) : base.onboarding.answer(what as never, v as never)) } as never });
+    const told: string[] = [], off = on('hx:notify', (d) => { told.push(d.text ?? ''); });
+    botsAt('place', { goals: ['Code and reviews'] }); await mount();
+    box.querySelector<HTMLElement>('[data-lab-kinds] [data-value="here"]')?.click(); await tick(60);
+    off();
+    expect(told).toEqual(['That place is not here any more.']);
+    expect(box.querySelector('[data-ob="place"]')).not.toBeNull();
+    expect(box.querySelector('[data-ob="name"]')).toBeNull();
   });
   it('Later puts the part off', async () => {
     setProvider(boardFirstRunBots(false)(createMockProvider()));
@@ -111,7 +122,6 @@ describe('scene: the boopis bot\'s part', () => {
 });
 
 describe('the team, as the host tells it (ADR-0069)', () => {
-  /** the first run's provider with the boopis bot's propose and the plan's build put in the test's hands */
   function withHost(o: { propose?: () => Promise<string>; apply?: () => Promise<TeamPlan>; retry?: () => Promise<TeamPlan> }): { tell(e: ProposeProgress): void; plans: TeamPlan[] } {
     const base = boardFirstRunBots(false)(createMockProvider()) as DataProvider & { onboarding: NonNullable<DataProvider['onboarding']>; teamPlans: NonNullable<DataProvider['teamPlans']> };
     let tell: (e: ProposeProgress) => void = () => undefined;

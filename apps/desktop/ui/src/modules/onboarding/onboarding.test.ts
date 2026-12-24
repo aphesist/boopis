@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-/* The first run (modules/onboarding): its data (the model question's rows), the setup pages against a scripted
-   host (no settings question, a model found and used, nothing found and the free models, a sign-in that did not finish, Skip setup, Try it), the
-   ledger, and the canvas's steps. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, nameOf, planTiles, primaryOf } from './model';
 import { runFirstRun } from './setup';
@@ -21,7 +18,7 @@ const flush = async (): Promise<void> => { for (let i = 0; i < 4; i++) await tic
 const controls: WindowControls = { attach: () => () => undefined } as unknown as WindowControls;
 const press = (sel: string): void => { document.querySelector<HTMLElement>(sel)?.click(); };
 const title = (): string => document.querySelector('#k7-setup-title')?.textContent ?? '';
-beforeEach(() => { tour.beat = 0; tour.done = true; });   /* the walk through Sessions is tested on its own (tour.test.ts) */
+beforeEach(() => { tour.beat = 0; tour.done = true; });
 beforeEach(() => { document.body.replaceChildren(); localStorage.clear(); });
 afterEach(() => { document.body.replaceChildren(); });
 
@@ -78,6 +75,7 @@ describe('story: the first run\'s data', () => {
   it('says the unpack\'s figure only from the host\'s own numbers', () => {
     expect(percentOf({ step: 'runtime', phase: 'unpack', read: 62, total: 100 } as never)).toBe('62%');
     expect(percentOf({ step: 'runtime', phase: 'unpack', read: null, total: null } as never)).toBe('');
+    expect(percentOf({ step: 'runtime', phase: 'unpack', read: 1999, total: 2000 } as never), 'never ahead of the host').toBe('99%');
   });
 });
 
@@ -88,7 +86,6 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
     await flush();
     expect(title()).toBe('Hi, I’m boopis');
     expect(document.querySelector('.k7-setup')?.getAttribute('data-enter'), 'hello builds up the first time').toBe('hello');
-    /* the window is undecorated: the page carries a drag strip and the window's glyphs */
     expect(document.querySelector('.hx-first-run > .hx-fr__bar')?.getAttribute('data-tauri-drag-region')).toBe('deep');
     expect(document.querySelectorAll('.hx-first-run [data-win-group] [data-win]').length).toBe(3);
     press('[data-setup="start"]'); await flush();
@@ -171,7 +168,6 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
     expect(document.querySelector<HTMLButtonElement>('[data-setup="use"]')?.disabled).toBe(false);
   });
   describe('a key is checked (QA G4)', () => {
-    /** the key step with Gemini's key typed, and a provider whose answer waits until `answer` is called */
     const checking = async (): Promise<{ answer: (s: { status: string; code?: string; detail?: string }) => Promise<void>; calls: string[] }> => {
       const calls: string[] = [];
       let answer: (s: never) => void = () => undefined;
@@ -301,14 +297,13 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
     expect(title()).toBe('One thing boopis does differently');
     expect(document.querySelector('[data-kit~="Notice"]')?.textContent).toContain('Recorded example.');
     const marks = (): NodeListOf<HTMLElement> => document.querySelectorAll<HTMLElement>('[data-fr-try] .k7-composer__text [data-kit~="Mark"]');
-    for (let i = 0; i < 80 && marks().length < 2; i++) await tick(100);   /* the recording typed in (with its pause), then read */
+    for (let i = 0; i < 80 && marks().length < 2; i++) await tick(100);
     document.querySelectorAll<HTMLElement>('[data-fr-try] .k7-composer__text [data-kit~="Mark"]')[1]?.click(); await tick(50);
     document.querySelector<HTMLElement>('.k7-menu[data-floating] [data-value="pr"]')?.click(); await flush();
     expect(title()).toBe('Keep reading your drafts?');
   });
 });
 
-/* QA on 0.1.10: the first run dead-ended (G1, G2) and a relaunch began again at the welcome (G5) */
 describe('scene: the first run never dead-ends', { timeout: 15000 }, () => {
   const open = (host: ScriptedSetup, states = providerStates(FOUND)): void => { void runFirstRun(host, document.body, { providers: providersHost(states), signins: signinsFor(), windowControls: controls }); };
   it('Skip lands in the app from every step: the welcome, the model question, no engine, a refused model', async () => {

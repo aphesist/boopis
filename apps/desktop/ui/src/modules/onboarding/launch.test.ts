@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The launch's status page (launch.ts): from the window's first frame to the app's first view no frame is empty. The relaunch of 15
-   December stood an empty grey window for 17 s while the app waited for its link to an engine left by an earlier run. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { emit } from '../../core/bus';
 import { state } from '../../core/state';
@@ -32,7 +30,7 @@ describe('scene: the launch\'s wait', () => {
     expect(page()?.querySelector('#k7-setup-title')?.textContent).toBe('Getting boopis ready');
     expect(page()?.querySelector('#k7-setup-working')?.textContent).toBe('Waiting for boopis’s engine');
     expect(page()?.querySelector('#k7-setup-working')?.hasAttribute('data-working'), 'the words work (the StatusLine\'s shimmer)').toBe(true);
-    await tick(1500);   /* the host has answered its first look; the link to the engine still waits */
+    await tick(1500);
     expect(page(), 'still up').not.toBeNull();
     l.progress({ step: 'runtime', phase: 'unpack', read: 50, total: 200 } as SetupProgress); await tick(10);
     expect([page()?.querySelector('#k7-setup-working')?.textContent, page()?.querySelector('.k7-setup__figure')?.textContent]).toEqual(['Unpacking boopis’s engine', '25%']);
@@ -55,8 +53,6 @@ describe('scene: the launch\'s wait', () => {
     expect(page()?.querySelector('.k7-progress'), 'no bar for a stage').toBeNull();
     l.done();
   });
-  /* the pass of 15 December (b12pre2): on a quick machine Hello was drawn before the beat, the launch's page went on top of it and never
-     left, so "Let's start" could not be pressed */
   const firstRun = (): HTMLElement => { const d = document.createElement('div'); d.className = 'hx-first-run'; d.innerHTML = '<button data-setup="start">Let’s start</button>'; document.body.append(d); return d; };
   it('Hello drawn before the beat: the launch\'s page never goes up, and Hello stays the page on top', async () => {
     let seen = false;
@@ -68,6 +64,7 @@ describe('scene: the launch\'s wait', () => {
     expect([...document.querySelectorAll('.hx-first-run')], 'Hello alone').toEqual([hello]);
   });
   it('Hello drawn after the launch\'s page: it ends it at once, and the launch\'s page was never above it', async () => {
+    document.body.append(document.createElement('div'));
     launchWait(document.body, controls, 0);
     await tick(20);
     const launch = page();

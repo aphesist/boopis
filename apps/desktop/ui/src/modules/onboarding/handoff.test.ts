@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The hand-off's switch (handoff.ts, O-H01 into the boopis bot's chat): the Sessions/Bots switch moves to Bots first, a beat later the
-   tab changes inside the cross-fade (`#hx-app[data-handoff]`), and the bot's glide lands as the fade ends; reduced motion goes at once. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sinceSwitch, switchToBots, withFade } from './handoff';
 import { landed, morphMark } from './motion';
@@ -32,7 +30,7 @@ describe('story: the hand-off switches to Bots in one movement', () => {
     expect(sinceSwitch()).toBe(Infinity);
     vi.advanceTimersByTime(500);
     expect(app()?.getAttribute('data-handoff'), 'held until the chat is drawn').toBe('hold');
-    withFade(() => undefined);   /* the chat drawn: its glide asks for the fade */
+    withFade(() => undefined);
     vi.advanceTimersByTime(32);
     expect(app()?.getAttribute('data-handoff'), 'the cross-fade, once that is painted').toBe(''); expect(sinceSwitch()).toBeLessThan(Infinity);
     vi.advanceTimersByTime(880);
@@ -46,7 +44,7 @@ describe('story: the hand-off switches to Bots in one movement', () => {
     document.getElementById('hx-app')?.insertAdjacentHTML('beforeend', '<div class="hx-view" data-view="session"></div><div class="hx-view is-active" data-view="bots"></div>');
     const faded: string[] = [];
     Element.prototype.animate = function (this: Element, k: Keyframe[]) { faded.push((this.getAttribute('data-view') ?? '') + ':' + String(k[0]?.opacity) + '>' + String(k[1]?.opacity)); return {} as Animation; } as never;
-    vi.advanceTimersByTime(1000 + 32);   /* no chat drawn: a hold at most */
+    vi.advanceTimersByTime(1000 + 32);
     expect(app()?.getAttribute('data-handoff'), 'the shell holds transitions to 1 ms there: the fade is an animation of opacity').toBe('dip');
     expect(faded).toEqual(['session:1>0', 'bots:0>1']);
   });
@@ -58,7 +56,7 @@ describe('story: the hand-off switches to Bots in one movement', () => {
     expect([orb?.getAttribute('home'), orb?.getAttribute('jelly'), orb?.getAttribute('idle-motion')], 'upright and still: no tilt, no wobble').toEqual(['0 0 0', '0', 'off']);
     const head = document.createElement('div'); head.getBoundingClientRect = () => new DOMRect(680, 60, 64, 64); document.body.append(head);
     travels = [];
-    switchToBots(() => { expect(landed(head, [])).toBe(true); });   /* the chat is drawn with the tab change */
+    switchToBots(() => { expect(landed(head, [])).toBe(true); });
     vi.advanceTimersByTime(200);
     expect(travels, 'no glide while the views are held').toEqual([]);
     vi.advanceTimersByTime(32);

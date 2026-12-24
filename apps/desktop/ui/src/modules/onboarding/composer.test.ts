@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The boopis bot's composer during the first run (the owner's pass: "Change the team: hello boopis"): nothing the app writes stays in it.
-   It asks through its placeholder; what the person sends is taken as the answer and leaves it empty; after the build it is the bot's. */
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { data, setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -13,8 +11,8 @@ import { meetBoopis, writeLedger } from './ledger';
 
 const tick = (ms = 60): Promise<void> => new Promise((r) => setTimeout(r, ms));
 beforeAll(async () => {
-  vi.stubGlobal('ResizeObserver', class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } });
-  (Element.prototype as unknown as { scrollTo: unknown }).scrollTo ??= function () { /* jsdom */ };
+  vi.stubGlobal('ResizeObserver', class { observe(): void { } unobserve(): void { } disconnect(): void { } });
+  (Element.prototype as unknown as { scrollTo: unknown }).scrollTo ??= function () { };
   await import('../bots/index');
 });
 beforeEach(() => {
@@ -53,5 +51,16 @@ describe('the boopis bot\'s composer in the first run', { timeout: 20000 }, () =
     expect(box().textContent).toBe('');
     send('hello boopis'); await tick();
     expect(sent, 'the person\'s words, as they typed them').toHaveBeenCalledWith('boopis', 'hello boopis', 'bots');
+  });
+  it('before the bot is met nothing typed there is sent, and the words stay', async () => {
+    localStorage.clear(); writeLedger({ sessions: 'done', bots: 'todo' });
+    const sent = vi.spyOn(data().bots, 'send');
+    openBot('boopis'); await tick(120);
+    const before = said();
+    expect(asks()).toBe('boopis is on its way');
+    send('hello?'); await tick();
+    expect(sent).not.toHaveBeenCalled();
+    expect(said()).toEqual(before);
+    expect(box().textContent).toBe('hello?');
   });
 });

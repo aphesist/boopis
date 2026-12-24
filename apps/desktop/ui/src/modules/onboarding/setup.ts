@@ -1,11 +1,3 @@
-/* The first run's part (a), setup (boards O-P01 to O-P04, O01's "(a) Setup"): the whole window before the app, on the kit's SetupPage.
-   Hello while the host gets the engine ready, the settings boopis needs, a model to think with, then (with `drafts`) Try it; the app
-   opens after it, where the Sessions part carries on (ledger.ts, modules/session). It is driven by the host's setup (`SetupBridge`:
-   the steps, the open form, the progress) and the providers' states (`ProvidersBridge`); it knows no setup logic of its own. A secret
-   goes from its Field to the host and no further.
-
-   Replaces the v6 first-run view (`host/first-run.ts`: a checklist, the hub of every provider, a summary with the ladder, optional
-   Connectors and Store steps): round 3 draws one model question, and the rest lives in Settings › Models and Connectors. */
 import { card as hostCard, copyText, kit, labMark, markHTML, modelMark } from '@boopis/ui';
 import type { SetupAction, SetupPageOpts } from '@boopis/ui';
 import '../cards';
@@ -25,7 +17,6 @@ import { COPILOT_COPY } from '../../host/copilot-signin';
 import { XAI_COPY } from '../../host/xai-signin';
 import { offSite, openOnSite } from '../../host/signin-card';
 
-/** the browser did not open (no launcher on this computer): the plain line, never the launcher's own text or the page's address */
 const NOT_OPENED = 'The browser did not open.';
 async function openPage(copy: Parameters<typeof openOnSite>[0], url: string, open: Parameters<typeof openOnSite>[2]): Promise<'opened' | 'refused' | 'closed'> {
   try { return (await openOnSite(copy, url, open)) ? 'opened' : 'refused'; } catch { return 'closed'; }
@@ -55,17 +46,12 @@ import { applyPage, faceOf, movedInPlace, readyStatus, roomOf, stagePhrase, stag
 
 const log = logger('first-run');
 
-/** What a setup form may offer beside its fields: a provider's sign-in from the host's own table (Claude Code's `claude auth login`),
-    boopis's own ChatGPT sign-in, and pages to open */
 export interface SetupSignins {
   chatgpt: ChatgptBridge;
-  /** boopis's own SuperGrok sign-in (ADR-0039); a form that offers it needs it */
   xai?: SigninBridge;
-  /** the host's sign-in for a provider id in its table; it never runs a command a form names */
   login: (provider: string) => Promise<ConnectorLogin>;
   open: (url: string) => Promise<void>;
 }
-/** the lab's real host for each sign-in way the host runs itself: the first-run screen opens a sign-in page only on it (the card's check) */
 const SIGNIN_COPY: Record<string, Pick<SigninCopy, 'site'>> = { 'openai.signin': CHATGPT_COPY, 'xai.signin': XAI_COPY, 'github-copilot.signin': COPILOT_COPY };
 export function tauriSignins(): SetupSignins {
   const chatgpt = tauriChatgptBridge();
@@ -73,31 +59,18 @@ export function tauriSignins(): SetupSignins {
 }
 
 export interface FirstRunOptions {
-  /** start the steps at once with no hello, and stop after the model question (Settings › Models' "Change models") */
   autostart?: boolean;
-  /** the model question's heading in place of "A model to think with" (Change models) */
   title?: string;
-  /** the sign-ins a step may run; the host's own when absent */
   signins?: SetupSignins;
-  /** the provider commands (the host's own in the app; without them the model question is the host's own form) */
   providers?: ProvidersBridge;
-  /** the window's controls for the page's glyphs; the page's own controller when absent */
   windowControls?: WindowControls;
-  /** what exists yet (REPASS rule 2): `drafts` shows Try it, recorded (the lab's fixture); the live app passes `reader` (its provider comes after setup) */
   later?: ReadonlySet<LaterFeature>;
-  /** the boopis bot's own part of the first run follows the setup (a provider with `DataProvider.onboarding`): only then does the hello
-      lede promise sessions and the bots after it (owner test 1, R-copy-8: no claim of what is not there). No provider has it yet */
   guided?: boolean;
-  /** whether the computer is online (the page says so over the model question); the browser's own when absent */
   online?: () => boolean;
-  /** an upgrade that already has sign-ins, bots or sessions (O-X03): one page with what was found and the one new thing, no first run */
   returning?: Returning;
-  /** Try it, live (feedforward 13): the reader once the app has connected after setup (main.ts), null where the plugin has none (no Try it) */
   reader?: () => Promise<TryReader | null>;
 }
 
-/** the three ways a step's model question stands: what this computer has (rows), or, with nothing found (`offer`, the first run's page) and
-    after "Add another" (`all`), the plans and the keys as tiles */
 type ModelMode = 'found' | 'offer' | 'all';
 type Screen =
   | { k: 'hello' }
@@ -105,16 +78,14 @@ type Screen =
   | { k: 'status'; error: string }
   | { k: 'model'; mode: ModelMode; chosen: string | null; error: string; busy: boolean }
   | { k: 'opening'; progress: SetupProgress | null }
-  | { k: 'signin'; way: string; phase: 'waiting' | 'failed'; message: string } | { k: 'apply'; way: string | null; name: string }   /* apply: the model put in place (waits.ts) */
+  | { k: 'signin'; way: string; phase: 'waiting' | 'failed'; message: string } | { k: 'apply'; way: string | null; name: string }
   | { k: 'try'; phase: 'open' | 'ask'; read?: TryRead } | { k: 'resume' } | { k: 'returning' };
 
-
-/** Shows the first run's setup if the host says it is needed, and resolves when the person is through it (or it was not needed). */
 export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = document.body, opts: FirstRunOptions = {}): Promise<void> {
   const check = await bridge.check(), tryLeft = !opts.autostart && setupMark() === 'started' && (!!opts.later?.has('drafts') || !!opts.reader) && !!savedAnswers().model;
-  if (!check.needed && !tryLeft && !opts.returning) return;   /* the host is through, unless Try it was left (O-X01) or this is O-X03 */
-  if (!opts.autostart && !opts.returning && setupMark() === 'skipped') return;   /* skipped: the app opens; Settings › General › Getting started runs it again */
-  if (opts.returning) stampRecord();   /* O-X03 shows once: from the moment it opens, whatever answers it, the ledger is no longer an older one */
+  if (!check.needed && !tryLeft && !opts.returning) return;
+  if (!opts.autostart && !opts.returning && setupMark() === 'skipped') return;
+  if (opts.returning) stampRecord();
   const root = asV7(document.createElement('div'));
   root.className = 'hx-first-run';
   root.setAttribute('role', 'dialog');
@@ -130,10 +101,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
   const deps = (): SetupSignins => (signins ??= tauriSignins());
 
   return new Promise<void>((resolve) => {
-    /* a relaunch after Let's start asks to pick up (O-X01), then goes on at the step the host is on, never the welcome again (QA G5) */
     const resume = !opts.autostart && setupMark() === 'started';
     let screen: Screen = opts.returning ? { k: 'returning' } : opts.autostart ? { k: 'working', progress: null } : resume ? { k: 'resume' } : { k: 'hello' };
-    /* the ways the engine refused on this computer are not offered again (QA, G1); the last way used, to remember a refusal by */
     const refused = new Set(refusedWays());
     let lastWay: string | null = null, refusalNote = '';
     const takeNote = (): string => { const n = refusalNote; refusalNote = ''; return n; };
@@ -141,41 +110,34 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     let states: ReadonlyMap<string, ProviderState> = new Map();
     let underway: Promise<unknown> = Promise.resolve();
     const doing = (work: Promise<unknown>): void => { underway = work.catch(() => undefined); };
-    let skipping = false, putOff = false, busy = false, typedKey = '';   /* putOff: Finish later, so the next launch asks again (O-X01) */
-    /* "Add another" comes in once, staggered, when it is opened; a key's field once, when its tile opens (redraws stand still) */
-    let entering = false, openedKey: string | null = null, fadeOut = false;   /* fadeOut: the next draw replaces the step's body in place (Add another, Back): the old one fades out */
+    let skipping = false, putOff = false, busy = false, typedKey = '';
+    let entering = false, openedKey: string | null = null, fadeOut = false;
     let detach = (): void => undefined, stopSignin = (): void => undefined, detachExtras = (): void => undefined;
 
     const leave = (): void => {
       stopSignin(); detach(); useFormsHost(null); live?.stop(); live = null; left = true;
-      if (!opts.autostart && !opts.returning) { markSetup(putOff ? 'started' : skipping ? 'skipped' : 'none'); startParts(putOff); }   /* Skip setup skips the pages left, never the Sessions part (owner, 15 Dec) */   /* O-X03 changes neither: what setup and the parts said stands */
-      openApp(root, ledger().sessions === 'careful' || ledger().sessions === 'ready' ? { markWait: 6000 } : {});   /* every exit goes on to the Sessions part: the speaker waits for mark A (O01 (b)) */
+      if (!opts.autostart && !opts.returning) { markSetup(putOff ? 'started' : skipping ? 'skipped' : 'none'); startParts(putOff); }
+      openApp(root, ledger().sessions === 'careful' || ledger().sessions === 'ready' ? { markWait: 6000 } : {});
       resolve();
     };
-    /* ───────── drawing: one SetupPage per screen, its glyphs wired to the window ───────── */
-    /* the entrance (owner test 1): the hello screen builds up the first time it is drawn in this run (once per launch); a later step
-       rises in when the step changes (its heading); a redraw of the same step (a busy button) stands still */
     let shown: string | null = null;
     const page = (o: Omit<SetupPageOpts, 'windowParts'>): void => {
       const keep = (document.activeElement as HTMLElement | null)?.dataset['setup'] ?? null;
       detach(); detachExtras(); detachExtras = () => undefined;
       const step = o.title + '|' + (o.mark ?? 'top');
       const enter: SetupPageOpts['enter'] = o.enter ?? (shown === null ? (screen.k === 'hello' ? 'hello' : 'step') : shown !== step ? 'step' : undefined);
-      /* a later step: the step it leaves stays one beat as a ghost and fades out over the new one, so nothing is cut (QA G8) */
       const was = shown;
       const old = (enter === 'step' || fadeOut) && was !== null ? root.querySelector<HTMLElement>('.k7-setup') : null;
       const ghost = old && typeof old.animate === 'function' && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) ? old.cloneNode(true) as HTMLElement : null;
-      /* one speaker (O-M6a): the next page wears the same eyes, and a new step's travel brings them from where they stood */
       const from = speakerOf(root), travel = !!from && enter === 'step' && was !== null && o.mark !== 'none';
-      if (shown === null) warmFaces();   /* the first page is at rest soon: the faces the next ones wear are worked out then, not as Start is pressed */
+      if (shown === null) warmFaces();
       shown = step; fadeOut = false;
-      const stage = document.createElement('div');   /* built where nothing is connected, so no logo measures as it comes: one insertion, one layout */
+      const stage = document.createElement('div');
       stage.innerHTML = kit.html.setupPage({ ...o, ...(enter ? { enter } : {}), ...(travel ? { travel } : {}), windowParts: { group: { 'data-win-group': '' }, min: { 'data-win': 'min' }, max: { 'data-win': 'max' }, close: { 'data-win': 'close' } } }) +
-        /* the window is undecorated: a strip along its top moves it (and a double press there maximises it), under the glyphs */
         '<div class="hx-fr__bar" data-tauri-drag-region="deep"></div>';
       const sec = stage.querySelector<HTMLElement>('.k7-setup'), seated = from && sec ? seatSpeaker(from, sec, travel) : null;
       kit.wire(stage);
-      if (ghost) {   /* after the wiring: the leaving step is a picture, never wired */
+      if (ghost) {
         ghost.classList.add('k7-setup--out'); ghost.removeAttribute('data-enter'); ghost.setAttribute('aria-hidden', 'true'); ghost.setAttribute('inert', '');
         ghost.querySelector<HTMLElement>('[data-kit-part~="SetupMark"]')?.style.setProperty('visibility', 'hidden'); stage.append(ghost);
         ghost.addEventListener('animationend', () => ghost.remove(), { once: true }); window.setTimeout(() => ghost.remove(), 600);
@@ -183,8 +145,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       root.replaceChildren(...stage.childNodes); seated?.();
       const group = root.querySelector<HTMLElement>('[data-win-group]'); detach = group ? controls.attach(group) : (): void => undefined;
       const again = keep ? root.querySelector<HTMLElement>('[data-setup="' + CSS.escape(keep) + '"]') : null;
-      if (screen.k !== 'try') (again ?? root.querySelector<HTMLElement>('.k7-setup__acts [data-kit~="Button"]:not([disabled]), .k7-setup__body [aria-checked="true"]'))?.focus({ preventScroll: true });   /* not on Try it: its example plays with nothing focused (a ring is the keyboard's); Tab reaches its actions */
-      /* where the actions follow the card (a short window) the error is under them: it is brought into view, nothing else moves */
+      if (screen.k !== 'try') (again ?? root.querySelector<HTMLElement>('.k7-setup__acts [data-kit~="Button"]:not([disabled]), .k7-setup__body [aria-checked="true"]'))?.focus({ preventScroll: true });
       root.querySelector<HTMLElement>('.k7-setup__alert')?.scrollIntoView?.({ block: 'nearest' });
     };
     const skip = (label = 'Skip setup'): SetupPageOpts['skip'] => (opts.autostart ? undefined : { label, value: 'skip' });
@@ -195,9 +156,9 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       if (s.k === 'opening') return page({ title: 'Getting boopis ready', mark: 'top', status: s.progress ? readyStatus(s.progress) : { text: 'Waiting for boopis’s engine', working: true } });
       if (s.k === 'model') return drawModel(s);
       if (s.k === 'signin') return drawSignin(s);
-      if (s.k === 'apply') return page({ ...applyPage(opts.title ?? 'A model to think with', s.name, s.way ? faceOf(s.way, states) : null), skip: skip() });   /* it moves on by itself */
+      if (s.k === 'apply') return page({ ...applyPage(opts.title ?? 'A model to think with', s.name, s.way ? faceOf(s.way, states) : null), skip: skip() });
       if (s.k === 'try') return drawTry(s);
-      if (s.k === 'resume') { void refreshPlanTitle(savedAnswers()).then((changed) => { if (changed && screen === s) draw(); }); return page(resumePage({ answers: savedAnswers(), tryNext: has('drafts') || !!opts.reader, guided: !!opts.guided })); }   /* the plan's title is the host's now: drawn again if it differs */
+      if (s.k === 'resume') { void refreshPlanTitle(savedAnswers()).then((changed) => { if (changed && screen === s) draw(); }); return page(resumePage({ answers: savedAnswers(), tryNext: has('drafts') || !!opts.reader, guided: !!opts.guided })); }
       if (s.k === 'returning') return page(returningPage(opts.returning ?? { models: [], bots: 0, sessions: 0 }));
       drawStatus(s.error);
     };
@@ -207,19 +168,13 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       skip: skip()
     });
 
-    /* what the host's status asks for now: the model question, another form, a stop, or the end (the engine settings are a step of the
-       host's with no question: owner test 1, ADR-0014 amended) */
     const drawStatus = (error: string): void => {
       const st = status;
       if (!st) return page({ ...helloPage(null), error });
       const form = st.form ?? null;
       if (form?.form_id === 'setup.ladder') { screen = { k: 'model', mode: 'found', chosen: null, error: error || takeNote(), busy: false }; void readProviders(true); return; }
       if (form) return drawForm(form, error);
-      /* a step stopped: what failed in boopis's words, and the way out (no engine: the documented install command) */
       const stopped = st.steps.find((x) => x.state === 'blocked');
-      /* the engine refused the model chosen (QA, G1: "This engine does not include the Claude subscription" with Try again alone, which
-         failed the same way on every launch): the choice is dropped, that way is not offered again here, and the model question comes
-         back with the reason in one sentence */
       if (stopped && stopped.id === 'models' && bridge.reopen) {
         if (lastWay) { refuseWay(lastWay); refused.add(lastWay); }
         refusalNote = (stopped.detail || stopped.title).split(/(?<=\.)\s/)[0] ?? '';
@@ -227,7 +182,6 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         return;
       }
       if (stopped) {
-        /* the command has a Copy beside it (QA G3: a block to type out by hand) */
         page({
           title: 'Getting boopis ready', lede: stopped.detail || stopped.title, ...roomOf(stopped), mark: 'top', markState: 'sleeping',
           ...(st.install_command ? { bodyHTML: kit.html.well({ kind: 'terminal', text: st.install_command }) + kit.html.button({ label: 'Copy', variant: 'ghost', size: 28, icon: 'copy', attrs: { 'data-copy-install': '' } }) } : {}),
@@ -239,7 +193,6 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       if (st.done) return finish();
       doing(run(null));
     };
-    /* any other question the host asks (a key it needs): the kit's form card on the page, answered through `setup_advance` */
     const drawForm = (form: NonNullable<SetupStatus['form']>, error: string): void => {
       useFormsHost(hostForms());
       const model = fromConnectorForm(form);
@@ -258,7 +211,6 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       can: { signin: false, upload: false, folder: false }, pickerItems: () => [], pickFolder: () => Promise.resolve(null)
     });
 
-    /* ───────── O-P03: a model to think with ───────── */
     const offered = (): string[] => {
       const p = ((status?.form?.schema as { properties?: Record<string, { enum?: unknown[] }> } | null)?.properties ?? {})['choice'];
       return (p?.enum ?? []).map(String);
@@ -276,14 +228,11 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       const mode: ModelMode = screen.mode === 'all' ? 'all' : usable(foundRows(states)).length ? 'found' : 'offer';
       const rows = rowsFor(mode);
       const was = (screen as { chosen: string | null }).chosen;
-      /* tiles: only a key's tile is ever open, so nothing is chosen until one is pressed */
       const chosen = mode === 'found' ? rows.find((r) => r.way === was)?.way ?? rows[0]?.way ?? null : keyTileOf(keyTiles(states), was) ? was : null;
       screen = { ...screen, mode, chosen, error: list.status === 'rejected' ? asHostError(list.reason).message : screen.error };
       if (skipping) return;
       draw();
     };
-    /* each row leads with its lab's real mark, in one colour as the board draws them (2c: SuperGrok had Grok's glyph, GitHub Copilot a
-       terminal); a lab with none keeps its model's mark, else the terminal glyph */
     const leadOf = (r: ModelRow): { leadHTML: string } | { icon: string } => {
       const m = labMark(catalogueWay(r.way)?.entry.id ?? '', { size: 16, mono: true });
       return m ? { leadHTML: m } : r.model ? { leadHTML: markHTML(r.model, { size: 16, label: false }) } : { icon: 'terminal' };
@@ -304,9 +253,6 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         actions, skip: skip()
       });
     };
-    /* The tile page (2c, derived; the lead's design), the first run's offer when nothing is found and "Add another": the page holds it, no box
-       of its own. "Use a plan you have": a tile per plan, a press signs in (or uses one signed in); "Or add a key": a tile per lab, a press
-       opens its key in place under the tiles. The offer has a lede, the free models and no way back; Add another has Back */
     const keyTileOf = (tiles: readonly LabTile[], way: string | null): LabTile | undefined => (way ? tiles.find((t) => t.way === way || t.regions?.some((r) => r.way === way)) : undefined);
     const drawTiles = (s: Extract<Screen, { k: 'model' }>): void => {
       const plans = planTiles(states).filter((t) => !unavailableHere(states.get(t.way)) && !refused.has(t.way)), keys = keyTiles(states).filter((t) => !refused.has(t.way));
@@ -360,17 +306,15 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       doing(useRow({ way: t.way, kind: t.kind, name: t.name, meaning: '', model: null }));
     };
     const answerLadder = async (choice: string): Promise<void> => ask({ form_id: 'setup.ladder', cancelled: false, values: { choice }, secrets: {} });
-    /* the chosen row: use what is there, take a key, or sign in */
     const useRow = async (r: ModelRow): Promise<void> => {
       if (screen.k !== 'model') return;
       lastWay = r.way; if (r.kind === 'signin') return startSignin(r.way);
-      const mode = screen.mode; screen = { ...screen, busy: true, error: '' }; draw();   /* a key is checked on its own page, its button busy; then the wait */
+      const mode = screen.mode; screen = { ...screen, busy: true, error: '' }; draw();
       const cat = catalogueWay(r.way);
       try {
         if (r.kind === 'local' && cat && providers) {
           applying(r.way, r.name);
           await useLocalRuntime(providers, cat.way, states.get(r.way)?.base_url ?? cat.way.base_url?.default ?? '');
-          /* a runtime on this computer is never a governed tier: the ladder question stays unanswered (the host keeps the model set) */
           return await ask({ form_id: 'setup.ladder', cancelled: true, values: {}, secrets: {} });
         }
         if (r.kind === 'key' && providers) {
@@ -389,9 +333,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         draw();
       }
     };
-    const applying = (way: string | null, name: string): void => { screen = { k: 'apply', way, name }; draw(); };   /* the wait once a model is chosen */
+    const applying = (way: string | null, name: string): void => { screen = { k: 'apply', way, name }; draw(); };
 
-    /* ───────── O-P03c, O-P03d: signing in, and a sign-in that did not finish ───────── */
     const startSignin = (wayId: string): void => {
       stopSignin();
       screen = { k: 'signin', way: wayId, phase: 'waiting', message: '' }; draw();
@@ -440,7 +383,6 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
           actions: [{ label: 'Open the page again', primary: true, value: 'reopen' }, { label: 'Cancel', value: 'cancel' }], skip: skip()
         });
       }
-      /* a program of the person's own that is not signed in, or not installed: the line to run in a terminal (the host's own table) */
       const missing = st?.status === 'needs_install';
       const line = missing ? st?.install?.command ?? '' : login?.line ?? '';
       const lede = login ? (missing ? `Install ${login.name} in a terminal, then check again.` : `I found ${login.name} here, but it isn’t signed in. Sign in once in a terminal, then check again.`)
@@ -452,33 +394,30 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       });
     };
 
-    /* ───────── O-P04: Try it (with `drafts`): the plugin's reader on the pre-typed draft, or the recording, said to be one (try-it.ts) ───────── */
-    const drawTry = (s: Extract<Screen, { k: 'try' }>): void => { page({ ...tryPage(s.phase === 'ask', s.read, s.read?.state === 'live' ? readBy : ''), skip: skip(), ...(s.phase === 'ask' ? {} : { markState: 'listening' }) });   /* the speaker listens to the draft (O-P04a, b, d), at rest at the question (O-P04c) */ if (live) root.querySelector('[data-fr-live-slot]')?.replaceWith(live.node); };
-    let live: LiveTry | null = null, left = false, readBy = '', goOn: (() => void) | null = null;   /* Try it's composer, live or recorded; goOn: Continue */
+    const drawTry = (s: Extract<Screen, { k: 'try' }>): void => { page({ ...tryPage(s.phase === 'ask', s.read, s.read?.state === 'live' ? readBy : ''), skip: skip(), ...(s.phase === 'ask' ? {} : { markState: 'listening' }) });   if (live) root.querySelector('[data-fr-live-slot]')?.replaceWith(live.node); };
+    let live: LiveTry | null = null, left = false, readBy = '', goOn: (() => void) | null = null;
     const asked = (me: LiveTry, read: TryRead) => (): void => { if (live === me && screen.k === 'try' && screen.phase === 'open') { screen = { k: 'try', phase: 'ask', read }; const o = tryPage(true, read, read.state === 'live' ? readBy : ''); askInPlace(root, { ...o, skip: skip() }, reduced()); shown = o.title + '|top'; } };
-    /* the recording replayed with the same typing and composer, its own readings; its text cannot be edited (section 13's fallback) */
     const recorded = (why: 'none' | 'failed'): void => {
       live?.stop(); const read: TryRead = { state: 'recorded', why };
       const me: LiveTry = live = liveTry({ recording: true, reduced: reduced(), read: (req) => Promise.resolve(recordedRead(req)), first: () => undefined, picked: () => { asked(me, read)(); }, touched: () => { goOn = asked(me, read); wayOn(root); } });
       screen = { k: 'try', phase: 'open', read }; draw();
     };
-    const startTry = (reader: () => Promise<TryReader | null>): void => {   /* the step exists once the reader says it does (bounded; the model's wait shows meanwhile) */
+    const startTry = (reader: () => Promise<TryReader | null>): void => {
       root.setAttribute('aria-busy', 'true'); void readerWithin(reader).then((r) => { root.removeAttribute('aria-busy'); if (left || screen.k === 'try') return; if (r === null) { leave(); return; }
         if (r === 'late' || !r.model) { recorded(r === 'late' ? 'failed' : 'none'); return; }
-        let read: TryRead = { state: 'live' }; const say = (next: TryRead): void => { read = next; if (live !== me || screen.k !== 'try') return; screen = { ...screen, read: next }; if (screen.phase === 'open') noteInPlace(root, next, reduced()); };   /* said in place under the composer */
+        let read: TryRead = { state: 'live' }; const say = (next: TryRead): void => { read = next; if (live !== me || screen.k !== 'try') return; screen = { ...screen, read: next }; if (screen.phase === 'open') noteInPlace(root, next, reduced()); };
         const me: LiveTry = live = startLive(r, reduced(), { decided: (how) => { if (how === 'recorded') say({ state: 'recorded', why: 'failed' }); }, failed: () => { say({ state: 'recorded', why: 'failed' }); },
           picked: () => { asked(me, read)(); }, touched: () => { goOn = () => { asked(me, read)(); }; wayOn(root); }, route: (x) => { readBy = modelMark.called(x.model); }, lost: () => { if (read.state === 'live') say({ state: 'live', lost: true }); } });
         screen = { k: 'try', phase: 'open', read }; draw(); });
     };
     const openTry = (): void => { if (opts.reader) startTry(opts.reader); else recorded('none'); };
 
-    /* ───────── running the host's steps ───────── */
     const ask = async (answer: Answer): Promise<void> => {
-      let next: SetupStatus; const hear = await stagesOnApply(bridge, root, () => (screen.k === 'apply' ? screen.name : null));   /* the host's stages, said in place */
+      let next: SetupStatus; const hear = await stagesOnApply(bridge, root, () => (screen.k === 'apply' ? screen.name : null));
       try { next = await bridge.advance(answer); } catch (e) { const err = asHostError(e); log.warn('setup step failed', err.code); throw new Error(err.message); } finally { hear(); }
       status = next;
       if (skipping) return;
-      screen = { k: 'status', error: '' }; drawStatus('');   /* at once: no fixed beat after the host's answer */
+      screen = { k: 'status', error: '' }; drawStatus('');
     };
     const run = async (answer: Answer | null): Promise<void> => {
       if (busy) return;
@@ -487,8 +426,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       let stop: () => void = () => undefined;
       try {
         if (screen.k === 'hello' || screen.k === 'working') { screen = { k: 'working', progress: null }; draw(); }
-        stop = await bridge.onProgress((p) => {   /* the bar is drawn once per pass and moved in place (R7); a reporting wait has entered */
-          if (screen.k !== 'working') return; screen = { k: 'working', progress: p }; if (!movedInPlace(root, p)) page(helloPage(p)); }).catch(() => () => undefined);   /* another pass, or one through: its line */
+        stop = await bridge.onProgress((p) => {
+          if (screen.k !== 'working') return; screen = { k: 'working', progress: p }; if (!movedInPlace(root, p)) page(helloPage(p)); }).catch(() => () => undefined);
         status = await bridge.advance(answer);
         busy = false;
         if (skipping) return;
@@ -507,9 +446,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         root.removeAttribute('aria-busy');
       }
     };
-    /* the host is through: Try it where it exists (not on Change models, not when skipped), then the app */
     const finish = (): void => {
-      const used = lastWay ? catalogueWay(lastWay) : null; if (used) saveAnswers({ model: nameOf(used.entry, used.way) });   /* O-X01's receipt */
+      const used = lastWay ? catalogueWay(lastWay) : null; if (used) saveAnswers({ model: nameOf(used.entry, used.way) });
       if (!opts.autostart && !skipping && (opts.reader || has('drafts'))) { openTry(); return; }
       leave();
     };
@@ -531,7 +469,6 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       leave();
     };
 
-    /* ───────── what the person does ───────── */
     root.addEventListener('click', (e) => {
       const t = e.target as Element;
       const tile = t.closest<HTMLElement>('[data-fr-models] .k7-tiles__lab');
@@ -540,7 +477,6 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       if (orow && screen.k === 'model' && !screen.busy) { screen = { ...screen, chosen: orow.dataset['value'] ?? null, error: '' }; draw(); return; }
       if (t.closest('[data-kit~="Notice"] [data-value="online"]')) { void readProviders(true); return; }
       const b = t.closest<HTMLElement>('[data-setup]');
-      /* a busy button is the Button's spinner: it keeps its focus and is not natively disabled, so a second press is ignored here */
       if (!b || (b as HTMLButtonElement).disabled || b.getAttribute('aria-disabled') === 'true') return;
       const v = b.dataset['setup'];
       if (v === 'start') { markSetup('started'); doing(run(null)); return; }
@@ -550,7 +486,6 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       if (v === 'pickup') { screen = { k: 'working', progress: null }; if (check.needed) doing(run(null)); else { draw(); finish(); } return; }
       if (v === 'again') { screen = { k: 'hello' }; draw(); return; }
       if (v === 'later') { putOff = true; void opening(); leave(); return; }
-      /* O-X03: Show me is Try it; Keep it on and Turn it off write the setting */
       if (screen.k === 'returning') { if (v === 'show') openTry(); else { if (v === 'keep' || v === 'off') keepReading(v === 'keep'); leave(); } return; }
       if (screen.k === 'model') {
         const sc = screen;
@@ -568,7 +503,6 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         if (v === 'continue') { goOn?.(); return; } if (v === 'skip-try' || v === 'off' || v === 'keep') { if (v !== 'skip-try') keepReading(v === 'keep'); leave(); return; }
       }
     });
-    /* a key's region (Moonshot, MiniMax): the same lab's other platform; what was typed stays */
     root.addEventListener('ui:change', (e) => {
       const seg = (e.target as Element).closest('[data-fr-region]');
       if (!seg || screen.k !== 'model') return;

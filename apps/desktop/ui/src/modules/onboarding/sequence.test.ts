@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* The first run as one sequence (board O01): every exit of the last setup page goes on to the Sessions part; the bot's chat is empty before
-   the hand-off, which opens Bots by itself; Later and an early Bots start from the morph (O-X04); a finished first run never plays again. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { on } from '../../core/bus';
 import { setProvider } from '../../data';
@@ -21,19 +19,17 @@ const flush = async (): Promise<void> => { for (let i = 0; i < 4; i++) await tic
 const controls = { attach: () => () => undefined } as unknown as WindowControls;
 const press = (sel: string): void => { document.querySelector<HTMLElement>(sel)?.click(); };
 const V: LaunchView = { folder: 'boopis', model: 'claude-opus', effort: 'Default', effortTicks: 3, careful: 'auto_edits', fellBack: false, waiting: [] };
-/* the recording typed in and read, then one mark answered: the question of keeping it on follows (try-it.ts) */
 const readAndAnswer = async (): Promise<void> => {
-  await tick(START_MS + PAUSE_MS + TYPE_MS * (TRY_DRAFT.length + 2) + 1200);   /* the draft is written in first (try-live.ts) */
+  await tick(START_MS + PAUSE_MS + TYPE_MS * (TRY_DRAFT.length + 2) + 1200);
   document.querySelectorAll<HTMLElement>('[data-fr-try] .k7-composer__text [data-kit~="Mark"]')[1]?.click(); await tick(50);
   document.querySelector<HTMLElement>('.k7-menu[data-floating] [data-value="pr"]')?.click(); await flush();
 };
 const withBots = (): void => { setProvider(boardFirstRunBots(false)(createMockProvider())); };
-beforeEach(() => { tour.beat = 0; tour.done = true; });   /* the walk through Sessions is tested on its own (tour.test.ts) */
+beforeEach(() => { tour.beat = 0; tour.done = true; });
 beforeEach(() => { document.body.replaceChildren(); localStorage.clear(); });
 afterEach(() => { document.body.replaceChildren(); handoffClock.due = false; handoffClock.hold = false; vi.useRealTimers(); });
 
 describe('scene: leaving the last setup page goes on to the Sessions part', { timeout: 20000 }, () => {
-  /* Try it's exits: Skip the example (the recording's page), Keep it on and Turn it off (the question after the reading); Skip setup stays a true skip */
   for (const [exit, ask] of [['skip-try', false], ['keep', true], ['off', true]] as const) {
     it(`"${exit}" lands on how careful in first-run mode (no folder step), the boopis bot not yet met`, async () => {
       void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls, later: new Set(['drafts']) });
@@ -115,7 +111,11 @@ describe('scene: the hand-off', () => {
       await vi.advanceTimersByTimeAsync(3000);
       expect(c.root.querySelector('.ss-new__h')?.textContent).toBe('One more thing: your bots');
       expect(c.root.querySelector('[data-first="later"]'), 'no way out on the hand-off').toBeNull();
-      await vi.advanceTimersByTimeAsync(3000);
+      const mark = c.root.querySelector('.ss-new__canvas > *'), said = c.root.querySelector('[data-first-count]'), left = said?.textContent;
+      expect(left).toMatch(/^Opening Bots in \d s$/);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect([c.root.querySelector('.ss-new__canvas > *') === mark, c.root.querySelector('[data-first-count]') === said, said?.textContent === left], 'the seconds change in place, the mark is not drawn again').toEqual([true, true, false]);
+      await vi.advanceTimersByTimeAsync(2000);
       expect(seen).toEqual(['bots:handoff', 'select:boopis']);
       expect(metBoopis()).toBe(true);
       expect(ledger().sessions).toBe('done');
@@ -138,7 +138,7 @@ describe('scene: the hand-off', () => {
     withBots(); startParts(false); tour.done = true; writeLedger({ sessions: 'ready' });
     const c = canvas(); c.show();
     await vi.advanceTimersByTimeAsync(1500);
-    c.show(); c.show();   /* the provider's updates */
+    c.show(); c.show();
     await vi.advanceTimersByTimeAsync(2000);
     expect(c.root.querySelector('.ss-new__h')?.textContent).toBe('One more thing: your bots');
   });
