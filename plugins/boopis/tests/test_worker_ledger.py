@@ -8,9 +8,10 @@ from boopis.forms.rpc import form_cancel, form_submit
 from boopis.governance import consent
 from boopis.rpc import worker_stop
 from boopis.tools import exec_handler
-from test_worker_asks import SID, World, world
+from test_worker_asks import HX_BIN, SID, World, world
 
 __all__ = ["world"]
+pytestmark = pytest.mark.skipif(not HX_BIN, reason="set HX_BIN to a built hx (cargo build -p hx)")
 
 
 @pytest.fixture(autouse=True)

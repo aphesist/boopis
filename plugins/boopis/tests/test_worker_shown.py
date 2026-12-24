@@ -9,9 +9,10 @@ import pytest
 from boopis.forms.rpc import form_cancel, form_submit
 from boopis.governance import shown
 from boopis.tools import exec_handler, ship_handler
-from test_worker_asks import BEFORE, World, world
+from test_worker_asks import BEFORE, HX_BIN, World, world
 
 __all__ = ["world"]
+pytestmark = pytest.mark.skipif(not HX_BIN, reason="set HX_BIN to a built hx (cargo build -p hx)")
 SECRET = "sk-live-0123456789abcdefghijklmnopqrstuv"
 
 

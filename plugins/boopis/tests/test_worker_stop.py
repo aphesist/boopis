@@ -11,9 +11,10 @@ from boopis.config import ProjectConfig, ProjectSettings
 from boopis.forms.rpc import form_list
 from boopis.rpc import worker_stop
 from boopis.tools import exec_handler, ship_handler
-from test_worker_asks import AFTER, BEFORE, EDIT, SID, World, world
+from test_worker_asks import AFTER, BEFORE, EDIT, HX_BIN, SID, World, world
 
 __all__ = ["world"]
+pytestmark = pytest.mark.skipif(not HX_BIN, reason="set HX_BIN to a built hx (cargo build -p hx)")
 
 
 def slow_gate(world: World, seconds: float = 1.5) -> None:
