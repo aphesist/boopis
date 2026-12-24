@@ -249,12 +249,18 @@ fn a_client_whose_name_is_not_text_is_judged_by_its_parents() {
     assert!(Os.start(child.0.id()).is_some());
     let me = pinned(std::process::id());
     assert_eq!(
-        judge(&Os, &[me], 1, client, server),
+        judge(&Os, &[me], std::process::id(), client, server),
         Verdict::Bot(Rule::Ancestry)
     );
     let other = started(Command::new("sleep").arg("20"), b"sleep");
     assert_eq!(
-        judge(&Os, &[pinned(other.0.id())], 1, client, server),
+        judge(
+            &Os,
+            &[pinned(other.0.id())],
+            std::process::id(),
+            client,
+            server
+        ),
         Verdict::Owner
     );
 }
