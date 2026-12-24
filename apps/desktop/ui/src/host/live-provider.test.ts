@@ -282,6 +282,21 @@ describe('the live provider: the conversation stream, from recorded frames', () 
     expect(done?.type === 'turn-finished' && done.model).toBe(P + '/haiku → ' + P + '/sonnet');
   });
 
+  it('shows nothing of a turn nobody asked for: a worker ended while the next one was at work', async () => {
+    const conv = provider.sessions.conversation(SESSION);
+    await tick();
+    const before = conv.snapshot().turns.length;
+    host.event('message.start', SESSION);
+    host.event('plugin.boopis.turn.refused', SESSION, { turn_id: 'x', message: 'This is still being worked on.', interim: true });
+    host.event('message.delta', SESSION, { text: 'This is still' });
+    host.event('message.complete', SESSION, { text: 'This is still being worked on.', outcome: 'completed' });
+    expect(conv.snapshot().turns).toHaveLength(before);
+    expect((conv.snapshot().lines ?? []).filter((l) => l.kind === 'failed')).toEqual([]);
+    host.event('message.start', SESSION);
+    host.event('message.complete', SESSION, { text: 'Done.', outcome: 'completed' });
+    expect(conv.snapshot().turns.at(-1)).toMatchObject({ role: 'assistant', paragraphs: ['Done.'], status: 'done' });
+  });
+
   it('shows an interrupted turn as stopped and a failed tool as a failed step', async () => {
     const conv = provider.sessions.conversation(SESSION);
     const seen: ConversationEvent[] = [];

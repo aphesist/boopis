@@ -212,13 +212,21 @@ def record_worker_call(caller: Caller, tool: str, args: Any, duration_ms: int, f
 def pre_llm_call(**kw: Any) -> dict[str, Any] | None:
     answer = _before_turn(**kw)
     if answer is not None and answer.get("action") == "block":
-        _turn_refused(str(kw.get("session_id") or ""), str(kw.get("turn_id") or ""), str(answer.get("message") or ""))
+        _turn_refused(
+            str(kw.get("session_id") or ""),
+            str(kw.get("turn_id") or ""),
+            str(answer.get("message") or ""),
+            interim=answer.get("interim") is True,
+        )
+        return {k: v for k, v in answer.items() if k != "interim"}
     return answer
 
 
-def _turn_refused(session_id: str, turn_id: str, message: str) -> None:
+def _turn_refused(session_id: str, turn_id: str, message: str, *, interim: bool) -> None:
     try:
-        runtime().ctx.emit_to_session(session_id, "turn.refused", {"turn_id": turn_id, "message": message})
+        runtime().ctx.emit_to_session(
+            session_id, "turn.refused", {"turn_id": turn_id, "message": message, "interim": interim}
+        )
     except Exception:  # noqa: BLE001 - an observer never breaks the loop
         _log.warning("turn.refused not delivered", exc_info=True)
 

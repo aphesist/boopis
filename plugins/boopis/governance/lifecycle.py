@@ -18,6 +18,7 @@ from .state import Attempt, next_step, replay
 _log = get_logger("governance.lifecycle")
 SUBMISSION_GATE = "T0.submission"
 SHIP_MARGIN_S = 300.0
+STILL_WORKING = "This is still being worked on. The outcome follows."
 AFTER_STOP = "Nothing of it was kept. Tell the user it was stopped, and stop. Do not dispatch it again."
 
 
@@ -357,13 +358,7 @@ def turn_directive(rt: Runtime, state: SessionState, user_message: str) -> dict[
             run.told = True
             return {"context": run.final.message}
         if is_completion(user_message):
-            attempts = replay(rt.ledger(state).read(), run.task_id)
-            tier = run.ladder.tiers[attempts[-1].tier_index].name if attempts else "?"
-            return {
-                "action": "block",
-                "message": f"boopis: task {run.task_id} is running on tier {tier}; the plugin escalates "
-                "on a gate block and reports the outcome when it ends.",
-            }
+            return {"action": "block", "message": STILL_WORKING, "interim": True}
         return {
             "context": f"[boopis cascade] Task {run.task_id} is still running; the plugin will report its outcome. "
             "Do not dispatch again."

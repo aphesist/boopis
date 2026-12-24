@@ -347,7 +347,9 @@ def test_an_interim_completion_is_answered_without_a_model_call(setup: Setup) ->
     )
     assert veto is not None
     assert veto["action"] == "block"
-    assert "strong" in veto["message"]
+    assert not any(word in veto["message"] for word in ("task-", "tier", "cheap", "strong"))
+    refused = [p for _, e, p in setup.ctx.emitted if e == "turn.refused"]
+    assert [p["interim"] for p in refused] == [True]
     note = hooks.pre_llm_call(session_id=SID, model="claude-opus-5-5", user_message="how is it going?")
     assert note is not None
     assert "still running" in note["context"]

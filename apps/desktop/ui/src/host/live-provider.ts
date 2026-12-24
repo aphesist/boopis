@@ -341,6 +341,16 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     return done;
   }
 
+  function dropTurn(c: Convo): void {
+    const gone = c.running?.turn;
+    c.dropping = true;
+    if (!gone) return;
+    c.turns = c.turns.filter((t) => t.id !== gone.id);
+    c.running = null;
+    patchSession(c.uiId, { running: false });
+    c.events.emit({ type: 'reset' });
+  }
+
   const waitList: Wait[] = [];
   /* the session each wait belongs to: a session with one shows "Needs you" in the list (QA B9, board S17), as a bot does */
   const waitOwner = new Map<string, string>();
@@ -438,7 +448,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       }
       case 'tool.start': goesOn(c); addStep(c, startTurn(c), toolStep(p)); break;
       case 'plugin.boopis.tool.refused': addStep(c, startTurn(c), refusedStep(p)); break;
-      case 'plugin.boopis.turn.refused': if (typeof p['message'] === 'string' && p['message']) startTurn(c).refused = p['message']; break;
+      case 'plugin.boopis.turn.refused': if (p['interim'] === true) dropTurn(c); else if (typeof p['message'] === 'string' && p['message']) startTurn(c).refused = p['message']; break;
       case 'tool.complete': {
         const name = String(p['name'] ?? ''), answer = p['result'] ?? p['result_text'], outcome = callOutcome(name, answer);
         if (outcome) settleStep(c, name, outcome); else if (p['is_error'] === true) addStep(c, startTurn(c), failedStep(p));
