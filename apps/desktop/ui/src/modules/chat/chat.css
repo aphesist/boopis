@@ -1,4 +1,3 @@
-/* What a message points at (refs.ts): a mention's card, inside the kit's popover. Tokens only. */
 .ch-card { display: grid; gap: var(--sp-3); min-width: 0; }
 .ch-card__top { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--sp-3); }
 .ch-card__who { min-width: 0; }

@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-/* The line a thread ends with while boopis's engine is stopped (board S36; modules/chat/engine.ts): it is the kit's SystemLine in the
-   error colour with the one way out, it stays the thread's last line whatever is drawn after it, its action asks the provider to start
-   the engine again and is not drawn where the provider cannot, and it goes when the engine is back. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { setProvider } from '../../data';
 import type { DataProvider, EngineState } from '../../data/provider';
@@ -30,7 +27,7 @@ describe('the engine stopped (board S36)', () => {
     expect(n.dataset['variant']).toBe('error');
     expect(n.querySelector('.k7-sys__text')?.textContent).toBe('boopis could not reach its engine');
     expect([...n.querySelectorAll('button')].map((b) => [b.textContent?.trim(), b.dataset['variant']])).toEqual([['Retry', 'tint']]);
-    expect(n.getAttribute('data-tip')).toBe('boopis\'s engine is not answering.');   /* why, as the host said it */
+    expect(n.getAttribute('data-tip')).toBe('boopis\'s engine is not answering.');
   });
   it('no line while the engine is reachable, and none where the provider has no engine of its own (the page build)', () => {
     boot({ stopped: false });
@@ -67,7 +64,7 @@ describe('the engine stopped (board S36)', () => {
     expect(restarts).toBe(1);
     state.set({ stopped: false, restarting: false, why: null });
     expect(line()).toBeNull();
-    state.set({ stopped: true, restarting: false, why: null });   /* it stopped again */
+    state.set({ stopped: true, restarting: false, why: null });
     expect(line()).not.toBeNull();
   });
   it('a restart that could not be asked says why', async () => {

@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-/* A composer's own controls do their jobs (modules/chat/compose.ts over the kit's Composer): "+" asks the host for files and writes
-   each into the text as an "@" reference, a file dropped on it or pasted into it becomes the same chip, the mic dictates through the
-   provider until it is switched off (the bot's orbs listen meanwhile), the voice circle is always
-   there and either talks (a voice model is set up) or says what it needs and leads to Settings, Models; send and stop are said as events. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { kit, markdown, orbHtml } from '@boopis/ui';
 import { on } from '../../core/bus';
@@ -10,7 +6,7 @@ import { setProvider } from '../../data';
 import type { DataProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import type { DictationEvent, FileDrag } from '../../data/provider';
-import { NO_PLACE, composeTools, mentionChips, micUnavailable, voiceNeedsSetup } from './compose';
+import { NO_PLACE, VOICE_LATER, composeTools, later, mentionChips, micUnavailable, voiceNeedsSetup } from './compose';
 
 const tick = async (): Promise<void> => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
 let slot: HTMLElement, heard: ((e: DictationEvent) => void) | null, cancelled: number, started: Array<string | null>, provider: DataProvider;
@@ -101,7 +97,6 @@ describe('a composer\'s controls', () => {
     acts[0]!.click();
     expect(opened).toEqual(['models']);
     expect(end.getAttribute('aria-expanded')).toBe('false');
-    /* Esc closes it and the focus is back on the circle; nothing was started */
     end.click();
     expect(end.getAttribute('aria-expanded')).toBe('true');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
@@ -170,6 +165,30 @@ describe('a composer\'s controls', () => {
     end.click();
     expect(ended).toBe(1);
     expect(talks).toEqual(['kai']);
+  });
+  it('a voice set up while talking itself is not built: the circle says so and starts nothing', () => {
+    setProvider({ ...provider, speech: { ready: { get: () => true, subscribe: () => () => undefined } } as never });
+    mount();
+    const opened: string[] = [], off = on('hx:open-settings', (d) => { opened.push(d.section); });
+    (slot.querySelector('[data-send]') as HTMLElement).click();
+    expect(notice()?.querySelector('.k7-notice__text')?.textContent).toBe(VOICE_LATER);
+    expect(notice()?.querySelectorAll('[data-kit~="Button"]')).toHaveLength(0);
+    expect(opened).toEqual([]);
+    off();
+  });
+  it('a control is not shown until its feature exists, and a composer drawn again ends its dictation', () => {
+    expect(later('worktree')).toBe(false);
+    setProvider({ ...provider, info: { ...provider.info, later: new Set(['worktree']) as never } });
+    expect(later('worktree')).toBe(true);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const tools = composeTools(host, { botId: () => 'kai' });
+    host.replaceChildren(kit.composer({ kind: 'bot', placeholder: 'Message kai' }));
+    (host.querySelector('[data-mic]') as HTMLElement).click();
+    expect([started, cancelled]).toEqual([['kai'], 0]);
+    host.replaceChildren(kit.composer({ kind: 'bot', placeholder: 'Message kai' }));
+    tools.drawn();
+    expect(cancelled).toBe(1);
   });
   it('with text the circle is the send, and sends', () => {
     const c = mount();
@@ -245,19 +264,55 @@ describe('files dropped on a composer or pasted into it', () => {
     expect([dropping(slot), dropping(other)]).toEqual([true, false]);
     emit({ phase: 'over', x: 50, y: 420, attachments: [] });
     expect([dropping(slot), dropping(other)]).toEqual([false, true]);
-    emit({ phase: 'over', x: 50, y: 300, attachments: [] });   /* over neither */
+    emit({ phase: 'over', x: 50, y: 300, attachments: [] });
     expect([dropping(slot), dropping(other)]).toEqual([false, false]);
     emit({ phase: 'over', x: 50, y: 120, attachments: [] });
     emit({ phase: 'drop', x: 50, y: 120, attachments: [{ name: 'notes.md', kind: 'file', path: '/work/notes.md' }] });
     expect(dropping(slot)).toBe(false);
     expect(chips()).toEqual([['reference', '@/work/notes.md']]);
     expect(other.querySelector('.k7-composer__text')?.textContent).toBe('');
-    emit({ phase: 'drop', x: 50, y: 300, attachments: [{ name: 'lost.md', kind: 'file', path: '/work/lost.md' }] });   /* dropped elsewhere: nobody's */
+    emit({ phase: 'drop', x: 50, y: 300, attachments: [{ name: 'lost.md', kind: 'file', path: '/work/lost.md' }] });
     expect(chips()).toHaveLength(1);
   });
 });
 
+describe('a file dragged over two composers', () => {
+  it('goes to the one that lies on top under the pointer, and never to one that stepped aside', () => {
+    let emit: (e: FileDrag) => void = () => undefined;
+    setProvider({ ...provider, files: { ...provider.files, drops: { subscribe: (fn) => { emit = fn; return () => undefined; } } } });
+    const card = document.createElement('div');
+    document.body.append(card);
+    composeTools(card, { botId: () => 'nina' });
+    card.replaceChildren(kit.composer({ kind: 'dock', placeholder: 'Message nina' }));
+    mount();
+    for (const el of [slot, card]) el.getBoundingClientRect = () => ({ left: 0, right: 600, top: 100, bottom: 160, width: 600, height: 60 }) as DOMRect;
+    const chips = (el: Element): number => el.querySelectorAll('.k7-composer__text [data-kit~="InlineChip"], .k7-composer__text .k7-chip-ref, .k7-composer__text [data-kind="reference"]').length;
+    const drop = (): void => { emit({ phase: 'drop', x: 50, y: 120, attachments: [{ name: 'notes.md', kind: 'file', path: '/work/notes.md' }] }); };
+    document.elementFromPoint = () => card.querySelector('.k7-composer__text');
+    drop();
+    expect([chips(slot), chips(card)]).toEqual([0, 1]);
+    document.elementFromPoint = () => null;
+    slot.checkVisibility = () => false;
+    drop();
+    expect([chips(slot), chips(card)]).toEqual([0, 2]);
+  });
+});
+
 describe('the bot listens while you dictate', () => {
+  it('the dock keeps its own orbs, and an orb something else changed meanwhile keeps that', () => {
+    const KAI = { id: 'kai', name: 'kai', state: 'idle' as const }, dock = document.createElement('div'), row = document.createElement('div');
+    dock.id = 'hx-dock';
+    dock.innerHTML = row.innerHTML = orbHtml(KAI, { size: 28, rest: true });
+    document.body.append(dock, row);
+    const [inDock, inRow] = [dock, row].map((h) => h.querySelector('orb-avatar') as Element) as [Element, Element], was = inDock.getAttribute('reaction');
+    mount();
+    const mic = slot.querySelector('[data-mic]') as HTMLElement;
+    mic.click();
+    expect([inDock.getAttribute('reaction'), inRow.getAttribute('reaction')]).toEqual([was, 'listening']);
+    inRow.setAttribute('reaction', 'working');
+    mic.click();
+    expect(inRow.getAttribute('reaction')).toBe('working');
+  });
   it('its orbs on the page listen while the mic is on and go back to what they were: one at rest to its pose, one in a state to that state', () => {
     const KAI = { id: 'kai', name: 'kai', state: 'idle' as const };
     const row = document.createElement('div');
@@ -269,7 +324,7 @@ describe('the bot listens while you dictate', () => {
     const mic = slot.querySelector('[data-mic]') as HTMLElement;
     mic.click();
     expect([rest.getAttribute('reaction'), working.getAttribute('reaction'), nina.getAttribute('reaction')]).toEqual(['listening', 'listening', before[2]]);
-    expect(rest.getAttribute('idle-motion')).not.toBe('off');   /* out of its pose, alive */
+    expect(rest.getAttribute('idle-motion')).not.toBe('off');
     mic.click();
     expect([rest.getAttribute('reaction'), working.getAttribute('reaction')]).toEqual(before.slice(0, 2));
     expect(rest.getAttribute('idle-motion')).toBe('off');

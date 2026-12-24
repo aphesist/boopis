@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* revealClear: an element under what floats over a conversation's foot comes up clear of it; one above the view comes down (L-chat-7) */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { revealClear } from './follow-zone';
 
@@ -8,7 +7,7 @@ const box = (sc: HTMLElement, el: HTMLElement, at: DOMRect): void => {
 };
 const setup = (): [HTMLElement, HTMLElement] => {
   const sc = document.createElement('div'), el = document.createElement('div');
-  sc.style.paddingBottom = '160px';   /* the room the thread keeps for the composer and the dock */
+  sc.style.paddingBottom = '160px';
   sc.append(el); document.body.append(sc); sc.scrollTop = 100;
   return [sc, el];
 };
