@@ -363,7 +363,6 @@
   "apps/desktop/src-tauri/tests/live_store.rs": 29,
   "apps/desktop/src-tauri/tests/setup_live.rs": 61,
   "apps/desktop/ui/.env.desktop": 1,
-  "apps/desktop/ui/index.html": 10,
   "apps/desktop/ui/kit-docs/content.ts": 3,
   "apps/desktop/ui/kit-docs/docs.css": 2,
   "apps/desktop/ui/kit-docs/index.html": 1,
