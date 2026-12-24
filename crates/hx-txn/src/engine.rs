@@ -1,16 +1,3 @@
-//! The transaction engine: `validate`, `apply`, `restore`, `discard`, `recover`.
-//!
-//! Every method is synchronous and blocking; the async handler runs them on the blocking pool.
-//!
-//! # Guarantees
-//! - Nothing is written until every edit has been validated in memory.
-//! - Scope and protected checks run before the journal exists.
-//! - The journal is durable before the first workspace write.
-//! - Any failure after the first write restores from the journal before the error is returned
-//!   (`hx.txn.apply_failed`). If even the restore fails, the journal is kept in `restoring`
-//!   and `recover` finishes it (`hx.txn.restore_failed`).
-//! - A crash at any point is recoverable; see the state machine in [`crate::journal`].
-
 use std::collections::BTreeSet;
 use std::fs::{File, OpenOptions};
 use std::io;
@@ -35,7 +22,6 @@ use crate::plan::{self, Original, Outcome, Plan, PlanInput};
 use crate::restore::{self, apply_tmp_name};
 use crate::scope::{self, Scope};
 
-/// The transaction engine. Cheap to clone; holds only limits.
 #[derive(Debug, Clone, Default)]
 pub struct Engine {
     limits: Limits,
@@ -65,9 +51,8 @@ fn open_workspace(root: &str) -> Result<Workspace> {
     })
 }
 
-/// Serialises transactions on one workspace, across threads and processes.
 #[derive(Debug)]
-struct WorkspaceLock(#[allow(dead_code)] File); // Held for its Drop: closing the file releases the lock.
+struct WorkspaceLock(#[allow(dead_code)] File);
 
 fn lock_workspace(
     journal_dir: &Path,
@@ -123,13 +108,11 @@ fn is_crash(_: &Error) -> bool {
 }
 
 impl Engine {
-    /// An engine with the default limits.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// An engine with explicit limits.
     #[must_use]
     pub fn with_limits(limits: Limits) -> Self {
         Self { limits }
@@ -153,10 +136,6 @@ impl Engine {
         })
     }
 
-    /// Checks every edit in memory and reports what `apply` would change. Writes nothing.
-    ///
-    /// # Errors
-    /// See [`plan::build`].
     pub fn validate(
         &self,
         p: &ValidateParams,
@@ -175,19 +154,10 @@ impl Engine {
         })
     }
 
-    /// Validates, journals and applies a transaction.
-    ///
-    /// # Errors
-    /// Everything [`Engine::validate`] reports, plus `Conflict`, `WorkspaceBusy`, `ApplyFailed`
-    /// (the workspace was restored) and `RestoreFailed` (the journal was kept).
     pub fn apply(&self, p: &ApplyParams, cancel: &CancellationToken) -> Result<ApplyResult> {
         self.apply_with(p, cancel, &Faults::none())
     }
 
-    /// [`Engine::apply`] with a fault plan, for tests.
-    ///
-    /// # Errors
-    /// As [`Engine::apply`], plus the injected failures.
     pub fn apply_with(
         &self,
         p: &ApplyParams,
@@ -222,14 +192,12 @@ impl Engine {
         };
         let journal = Journal::create(&journal_dir, &spec, faults)?;
 
-        // Last cheap checks, still before the first write: the files must be as planned.
         let before_write = verify_unchanged(&ws.dir, &plan).and_then(|()| check_cancel(cancel));
         if let Err(e) = before_write {
             let _ = journal.remove();
             return Err(e);
         }
 
-        // From `applying` on, any failure restores.
         let run = journal
             .set_state(State::Applying)
             .and_then(|()| execute(&ws.dir, &journal, &plan, faults))
@@ -253,23 +221,10 @@ impl Engine {
         })
     }
 
-    /// Restores bytes and metadata exactly, deletes files the transaction created, removes the journal.
-    ///
-    /// The caller names the workspace it expects (`r.root`); a journal that recorded another one
-    /// is refused, so a journal moved or edited to point elsewhere never writes there.
-    ///
-    /// # Errors
-    /// `InvalidRoot` (no root given), `JournalNotFound`, `JournalBusy`, `JournalCorrupt` (also
-    /// for another workspace's journal, or one whose tag does not verify), `WorkspaceBusy`,
-    /// `RestoreFailed`.
     pub fn restore(&self, r: &JournalRef, cancel: &CancellationToken) -> Result<RestoreResult> {
         self.restore_with(r, cancel, &Faults::none())
     }
 
-    /// [`Engine::restore`] with a fault plan, for tests.
-    ///
-    /// # Errors
-    /// As [`Engine::restore`], plus the injected failures.
     pub fn restore_with(
         &self,
         r: &JournalRef,
@@ -305,11 +260,6 @@ impl Engine {
         })
     }
 
-    /// Keeps the transaction's changes and removes its journal.
-    ///
-    /// # Errors
-    /// `JournalNotFound`, `JournalBusy`, `InvalidState` (the transaction is still running or a
-    /// restore is unfinished).
     pub fn discard(&self, r: &JournalRef, cancel: &CancellationToken) -> Result<DiscardResult> {
         check_cancel(cancel)?;
         let journal_dir = PathBuf::from(&r.journal_dir);
@@ -330,16 +280,6 @@ impl Engine {
         })
     }
 
-    /// Restores every interrupted transaction in a journal directory.
-    ///
-    /// Journals held by a live transaction are skipped, completed ones are reported as pending
-    /// and left alone, and half-written ones are deleted. A journal whose tag does not verify
-    /// under the profile's key (planted, edited, or from before tags) is never replayed: it is
-    /// reported in `failed` and kept. With `p.root`, a journal of another workspace is too.
-    ///
-    /// # Errors
-    /// Only if the directory cannot be listed. A journal that cannot be recovered is reported in
-    /// `failed` and kept.
     pub fn recover(&self, p: &RecoverParams, cancel: &CancellationToken) -> Result<RecoverResult> {
         check_cancel(cancel)?;
         let journal_dir = PathBuf::from(&p.journal_dir);
@@ -380,7 +320,6 @@ impl Engine {
             LockOutcome::Acquired(f) => f,
         };
         if !journal::has_manifest(journal_dir, id) {
-            // The crash came while the journal was being written: the workspace was never touched.
             journal::remove_unfinished(journal_dir, id)?;
             return Ok(Recovered::Discarded);
         }
@@ -414,10 +353,6 @@ enum Recovered {
     Busy,
 }
 
-/// Restores a locked journal under the workspace lock and marks it `restored`.
-/// The caller removes the journal.
-///
-/// `expected_root`, when given, must be the workspace the journal recorded.
 fn restore_locked(
     journal_dir: &Path,
     journal: &Journal,
@@ -450,7 +385,6 @@ fn restore_locked(
     Ok(report)
 }
 
-/// Undoes a failed apply. Returns the error to hand back to the caller.
 fn rollback(root: &Dir, journal: Journal, cause: &Error, faults: &Faults) -> Error {
     let id = journal.id().to_owned();
     tracing::warn!(journal = %id, %cause, "write failed; restoring from the journal");
@@ -465,7 +399,6 @@ fn rollback(root: &Dir, journal: Journal, cause: &Error, faults: &Faults) -> Err
     match restored {
         Ok(()) => {
             if let Err(e) = journal.remove() {
-                // Harmless: the journal is `restored`, so recovery only deletes it.
                 tracing::warn!(journal = %id, error = %e, "could not delete a restored journal");
             }
             Error::ApplyFailed {
@@ -489,7 +422,6 @@ fn saved_of(original: &Original) -> Saved<'_> {
     }
 }
 
-/// Fails with `Conflict` if a file that will change is no longer what the plan read.
 fn verify_unchanged(root: &Dir, plan: &Plan) -> Result<()> {
     for f in plan.changed() {
         let path = Path::new(&f.path);
@@ -517,7 +449,6 @@ fn verify_unchanged(root: &Dir, plan: &Plan) -> Result<()> {
     Ok(())
 }
 
-/// Performs the workspace writes. Runs only after the journal is `applying`.
 fn execute(root: &Dir, journal: &Journal, plan: &Plan, faults: &Faults) -> Result<()> {
     let mut dirs: BTreeSet<PathBuf> = BTreeSet::new();
     for d in &plan.created_dirs {
@@ -606,7 +537,6 @@ mod tests {
         );
         verify_unchanged(&root, &plan).unwrap();
 
-        // Someone else creates the file the plan wanted to create.
         std::fs::write(t.path().join("new.txt"), "theirs").unwrap();
         assert!(
             matches!(verify_unchanged(&root, &plan), Err(Error::Conflict { path }) if path == "new.txt")
@@ -614,7 +544,6 @@ mod tests {
         std::fs::remove_file(t.path().join("new.txt")).unwrap();
         verify_unchanged(&root, &plan).unwrap();
 
-        // Someone else edits the file the plan wanted to change.
         std::fs::write(t.path().join("a.txt"), "one and more\n").unwrap();
         assert!(
             matches!(verify_unchanged(&root, &plan), Err(Error::Conflict { path }) if path == "a.txt")

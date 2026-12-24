@@ -1,7 +1,3 @@
-//! The audit's findings against `hx-txn`: file modes (L1), races between the check and the write
-//! (L2), Windows path aliases (M5) and what restore and recovery will trust (M6).
-// Integration-test helpers are not `#[test]` functions, so clippy's allow-*-in-tests config does not
-// reach them. Failing loudly is exactly what test code should do.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
@@ -32,8 +28,6 @@ fn recover(fx: &common::Fixture, root: Option<&Path>) -> hx_proto::txn::RecoverR
         )
         .unwrap()
 }
-
-// ---------------------------------------------------------------- M5: Windows aliases
 
 #[test]
 fn a_path_that_windows_would_alias_is_refused_for_every_edit_kind() {
@@ -76,8 +70,6 @@ fn a_symlink_that_leads_through_an_alias_is_refused_for_writes() {
     );
     assert_eq!(failures[0].kind, FailureKind::PathUnsafe);
 }
-
-// ---------------------------------------------------------------- L1: modes
 
 #[cfg(unix)]
 mod modes {
@@ -138,14 +130,11 @@ mod modes {
     }
 }
 
-// ---------------------------------------------------------------- L2: races
-
 #[cfg(unix)]
 mod races {
     use super::*;
     use std::os::unix::fs::symlink;
 
-    /// The tick of the first workspace write: the journal's four, nothing created before it.
     const FIRST_WRITE: usize = 4;
 
     #[test]
@@ -159,20 +148,16 @@ mod races {
 
         let root = fx.root.clone();
         let faults = Faults::none().interfere_at(FIRST_WRITE, move || {
-            // After every check passed: `src` becomes a link to a protected directory.
             fs::rename(root.join("src"), root.join("src.real")).unwrap();
             symlink(".git/hooks", root.join("src")).unwrap();
         });
         let err = engine().apply_with(&params, &never(), &faults).unwrap_err();
-        // The swap happened (`src` is a link now), the write refused to go through it, and the
-        // rollback refused to restore through it too: the journal is kept for the owner.
         assert!(
             fs::symlink_metadata(fx.root.join("src"))
                 .unwrap()
                 .is_symlink()
         );
         assert!(matches!(err, Error::RestoreFailed { .. }), "{err:?}");
-        // Nothing went through the link: the protected directory is untouched.
         let hooks: Vec<_> = fs::read_dir(fx.root.join(".git/hooks"))
             .unwrap()
             .flatten()
@@ -188,7 +173,6 @@ mod races {
             "one\n"
         );
 
-        // Once the tree is healed, recovery finishes the job and the tree is as it was.
         fs::remove_file(fx.root.join("src")).unwrap();
         fs::rename(fx.root.join("src.real"), fx.root.join("src")).unwrap();
         assert_eq!(recover(&fx, Some(&fx.root)).restored.len(), 1);
@@ -201,7 +185,6 @@ mod races {
         put(&fx.root, "a.txt", "one\n", 0o644);
         put(&fx.root, "target.txt", "target\n", 0o644);
         let root = fx.root.clone();
-        // The file itself becomes a link before the writes; the last check sees it.
         let faults = Faults::none().interfere_at(2, move || {
             fs::remove_file(root.join("a.txt")).unwrap();
             symlink("target.txt", root.join("a.txt")).unwrap();
@@ -250,8 +233,6 @@ mod races {
     }
 }
 
-// ---------------------------------------------------------------- M6: restore and recovery
-
 #[test]
 fn restore_without_a_root_or_with_another_one_is_refused() {
     let fx = fixture();
@@ -280,7 +261,6 @@ fn restore_without_a_root_or_with_another_one_is_refused() {
     assert_eq!(fs::read_to_string(fx.root.join("a.txt")).unwrap(), "two\n");
     assert_eq!(fs::read_to_string(other.join("a.txt")).unwrap(), "mine\n");
 
-    // The right root still works, and the journal survived the refusals.
     engine()
         .restore(&fx.journal_ref(&applied.journal_id), &never())
         .unwrap();
@@ -310,8 +290,6 @@ fn recovery_with_an_expected_root_leaves_another_workspaces_journal_alone() {
     assert_eq!(fs::read_to_string(fx.root.join("a.txt")).unwrap(), "one\n");
 }
 
-/// Applies an edit and crashes after the last write, before `applied` is recorded: the journal is
-/// `applying`, so recovery would roll it back.
 fn crashed_journal(fx: &common::Fixture) -> String {
     put(&fx.root, "a.txt", "one\n", 0o644);
     let _ = engine().apply_with(
@@ -336,7 +314,6 @@ fn assert_refused_and_untouched(fx: &common::Fixture, id: &str, victim: &Path, e
 fn a_journal_with_an_edited_manifest_is_never_replayed() {
     let fx = fixture();
     let id = crashed_journal(&fx);
-    // The attacker points the journal at another root and path, keeping its own bytes valid.
     put(&fx.outside, "victim.txt", "precious\n", 0o644);
     let manifest = fx.journals.join(&id).join("manifest.json");
     let text = fs::read_to_string(&manifest)
@@ -349,19 +326,16 @@ fn a_journal_with_an_edited_manifest_is_never_replayed() {
 
 #[test]
 fn a_planted_journal_without_a_tag_or_with_a_foreign_one_is_never_replayed() {
-    // A journal written by another profile's hx (another key) and dropped into this one.
     let fx = fixture();
     let foreign = fixture();
     let id = crashed_journal(&foreign);
     put(&fx.root, "a.txt", "mine\n", 0o644);
-    // This profile has a key (it ran a transaction of its own), the foreign one has another.
     engine()
         .apply(&fx.apply_params(vec![create("note.txt", "x")]), &never())
         .unwrap();
     fs::create_dir_all(&fx.journals).unwrap();
     let planted = fx.journals.join(&id);
     copy_dir(&foreign.journals.join(&id), &planted);
-    // Its manifest names the *foreign* root; make it name ours, to be the worst case it can be.
     let manifest = planted.join("manifest.json");
     let text = fs::read_to_string(&manifest)
         .unwrap()
@@ -369,7 +343,6 @@ fn a_planted_journal_without_a_tag_or_with_a_foreign_one_is_never_replayed() {
     fs::write(&manifest, text).unwrap();
     assert_refused_and_untouched_in(&fx, &id, &fx.root.join("a.txt"), "mine\n");
 
-    // And the same journal with its tag removed.
     fs::remove_file(planted.join("manifest.mac")).unwrap();
     assert_refused_and_untouched_in(&fx, &id, &fx.root.join("a.txt"), "mine\n");
 }
@@ -427,7 +400,6 @@ fn restore_refuses_a_parent_that_became_a_symlink_and_finishes_once_it_is_healed
             &never(),
         )
         .unwrap();
-    // `src` is swapped for a link to a directory inside the root.
     fs::rename(fx.root.join("src"), fx.root.join("src.real")).unwrap();
     std::os::unix::fs::symlink("other", fx.root.join("src")).unwrap();
 
@@ -442,7 +414,6 @@ fn restore_refuses_a_parent_that_became_a_symlink_and_finishes_once_it_is_healed
     );
     assert!(fx.journals.join(&applied.journal_id).is_dir());
 
-    // Heal the tree and the same journal restores.
     fs::remove_file(fx.root.join("src")).unwrap();
     fs::rename(fx.root.join("src.real"), fx.root.join("src")).unwrap();
     engine()
@@ -456,8 +427,6 @@ fn restore_refuses_a_parent_that_became_a_symlink_and_finishes_once_it_is_healed
 
 #[test]
 fn restore_rechecks_protected_paths_the_transaction_ran_under() {
-    // Built directly through the journal API: a manifest that names a protected path (what a
-    // genuine apply can never produce), restored with the journal's own protected list.
     let fx = fixture();
     put(
         &fx.root,
@@ -491,4 +460,14 @@ fn restore_rechecks_protected_paths_the_transaction_ran_under() {
         fs::read_to_string(fx.root.join(".git/hooks/pre-commit")).unwrap(),
         "#!/bin/sh\necho mine\n"
     );
+}
+
+#[test]
+fn a_recovery_that_finds_no_key_makes_none() {
+    let fx = fixture();
+    crashed_journal(&fx);
+    let key = fx.journals.parent().unwrap().join(".hx-journal-key");
+    fs::remove_file(&key).unwrap();
+    recover(&fx, None);
+    assert!(!key.exists());
 }

@@ -1,6 +1,3 @@
-//! Putting a journal's contents back into the workspace. Idempotent: running it twice, or
-//! finishing a restore that crashed halfway, gives the same result.
-
 use std::collections::BTreeSet;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -14,16 +11,12 @@ use crate::journal::{Entry, Journal, Prior, State};
 use crate::paths::{self, RelPath};
 use crate::scope::{Scope, Verdict};
 
-/// What a restore did.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Report {
-    /// Paths whose bytes and metadata were put back.
     pub restored: Vec<String>,
-    /// Paths the transaction created, now removed.
     pub removed: Vec<String>,
 }
 
-/// The temp-file name `txn.apply` uses for entry `idx` of a journal.
 #[must_use]
 pub fn apply_tmp_name(id: &str, idx: usize) -> String {
     format!(".hx-tmp-{id}-{idx}")
@@ -33,24 +26,10 @@ fn restore_tmp_name(id: &str, idx: usize) -> String {
     format!(".hx-tmp-{id}-r{idx}")
 }
 
-/// Restores every touched path from the journal, then removes directories the transaction
-/// created (if empty). The journal itself is left for the caller to remove.
-///
-/// The saved bytes are all read and verified **before** the first workspace change, so a
-/// corrupt journal changes nothing. So is every path: each entry is parsed and resolved again
-/// against the workspace as it is now, and refused if a parent has become a symlink, if the path
-/// is a Windows alias, or if it matches the protected globs the transaction ran under. The
-/// journal's authenticity (its tag) and its root were checked by the caller, before this.
-///
-/// # Errors
-/// - [`Error::JournalCorrupt`] before any change;
-/// - [`Error::RestoreFailed`] if a write fails midway. The journal stays in `restoring`, and
-///   running the restore again finishes it.
 pub fn restore(journal: &Journal, root: &Dir, faults: &Faults) -> Result<Report> {
     let id = journal.id().to_owned();
     let entries = &journal.manifest().entries;
 
-    // Verify first.
     check_paths(journal, root)?;
     let mut saved: Vec<Option<Vec<u8>>> = Vec::with_capacity(entries.len());
     for e in entries {
@@ -90,7 +69,6 @@ pub fn restore(journal: &Journal, root: &Dir, faults: &Faults) -> Result<Report>
         faults.restore_tick().map_err(fail)?;
         match fsops::remove_dir(root, Path::new(dir)) {
             Ok(()) => {}
-            // Gone already, or holding something that is not ours: leave it.
             Err(e)
                 if matches!(
                     e.kind(),
@@ -107,11 +85,6 @@ pub fn restore(journal: &Journal, root: &Dir, faults: &Faults) -> Result<Report>
     Ok(report)
 }
 
-/// Re-resolves every path the journal names and re-checks it, before anything is written.
-///
-/// The manifest recorded canonical paths, so a path that resolves to anything else has a symlink
-/// in it now: a swapped parent, or a plant. The entry itself may be a symlink (a deleted link
-/// is restored as one), so the last component is not followed.
 fn check_paths(journal: &Journal, root: &Dir) -> Result<()> {
     let manifest = journal.manifest();
     let corrupt = |path: &str, why: String| Error::JournalCorrupt {
@@ -155,7 +128,6 @@ fn restore_entry(
 ) -> io::Result<()> {
     let path = Path::new(&entry.path);
     let parent = path.parent().unwrap_or_else(|| Path::new("")).to_owned();
-    // Leftovers of a crashed apply or restore.
     for tmp in [apply_tmp_name(id, idx), restore_tmp_name(id, idx)] {
         fsops::remove_if_exists(root, &parent.join(tmp))?;
     }

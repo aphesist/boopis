@@ -1,16 +1,3 @@
-//! Directories held open and opened without following a symlink.
-//!
-//! `cap-std` keeps a path inside the root but follows symlinks that stay inside it. A symlink
-//! swapped in between the check (`paths::resolve`) and the write could then send a write to a
-//! protected file under another name. [`Parent`] closes that: every directory on the way is
-//! opened with `O_NOFOLLOW`, one component at a time, and the descriptor stays open while the
-//! caller works in it, so a later swap of a directory for a link changes nothing it holds.
-//!
-//! The paths handed in are already canonical (`paths::resolve` expanded every link), so a link
-//! met here is a swap or a plant, never something to follow. Where the platform has no
-//! `O_NOFOLLOW` (Windows) a component is checked with `lstat` first, which narrows the window
-//! without closing it.
-
 use std::ffi::{OsStr, OsString};
 use std::fs::File;
 use std::io;
@@ -18,12 +5,9 @@ use std::path::{Component, Path};
 
 use cap_std::fs::{Dir, Metadata};
 
-/// A directory held open, and the name of one entry inside it.
 #[derive(Debug)]
 pub struct Parent {
-    /// The directory, reached without following a symlink.
     pub dir: Dir,
-    /// The entry's name in `dir`: one component, never `.` or `..`.
     pub name: OsString,
 }
 
@@ -51,6 +35,7 @@ fn open_dir_nofollow(parent: &Dir, name: &OsStr) -> io::Result<Dir> {
 
 #[cfg(not(unix))]
 fn open_dir_nofollow(parent: &Dir, name: &OsStr) -> io::Result<Dir> {
+    // HAZARD: Windows opens by path here, so a link swapped in after this check is still followed.
     if parent.symlink_metadata(name)?.file_type().is_symlink() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -60,8 +45,6 @@ fn open_dir_nofollow(parent: &Dir, name: &OsStr) -> io::Result<Dir> {
     parent.open_dir(name)
 }
 
-/// A fresh descriptor on `root` itself. cap-std's own handle on a directory is `O_PATH` on Linux,
-/// which cannot be fsynced; this one can.
 fn reopen(root: &Dir) -> io::Result<Dir> {
     #[cfg(unix)]
     {
@@ -73,11 +56,6 @@ fn reopen(root: &Dir) -> io::Result<Dir> {
     }
 }
 
-/// Opens the directory `rel` below `root`, refusing a symlink at any component. An empty `rel`
-/// gives a handle on the root itself.
-///
-/// # Errors
-/// A component is missing (`NotFound`), is not a directory, or is a symlink.
 pub fn open_dir(root: &Dir, rel: &Path) -> io::Result<Dir> {
     let mut dir = reopen(root)?;
     for name in normal_components(rel)? {
@@ -86,12 +64,6 @@ pub fn open_dir(root: &Dir, rel: &Path) -> io::Result<Dir> {
     Ok(dir)
 }
 
-/// Creates `rel` and every missing parent, refusing a symlink at any component, and returns the
-/// directory. A component that appears between the attempt and the open is used if it is a real
-/// directory.
-///
-/// # Errors
-/// A component is a symlink or not a directory, or a directory cannot be created.
 pub fn create_dir_all(root: &Dir, rel: &Path) -> io::Result<Dir> {
     let mut dir = reopen(root)?;
     for name in normal_components(rel)? {
@@ -112,12 +84,6 @@ pub fn create_dir_all(root: &Dir, rel: &Path) -> io::Result<Dir> {
 }
 
 impl Parent {
-    /// Holds the directory that contains `rel`, reached without following a symlink, and names
-    /// the entry. The entry itself is not opened.
-    ///
-    /// # Errors
-    /// `rel` is empty or not a plain relative path, or a parent is missing, not a directory or a
-    /// symlink.
     pub fn open(root: &Dir, rel: &Path) -> io::Result<Self> {
         let name = rel
             .file_name()
@@ -127,10 +93,6 @@ impl Parent {
         Ok(Self { dir, name })
     }
 
-    /// Like [`Parent::open`], creating the missing parent directories.
-    ///
-    /// # Errors
-    /// As [`Parent::open`], or a directory cannot be created.
     pub fn create(root: &Dir, rel: &Path) -> io::Result<Self> {
         let name = rel
             .file_name()
@@ -140,11 +102,6 @@ impl Parent {
         Ok(Self { dir, name })
     }
 
-    /// Opens the entry for reading if it is a regular file, never following a symlink and never
-    /// blocking: a FIFO swapped in after the check is refused instead of hanging the read.
-    ///
-    /// # Errors
-    /// The entry is missing, a symlink, or anything but a regular file (`InvalidInput`).
     pub fn open_regular(&self) -> io::Result<(cap_std::fs::File, Metadata)> {
         let file = self.open_file_nofollow()?;
         let file = cap_std::fs::File::from_std(file);

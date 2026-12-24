@@ -1,6 +1,3 @@
-//! End-to-end behaviour of the engine against real directories.
-// Integration-test helpers are not `#[test]` functions, so clippy's allow-*-in-tests config does not
-// reach them. Failing loudly is exactly what test code should do.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
@@ -83,7 +80,6 @@ fn restore_is_the_identity_on_bytes_modes_and_mtimes() {
         )
         .unwrap();
     assert_ne!(snapshot(&fx.root), before);
-    // The mode survives the atomic write.
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -167,7 +163,7 @@ fn a_miss_aborts_everything_and_lists_each_failure_with_the_closest_match() {
     let err = engine()
         .apply(
             &fx.apply_params(vec![
-                replace("b.rs", "beta", "gamma"), // valid
+                replace("b.rs", "beta", "gamma"),
                 replace(
                     "a.rs",
                     "fn alpha() {\n    let x = 1;\n    let y = 999;\n}",
@@ -335,8 +331,6 @@ fn an_unchanged_result_is_listed_but_not_written() {
     assert_eq!(snapshot(&fx.root), before, "not even the mtime moved");
 }
 
-// ---- path safety -------------------------------------------------------------------------------
-
 #[cfg(unix)]
 #[test]
 fn the_audits_symlink_escape_is_refused() {
@@ -476,7 +470,7 @@ fn a_symlink_cannot_launder_a_protected_or_out_of_scope_path() {
     let before = snapshot(&fx.root);
 
     let mut p = fx.apply_params(vec![replace("notes.txt", "KEY", "K")]);
-    p.protected = None; // the defaults
+    p.protected = None;
     let err = engine().apply(&p, &never()).unwrap_err();
     assert!(
         matches!(err, Error::ProtectedPath { ref paths } if paths == &["notes.txt"]),
@@ -489,8 +483,6 @@ fn a_symlink_cannot_launder_a_protected_or_out_of_scope_path() {
     assert!(matches!(err, Error::ScopeViolation { .. }), "{err:?}");
     assert_eq!(snapshot(&fx.root), before);
 }
-
-// ---- scope and protected -----------------------------------------------------------------------
 
 #[test]
 fn protected_and_scope_violations_are_checked_before_anything_is_journaled() {
@@ -577,8 +569,6 @@ fn bad_globs_are_rejected_before_anything_happens() {
     ));
     assert!(!fx.root.join("a").exists());
 }
-
-// ---- limits, cancellation, roots ---------------------------------------------------------------
 
 #[test]
 fn cancellation_before_the_write_changes_nothing() {

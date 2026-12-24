@@ -1,16 +1,8 @@
-//! Scope and protected-path checks, run before anything is journaled.
-//!
-//! Globs use literal-separator semantics: `*` does not cross `/`, `**` does. A path is checked
-//! twice, as the caller spelled it and as it resolves after symlinks, so a harmless-looking
-//! symlink cannot reach a protected file. Protected patterns match case-insensitively so
-//! `.ENV` on a case-insensitive file system does not slip through.
-
 use globset::{Glob, GlobBuilder, GlobSet, GlobSetBuilder};
 use serde::Deserialize;
 
 use crate::error::{Error, Result};
 
-/// The shipped defaults for `protected`, a data file shared with other languages.
 pub const DEFAULT_PROTECTED_JSON: &str = include_str!("../protected.default.json");
 
 #[derive(Deserialize)]
@@ -18,10 +10,6 @@ struct DefaultsFile {
     patterns: Vec<String>,
 }
 
-/// The default protected patterns.
-///
-/// # Errors
-/// Only if the embedded file is malformed, which a test rules out; callers then fail closed.
 pub fn default_protected() -> Result<Vec<String>> {
     serde_json::from_str::<DefaultsFile>(DEFAULT_PROTECTED_JSON)
         .map(|f| f.patterns)
@@ -53,7 +41,6 @@ fn build_set(patterns: &[String], case_insensitive: bool) -> Result<GlobSet> {
     })
 }
 
-/// Compiled `allowed` and `protected` globs.
 #[derive(Debug)]
 pub struct Scope {
     allowed: Option<GlobSet>,
@@ -61,11 +48,6 @@ pub struct Scope {
 }
 
 impl Scope {
-    /// Compiles the lists. `protected: None` means the shipped defaults; `Some(&[])` means none.
-    /// `allowed: None` means no scope restriction; `Some(&[])` allows nothing.
-    ///
-    /// # Errors
-    /// A glob does not parse.
     pub fn new(allowed: Option<&[String]>, protected: Option<&[String]>) -> Result<Self> {
         let defaults = if protected.is_none() {
             default_protected()?
@@ -79,8 +61,6 @@ impl Scope {
         })
     }
 
-    /// Checks one touched path. `requested` is the spelling from the request, `real` the path
-    /// after resolving symlinks (both `/`-separated). Both must pass.
     #[must_use]
     pub fn verdict(&self, requested: &str, real: &str) -> Verdict {
         if self.protected.is_match(requested) || self.protected.is_match(real) {
@@ -94,11 +74,6 @@ impl Scope {
         Verdict::Ok
     }
 
-    /// Checks many paths and returns the error for the first category that has violations.
-    /// Protected wins over scope.
-    ///
-    /// # Errors
-    /// [`Error::ProtectedPath`] or [`Error::ScopeViolation`] listing every offending path.
     pub fn check<'a>(&self, paths: impl IntoIterator<Item = (&'a str, &'a str)>) -> Result<()> {
         let mut protected = Vec::new();
         let mut out_of_scope = Vec::new();
@@ -123,14 +98,10 @@ impl Scope {
     }
 }
 
-/// The outcome for one path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Verdict {
-    /// The path may be touched.
     Ok,
-    /// The path matches a protected pattern.
     Protected,
-    /// The path is outside `allowed`.
     OutOfScope,
 }
 
@@ -189,7 +160,6 @@ mod tests {
     #[test]
     fn the_legacy_substring_false_positives_are_not_protected() {
         let s = defaults();
-        // The audit's probed false positives, plus look-alikes.
         for path in [
             "src/latest.rs",
             "src/inspector.rs",

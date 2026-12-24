@@ -1,27 +1,20 @@
-//! The `txn.*` handler registered with the dispatcher.
-
 use hx_proto::method::{self, Namespace};
 use hx_proto::registry::{BoxFuture, CallContext, Handler, HandlerResult, parse_params, to_result};
 use hx_proto::{AppError, codes};
 
 use crate::engine::Engine;
 
-/// Serves `txn.validate`, `txn.apply`, `txn.restore`, `txn.discard` and `txn.recover`.
-///
-/// The engine is blocking, so each call runs on the blocking pool.
 #[derive(Debug, Clone, Default)]
 pub struct TxnHandler {
     engine: Engine,
 }
 
 impl TxnHandler {
-    /// A handler with the default limits.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// A handler around a configured engine.
     #[must_use]
     pub fn with_engine(engine: Engine) -> Self {
         Self { engine }

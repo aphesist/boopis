@@ -1,16 +1,3 @@
-//! The performance budget from `docs/STANDARDS.md` section 6: `ship` validate + journal + apply
-//! on 10 files in under 100 ms (the gate excluded).
-//!
-//! The strict measurement is `#[ignore]` because wall-clock budgets depend on the machine's
-//! fsync latency:
-//!
-//! ```text
-//! cargo test -p hx-txn --release --test perf -- --ignored --nocapture
-//! ```
-//!
-//! A lenient guard runs in the normal suite to catch an order-of-magnitude regression.
-// Integration-test helpers are not `#[test]` functions, so clippy's allow-*-in-tests config does not
-// reach them. Failing loudly is exactly what test code should do.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;

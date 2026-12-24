@@ -1,19 +1,11 @@
-//! Line-level helpers shared by the matchers.
-
-/// One line of a text: where it sits and what it holds, without its terminator.
 #[derive(Debug, Clone, Copy)]
 pub struct Line<'a> {
-    /// Byte offset of the first character.
     pub start: usize,
-    /// Byte offset just before the terminator.
     pub end: usize,
-    /// Byte offset just after the terminator (equal to `end` for an unterminated last line).
     pub end_with_eol: usize,
-    /// The text without the terminator (`\n` or `\r\n`).
     pub text: &'a str,
 }
 
-/// Splits into lines, recognising `\n` and `\r\n`. A final unterminated line is kept.
 #[must_use]
 pub fn split_lines(text: &str) -> Vec<Line<'_>> {
     let bytes = text.as_bytes();
@@ -51,7 +43,6 @@ pub fn split_lines(text: &str) -> Vec<Line<'_>> {
     lines
 }
 
-/// Splits a snippet the model wrote into logical lines, and says whether it ended in a newline.
 #[must_use]
 pub fn split_logical_lines(text: &str) -> (Vec<&str>, bool) {
     let had_trailing_nl = text.ends_with('\n');
@@ -69,7 +60,6 @@ pub fn split_logical_lines(text: &str) -> (Vec<&str>, bool) {
     (lines, had_trailing_nl)
 }
 
-/// The file's dominant line ending: CRLF when at least half of its newlines are CRLF.
 #[must_use]
 pub fn line_ending(text: &str) -> &'static str {
     let crlf = text.matches("\r\n").count();
@@ -81,13 +71,11 @@ pub fn line_ending(text: &str) -> &'static str {
     }
 }
 
-/// Collapses runs of whitespace to one space and trims.
 #[must_use]
 pub fn normalize_ws(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Removes the smallest common indentation and trailing whitespace from each line.
 #[must_use]
 pub fn dedent(lines: &[&str]) -> Vec<String> {
     let min_indent = lines
@@ -108,7 +96,6 @@ pub fn dedent(lines: &[&str]) -> Vec<String> {
         .collect()
 }
 
-/// The leading whitespace of the first non-blank line.
 #[must_use]
 pub fn first_indent<'a>(lines: &[&'a str]) -> &'a str {
     lines
@@ -117,7 +104,6 @@ pub fn first_indent<'a>(lines: &[&'a str]) -> &'a str {
         .map_or("", |l| &l[..l.len() - l.trim_start().len()])
 }
 
-/// The 1-based line number of a byte offset.
 #[must_use]
 pub fn line_number_at(text: &str, offset: usize) -> u32 {
     let before = text.get(..offset.min(text.len())).unwrap_or("");

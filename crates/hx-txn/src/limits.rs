@@ -1,21 +1,11 @@
-//! Caps on everything that grows. Defaults are data, not scattered literals.
-
-/// Size and count limits for one transaction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
-    /// Most edits in one request.
     pub max_edits: usize,
-    /// Largest file a transaction will read or write.
     pub max_file_bytes: u64,
-    /// Most bytes of file content one transaction holds in memory (originals and results).
     pub max_total_bytes: u64,
-    /// Most lines in a `closest` snippet.
     pub snippet_lines: usize,
-    /// Most bytes in a `closest` snippet.
     pub snippet_bytes: usize,
-    /// Most candidate line numbers listed for an ambiguous match.
     pub max_candidates: usize,
-    /// How long to wait for the workspace lock before giving up.
     pub lock_timeout: std::time::Duration,
 }
 

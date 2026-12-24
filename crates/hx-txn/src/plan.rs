@@ -1,12 +1,3 @@
-//! Planning: turn a list of edits into the exact bytes of every touched file, in memory,
-//! before anything is journaled or written.
-//!
-//! Order of checks (fail closed, cheapest first):
-//! 1. parse and resolve every path (symlink escapes die here);
-//! 2. scope and protected globs, on the requested and the real path (before reading content);
-//! 3. read originals and apply each edit to the in-memory copy, collecting *every* failure;
-//! 4. size limits.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -23,47 +14,25 @@ use crate::limits::Limits;
 use crate::paths::{self, Kind, PathError, RelPath, Resolved};
 use crate::scope::Scope;
 
-/// What a path was before the transaction.
 #[derive(Debug)]
 pub enum Original {
-    /// It did not exist.
     Absent,
-    /// A regular file.
-    File {
-        /// Its bytes.
-        bytes: Vec<u8>,
-        /// Its metadata.
-        meta: Meta,
-    },
-    /// A symlink (a delete edit named the link itself).
-    Symlink {
-        /// The link's target text.
-        target: String,
-    },
+    File { bytes: Vec<u8>, meta: Meta },
+    Symlink { target: String },
 }
 
-/// What the transaction does to a path.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Outcome {
-    /// Nothing: the result equals the original.
     Unchanged,
-    /// Write these bytes (create or modify).
     Write(Vec<u8>),
-    /// Remove the path.
     Delete,
 }
 
-/// One touched path.
 #[derive(Debug)]
 pub struct PlannedFile {
-    /// Canonical workspace-relative path.
     pub path: String,
-    /// What it was.
     pub original: Original,
-    /// What happens to it.
     pub outcome: Outcome,
-    /// The permission bits a write sets, when an edit (`put`) decided them; otherwise a write
-    /// keeps the original's.
     pub mode: Option<u32>,
 }
 
@@ -76,7 +45,6 @@ impl PlannedFile {
         }
     }
 
-    /// The wire description of this file's change.
     #[must_use]
     pub fn change(&self) -> FileChange {
         let before = self.sha_before();
@@ -103,37 +71,28 @@ fn sha(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
 }
 
-/// The validated result of planning.
 #[derive(Debug)]
 pub struct Plan {
-    /// Every touched path, sorted by canonical path.
     pub files: Vec<PlannedFile>,
-    /// Directories the transaction will create, shallowest first.
     pub created_dirs: Vec<String>,
 }
 
 impl Plan {
-    /// The paths that actually change.
     pub fn changed(&self) -> impl Iterator<Item = &PlannedFile> {
         self.files
             .iter()
             .filter(|f| f.outcome != Outcome::Unchanged)
     }
 
-    /// The wire description of every touched path.
     #[must_use]
     pub fn changes(&self) -> Vec<FileChange> {
         self.files.iter().map(PlannedFile::change).collect()
     }
 }
 
-/// What a `put` or `delete` expects the file to be before it runs.
 enum Expect {
-    /// Anything (a delete without `expect_sha256`).
     Any,
-    /// The file must not exist.
     Absent,
-    /// The file's SHA-256, lowercase hex.
     Sha(String),
 }
 
@@ -179,7 +138,6 @@ struct VFile {
     original: Original,
     content: Content,
     missing_dirs: Vec<String>,
-    /// Set by a `put`: whether the result is executable.
     exec: Option<bool>,
 }
 
@@ -225,7 +183,6 @@ fn edit_failure(
     }
 }
 
-/// Expands edits into per-file operations. Unparseable diffs become failures.
 fn expand(edits: &[Edit], failures: &mut Vec<EditFailure>) -> Vec<Op> {
     let mut ops = Vec::new();
     for (i, edit) in edits.iter().enumerate() {
@@ -333,7 +290,6 @@ fn expect_of(text: &str) -> Expect {
     }
 }
 
-/// Standard base64 with padding (RFC 4648 section 4); `None` for anything else.
 fn decode_b64(text: &str) -> Option<Vec<u8>> {
     fn value(c: u8) -> Option<u32> {
         match c {
@@ -572,8 +528,6 @@ fn apply_op(vf: &mut VFile, kind: &OpKind, limits: &Limits) -> std::result::Resu
     Ok(())
 }
 
-/// The permission bits a `put` asks for: the original's, with the executable bits set or
-/// cleared as `exec` says (a new executable is 0755; a new plain file keeps the default).
 fn put_mode(original: &Original, exec: Option<bool>) -> Option<u32> {
     let exec = exec?;
     let was = match original {
@@ -609,7 +563,6 @@ fn outcome(vf: &VFile) -> (Outcome, Option<u32>) {
     (out, mode)
 }
 
-/// The SHA-256 of what a path holds at this point of the transaction, `None` when absent.
 fn current_sha(vf: &VFile) -> Option<String> {
     match (&vf.content, &vf.original) {
         (Content::Original, Original::Symlink { target }) => Some(sha(target.as_bytes())),
@@ -617,21 +570,14 @@ fn current_sha(vf: &VFile) -> Option<String> {
     }
 }
 
-/// Inputs to [`build`].
 pub struct PlanInput<'a> {
-    /// The workspace.
     pub root: &'a Dir,
-    /// The edits, in order.
     pub edits: &'a [Edit],
-    /// Compiled scope and protected globs.
     pub scope: &'a Scope,
-    /// Size and count limits.
     pub limits: &'a Limits,
-    /// Cancellation, polled between edits.
     pub cancel: &'a CancellationToken,
 }
 
-/// Parses and resolves every operation's path. Failures are collected, not returned.
 fn resolve_ops(
     root: &Dir,
     ops: &mut [Op],
@@ -663,7 +609,6 @@ fn resolve_ops(
     Ok(())
 }
 
-/// Reads each touched file once and applies the operations to the in-memory copies, in order.
 fn apply_ops(
     ops: &[Op],
     input: &PlanInput<'_>,
@@ -724,12 +669,6 @@ fn apply_ops(
     Ok(files)
 }
 
-/// Plans a transaction without writing anything.
-///
-/// # Errors
-/// - [`Error::ProtectedPath`] / [`Error::ScopeViolation`] before any content is read;
-/// - [`Error::AbortedBeforeWrite`] listing every failed edit;
-/// - [`Error::LimitExceeded`], [`Error::Cancelled`].
 pub fn build(input: &PlanInput<'_>) -> Result<Plan> {
     let PlanInput {
         root,

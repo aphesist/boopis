@@ -1,53 +1,3 @@
-//! The on-disk journal: the durable record that makes every transaction undoable.
-//!
-//! # Layout
-//! ```text
-//! <journal_dir>/                 0700, created if missing
-//!   <journal_id>/                0700, a UUIDv7
-//!     lock                       held (flock) while a live transaction owns the journal
-//!     data.bin                   the original bytes of every touched file, concatenated
-//!     manifest.json              versioned; what each entry was (existence, kind, mode, mtime)
-//!     manifest.mac               the keyed tag that vouches for manifest.json (see [`crate::mac`])
-//!     state                      append-only log of state names, one per line
-//!   .workspace-<hash>.lock       serialises transactions on one workspace
-//! <journal_dir's parent>/
-//!   .hx-journal-key              the profile's 0600 key for the tags, shared by every journal dir
-//!   .trash-<journal_id>/         a journal being deleted; recover finishes the delete
-//! ```
-//! Files are 0600 and everything is fsync'd before the next step depends on it.
-//!
-//! # State machine
-//! ```text
-//! (no manifest) --manifest renamed into place--> prepared --> applying --> applied
-//!                                                   |            |           |
-//!                                                   |            +-----+-----+
-//!                                                   |                  v
-//!                                                   |              restoring --> restored --> (journal removed)
-//!                                                   |                                ^
-//!                                                   +--------------------------------+  (nothing to undo)
-//! ```
-//! - **no manifest**: the crash came while the journal was being written. Nothing in the
-//!   workspace was touched. Recovery deletes the directory.
-//! - **prepared**: the journal is durable, the workspace untouched. Recovery deletes it.
-//! - **applying**: workspace writes have started. Recovery restores, then deletes.
-//! - **applied**: every write finished and was synced. The transaction is complete and waits
-//!   for the caller's verdict. Recovery leaves it alone and reports it as pending; the caller
-//!   restores it (the gate failed) or discards it (the gate passed).
-//! - **restoring**: a restore started. Recovery finishes it. Restoring is idempotent.
-//! - **restored**: the restore finished and only the deletion is left. Recovery just deletes the
-//!   journal. Without this state a journal that survived a failed deletion would be restored
-//!   again later, over work done in the meantime.
-//!
-//! A journal is opened only if its tag verifies under the profile's key: a directory somebody
-//! planted, or a manifest edited after hx wrote it, is refused before anything in it is read as
-//! a path to write.
-//!
-//! A journal owned by a live transaction holds an exclusive lock on its `lock` file, so a
-//! second process running recovery skips it instead of rolling it back under its feet.
-//!
-//! The state file is an append-only log read up to its last complete line, so a torn write
-//! can never turn `applied` into something else.
-
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -60,26 +10,18 @@ use crate::faults::Faults;
 use crate::fsops::Meta;
 use crate::mac;
 
-/// The manifest schema version this build reads and writes.
 pub const SCHEMA_VERSION: u32 = 1;
 
-/// Where a journal is in its life. See the module docs for the state machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
-    /// Durable, workspace untouched.
     Prepared,
-    /// Workspace writes in progress.
     Applying,
-    /// Complete, waiting for restore or discard.
     Applied,
-    /// A restore is in progress.
     Restoring,
-    /// The restore finished; only the deletion of the journal is left.
     Restored,
 }
 
 impl State {
-    /// The name written to the state log.
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
@@ -104,95 +46,54 @@ impl State {
     }
 }
 
-/// What a touched path was before the transaction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Prior {
-    /// It did not exist; restore deletes it.
     Absent,
-    /// A regular file; restore rewrites its bytes, mode and mtime.
     File,
-    /// A symlink (only when the transaction deleted the link itself).
     Symlink,
 }
 
-/// One touched path in the manifest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entry {
-    /// Canonical workspace-relative path, `/`-separated.
     pub path: String,
-    /// What it was.
     pub prior: Prior,
-    /// Permission bits, for `file`.
     pub mode: Option<u32>,
-    /// Modification time in nanoseconds since the epoch, for `file`.
     pub mtime_ns: Option<i64>,
-    /// Offset of the bytes in `data.bin`, for `file`.
     pub offset: u64,
-    /// Length of the bytes in `data.bin`, for `file`.
     pub len: u64,
-    /// SHA-256 of the bytes, for `file`.
     pub sha256: Option<String>,
-    /// The link target text, for `symlink`.
     pub symlink_target: Option<String>,
 }
 
-/// The journal's manifest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Manifest {
-    /// Always [`SCHEMA_VERSION`] when written by this build.
     pub schema_version: u32,
-    /// The journal id.
     pub id: String,
-    /// RFC 3339 creation time.
     pub created: String,
-    /// The canonical absolute workspace root.
     pub root: String,
-    /// Every touched path.
     pub entries: Vec<Entry>,
-    /// Directories the transaction creates, shallowest first. Restore removes them if empty.
     pub created_dirs: Vec<String>,
-    /// The protected globs the transaction ran under (the defaults, spelled out, when the caller
-    /// gave none). Restore checks every entry against them again.
     #[serde(default)]
     pub protected: Vec<String>,
-    /// The size `data.bin` must have.
     pub data_len: u64,
 }
 
-/// What a new journal records.
 #[derive(Debug)]
 pub struct Spec<'a> {
-    /// The canonical absolute workspace root.
     pub root: &'a str,
-    /// The touched paths with what each was before the transaction.
     pub entries: &'a [(String, Saved<'a>)],
-    /// Directories the transaction creates, shallowest first.
     pub created_dirs: Vec<String>,
-    /// The effective protected globs.
     pub protected: Vec<String>,
 }
 
-/// A path's state before the transaction, as handed to [`Journal::create`].
 #[derive(Debug)]
 pub enum Saved<'a> {
-    /// Did not exist.
     Absent,
-    /// A regular file.
-    File {
-        /// Its exact bytes.
-        bytes: &'a [u8],
-        /// Its metadata.
-        meta: Meta,
-    },
-    /// A symlink.
-    Symlink {
-        /// The link's target text.
-        target: String,
-    },
+    File { bytes: &'a [u8], meta: Meta },
+    Symlink { target: String },
 }
 
-/// An open journal. Holds the lock while it owns the transaction.
 #[derive(Debug)]
 pub struct Journal {
     parent: PathBuf,
@@ -217,7 +118,7 @@ fn create_private(path: &Path) -> io::Result<File> {
 }
 
 fn create_private_dir(path: &Path) -> io::Result<()> {
-    #[cfg_attr(not(unix), allow(unused_mut))] // Only Unix sets a mode.
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut b = fs::DirBuilder::new();
     #[cfg(unix)]
     {
@@ -246,10 +147,6 @@ fn sync_dir(path: &Path) -> io::Result<()> {
     }
 }
 
-/// Creates the journal directory (0700) if needed, and tightens it if it is too open.
-///
-/// # Errors
-/// The directory cannot be created or is not a directory.
 pub fn ensure_journal_dir(path: &Path) -> Result<()> {
     let ctx = || format!("preparing journal directory {}", path.display());
     if !path.exists() {
@@ -261,7 +158,6 @@ pub fn ensure_journal_dir(path: &Path) -> Result<()> {
         }
         match create_private_dir(path) {
             Ok(()) => {}
-            // Another transaction created it between the check and the call.
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(Error::io(ctx(), e)),
         }
@@ -285,7 +181,6 @@ pub fn ensure_journal_dir(path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Whether `id` is a canonical hyphenated UUID, which also rules out path tricks.
 #[must_use]
 pub fn is_valid_id(id: &str) -> bool {
     uuid::Uuid::parse_str(id).is_ok_and(|u| u.hyphenated().to_string() == id)
@@ -301,11 +196,6 @@ fn is_crash(_: &Error) -> bool {
 }
 
 impl Journal {
-    /// Writes a new journal and leaves it `prepared`, locked by the caller. The first journal of
-    /// a profile also creates the profile's key.
-    ///
-    /// # Errors
-    /// Any write fails. A half-written journal is removed (unless a crash was injected).
     pub fn create(journal_dir: &Path, spec: &Spec<'_>, faults: &Faults) -> Result<Self> {
         ensure_journal_dir(journal_dir)?;
         let key = mac::load_or_create(journal_dir)?;
@@ -391,8 +281,6 @@ impl Journal {
         };
         let text = serde_json::to_vec_pretty(&manifest)
             .map_err(|e| Error::io(ctx("manifest"), io::Error::other(e)))?;
-        // The tag first: a crash between the two leaves no manifest, and recovery deletes the
-        // directory. The other order would leave a manifest nobody can vouch for.
         let mut tag = create_private(&dir.join(mac::TAG_FILE)).map_err(io("tag"))?;
         tag.write_all(mac::tag(key, id, &text).as_bytes())
             .map_err(io("tag"))?;
@@ -419,11 +307,6 @@ impl Journal {
         })
     }
 
-    /// Opens an existing journal without locking it.
-    ///
-    /// # Errors
-    /// - [`Error::JournalNotFound`] if the id is malformed or the directory is absent;
-    /// - [`Error::JournalCorrupt`] if the manifest or data fail verification.
     pub fn open(journal_dir: &Path, id: &str) -> Result<Self> {
         if !is_valid_id(id) {
             return Err(Error::JournalNotFound(id.to_owned()));
@@ -444,7 +327,6 @@ impl Journal {
             }
             Err(e) => return Err(Error::io(format!("reading journal {id}"), e)),
         };
-        // Nothing in the manifest is read as a path before its tag verifies.
         let key = mac::load(journal_dir)?.ok_or_else(|| {
             corrupt("this profile has no journal key, so no journal here is its own".to_owned())
         })?;
@@ -487,10 +369,6 @@ impl Journal {
         })
     }
 
-    /// Takes the journal's lock. A live transaction holding it makes this fail.
-    ///
-    /// # Errors
-    /// [`Error::JournalBusy`] or an I/O failure opening the lock file.
     pub fn lock(&mut self) -> Result<()> {
         if self.lock.is_some() {
             return Ok(());
@@ -506,29 +384,22 @@ impl Journal {
         Ok(())
     }
 
-    /// Adopts a lock already taken with [`try_lock_dir`].
     #[must_use]
     pub fn with_lock(mut self, lock: File) -> Self {
         self.lock = Some(lock);
         self
     }
 
-    /// The journal id.
     #[must_use]
     pub fn id(&self) -> &str {
         &self.manifest.id
     }
 
-    /// The manifest.
     #[must_use]
     pub fn manifest(&self) -> &Manifest {
         &self.manifest
     }
 
-    /// The journal's current state: the last complete line of the state log.
-    ///
-    /// # Errors
-    /// The state file cannot be read.
     pub fn state(&self) -> Result<State> {
         let text = match fs::read_to_string(self.dir.join("state")) {
             Ok(t) => t,
@@ -548,10 +419,6 @@ impl Journal {
             .unwrap_or(State::Prepared))
     }
 
-    /// Appends a state and fsyncs it.
-    ///
-    /// # Errors
-    /// The write fails.
     pub fn set_state(&self, state: State) -> Result<()> {
         let ctx = || format!("recording state of journal {}", self.manifest.id);
         let mut o = OpenOptions::new();
@@ -565,10 +432,6 @@ impl Journal {
         f.sync_all().map_err(|e| Error::io(ctx(), e))
     }
 
-    /// Reads and verifies one file's saved bytes.
-    ///
-    /// # Errors
-    /// [`Error::JournalCorrupt`] if the bytes do not match their hash.
     pub fn read_saved(&self, entry: &Entry) -> Result<Vec<u8>> {
         let id = &self.manifest.id;
         let io = |e: io::Error| Error::io(format!("reading data of journal {id}"), e);
@@ -585,33 +448,23 @@ impl Journal {
         Ok(buf)
     }
 
-    /// Deletes the journal: rename out of sight, fsync, then remove. A crash in between leaves
-    /// a `.trash-*` directory that [`list`] cleans up.
-    ///
-    /// # Errors
-    /// The rename or the removal fails.
     pub fn remove(mut self) -> Result<()> {
         let id = self.manifest.id.clone();
         let trash = self.parent.join(format!(".trash-{id}"));
         let ctx = |e: io::Error| Error::io(format!("removing journal {id}"), e);
         fs::rename(&self.dir, &trash).map_err(ctx)?;
         sync_dir(&self.parent).map_err(ctx)?;
-        self.lock = None; // Windows cannot delete a directory holding an open handle.
+        // HAZARD: Windows cannot delete a directory that holds an open handle.
+        self.lock = None;
         fs::remove_dir_all(&trash).map_err(ctx)
     }
 }
 
-/// One directory in the journal directory.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Listed {
-    /// The directory name (a journal id).
     pub id: String,
 }
 
-/// Lists journal directories and finishes deleting half-deleted ones.
-///
-/// # Errors
-/// The journal directory cannot be read. A missing directory lists as empty.
 pub fn list(journal_dir: &Path) -> Result<Vec<Listed>> {
     let rd = match fs::read_dir(journal_dir) {
         Ok(rd) => rd,
@@ -631,31 +484,18 @@ pub fn list(journal_dir: &Path) -> Result<Vec<Listed>> {
     Ok(out)
 }
 
-/// Deletes a directory that never got a manifest (a crash while the journal was written).
-/// The caller must hold its lock.
-///
-/// # Errors
-/// The removal fails.
 pub fn remove_unfinished(journal_dir: &Path, id: &str) -> Result<()> {
     fs::remove_dir_all(journal_dir.join(id))
         .map_err(|e| Error::io(format!("removing unfinished journal {id}"), e))
 }
 
-/// The result of trying to lock a journal directory that may be unfinished.
 #[derive(Debug)]
 pub enum LockOutcome {
-    /// The lock is ours; hold the file to keep it.
     Acquired(File),
-    /// A live transaction holds it.
     Busy,
-    /// There is no lock file: the writer died before creating it.
     NoLockFile,
 }
 
-/// Tries to take the lock of a journal directory that may lack a manifest.
-///
-/// # Errors
-/// The lock file exists but cannot be opened.
 pub fn try_lock_dir(journal_dir: &Path, id: &str) -> Result<LockOutcome> {
     match OpenOptions::new()
         .read(true)
@@ -671,7 +511,6 @@ pub fn try_lock_dir(journal_dir: &Path, id: &str) -> Result<LockOutcome> {
     }
 }
 
-/// Whether the journal directory has a manifest, that is, whether it ever became durable.
 #[must_use]
 pub fn has_manifest(journal_dir: &Path, id: &str) -> bool {
     journal_dir.join(id).join("manifest.json").exists()
@@ -768,7 +607,6 @@ mod tests {
         j.set_state(State::Applying).unwrap();
         j.set_state(State::Applied).unwrap();
         assert_eq!(j.state().unwrap(), State::Applied);
-        // A torn append is ignored.
         let mut f = OpenOptions::new()
             .append(true)
             .open(t.path().join("j").join(j.id()).join("state"))
@@ -832,7 +670,6 @@ mod tests {
         let b_id = b.id().to_owned();
         a.remove().unwrap();
         assert_eq!(list(&jd).unwrap(), vec![Listed { id: b_id }]);
-        // A half-deleted journal is finished off by list.
         fs::create_dir_all(jd.join(".trash-x")).unwrap();
         list(&jd).unwrap();
         assert!(!jd.join(".trash-x").exists());

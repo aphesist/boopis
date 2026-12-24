@@ -1,10 +1,3 @@
-//! Unified-diff hunks.
-//!
-//! The parser is deliberately lenient about what models get wrong (hunk line counts) and strict
-//! about what matters (context must match exactly). Hunk header counts are ignored; the old
-//! start line is only a hint, and the nearest exact match at or after the previous hunk wins.
-//! There is no whitespace fuzz: a hunk that does not match exactly fails with the closest region.
-
 use hx_proto::txn::FailureKind;
 
 use super::Failure;
@@ -12,57 +5,35 @@ use super::closest::closest;
 use super::text::{line_ending, split_lines};
 use crate::limits::Limits;
 
-/// One line of a hunk body.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HunkLine {
-    /// A line present in both versions.
     Context(String),
-    /// A line removed.
     Del(String),
-    /// A line added. The flag is true when a `\ No newline at end of file` marker follows it.
     Add(String, bool),
 }
 
-/// One `@@` hunk.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hunk {
-    /// The old-file start line from the header (1-based; 0 for an empty old range). A hint only.
     pub old_start: usize,
-    /// The body, in order.
     pub lines: Vec<HunkLine>,
 }
 
-/// The hunks for one file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FilePatch {
-    /// The `---` path, `None` for `/dev/null` or when there is no header.
     pub old_path: Option<String>,
-    /// The `+++` path, `None` for `/dev/null` or when there is no header.
     pub new_path: Option<String>,
-    /// Whether the diff carried `---`/`+++` headers for this file.
     pub has_headers: bool,
-    /// The hunks, in file order.
     pub hunks: Vec<Hunk>,
 }
 
-/// What a patch does to its target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PatchKind {
-    /// Change an existing file.
     Modify,
-    /// Create a file (`--- /dev/null`).
     Create,
-    /// Delete a file (`+++ /dev/null`).
     Delete,
 }
 
 impl FilePatch {
-    /// The workspace path this patch targets and what it does.
-    ///
-    /// Git's `a/` and `b/` prefixes are stripped when the two headers carry them.
-    ///
-    /// # Errors
-    /// A rename (two different paths) or no usable path.
     pub fn target(&self) -> Result<(String, PatchKind), String> {
         match (&self.old_path, &self.new_path) {
             (None, Some(new)) => Ok((
@@ -114,10 +85,6 @@ fn parse_old_start(header: &str) -> Option<usize> {
     digits.parse().ok()
 }
 
-/// Parses a unified diff into per-file patches.
-///
-/// # Errors
-/// A message for the first thing that is not a diff: text before any hunk, or no hunks at all.
 pub fn parse(diff: &str) -> Result<Vec<FilePatch>, String> {
     let raw: Vec<&str> = diff
         .split('\n')
@@ -154,7 +121,6 @@ pub fn parse(diff: &str) -> Result<Vec<FilePatch>, String> {
                 patch.hunks.push(Hunk { old_start, lines });
             }
         } else {
-            // Preamble: `diff --git`, `index`, mode lines, prose. Ignored until a header or hunk.
             i += 1;
         }
     }
@@ -191,29 +157,22 @@ fn hunk_body(raw: &[&str], mut i: usize) -> (Vec<HunkLine>, usize) {
                     *no_nl = true;
                 }
             }
-            // A blank line inside a hunk is an empty context line that lost its space.
             None => lines.push(HunkLine::Context(String::new())),
             Some(_) => break,
         }
         i += 1;
     }
-    // Blank lines at the end of a hunk are separators, not context: a real empty context line
-    // is written as a single space.
     while matches!(lines.last(), Some(HunkLine::Context(c)) if c.is_empty()) {
         lines.pop();
     }
     (lines, i)
 }
 
-/// Applies `hunks` to `text`.
-///
-/// # Errors
-/// A [`Failure`] naming the first hunk that does not match, with the closest region.
 pub fn apply(text: &str, hunks: &[Hunk], limits: &Limits) -> Result<String, Failure> {
     let lines = split_lines(text);
     let eol = line_ending(text);
     let mut out = String::with_capacity(text.len());
-    let mut pending_eol = false; // The last kept line had no terminator and more text follows.
+    let mut pending_eol = false;
     let mut cursor = 0usize;
 
     let push = |out: &mut String, content: &str, terminator: &str, pending: &mut bool| {
@@ -289,7 +248,6 @@ pub fn apply(text: &str, hunks: &[Hunk], limits: &Limits) -> Result<String, Fail
     Ok(out)
 }
 
-/// Finds where `expected` sits, nearest to the header's hint, never before `cursor`.
 fn locate(
     lines: &[super::text::Line<'_>],
     expected: &[&str],
@@ -298,7 +256,6 @@ fn locate(
 ) -> Option<usize> {
     let n = lines.len();
     if expected.is_empty() {
-        // A pure insertion: `-L,0` means "after line L".
         return Some(old_start.clamp(cursor, n));
     }
     if expected.len() > n {
@@ -323,7 +280,6 @@ fn locate(
     })
 }
 
-/// Builds the full text for a created file from its hunks.
 #[must_use]
 pub fn created_content(hunks: &[Hunk]) -> String {
     let mut out = String::new();
@@ -365,6 +321,12 @@ mod tests {
         let out = run(&text, "@@ -2,99 +2,1 @@\n l9\n-l10\n+ten\n l11\n").unwrap();
         assert!(out.contains("l9\nten\nl11\n"));
         assert!(!out.contains("l10"));
+    }
+
+    #[test]
+    fn a_blank_line_inside_a_hunk_is_an_empty_context_line() {
+        let out = run("a\n\nb\n", "@@ -1,3 +1,3 @@\n a\n\n-b\n+B\n\n").unwrap();
+        assert_eq!(out, "a\n\nB\n");
     }
 
     #[test]
@@ -434,13 +396,10 @@ mod tests {
 
     #[test]
     fn no_newline_markers() {
-        // Adding a newline at EOF.
         let out = run("x", "@@ -1 +1 @@\n-x\n\\ No newline at end of file\n+x\n").unwrap();
         assert_eq!(out, "x\n");
-        // Appending after an unterminated last line.
         let out = run("x", "@@ -1 +1,2 @@\n x\n+y\n").unwrap();
         assert_eq!(out, "x\ny\n");
-        // Removing the final newline.
         let out = run("x\n", "@@ -1 +1 @@\n-x\n+x\n\\ No newline at end of file\n").unwrap();
         assert_eq!(out, "x");
     }

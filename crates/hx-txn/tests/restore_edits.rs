@@ -1,9 +1,3 @@
-//! The byte-exact restore edits the plugin's rewind uses (`put`, and `expect_sha256` on `delete`):
-//! exact bytes (not only UTF-8), the executable bit, and the hash each path must still have,
-//! checked under the workspace lock before anything is written (docs/specs/checkpoint-rewind.md
-//! section 5).
-// Integration-test helpers are not `#[test]` functions, so clippy's allow-*-in-tests config does not
-// reach them. Failing loudly is exactly what test code should do.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
@@ -85,7 +79,6 @@ fn put_sets_and_clears_the_executable_bit() {
     assert_eq!(mode_of(&fx.root.join("run.sh")), 0o755);
     assert_eq!(mode_of(&fx.root.join("tool.sh")), 0o644);
     assert_eq!(mode_of(&fx.root.join("fresh.sh")), 0o755);
-    // the same bytes with another mode is still a change
     assert!(r.files.iter().any(|f| f.path == "tool.sh"));
 }
 

@@ -1,8 +1,5 @@
-//! Shared helpers for the integration tests: workspace fixtures and tree snapshots.
-// Integration-test helpers are not `#[test]` functions, so clippy's allow-*-in-tests config does not
-// reach them. Failing loudly is exactly what test code should do.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-#![allow(dead_code)] // Each test binary uses a different subset.
+#![allow(dead_code)]
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -13,8 +10,6 @@ use hx_proto::txn::{ApplyParams, Edit, JournalRef};
 use hx_txn::Engine;
 use tokio_util::sync::CancellationToken;
 
-/// One node of a snapshot. Directory mtimes are not compared: creating and removing temp files
-/// moves them, and the journal does not claim to restore them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Node {
     File {
@@ -83,14 +78,10 @@ fn walk(root: &Path, dir: &Path, out: &mut Snapshot) {
     }
 }
 
-/// Writes a file, creating parents, and gives it a distinctive old mtime so that restoring the
-/// mtime is observable.
 pub fn put(root: &Path, rel: &str, content: &str, mode: u32) {
     let path = root.join(rel);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(&path, content).unwrap();
-    // The time first, the mode last: a file made read-only (0o444) cannot be opened for writing by
-    // an ordinary user (root ignores modes, which is how this passed in a root container).
     let seed = rel.bytes().map(u64::from).sum::<u64>();
     let f = fs::File::options().write(true).open(&path).unwrap();
     f.set_modified(UNIX_EPOCH + Duration::new(1_600_000_000 + seed, 123_456_789))
@@ -114,7 +105,6 @@ pub struct Fixture {
     pub outside: std::path::PathBuf,
 }
 
-/// A workspace `root`, a journal directory and an `outside` directory, all siblings.
 pub fn fixture() -> Fixture {
     let tmp = tempfile::tempdir().unwrap();
     let base = fs::canonicalize(tmp.path()).unwrap();

@@ -1,8 +1,3 @@
-//! Property tests for the invariants in `docs/STANDARDS.md` section 10:
-//! apply then restore is the identity; no edit touches anything outside the root; a failure or
-//! a crash at any step leaves the tree identical to before.
-// Integration-test helpers are not `#[test]` functions, so clippy's allow-*-in-tests config does not
-// reach them. Failing loudly is exactly what test code should do.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
@@ -24,7 +19,6 @@ fn pool_path() -> impl Strategy<Value = String> {
 }
 
 fn content() -> impl Strategy<Value = String> {
-    // Distinct words, so that a search matches exactly once.
     (
         prop::sample::subsequence(WORDS.to_vec(), 0..=WORDS.len()),
         any::<bool>(),
@@ -45,8 +39,6 @@ fn tree() -> impl Strategy<Value = Vec<(String, String, u32)>> {
         .prop_map(|m| m.into_iter().map(|(p, (c, m))| (p, c, MODES[m])).collect())
 }
 
-/// Every way to leave the root: symlinks out, `..`, absolute paths. `/ABS` is swapped for a real
-/// absolute path outside the root by `params`.
 fn escape_path() -> impl Strategy<Value = String> {
     prop_oneof![
         (0..NAMES.len()).prop_map(|n| format!("esc/{}", NAMES[n])),
@@ -64,7 +56,6 @@ fn edit(files: &[(String, String, u32)]) -> impl Strategy<Value = Edit> + use<> 
     } else {
         prop_oneof![3 => prop::sample::select(existing), 1 => pool_path()].boxed()
     };
-    // A search that really occurs in some file, so replaces mostly apply.
     let searchable: Vec<(String, String)> = files
         .iter()
         .flat_map(|(p, c, _)| {
@@ -134,7 +125,6 @@ fn world(files: &[(String, String, u32)]) -> World {
 }
 
 fn params(w: &World, edits: &[Edit]) -> ApplyParams {
-    // Replace the placeholder with a real absolute path outside the root.
     let abs = w.fx.outside.to_string_lossy().into_owned();
     let edits = edits
         .iter()
@@ -187,8 +177,6 @@ fn config() -> ProptestConfig {
 proptest! {
     #![proptest_config(config())]
 
-    /// Apply then restore is the identity on bytes, modes, mtimes and the tree; and a failed
-    /// apply changes nothing. Neither ever touches anything outside the root.
     #[test]
     fn apply_then_restore_is_the_identity((files, edits, _) in scenario()) {
         let w = world(&files);
@@ -208,7 +196,6 @@ proptest! {
         prop_assert!(w.fx.journal_entries().is_empty());
     }
 
-    /// A failure injected at the k-th step leaves the tree identical to before.
     #[test]
     fn a_failure_at_the_kth_step_leaves_the_tree_identical((files, edits, k) in scenario()) {
         let w = world(&files);
@@ -221,7 +208,6 @@ proptest! {
         prop_assert_eq!(snapshot(&w.fx.outside), w.outside_before.clone());
     }
 
-    /// A crash at the k-th step is recoverable to the identical tree.
     #[test]
     fn a_crash_at_the_kth_step_recovers_to_the_identical_tree((files, edits, k) in scenario()) {
         let w = world(&files);
@@ -242,7 +228,6 @@ proptest! {
     }
 }
 
-/// The generators must reach the interesting cases, or the properties above prove little.
 #[test]
 fn the_generators_reach_successful_and_failing_transactions() {
     use proptest::strategy::ValueTree;

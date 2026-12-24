@@ -1,13 +1,3 @@
-//! Search and replace: the matching tiers.
-//!
-//! 1. **Exact.** `old` occurs once, byte for byte (or, with `replace_all`, every occurrence).
-//! 2. **Line endings.** The same lines, ignoring `\r\n` versus `\n`. The file's own ending is kept.
-//! 3. **Indent shift.** The same lines after removing a uniform indent and trailing whitespace.
-//!    The replacement is re-indented to match the file.
-//! 4. **Whitespace-normalised fuzzy.** Report-only. It never applies: it only tells the caller
-//!    in `closest.whitespace_only` that the text differs in whitespace alone. Applying it could
-//!    rewrite Python, YAML or string literals.
-
 use hx_proto::txn::FailureKind;
 
 use super::Failure;
@@ -17,7 +7,6 @@ use super::text::{
 };
 use crate::limits::Limits;
 
-/// Applies one replacement to `text`.
 pub fn replace(
     text: &str,
     old: &str,
@@ -102,7 +91,6 @@ fn no_match(lines: &[Line<'_>], old_lines: &[&str], limits: &Limits) -> Failure 
     f
 }
 
-/// Start indexes of every window of `m` lines that satisfies `pred`.
 fn windows(lines: &[Line<'_>], m: usize, pred: impl Fn(&[Line<'_>]) -> bool) -> Vec<usize> {
     if m == 0 || m > lines.len() {
         return Vec::new();
@@ -149,7 +137,6 @@ fn tier_indent_shift(
 ) -> Option<Result<String, Failure>> {
     let want = dedent(old_lines);
     let found = windows(lines, old_lines.len(), |w| {
-        // Cheap pre-check first: the trimmed lines must agree before we allocate to dedent.
         w.iter()
             .zip(old_lines)
             .all(|(l, o)| l.text.trim() == o.trim())
@@ -172,7 +159,7 @@ fn tier_indent_shift(
     )
 }
 
-#[allow(clippy::too_many_arguments)] // One internal call site pair; a struct would only rename the arguments.
+#[allow(clippy::too_many_arguments)]
 fn finish(
     text: &str,
     lines: &[Line<'_>],
@@ -193,7 +180,6 @@ fn finish(
             let replacement =
                 format_replacement(window, old_lines, old_trailing_nl, new, eol, reindent);
             let from = window[0].start;
-            // Deleting whole lines (`new` empty) also removes the last line's terminator.
             let to = if new.is_empty() && old_trailing_nl {
                 window[m - 1].end_with_eol
             } else {
@@ -247,8 +233,6 @@ fn format_replacement(
         return String::new();
     }
     let mut out = new_lines.join(eol);
-    // The window excludes the last line's terminator, so only add one when `new` ends a line
-    // that `old` did not.
     if new_trailing_nl && !old_trailing_nl {
         out.push_str(eol);
     }
@@ -290,7 +274,6 @@ mod tests {
             "fn greet() {\n    let msg = \"hi\";\n}",
             "fn greet() {\n    let msg = \"hello\";\n}",
         );
-        // Indent differs too (file is indented), so this exercises tier 3 on a CRLF file.
         assert_eq!(
             out.unwrap(),
             "mod inner {\r\n    fn greet() {\r\n        let msg = \"hello\";\r\n    }\r\n}\r\n"
@@ -318,7 +301,6 @@ mod tests {
     #[test]
     fn deleting_lines_in_a_crlf_file_leaves_no_blank_line() {
         let out = run("a\r\nb\r\nc\r\n", "b\n", "").unwrap();
-        // `b\n` does not match exactly (the file has \r\n), so tier 2 handles it.
         assert_eq!(out, "a\r\nc\r\n");
     }
 
@@ -357,7 +339,6 @@ mod tests {
     fn indent_shift_ambiguity_lists_candidates() {
         let original = "  x = 1\n\n    x = 1\n";
         let f = run(original, "x = 1", "x = 2");
-        // Exact matches twice, so tier 1 already reports it.
         assert_eq!(f.unwrap_err().candidate_lines, vec![1, 3]);
         let f = run("  x = 1\ny\n    x = 1\n", "x = 1\ny", "z").unwrap();
         assert_eq!(f, "  z\n    x = 1\n");

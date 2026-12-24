@@ -1,11 +1,8 @@
-//! The closest region of a file to some wanted lines. Report-only: it never decides an edit.
-
 use hx_proto::txn::ClosestMatch;
 
 use super::text::{Line, normalize_ws};
 use crate::limits::Limits;
 
-/// How many needle lines are sampled to rank windows. Ranking costs O(file lines x this).
 const SAMPLE: usize = 8;
 
 struct Prepared<'a> {
@@ -47,7 +44,6 @@ fn jaccard(a: &[String], b: &[String]) -> f64 {
     }
 }
 
-/// Line counts are far below 2^52, so the conversion is exact.
 #[allow(clippy::cast_precision_loss)]
 fn count_f64(n: usize) -> f64 {
     n as f64
@@ -67,7 +63,6 @@ fn clamp_u32(n: usize) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
 }
 
-/// Finds the region of `lines` closest to `needle`, or `None` if either is empty.
 #[must_use]
 pub fn closest(lines: &[Line<'_>], needle: &[&str], limits: &Limits) -> Option<ClosestMatch> {
     if lines.is_empty() || needle.is_empty() {
@@ -126,7 +121,6 @@ pub fn closest(lines: &[Line<'_>], needle: &[&str], limits: &Limits) -> Option<C
     })
 }
 
-/// Joins lines with `\n`, capped by line count and byte size.
 fn snippet<'a>(lines: impl Iterator<Item = &'a str>, limits: &Limits) -> String {
     let mut out = String::new();
     for (count, line) in lines.enumerate() {

@@ -1,7 +1,3 @@
-//! Failures and crashes at every step of a transaction: the tree is never left half-applied, and
-//! recovery after a crash gives the tree back exactly.
-// Integration-test helpers are not `#[test]` functions, so clippy's allow-*-in-tests config does not
-// reach them. Failing loudly is exactly what test code should do.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
@@ -91,7 +87,6 @@ fn a_crash_at_any_step_is_recoverable() {
         match engine().apply_with(&params, &never(), &Faults::crash_at(k)) {
             Ok(_) => {
                 assert!(k > 10, "the loop exercised too few steps ({k})");
-                // Every durable state was seen: unfinished, prepared, applying, applied.
                 assert!(
                     classes
                         .is_superset(&["discarded", "restored", "pending"].into_iter().collect()),
@@ -110,7 +105,6 @@ fn a_crash_at_any_step_is_recoverable() {
         if !r.restored.is_empty() {
             classes.insert("restored");
         }
-        // A crash right after the last write leaves a complete transaction waiting for a verdict.
         for id in &r.pending {
             classes.insert("pending");
             engine().restore(&fx.journal_ref(id), &never()).unwrap();
@@ -148,7 +142,7 @@ fn a_failed_restore_keeps_the_journal_and_recover_finishes_it() {
                 let r = recover(&fx);
                 assert_eq!(r.restored, vec![id], "step {k}");
             }
-            Err(_) => {} // Failed while preparing: nothing to restore.
+            Err(_) => {}
         }
         assert_eq!(snapshot(&fx.root), before, "step {k}");
         assert!(fx.journal_entries().is_empty(), "step {k}");
@@ -169,7 +163,6 @@ fn restore_can_fail_midway_and_be_retried() {
                 return;
             }
             Err(Error::RestoreFailed { .. }) => {
-                // The journal is still there and a second attempt finishes the job.
                 engine().restore(&r, &never()).unwrap();
                 assert_eq!(snapshot(&fx.root), before, "restore step {j}");
                 assert!(fx.journal_entries().is_empty());
@@ -202,7 +195,6 @@ fn recover_leaves_completed_transactions_pending() {
 #[test]
 fn recover_skips_a_journal_a_live_transaction_holds() {
     let (fx, before, params) = setup();
-    // Crash mid-apply, then pretend another process still owns the journal.
     let crash = Faults::crash_at(8);
     assert!(matches!(
         engine().apply_with(&params, &never(), &crash),
@@ -229,7 +221,6 @@ fn recover_skips_a_journal_a_live_transaction_holds() {
 #[test]
 fn recover_deletes_half_written_and_half_deleted_journals() {
     let (fx, before, params) = setup();
-    // Crash while the journal is being written (before the manifest exists).
     assert!(matches!(
         engine().apply_with(&params, &never(), &Faults::crash_at(1)),
         Err(Error::InjectedCrash)
@@ -298,4 +289,89 @@ fn restoring_while_the_transaction_is_live_is_refused() {
         engine().restore(&fx.journal_ref(&id), &never()),
         Err(Error::JournalBusy(_))
     ));
+}
+
+#[test]
+fn a_restore_leaves_a_created_directory_that_holds_a_file_of_someone_else() {
+    let (fx, _, params) = setup();
+    let applied = engine().apply(&params, &never()).unwrap();
+    put(&fx.root, "new/deep/theirs.txt", "theirs\n", 0o644);
+    engine()
+        .restore(&fx.journal_ref(&applied.journal_id), &never())
+        .unwrap();
+    assert!(!fx.root.join("new/deep/er").exists());
+    assert_eq!(
+        fs::read_to_string(fx.root.join("new/deep/theirs.txt")).unwrap(),
+        "theirs\n"
+    );
+}
+
+#[test]
+fn a_restored_journal_that_was_not_deleted_is_never_restored_again() {
+    let (fx, _, params) = setup();
+    let applied = engine().apply(&params, &never()).unwrap();
+    let journal = Journal::open(&fx.journals, &applied.journal_id).unwrap();
+    journal.set_state(hx_txn::journal::State::Restored).unwrap();
+    drop(journal);
+    put(&fx.root, "a.txt", "later work\n", 0o644);
+    let later = snapshot(&fx.root);
+
+    let r = recover(&fx);
+    assert_eq!(r.discarded, vec![applied.journal_id]);
+    assert_eq!(snapshot(&fx.root), later);
+    assert!(fx.journal_entries().is_empty());
+}
+
+#[test]
+fn a_restore_removes_the_temp_files_a_killed_transaction_left() {
+    let (fx, before, params) = setup();
+    assert!(matches!(
+        engine().apply_with(&params, &never(), &Faults::crash_at(8)),
+        Err(Error::InjectedCrash)
+    ));
+    let id = fx.journal_entries().pop().unwrap();
+    let journal = Journal::open(&fx.journals, &id).unwrap();
+    let at = journal
+        .manifest()
+        .entries
+        .iter()
+        .position(|e| e.path == "a.txt")
+        .unwrap();
+    drop(journal);
+    let tmp = hx_txn::restore::apply_tmp_name(&id, at);
+    put(&fx.root, &tmp, "half", 0o600);
+    recover(&fx);
+    assert_eq!(snapshot(&fx.root), before);
+}
+
+#[test]
+fn a_transaction_waits_for_the_workspace_lock_and_then_says_busy() {
+    let fx = fixture();
+    put(&fx.root, "a.txt", "one\n", 0o644);
+    let edit = |old: &str, new: &str| fx.apply_params(vec![replace("a.txt", old, new)]);
+    engine().apply(&edit("one", "two"), &never()).unwrap();
+    let lock = fs::read_dir(&fx.journals)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| {
+            p.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with(".workspace-")
+        })
+        .unwrap();
+    let held = fs::OpenOptions::new().write(true).open(lock).unwrap();
+    held.try_lock().unwrap();
+    let hurried = hx_txn::Engine::with_limits(hx_txn::Limits {
+        lock_timeout: std::time::Duration::from_millis(50),
+        ..hx_txn::Limits::default()
+    });
+    assert!(matches!(
+        hurried.apply(&edit("two", "three"), &never()),
+        Err(Error::WorkspaceBusy)
+    ));
+    assert_eq!(fs::read_to_string(fx.root.join("a.txt")).unwrap(), "two\n");
+    drop(held);
+    hurried.apply(&edit("two", "three"), &never()).unwrap();
 }

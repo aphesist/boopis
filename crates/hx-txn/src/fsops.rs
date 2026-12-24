@@ -1,5 +1,3 @@
-//! File-system primitives, all through a [`cap_std::fs::Dir`] so nothing can leave the root.
-
 use std::collections::BTreeSet;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -9,18 +7,13 @@ use cap_std::fs::{Dir, Metadata, OpenOptions};
 
 use crate::held::{self, Parent};
 
-/// The metadata the journal preserves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Meta {
-    /// Unix permission bits (`0o7777`), `None` where the platform has none.
     pub mode: Option<u32>,
-    /// Modification time as nanoseconds since the epoch.
     pub mtime_ns: Option<i64>,
-    /// Size in bytes.
     pub len: u64,
 }
 
-/// Reads the preserved metadata out of a `Metadata`.
 #[must_use]
 pub fn meta_of(md: &Metadata) -> Meta {
     #[cfg(unix)]
@@ -52,13 +45,6 @@ fn system_time(ns: i64) -> SystemTime {
     }
 }
 
-/// Opens a regular file, refuses it if larger than `max`, and returns its bytes and metadata.
-///
-/// No symlink is followed, at any component or at the file itself, and a FIFO or device swapped
-/// in after the path was checked is refused (`InvalidInput`) instead of hanging the read.
-///
-/// # Errors
-/// The open or read fails, the file is not regular, or it is too large (`InvalidData`).
 pub fn read_file(root: &Dir, rel: &Path, max: u64) -> io::Result<(Vec<u8>, Meta)> {
     let (mut file, md) = Parent::open(root, rel)?.open_regular()?;
     if md.len() > max {
@@ -79,23 +65,9 @@ pub fn read_file(root: &Dir, rel: &Path, max: u64) -> io::Result<(Vec<u8>, Meta)
     Ok((bytes, meta))
 }
 
-/// The permission bits an edited file may carry: setuid, setgid and sticky never survive a write.
 #[cfg(unix)]
 const MODE_MASK: u32 = 0o777;
 
-/// Writes `bytes` to `rel` atomically: a temp file in the same directory, fsync, rename.
-///
-/// With `mode` the permission bits are set exactly (so an executable stays executable), minus
-/// setuid, setgid and sticky: an edited file never gains them. Without it the process umask
-/// decides. With `mtime_ns` the modification time is set before the rename (used by restore).
-///
-/// The directory is opened once, without following a symlink, and held until the rename, so the
-/// temp file and the rename always meet in the same directory. When there is a mode to keep, the
-/// temp file starts at 0600 and takes that mode before the first byte goes in: the contents of a
-/// private file are never readable by anyone else, not even for an instant.
-///
-/// # Errors
-/// Any step fails. The temp file is removed on failure.
 pub fn write_atomic(
     root: &Dir,
     rel: &Path,
@@ -114,9 +86,6 @@ pub fn write_atomic(
     result
 }
 
-/// Creates the temp file, exclusively and never through a symlink. With a mode to keep it is
-/// private (0600) until [`write_tmp`] sets that mode; a new file has no prior mode to protect,
-/// so the umask decides, as it does for any file the user creates.
 fn create_tmp(dir: &Dir, tmp: &Path, private: bool) -> io::Result<cap_std::fs::File> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
@@ -141,8 +110,6 @@ fn write_tmp(
     #[cfg(unix)]
     if let Some(m) = mode {
         use cap_std::fs::PermissionsExt;
-        // Before the contents: the final mode (which may be 0444) cannot block the write, as the
-        // file is already open for writing.
         file.set_permissions(cap_std::fs::Permissions::from_mode(m & MODE_MASK))?;
     }
     #[cfg(not(unix))]
@@ -155,10 +122,6 @@ fn write_tmp(
     std_file.sync_all()
 }
 
-/// Removes a file or symlink if it is there. A directory is an error.
-///
-/// # Errors
-/// Anything but "not found".
 pub fn remove_if_exists(root: &Dir, rel: &Path) -> io::Result<bool> {
     let parent = match Parent::open(root, rel) {
         Ok(p) => p,
@@ -172,60 +135,33 @@ pub fn remove_if_exists(root: &Dir, rel: &Path) -> io::Result<bool> {
     }
 }
 
-/// `lstat` of `rel`: the entry itself, through parents that are not symlinks.
-///
-/// # Errors
-/// `NotFound`, or a parent that is a symlink or not a directory.
 pub fn lstat(root: &Dir, rel: &Path) -> io::Result<Metadata> {
     let parent = Parent::open(root, rel)?;
     parent.dir.symlink_metadata(&parent.name)
 }
 
-/// The target text of the symlink at `rel`, through parents that are not symlinks.
-///
-/// # Errors
-/// `rel` is not a symlink, or a parent is a symlink or missing.
 pub fn read_link(root: &Dir, rel: &Path) -> io::Result<PathBuf> {
     let parent = Parent::open(root, rel)?;
     parent.dir.read_link_contents(&parent.name)
 }
 
-/// Creates the directory `rel` (its parent must exist), through parents that are not symlinks.
-///
-/// # Errors
-/// `AlreadyExists`, or a parent that is a symlink or missing.
 pub fn create_dir(root: &Dir, rel: &Path) -> io::Result<()> {
     let parent = Parent::open(root, rel)?;
     parent.dir.create_dir(&parent.name)
 }
 
-/// Creates `rel` and its missing parents; a symlink anywhere on the way is an error.
-///
-/// # Errors
-/// A component is a symlink or not a directory, or a directory cannot be created.
 pub fn create_dir_all(root: &Dir, rel: &Path) -> io::Result<()> {
     held::create_dir_all(root, rel).map(|_| ())
 }
 
-/// Removes the empty directory `rel`, through parents that are not symlinks.
-///
-/// # Errors
-/// As `remove_dir`, or a parent that is a symlink or missing.
 pub fn remove_dir(root: &Dir, rel: &Path) -> io::Result<()> {
     let parent = Parent::open(root, rel)?;
     parent.dir.remove_dir(&parent.name)
 }
 
-/// Fsyncs each directory so the renames and unlinks in it are durable.
-///
-/// # Errors
-/// A directory cannot be opened or synced. Directory fsync is skipped on Windows, which has no
-/// equivalent.
 pub fn sync_dirs(root: &Dir, dirs: &BTreeSet<PathBuf>) -> io::Result<()> {
     #[cfg(unix)]
     for d in dirs {
-        // `held::open_dir` opens a plain read-only descriptor: a handle from cap-std's `open_dir`
-        // is `O_PATH` on Linux, and fsync on it fails with EBADF.
         held::open_dir(root, d)?.into_std_file().sync_all()?;
     }
     #[cfg(not(unix))]
@@ -233,11 +169,6 @@ pub fn sync_dirs(root: &Dir, dirs: &BTreeSet<PathBuf>) -> io::Result<()> {
     Ok(())
 }
 
-/// Recreates a symlink with the exact stored target text.
-///
-/// # Errors
-/// The link cannot be created (a parent that is a symlink is refused), or the platform does not
-/// support it here.
 pub fn make_symlink(root: &Dir, target: &Path, rel: &Path) -> io::Result<()> {
     #[cfg(not(windows))]
     {
@@ -287,7 +218,6 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let t = tempfile::tempdir().unwrap();
         let root = open(t.path());
-        // Private from the first instant, whatever the umask.
         let file = create_tmp(&root, Path::new(".tmp"), true).unwrap();
         assert_eq!(file.metadata().unwrap().mode() & 0o777, 0o600);
         drop(file);
@@ -302,8 +232,6 @@ mod tests {
             write_atomic(&root, Path::new("f"), ".tmp", b"x", Some(given), None).unwrap();
             let md = std::fs::metadata(t.path().join("f")).unwrap();
             assert_eq!(md.permissions().mode() & 0o7777, kept, "{given:o}");
-            // A kept mode of 0 leaves a file nobody may read, root excepted (so it passed as root and
-            // failed for everyone else): open it up before reading it back.
             std::fs::set_permissions(t.path().join("f"), std::fs::Permissions::from_mode(0o600))
                 .unwrap();
             assert_eq!(std::fs::read(t.path().join("f")).unwrap(), b"x");
@@ -347,7 +275,6 @@ mod tests {
         let root = open(t.path());
         assert!(read_file(&root, Path::new("f"), 10).is_ok());
         assert!(read_file(&root, Path::new("link"), 10).is_err());
-        // Returns at once instead of blocking for a writer.
         assert!(read_file(&root, Path::new("pipe"), 10).is_err());
     }
 
@@ -355,9 +282,7 @@ mod tests {
     fn atomic_write_cleans_up_when_rename_fails() {
         let t = tempfile::tempdir().unwrap();
         let root = open(t.path());
-        // The parent directory does not exist, so creating the temp file fails.
         assert!(write_atomic(&root, Path::new("missing/f"), ".tmp", b"x", None, None).is_err());
-        // The target is a directory, so the rename fails after the temp file was written.
         std::fs::create_dir(t.path().join("d")).unwrap();
         assert!(write_atomic(&root, Path::new("d"), ".tmp", b"x", None, None).is_err());
         assert!(!t.path().join(".tmp").exists());
