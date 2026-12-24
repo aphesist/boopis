@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ModelChoice } from '../../data/types';
-import { SETTINGS_VALUE, governedUnavailableEntries, smartPreview } from './model-menu';
+import { SETTINGS_VALUE, governedUnavailableEntries, modelEntries, smartPreview } from './model-menu';
 
 const F = { available: false, why: 'tier \'free\' runs nous/welcome, which is not a frontier model.', sentence: 'Claude Opus 5.5 or later and Gemini 4 Carbon or later', allowed: ['Claude Opus 5.5', 'Gemini 4 Carbon'] };
 
@@ -30,4 +30,8 @@ describe('smartPreview never previews a heavy model (ADR-0037)', () => {
   it('previews nothing when every tier is heavy', () => {
     expect(smartPreview([ch(P, 'fable', 0), ch('xai', 'grok-4.7', 1)], { text: 'design it' })).toBeNull();
   });
+});
+
+it('the model answering now is on the list, though the engine did not offer it', () => {
+  expect(JSON.stringify(modelEntries([], { current: 'nous/hermes-4', governed: false }))).toContain('"nous/hermes-4"');
 });

@@ -27,6 +27,13 @@ describe('the search field', () => {
     open(createMockStore({})); await tick(20);
     expect(document.activeElement).toBe(field());
   });
+  it('is not given the focus while a control of the store has it', async () => {
+    open(createMockStore({})); await tick(20);
+    const kept = document.createElement('button');
+    root.append(kept); kept.focus();
+    view?.show('browse'); await tick(20);
+    expect(document.activeElement).toBe(kept);
+  });
 });
 
 describe('what the person is on', () => {

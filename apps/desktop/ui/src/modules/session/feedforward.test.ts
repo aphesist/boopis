@@ -128,10 +128,10 @@ describe('feedforward: revisions, one read in flight (section 4, test 12)', () =
     const h = harness();
     h.r.input(DRAFT, DRAFT.length, true);
     h.r.forget();
+    h.r.input(DRAFT, DRAFT.length, true);
     h.calls[0]?.resolve(answer(h.calls[0].req, [mark('ship it')]));
     await flush();
     expect(h.r.marks()).toEqual([]);
-    h.r.input(DRAFT, DRAFT.length, true);
     expect(h.calls.map((c) => c.req.draftId)).toEqual(['draft-1', 'draft-2']);
   });
 
@@ -174,6 +174,10 @@ describe('feedforward: re-anchoring (section 5, test 14)', () => {
     const second = t.lastIndexOf('the tests');
     expect(reanchor({ at: second, text: 'the tests' }, t, 'x' + t)).toBe(second + 1);
     expect(reanchor({ at: t.indexOf('the tests'), text: 'the tests' }, t, t + ' now')).toBe(t.indexOf('the tests'));
+    const first = t.indexOf('the tests');
+    expect(reanchor({ at: first, text: 'the tests' }, t, t.replace('the tests', 'the test'))).toBeNull();
+    const far = 'x'.repeat(40);
+    expect([reanchor({ at: 0, text: 'ship' }, far + 'ship', far + 'ship'), reanchor({ at: 0, text: 'ship' }, far + 'xship', far + 'xship')]).toEqual([40, null]);
     expect(editOf('abcdef', 'abXdef')).toEqual({ from: 2, oldEnd: 3, nowEnd: 3 });
   });
 });
@@ -239,6 +243,9 @@ describe('feedforward: choosing, the row, and what travels (sections 7.1, 9)', (
     h.set({ on: false });
     h.r.refresh();
     expect(h.r.marks()).toEqual([]);
+    h.set({ on: true });
+    expect(h.r.marks()).toEqual([]);
+    h.set({ on: false });
     expect(h.r.commit()).toBeNull();
   });
 

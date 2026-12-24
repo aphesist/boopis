@@ -5,6 +5,7 @@ import { setState } from '../../core/state';
 import { data, setProvider } from '../../data';
 import type { AgentTurn, ChildTask, Conversation, ConversationEvent, DataProvider, FormSpec, Turn } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
+import { parseCss, read } from '../../guards/scan';
 import { emitter, store } from '../../data/store';
 import { syncDividers } from './attribution';
 import { childrenBlock, resetChildren, upsertChild } from './children';
@@ -18,6 +19,7 @@ const you = (id = 'u1'): Turn => ({ id, role: 'user', at: '09:42', text: 'Fix it
 const agent = (o: Partial<AgentTurn> = {}): AgentTurn => ({ id: 'a1', role: 'assistant', model: 'sonnet 5.5', time: '', cost: '', stepCount: 0, steps: [], paragraphs: ['Reading the dock first.'], bullets: [], status: 'running', ...o });
 const EDIT: FormSpec = { id: 'f1', kind: 'permission', title: 'Allow this change?', file: 'dock.css', diff: '+a\n-b', schema: { properties: { choice: { type: 'string', enum: ['once', 'session', 'deny'] } } } };
 const YES = { ok: true };
+const CAPS = store({ launch: { efforts: ['low'], careful: { supervised: YES, auto_edits: YES, auto: YES, full: YES } }, session: { changeEffort: YES, changeModel: YES } });
 const GATE = { checks: ['tests'], output: ['FAIL'], files: ['dock.css'], note: 'Nothing was kept.' };
 const tick = (ms = 0): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
 let root: HTMLElement, ev: ReturnType<typeof emitter<ConversationEvent>>, turns: Turn[];
@@ -95,7 +97,7 @@ describe('the composer', () => {
     expect(document.activeElement).toBe(text());
   });
   it('says why an effort was refused', async () => {
-    boot([you()], (p) => ({ sessionControls: { ...p.sessionControls, launch: store({ folder: '/w', careful: 'auto', effort: null, fellBack: false }), capabilities: store({ launch: { efforts: ['low'], careful: { supervised: YES, auto_edits: YES, auto: YES, full: YES } }, session: { changeEffort: YES, changeModel: YES } }), setEffort: () => Promise.resolve('This engine cannot change the effort now.') } as never }));
+    boot([you()], (p) => ({ sessionControls: { ...p.sessionControls, launch: store({ folder: '/w', careful: 'auto', effort: null, fellBack: false }), capabilities: CAPS, setEffort: () => Promise.resolve('This engine cannot change the effort now.') } as never }));
     let pickOf: (v: string) => void = () => undefined;
     openWhoAnswers(root, { sessionId: 's1', place: 'above', align: 'start', open: (_a, m) => { pickOf = m.onSelect as (v: string) => void; return null; } });
     pickOf('__effort:low');
@@ -150,7 +152,33 @@ describe('a turn', () => {
   });
 });
 
+describe('the thread', () => {
+  it('ends with the line that says the engine stopped', async () => {
+    boot([you()], (p) => ({ engine: { ...p.engine, state: store({ stopped: true, why: null, restarting: false }) } as never }));
+    await tick();
+    expect(q('.ss-col').lastElementChild?.hasAttribute('data-engine')).toBe(true);
+  });
+  it('with no folder to work in sends nothing, keeps your words and asks for the folder', () => {
+    const send = vi.fn(), pickFolder = vi.fn(() => Promise.resolve(null));
+    boot([], (p) => ({ sessions: { ...data().sessions, ...p.sessions, send, list: store([{ id: 's1', project: 'boopis', title: 'New session', when: '', branch: '', draft: true }]), conversation: () => ({ snapshot: (): Conversation => ({ turns }), subscribe: (fn) => ev.subscribe(fn) }) }, sessionControls: { ...p.sessionControls, launch: store({ folder: null, careful: 'auto', effort: null, fellBack: false }), capabilities: CAPS, pickFolder } as never }));
+    const box = q('.ss-new__composer .k7-composer__text');
+    box.textContent = 'Fix the dock';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect([send.mock.calls.length, box.textContent, pickFolder.mock.calls.length]).toEqual([0, 'Fix the dock', 1]);
+  });
+  it('keeps the room of what stands over its foot', () => {
+    const own = parseCss(read('src/modules/session/session.css')).rules.filter((r) => r.selector === '.ss-scroll').flatMap((r) => r.decls);
+    expect(own.find((d) => d.prop === '--hx-dock-space')?.value).toBe('var(--hx-dock-space-to)');
+  });
+});
+
 describe('the details', () => {
+  it('say under Use what the engine said of a cap or a mode it did not take', () => {
+    boot([you()], (p) => ({ details: { ...p.details, todos: store([]), notes: store({ governance: 'The cap was not changed.' }) } as never }));
+    VIEW.current = 's1';
+    expect(detailsHTML()).toContain('The cap was not changed.');
+  });
   it('a new session with nothing in it has none; its first turn gives it some', () => {
     boot([], (p) => ({ sessions: { ...data().sessions, ...p.sessions, list: store([{ id: 's1', project: 'boopis', title: 'New session', when: '', branch: '', draft: true }]), conversation: () => ({ snapshot: (): Conversation => ({ turns }), subscribe: (fn) => ev.subscribe(fn) }) }, sessionControls: undefined as never }));
     VIEW.current = 's1';
