@@ -133,3 +133,45 @@ def test_stop_names_a_worker_of_its_own_session(world: World) -> None:
     assert ship.done()["code"] == "ask_withdrawn"
     world.stop(status="interrupted")
     assert len(world.ctx.hermes.launched) == 1
+
+
+def test_a_stop_that_comes_with_the_answer_writes_nothing(world: World, monkeypatch: Any) -> None:
+    from boopis.governance import consent
+
+    world.dispatch()
+    monkeypatch.setattr(consent, "require", lambda *_: stop(world) and None)
+    assert world.ship().done()["status"] == "refused"
+    assert world.payloads("ship.applied") == []
+    assert world.text == BEFORE
+
+
+def test_a_stop_before_the_gate_runs_no_gate(world: World, monkeypatch: Any) -> None:
+    from boopis.ship import finish
+
+    world.state.careful = "auto"
+    world.dispatch()
+    kept, ran = finish.record, []
+
+    def record(state: Any, rt: Any, type_: str, *rest: Any) -> None:
+        kept(state, rt, type_, *rest)
+        if type_ == "task.submitted":
+            stop(world)
+
+    monkeypatch.setattr(finish, "record", record)
+    monkeypatch.setattr(finish.gate_mod, "run_gate", lambda **kw: ran.append(kw))
+    assert world.ship().done()["status"] == "restored"
+    assert ran == []
+    assert world.text == BEFORE
+
+
+def test_a_stopped_task_launches_nothing_even_when_asked_to(world: World) -> None:
+    from boopis.governance.engine import LaunchError, launch
+    from boopis.governance.state import first_step
+
+    world.dispatch()
+    run = world.rt.cascades.active(SID)
+    assert run is not None
+    run.stopped = True
+    with pytest.raises(LaunchError, match="stopped"):
+        launch(world.rt, world.state, run, first_step(), None)
+    assert len(world.ctx.hermes.launched) == 1

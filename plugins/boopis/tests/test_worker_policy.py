@@ -262,3 +262,11 @@ def test_a_secret_in_code_is_masked_counted_and_offers_no_always(world: World, r
     assert form["schema"]["properties"]["choice"]["enum"] == ["once"]
     form_cancel({"form_id": form["form_id"]})
     call.done()
+
+
+def test_a_ship_from_inside_a_cell_does_not_ask_for_itself(tmp_path: Path) -> None:
+    session = SessionPolicy(mode="governed", cwd=str(tmp_path), role="worker", careful="supervised", surface="session")
+    for source in ("kernel", "mod"):
+        decision = check(ToolCall("ship", EDIT, "s", "c", source=source), session)  # type: ignore[arg-type]
+        assert not decision.asked_by_tool
+        assert decision.directive() is not None

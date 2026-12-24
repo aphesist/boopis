@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -197,3 +198,11 @@ def test_a_change_that_does_not_come_out_as_checked_is_not_shown(world: World) -
     assert client is not None
     with pytest.raises(shown.Unshowable):
         shown.change(str, client, world.root, [ReplaceEdit("a + b", "a - b", "calc.py")], planned)
+
+
+def test_what_is_shown_is_read_from_the_bytes_that_were_checked(tmp_path: Path) -> None:
+    file = tmp_path / "a.py"
+    file.write_text("one\n")
+    assert shown._text(file, hashlib.sha256(b"one\n").hexdigest()) == "one\n"
+    with pytest.raises(shown.Unshowable):
+        shown._text(file, hashlib.sha256(b"two\n").hexdigest())
