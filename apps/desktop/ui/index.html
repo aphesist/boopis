@@ -7,17 +7,14 @@
 <link rel="icon" href="data:,">
 </head>
 <body data-ui="v7">
-<!-- the first frame's ground in the saved theme: the body is a v7 root, and this classic script (public/early-theme.js; the CSP allows scripts of its own origin only) puts the saved theme on it before anything paints -->
 <script src="./early-theme.js"></script>
 <div id="hx-app" class="hx ui-root is-booting" data-tab="session" data-left="open" data-right="closed" data-dock="on">
 
-  <!-- the floating chrome (DESIGN-SYSTEM.md v7 7, 19; the kit's WindowChrome, drawn by the shell at boot): no bar, a 56 px drag region -->
   <header class="hx-bar" id="hx-chrome" data-tauri-drag-region="deep"></header>
 
   <aside class="hx-side" id="hx-side" aria-label="Sessions and bots">
     <div class="hx-side__inner">
 
-      <!-- the open sidebar's head: the Sessions / Bots pill and New (screen 13); the kit's, drawn by the shell -->
       <div class="hx-side__head">
         <div class="hx-side__open">
           <div class="hx-seg-slot" id="hx-seg"></div>
@@ -25,13 +22,10 @@
         </div>
       </div>
 
-      <!-- the two lists, one per tab: ScrollFrames, drawn by the shell (chrome.ts) -->
       <div id="hx-sidebar-list" class="hx-side__list"></div>
 
-      <!-- you, Store and Settings at the foot (screen 12); the kit's, drawn by the shell -->
       <div class="hx-foot" id="hx-foot"></div>
     </div>
-    <!-- the rail (sidebar collapsed): a ScrollFrame drawn by the shell (chrome.ts), its scroller #hx-rail filled by the bots module with the kit's Rail -->
   </aside>
 
   <main class="hx-ground" id="hx-ground">
@@ -50,16 +44,12 @@
   <div class="hx-palette" id="hx-palette" hidden></div>
   <div class="hx-palette-scrim" aria-hidden="true"></div>
 
-  <!-- Settings: the kit's large dialog (board 14, S39), drawn into this <dialog> by modules/settings -->
   <dialog class="hx-dialog hx-settings" id="hx-settings" aria-label="Settings"></dialog>
 
-  <!-- the Store (board 15) and the shortcut sheet: the kit's wide dialog, drawn into these <dialog>s by modules/shell/dialogs.ts -->
   <dialog class="hx-dialog hx-store-dialog" id="hx-store" aria-label="Store" data-place="centre"></dialog>
   <dialog class="hx-dialog hx-keysheet" id="hx-keys-sheet" aria-label="Keyboard shortcuts" data-place="centre"></dialog>
-  <!-- New bot: the kit's form dialog, drawn into this <dialog> by modules/bots/new-bot-dialog.ts -->
   <dialog class="hx-dialog hx-newbot" id="hx-new-bot" aria-label="New bot" data-place="centre"></dialog>
   <div class="hx-goto" id="hx-goto" role="status" hidden></div>
-  <!-- the floating Notice's layer (kit.notify): a v7 root, on the column's centre line at the top of the work -->
   <div class="hx-notify" id="hx-notify" data-notify-host></div>
   <div class="ui-sr" id="hx-sr" aria-live="polite"></div>
 </div>
