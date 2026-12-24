@@ -42,6 +42,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from started import Started, refuse_if_held
+
 PORT = 4466
 CDP_PORT = 9222  # the web view's debugging port in the Windows test build (desktop-window.yml)
 WINDOWS = sys.platform == "win32"
@@ -451,6 +453,8 @@ def main() -> int:
     a = ap.parse_args()
     app = str(Path(a.app).resolve())
     expect = a.expect or ("close" if a.tiling else "mac" if sys.platform == "darwin" else "all")
+    refuse_if_held(PORT, *([CDP_PORT] if WINDOWS else []))
+    started = Started()
     profile = Path(tempfile.mkdtemp(prefix="hx-window-"))
     env = {
         k: v
@@ -469,7 +473,6 @@ def main() -> int:
         # WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, which WebView2 ignores when the app names its own browser arguments, as
         # every Tauri app does. So the app under test is built with the switch in its window's `additionalBrowserArgs`
         # (desktop-window.yml), started here, and msedgedriver attaches to it.
-        app_proc = subprocess.Popen([app], env=env)
         cmd = [a.native_driver, f"--port={PORT}", "--verbose", f"--log-path={driver_log}"]
         options = {"debuggerAddress": f"127.0.0.1:{CDP_PORT}"}
         caps = {"capabilities": {"alwaysMatch": {"browserName": "webview2", "ms:edgeOptions": options}}}
@@ -505,9 +508,11 @@ def main() -> int:
             binary = str(shim)
         cmd = ["xvfb-run", "-a", "-s", "-screen 0 1440x900x24", "WebKitWebDriver", f"--port={PORT}"]
         caps = {"capabilities": {"alwaysMatch": {"webkitgtk:browserOptions": {"binary": binary, "args": []}}}}
-    proc = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=None)
     d = Driver(PORT)
     try:
+        if WINDOWS:
+            app_proc = started.run([app], env=env)
+        started.run(cmd, env=env, stdout=subprocess.DEVNULL, stderr=None)
         if app_proc:
             print("web view:", json.dumps(wait_for(cdp_version, f"the web view's debugging port {CDP_PORT}", 90)))
         wait_for(lambda: d.call("GET", "/status").get("value", {}).get("ready") is not None, "the web driver")
@@ -603,13 +608,7 @@ def main() -> int:
     finally:
         with contextlib.suppress(Exception):
             d.call("DELETE", f"/session/{d.sid}", timeout=15)
-        for p in (proc, app_proc):
-            if p and p.poll() is None:
-                p.terminate()
-                try:
-                    p.wait(10)
-                except subprocess.TimeoutExpired:
-                    p.kill()
+        started.stop()
         shutil.rmtree(profile, ignore_errors=True)
 
 

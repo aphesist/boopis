@@ -43,12 +43,12 @@ HX_E2E_HERMES_ENV=$HOME/hermes-e2e HX_BIN=<app>/usr/bin/hx HX_SMOKE_HIDE=5 \
   python tests/e2e/smoke_desktop.py <app>/AppRun /tmp/smoke.png
 ```
 
-The first line takes about a minute and is needed once. The driver's port is fixed (4455), so run one at a time.
+The first line takes about a minute and is needed once. The driver's port is fixed (4455), so run one at a time. The smoke stops everything it started however it ends, and refuses to start while another program holds the port, naming it; only `kill -9` on the smoke itself leaves a driver behind.
 
 Getting `<app>`:
 
-- **From CI** (the download step is unverified). List a run's artifacts with `gh api repos/aphesist/boopis/actions/runs/<run>/artifacts`, download `boopis-linux-x86_64-appimage` from a `release.yml` run (kept 30 days) or `ci-appimage` from a `ci.yml` run (kept one day), then `chmod +x` the AppImage and run it with `--appimage-extract` in an empty folder. `<app>` is `squashfs-root`. Check that the run's commit is the one you mean to test.
-- **From your tree** (unverified, and a first build takes many minutes). Install the packages in the `rust` job of `.github/workflows/ci.yml`. Run `pnpm build:desktop` in `apps/desktop/ui`, then `cargo build -p boopis-host --bin boopis --features tauri/custom-protocol` and `cargo build -p hx`. Copy an extracted AppImage and replace `usr/bin/boopis`, `usr/bin/hx` and `usr/lib/boopis/plugin/boopis` with yours. The bundled engine stays that build's.
+- **From CI**. List a run's artifacts with `gh api repos/aphesist/boopis/actions/runs/<run>/artifacts`, download `ci-appimage` from a `ci.yml` run (kept one day) with `gh api repos/aphesist/boopis/actions/artifacts/<id>/zip > app.zip`, or `boopis-linux-x86_64-appimage` from a `release.yml` run (kept 30 days; that one is unverified), unzip it, then `chmod +x` the AppImage and run it with `--appimage-extract` in an empty folder. `<app>` is `squashfs-root`. Check that the run's commit is the one you mean to test.
+- **From your tree**. The host takes 4 to 7 minutes on this machine once its dependencies are built. Install the packages in the `rust` job of `.github/workflows/ci.yml`. Run `pnpm build:desktop` in `apps/desktop/ui`, then `cargo build -p boopis-host --bin boopis --features tauri/custom-protocol`, and `cargo build -p hx` if you changed it (that step is unverified). Copy an extracted AppImage and replace `usr/bin/boopis`, `usr/bin/hx` and `usr/lib/boopis/plugin/boopis` with yours. The bundled engine stays that build's.
 
 A change to the plugin alone: `smoke_desktop.py` copies `plugins/boopis` from your tree into the test home, so any recent build will do (read in `tests/e2e/stack.py`; not tried with a changed plugin).
 

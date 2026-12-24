@@ -74,7 +74,6 @@ import itertools
 import json
 import os
 import shutil
-import signal
 import socket
 import subprocess
 import sys
@@ -84,6 +83,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
+
+from started import Started
 
 HERE = Path(__file__).parent
 DEFAULT_DIST = HERE.parent.parent / "apps" / "desktop" / "ui" / "dist-e2e"
@@ -141,7 +142,9 @@ class Page:
         threading.Thread(target=self.http.serve_forever, daemon=True).start()
         self.port = free_port()
         env = {**os.environ, "GDK_BACKEND": "x11", "LIBGL_ALWAYS_SOFTWARE": "1"}
-        self.driver = subprocess.Popen(
+        self.started = Started()
+        self.sid = ""
+        self.started.run(
             [
                 *(["xvfb-run", "-a", "-s", "-screen 0 1440x900x24"] if own_screen else []),
                 "WebKitWebDriver",
@@ -150,11 +153,14 @@ class Page:
             env=env,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            start_new_session=True,
         )
-        self.wait_ready()
-        self.sid = self.call("POST", "/session", {"capabilities": {"alwaysMatch": {}}})["value"]["sessionId"]
-        self.call("POST", f"/session/{self.sid}/window/rect", {"width": 1280, "height": 800})
+        try:
+            self.wait_ready()
+            self.sid = self.call("POST", "/session", {"capabilities": {"alwaysMatch": {}}})["value"]["sessionId"]
+            self.call("POST", f"/session/{self.sid}/window/rect", {"width": 1280, "height": 800})
+        except BaseException:
+            self.close()
+            raise
 
     def call(self, method: str, path: str, body: object | None = None) -> dict:
         req = urllib.request.Request(
@@ -363,12 +369,7 @@ class Page:
     def close(self) -> None:
         with contextlib.suppress(Exception):
             self.call("DELETE", f"/session/{self.sid}")
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(self.driver.pid, signal.SIGTERM)
-        try:
-            self.driver.wait(10)
-        except subprocess.TimeoutExpired:
-            os.killpg(self.driver.pid, signal.SIGKILL)
+        self.started.stop()
         self.http.shutdown()
 
 

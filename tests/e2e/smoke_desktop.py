@@ -39,6 +39,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from started import Started, refuse_if_held
+
 HERE = Path(__file__).parent
 PORT = 4455
 SETUP_DONE = HERE / "setup-done.json"  # what the host's setup leaves in a home it has finished with
@@ -120,7 +122,18 @@ def main() -> int:
         return 3
     app = str(Path(sys.argv[1]).resolve())
     shot = sys.argv[2] if len(sys.argv) > 2 else None
-    stack = subprocess.Popen(
+    refuse_if_held(PORT)
+    started = Started()
+    runtime = tempfile.mkdtemp(prefix="hx-run-")
+    try:
+        return smoke(app, shot, started, runtime)
+    finally:
+        started.stop()
+        shutil.rmtree(runtime, ignore_errors=True)
+
+
+def smoke(app: str, shot: str | None, started: Started, runtime: str) -> int:
+    stack = started.run(
         # the app starts the engine itself, as it does for a person: its gateway then holds the app's secret and
         # host-ops channels, which the main bot's proposal needs (ADR-0066)
         [sys.executable, str(HERE / "serve_stack.py"), "--governed-default", "--app-gateway"],
@@ -128,7 +141,6 @@ def main() -> int:
         stdout=subprocess.PIPE,
         text=True,
     )
-    driver = None
     sid = None
     try:
         line = stack.stdout.readline()  # type: ignore[union-attr]
@@ -139,7 +151,6 @@ def main() -> int:
         marker = Path(info["home"]) / "boopis" / "setup.json"
         marker.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(SETUP_DONE, marker)
-        runtime = tempfile.mkdtemp(prefix="hx-run-")
         os.chmod(runtime, 0o700)
         env = {
             **os.environ,
@@ -156,7 +167,7 @@ def main() -> int:
             "PATH": without_runtimes(info["env"].get("PATH", os.environ.get("PATH", "")), Path(runtime) / "bin"),
         }
         display_file = Path(runtime) / "display"
-        driver = subprocess.Popen(
+        started.run(
             [
                 "xvfb-run",
                 "-a",
@@ -293,15 +304,6 @@ def main() -> int:
         if sid:
             with contextlib.suppress(Exception):
                 call("DELETE", f"/session/{sid}")
-        if driver:
-            driver.terminate()
-            try:
-                driver.wait(10)
-            except subprocess.TimeoutExpired:
-                driver.kill()
-        if stack.stdin:
-            stack.stdin.close()
-        stack.wait(60)
 
 
 def pick_project(s: str, display_file: Path, project: Path) -> None:

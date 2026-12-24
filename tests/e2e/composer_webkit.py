@@ -10,6 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from dock_webkit import DEFAULT_DIST, Page
+from started import Started
 
 INSIDE = "COMPOSER_WEBKIT_SCREEN"
 LETTER_MS = 90
@@ -250,7 +251,11 @@ def main() -> int:
     if INSIDE not in os.environ:
         os.environ[INSIDE] = "1"
         screen = ["xvfb-run", "-a", "-s", "-screen 0 1440x900x24"]
-        os.execvp(screen[0], [*screen, sys.executable, *sys.argv])
+        started = Started()
+        try:
+            return started.run([*screen, sys.executable, *sys.argv]).wait()
+        finally:
+            started.stop()
     if args.stills:
         args.stills.mkdir(parents=True, exist_ok=True)
     page = Page(args.dist, None, own_screen=False)
