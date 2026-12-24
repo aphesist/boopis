@@ -1,13 +1,3 @@
-/* The guard of ADR-0031 for the UI: boopis is the product and its engine is invisible, so no text the UI writes names it.
-   This reads every source file (not tests, not the generated bindings, not the vendored contract) and fails on a string literal
-   that says "Hermes" where a person could read it. It does not count:
-   - code identifiers: a literal with no space, in lower or upper case (`'hermes-request'`, `'hermes'`); the prose spelling
-     `Hermes` always counts;
-   - log lines (`log.*(...)`), which go to the console and Diagnostics only;
-   - PENDING: strings another branch is rewriting when two merge (empty now). Each entry must still be in the source, so the
-     list empties itself as those strings change.
-   Store items (core/engine-words.ts) are data, never literals, so they never meet this guard; the rendered-text check below
-   shows they are left alone. */
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -18,13 +8,10 @@ const SRC = dirname(fileURLToPath(import.meta.url));
 
 const PENDING: readonly (readonly [string, string])[] = [];
 
-/** the statement marks of a log line */
 const LOG = /\blog\.(debug|info|warn|error)\(|\bconsole\.\w+\(/;
 
 interface Literal { text: string; at: number }
 
-/** the string literals of a TypeScript source: '...', "..." and `...` (with `${}` kept as written), skipping comments,
-    regular expressions after an operator, and nested template expressions' own code */
 export function literals(src: string): Literal[] {
   const out: Literal[] = [];
   let i = 0;
@@ -35,7 +22,6 @@ export function literals(src: string): Literal[] {
     if (c === '/' && n === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
     if (c === '/' && n === '*') { const end = src.indexOf('*/', i + 2); i = end < 0 ? src.length : end + 2; continue; }
     if (c === '/' && /[(,=:[!&|?{};]|^$/.test(prev)) {
-      // a regular expression literal
       i++;
       let cls = false;
       while (i < src.length && (src[i] !== '/' || cls)) { if (src[i] === '\\') i++; else if (src[i] === '[') cls = true; else if (src[i] === ']') cls = false; i++; }

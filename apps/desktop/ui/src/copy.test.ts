@@ -1,6 +1,4 @@
 // @vitest-environment node
-/* The copy check (tests/copy/copy-check.mjs; docs/kit/RULES.md section 7): the app's words pass, and each rule fires on the defect it
-   guards. Blocking: it runs in `pnpm test`, the ui job of CI. */
 import { describe, expect, it } from 'vitest';
 import { ALLOW, scanCopy, scanSource } from '../tests/copy/copy-check.mjs';
 
@@ -32,7 +30,7 @@ describe('the copy check', () => {
     expect(checks(`({ sub: 'WebKitGTK’s own graphics report.' })`, 'modules/settings/diagnostics.ts')).toEqual([]);
   });
   it('keeps a short allowlist, each entry with its reason', () => {
-    expect(ALLOW.length).toBeLessThanOrEqual(30);   // 30: Full access's meaning as O-S03 draws it
+    expect(ALLOW.length).toBeLessThanOrEqual(30);
     for (const a of ALLOW) expect(a.why.length, a.text).toBeGreaterThan(10);
   });
 });

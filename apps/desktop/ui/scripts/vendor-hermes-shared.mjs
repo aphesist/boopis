@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-/* Copy Hermes's generated gateway contract types (MIT) into src/vendor/hermes-shared, byte for byte, and pin them.
-
-     node scripts/vendor-hermes-shared.mjs <hermes-agent checkout> [--tag vX.Y.Z]   copy, then rewrite PIN.json
-     node scripts/vendor-hermes-shared.mjs <hermes-agent checkout> --check          compare the copy with the checkout
-
-   The copy is never edited here: changes are made upstream and re-vendored. After a bump, read `git diff` on the file:
-   a renamed or removed method or event is a contract change the host and the live provider must follow. */
 import { createHash } from 'node:crypto';
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

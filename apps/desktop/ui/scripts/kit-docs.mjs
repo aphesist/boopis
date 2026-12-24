@@ -14,11 +14,9 @@ execFileSync(process.execPath, [join(UI, 'node_modules', 'vite', 'bin', 'vite.js
 let page = readFileSync(join(BUILD, 'index.html'), 'utf8');
 const asset = (ref) => readFileSync(join(BUILD, ref.replace(/^\.\//, '')), 'utf8');
 page = page.replace(/<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/g, (_, ref) => '<style>' + asset(ref) + '</style>');
-/* the script, as a module in the page; a literal "</script" inside it would end the element early */
 page = page.replace(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>/g, (_, ref) => '<script type="module">' + asset(ref).replace(/<\/script/gi, '<\\/script') + '</script>');
 writeFileSync(FILE, page);
 
-/* ───────── checks ───────── */
 const problems = [];
 const size = statSync(FILE).size;
 if (size > 10 * 1024 * 1024) problems.push('the file is ' + (size / 1048576).toFixed(1) + ' MB, over 10 MB');
