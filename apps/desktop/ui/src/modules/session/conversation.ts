@@ -145,7 +145,7 @@ export function declineWith(text: string): boolean {
   return true;
 }
 function wireAsk(node: HTMLElement, f: FormSpec): HTMLElement {
-  node.addEventListener('ui:commit', () => { answer(f, askShape(f) === 'tool' ? 'once' : 'approve'); });
+  if (!isOpen(f, formState(f))) return node;   node.addEventListener('ui:commit', () => { answer(f, askShape(f) === 'tool' ? 'once' : 'approve'); });
   node.addEventListener('click', (e) => {
     const c = (e.target as Element).closest<HTMLElement>('[data-value]');
     if (!c || c.hasAttribute('data-hold') || c.getAttribute('aria-disabled') === 'true') return;
