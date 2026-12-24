@@ -5,8 +5,8 @@ import { NeedsConfirmation } from '../../data/confirm';
 import { lookFor } from '@boopis/ui';
 import { createLiveBots } from './bots';
 import { madeOutside, ownConfig } from './map-bots';
-import { NOW, HOME, FakeLink, FakeHermes, open, botOf, modelHost } from '../../test/fake-bots';
-import type { Json } from '../../test/fake-bots';
+import { NOW, HOME, FakeLink, FakeHermes, open, botOf, modelHost } from '../../test/bots/testing';
+import type { Json } from '../../test/bots/testing';
 
 describe('a reply that was stopped', () => {
   const NOTE = 'The reply was stopped.', WORDS = 'Operation interrupted: waiting for model response (6.6s elapsed).';

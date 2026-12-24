@@ -4,7 +4,7 @@ import { engineWordsIn } from '../core/engine-words';
 import { formsHost, useFormsHost } from '../modules/cards/forms-host';
 import { setProvider } from '../data';
 import { createMockProvider } from '../data/mock-provider';
-import { click, fake, info, mount, tick } from '../test/fake-connectors';
+import { click, fake, info, mount, tick } from '../test/connectors/testing';
 import { describeConnector, mountConnectors } from './connectors';
 
 beforeEach(() => { document.body.replaceChildren(); setProvider(createMockProvider({ simulate: false })); useFormsHost(null); });

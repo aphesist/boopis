@@ -1,5 +1,5 @@
-import { mountConnectors } from '../host/connectors';
-import type { ConnectorInfo, ConnectorInstall, ConnectorRequest, ConnectorReview, ConnectorsBridge } from '../host/connectors-bridge';
+import { mountConnectors } from '../../host/connectors';
+import type { ConnectorInfo, ConnectorInstall, ConnectorRequest, ConnectorReview, ConnectorsBridge } from '../../host/connectors-bridge';
 
 export const info = (o: Partial<ConnectorInfo> = {}): ConnectorInfo => ({ name: 'fakemcp', transport: 'stdio', url: null, command: 'python3', args: ['server.py'], env: [], auth: null, oauth_tokens_present: null, enabled: true, plugin: null, status: 'connected', tools: 2, needs_auth: false, secrets: [], ...o });
 export const tick = (n = 3): Promise<void> => new Promise((r) => { let i = 0; const go = (): void => { if (++i >= n) r(); else setTimeout(go, 0); }; setTimeout(go, 0); });

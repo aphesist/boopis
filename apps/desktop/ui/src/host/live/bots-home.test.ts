@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FakeHermes, NOW, botOf, modelHost, open } from '../../test/fake-bots';
-import type { FakeLink } from '../../test/fake-bots';
+import { FakeHermes, NOW, botOf, modelHost, open } from '../../test/bots/testing';
+import type { FakeLink } from '../../test/bots/testing';
 import { HostError } from '../bridge';
 import type { GatewayClient } from '../gateway';
 import { createLiveBots } from './bots';

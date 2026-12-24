@@ -6,8 +6,8 @@ import { formsHost, useFormsHost } from '../modules/cards/forms-host';
 import { kit } from '@boopis/ui';
 import { describeConnector, installLines, mountConnectors, textValues } from './connectors';
 import { engineDetails } from './errors';
-import { info, tick, SECRET, installed, fake, mount, inMore, click } from '../test/fake-connectors';
-import type { Fake } from '../test/fake-connectors';
+import { info, tick, SECRET, installed, fake, mount, inMore, click } from '../test/connectors/testing';
+import type { Fake } from '../test/connectors/testing';
 
 function fill(root: Element, name: string, value: string): void {
   const input = root.querySelector<HTMLInputElement>(`[data-name="${name}"]`);

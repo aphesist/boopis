@@ -1,9 +1,9 @@
-import type { BotsEvent } from '../data';
-import { HostError } from '../host/bridge';
-import type { BotsBridge } from '../host/bots-bridge';
-import type { GatewayClient, GatewayEvent } from '../host/gateway';
-import { createLiveBots } from '../host/live/bots';
-import type { LiveBots } from '../host/live/bots';
+import type { BotsEvent } from '../../data';
+import { HostError } from '../../host/bridge';
+import type { BotsBridge } from '../../host/bots-bridge';
+import type { GatewayClient, GatewayEvent } from '../../host/gateway';
+import { createLiveBots } from '../../host/live/bots';
+import type { LiveBots } from '../../host/live/bots';
 
 export const NOW = new Date('2026-11-19T10:00:00Z');
 const SEC = NOW.getTime() / 1000;
