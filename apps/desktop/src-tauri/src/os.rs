@@ -48,6 +48,20 @@ pub(crate) fn did_not_open(why: &str, said: &impl std::fmt::Display) -> Error {
     kept(Error::Os(why.to_owned()), said.to_string())
 }
 
+pub(crate) async fn settle(after: std::time::Duration) {
+    tokio::time::sleep(after).await;
+    let _ = tokio::task::spawn_blocking(return_free_memory).await;
+}
+
+#[allow(unsafe_code)]
+pub(crate) fn return_free_memory() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    // SAFETY: `malloc_trim` takes no pointer and locks each arena itself; it only gives unused pages back to the kernel.
+    unsafe {
+        libc::malloc_trim(0);
+    }
+}
+
 /// Bound a notification's text.
 ///
 /// # Errors

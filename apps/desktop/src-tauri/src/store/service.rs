@@ -1,7 +1,7 @@
 //! The store's service: the catalogue (read, search, refresh), the sources, and the kill list. Installing is `install.rs`. Both
 //! are `impl Store`; the commands (`commands.rs`) are thin calls into it.
 //!
-//! The catalogue is read from disk once per source and kept in memory, so browse and search never wait on a file or the network.
+//! Memory holds each source's state; its items are read from disk when they are used and let go after `StoreLimits::catalogue_idle`.
 //! A refresh reads the source again, replaces its cache on success, and on failure keeps the last good copy and says why
 //! (`error`, `offline`). Search is local.
 
@@ -12,8 +12,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use serde_json::{Value, json};
 
 use super::backend::Host;
-use super::cache::{Cache, HostRecord, SourceCache, UserSources};
+use super::cache::{Cache, HostRecord, SourceCache, SourceHead, UserSources};
 use super::github::{self, Repo};
+use super::memory::{Memory, OWN};
 use super::net::{Ask, Fetcher, Hosts};
 use super::normalize::{self, Entry, Found, MarketBase};
 use super::stage::{self, Select, Staging};
@@ -56,7 +57,7 @@ pub struct Store {
     pub(super) fetcher: Arc<dyn Fetcher>,
     pub(super) host: Arc<dyn Host>,
     builtin: Vec<StoreSource>,
-    mem: Mutex<BTreeMap<String, Arc<SourceCache>>>,
+    mem: Memory,
     pub(super) seen_plugin: Mutex<BTreeMap<String, Vec<InstallReceipt>>>,
     /// One refresh or install at a time.
     pub(super) busy: tokio::sync::Mutex<()>,
@@ -90,6 +91,15 @@ fn refreshable(s: &StoreSource) -> bool {
     !matches!(s.fetch, SourceFetch::CompiledIn | SourceFetch::GithubApi) && !is_placeholder(s)
 }
 
+fn own_takedown(id: &str) -> Option<Removed> {
+    let (_, why) = BOOPIS_KILL_LIST.iter().find(|(i, _)| *i == id)?;
+    Some(Removed {
+        reason: (*why).to_owned(),
+        by: RemovedBy::Boopis,
+        date: None,
+    })
+}
+
 fn added_id(key: &str) -> String {
     format!("added-{}", &stage::sha256_hex(key.as_bytes())[..8])
 }
@@ -109,14 +119,15 @@ impl Store {
             .map_err(|e| Error::Config(format!("the store's sources do not parse: {e}")))?
             .sources
             .unwrap_or_default();
+        let cache = Cache::new(root);
         let s = Self {
-            cache: Cache::new(root),
+            mem: Memory::new(cache.clone(), limits.store.catalogue_idle),
+            cache,
             staging: Staging::new(root),
             limits,
             fetcher,
             host,
             builtin,
-            mem: Mutex::new(BTreeMap::new()),
             seen_plugin: Mutex::new(BTreeMap::new()),
             busy: tokio::sync::Mutex::new(()),
         };
@@ -143,7 +154,7 @@ impl Store {
 
     /// Whether a source's copy is due a read: never read, its last read failed, or older than its period (the registry's is
     /// shorter).
-    fn is_stale(&self, s: &StoreSource, c: &SourceCache) -> bool {
+    fn is_stale(&self, s: &StoreSource, c: &SourceHead) -> bool {
         let every = if s.fetch == SourceFetch::RegistryApi {
             self.limits.store.registry_refresh_every
         } else {
@@ -164,12 +175,12 @@ impl Store {
         self.all_sources()
             .into_iter()
             .map(|mut s| {
-                let c = self.source_cache(&s.id);
+                let c = self.mem.head(&s.id);
                 let on = self.is_enabled(&s, &user);
                 let readable = refreshable(&s);
                 s.enabled = Some(on);
                 s.refreshed_at.clone_from(&c.fetched_at);
-                s.items = Some(u32::try_from(c.entries.len()).unwrap_or(u32::MAX));
+                s.items = Some(u32::try_from(c.entries.items).unwrap_or(u32::MAX));
                 s.error.clone_from(&c.error);
                 s.refreshable = Some(readable);
                 s.stale = Some(on && readable && self.is_stale(&s, &c));
@@ -191,21 +202,6 @@ impl Store {
         self.cache.save_user_sources(&u)
     }
 
-    // ------------------------------------------------------------ the cache in memory
-
-    pub(super) fn source_cache(&self, id: &str) -> Arc<SourceCache> {
-        let mut m = lock(&self.mem);
-        m.entry(id.to_owned())
-            .or_insert_with(|| Arc::new(self.cache.source(id).unwrap_or_default()))
-            .clone()
-    }
-
-    fn put_cache(&self, id: &str, c: SourceCache) -> Result<()> {
-        self.cache.save_source(id, &c)?;
-        lock(&self.mem).insert(id.to_owned(), Arc::new(c));
-        Ok(())
-    }
-
     fn refresh_compiled(&self) -> Result<()> {
         let catalog = crate::connectors::catalog::load()?;
         let list = super::recommended::load()?;
@@ -220,7 +216,7 @@ impl Store {
             ]),
             ..SourceCache::default()
         };
-        self.put_cache("boopis", c)
+        self.mem.put(OWN, c)
     }
 
     /// An item by id, from any source's cache (a source that is switched off still answers for what is installed).
@@ -231,44 +227,24 @@ impl Store {
         let (source, _) = id
             .split_once(':')
             .ok_or_else(|| Error::Store("hx.store.not_found", "that is not an item id".into()))?;
-        self.source_cache(source)
-            .entries
-            .iter()
-            .find(|e| e.item.id == id)
-            .cloned()
-            .ok_or_else(|| {
-                Error::Store("hx.store.not_found", "that item is not in the store".into())
-            })
+        self.mem.entry(source, id).ok_or_else(|| {
+            Error::Store("hx.store.not_found", "that item is not in the store".into())
+        })
     }
 
-    /// The items of every source that is on, with the kill list applied.
-    fn enabled_items(&self) -> Vec<StoreItem> {
+    fn enabled_catalogues(&self) -> Vec<Arc<Vec<StoreItem>>> {
         let user = self.user();
-        let mut out = Vec::new();
-        for s in self
-            .all_sources()
+        self.all_sources()
             .iter()
             .filter(|s| self.is_enabled(s, &user))
-        {
-            for e in &self.source_cache(&s.id).entries {
-                out.push(self.with_kill_list(e.item.clone()));
-            }
-        }
-        out
+            .map(|s| self.mem.items(&s.id))
+            .collect()
     }
 
     /// The item with boopis's own kill list merged in (the engine's and the registry's arrive with the items).
     #[must_use]
     pub fn with_kill_list(&self, mut item: StoreItem) -> StoreItem {
-        if item.removed.is_none()
-            && let Some((_, why)) = BOOPIS_KILL_LIST.iter().find(|(id, _)| *id == item.id)
-        {
-            item.removed = Some(Removed {
-                reason: (*why).to_owned(),
-                by: RemovedBy::Boopis,
-                date: None,
-            });
-        }
+        item.removed = item.removed.or_else(|| own_takedown(&item.id));
         item
     }
 
@@ -300,14 +276,15 @@ impl Store {
         cursor: Option<&str>,
         limit: Option<u32>,
     ) -> Result<StoreBrowse> {
-        let items = self.enabled_items();
+        let catalogues = self.enabled_catalogues();
+        let items = || catalogues.iter().flat_map(|c| c.iter());
+        let shown = |i: &StoreItem| self.with_kill_list(i.clone());
         let installed = if filter.installed.is_some() {
             self.installed_ids(&self.host.bot(None)?)
         } else {
             BTreeSet::new()
         };
-        let kept: Vec<&StoreItem> = items
-            .iter()
+        let kept: Vec<&StoreItem> = items()
             .filter(|i| {
                 search::passes(i, filter)
                     && filter
@@ -322,12 +299,14 @@ impl Store {
         let (page, next_cursor) = search::page(&ranked, cursor, limit);
         let front = cursor.is_none() && query.is_none() && *filter == StoreFilter::default();
         let recommended = front.then(|| {
-            let mut rec: Vec<&StoreItem> = items
-                .iter()
-                .filter(|i| i.tier == Tier::Recommended && i.removed.is_none())
+            let mut rec: Vec<StoreItem> = items()
+                .filter(|i| i.tier == Tier::Recommended)
+                .map(shown)
+                .filter(|i| i.removed.is_none())
                 .collect();
             rec.sort_by_key(|i| place(i).unwrap_or(usize::MAX));
-            rec.into_iter().take(FRONT_PAGE).cloned().collect()
+            rec.truncate(FRONT_PAGE);
+            rec
         });
         let user = self.user();
         let (mut newest, mut stale, mut offline) = (None::<String>, false, false);
@@ -336,7 +315,7 @@ impl Store {
             .iter()
             .filter(|s| self.is_enabled(s, &user) && refreshable(s))
         {
-            let c = self.source_cache(&s.id);
+            let c = self.mem.head(&s.id);
             stale |= self.is_stale(s, &c);
             offline |= c.offline;
             if let Some(t) = &c.fetched_at
@@ -346,7 +325,7 @@ impl Store {
             }
         }
         Ok(StoreBrowse {
-            items: page.into_iter().cloned().collect(),
+            items: page.into_iter().map(shown).collect(),
             total,
             next_cursor,
             recommended,
@@ -359,11 +338,11 @@ impl Store {
     /// boopis's own list in its order (`connectors.json` is ordered by a cited popularity signal, most popular first): an item's
     /// place, for ordering browse and the front page. Items of other sources have none and follow in their own order.
     fn curated_order(&self) -> BTreeMap<String, usize> {
-        self.source_cache("boopis")
-            .entries
+        self.mem
+            .items(OWN)
             .iter()
             .enumerate()
-            .map(|(n, e)| (e.item.id.clone(), n))
+            .map(|(n, i)| (i.id.clone(), n))
             .collect()
     }
 
@@ -414,20 +393,20 @@ impl Store {
                 continue;
             }
             tried += 1;
-            let prev = self.source_cache(&s.id);
+            let prev = self.cache.source(&s.id).unwrap_or_default();
             match self.read_source(s, &prev).await {
                 Ok(mut c) => {
                     c.fetched_at = Some(time::now());
                     c.error = None;
                     c.offline = false;
-                    self.put_cache(&s.id, c)?;
+                    self.mem.put(&s.id, c)?;
                 }
                 Err(e) => {
                     failed += 1;
-                    let mut c = (*prev).clone();
+                    let mut c = prev;
                     c.error = Some(super::reasons::reason(s, &e));
                     c.offline = e.code() == "hx.store.source_unreachable";
-                    self.put_cache(&s.id, c)?;
+                    self.mem.put(&s.id, c)?;
                     last = Some(e);
                 }
             }
@@ -438,7 +417,7 @@ impl Store {
                     && targets
                         .iter()
                         .filter(|s| s.fetch != SourceFetch::CompiledIn)
-                        .all(|s| self.source_cache(&s.id).entries.is_empty())))
+                        .all(|s| self.mem.head(&s.id).entries.items == 0)))
         {
             return Err(
                 if only.is_some() || e.code() != "hx.store.source_unreachable" {
@@ -800,7 +779,7 @@ impl Store {
         let mut u = self.user();
         u.added.push(src.clone());
         self.cache.save_user_sources(&u)?;
-        self.put_cache(
+        self.mem.put(
             &id,
             SourceCache {
                 fetched_at: Some(time::now()),
@@ -828,8 +807,7 @@ impl Store {
         }
         u.enabled.remove(id);
         self.cache.save_user_sources(&u)?;
-        self.cache.remove_source(id);
-        lock(&self.mem).remove(id);
+        self.mem.remove(id);
         Ok(())
     }
 
@@ -899,18 +877,17 @@ impl Store {
         }
     }
 
-    // ------------------------------------------------------------ the kill list
-
-    /// The merged kill list: every item the caches mark removed, with who removed it.
+    /// The merged kill list: every item the caches mark removed and boopis's own, with who removed it.
     #[must_use]
     pub fn kill_list(&self) -> Vec<(String, Removed)> {
-        let mut out = Vec::new();
-        for s in self.all_sources() {
-            for e in &self.source_cache(&s.id).entries {
-                let item = self.with_kill_list(e.item.clone());
-                if let Some(r) = item.removed {
-                    out.push((item.id, r));
-                }
+        let mut out: Vec<(String, Removed)> = self
+            .all_sources()
+            .iter()
+            .flat_map(|s| self.mem.head(&s.id).entries.removed)
+            .collect();
+        for (id, _) in BOOPIS_KILL_LIST {
+            if let Some(r) = own_takedown(id).filter(|_| out.iter().all(|(i, _)| i != id)) {
+                out.push(((*id).to_owned(), r));
             }
         }
         out

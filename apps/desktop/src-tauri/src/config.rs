@@ -3,6 +3,8 @@
 /// The Hermes version the plugin requires (`plugins/boopis/plugin.yaml` `requires_hermes`).
 pub const REQUIRES_HERMES: &str = ">=0.23.2";
 
+pub(crate) const SETTLED_AFTER: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// Limits and timings of the gateway proxy and the Hermes lifecycle.
 #[derive(Debug, Clone)]
 pub struct Limits {
@@ -264,6 +266,7 @@ pub struct StoreLimits {
     pub refresh_every: std::time::Duration,
     /// The same for the MCP Registry, which is synced more often.
     pub registry_refresh_every: std::time::Duration,
+    pub(crate) catalogue_idle: std::time::Duration,
     /// How long a staging folder lives.
     pub stage_ttl: std::time::Duration,
     /// Pages of the MCP Registry read in one refresh, at most (100 servers a page).
@@ -286,6 +289,7 @@ impl Default for StoreLimits {
             max_redirects: 5,
             refresh_every: Duration::from_hours(6),
             registry_refresh_every: Duration::from_hours(1),
+            catalogue_idle: Duration::from_mins(5),
             stage_ttl: Duration::from_hours(1),
             registry_max_pages: 120,
             max_items_per_source: 20_000,

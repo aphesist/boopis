@@ -52,7 +52,7 @@
     "apps/desktop/src-tauri/src/store/install.rs": 1855,
     "apps/desktop/src-tauri/src/store/normalize.rs": 1668,
     "apps/desktop/src-tauri/src/store/servers.rs": 722,
-    "apps/desktop/src-tauri/src/store/service.rs": 1308,
+    "apps/desktop/src-tauri/src/store/service.rs": 1285,
     "apps/desktop/src-tauri/src/store/service_tests.rs": 1960,
     "apps/desktop/src-tauri/src/store/stage.rs": 830,
     "apps/desktop/src-tauri/src/store/stage_tests.rs": 778,

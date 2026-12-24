@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::normalize::Entry;
-use super::types::{InstallPlan, InstallReceipt, StoreSource};
+use super::types::{InstallPlan, InstallReceipt, Removed, StoreItem, StoreSource};
 use crate::error::{Error, Result};
 
 /// One source's cached catalogue.
@@ -27,6 +27,117 @@ pub struct SourceCache {
     pub error: Option<String>,
     /// The last refresh could not reach the source.
     pub offline: bool,
+}
+
+impl SourceCache {
+    pub(super) fn head(&self) -> SourceHead {
+        let mut entries = Tally::default();
+        for e in &self.entries {
+            entries.add(&e.item);
+        }
+        SourceHead {
+            fetched_at: self.fetched_at.clone(),
+            entries,
+            error: self.error.clone(),
+            offline: self.offline,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
+pub(super) struct SourceHead {
+    pub(super) fetched_at: Option<String>,
+    #[serde(deserialize_with = "each")]
+    pub(super) entries: Tally,
+    pub(super) error: Option<String>,
+    pub(super) offline: bool,
+}
+
+trait Gather: Default {
+    type Entry: for<'de> Deserialize<'de>;
+    fn take(&mut self, e: Self::Entry);
+}
+
+#[derive(Deserialize)]
+struct Shown {
+    item: StoreItem,
+    #[serde(rename = "raw")]
+    _raw: serde::de::IgnoredAny,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(super) struct Tally {
+    pub(super) items: usize,
+    pub(super) removed: Vec<(String, Removed)>,
+}
+
+impl Tally {
+    fn add(&mut self, i: &StoreItem) {
+        self.items += 1;
+        if let Some(r) = &i.removed {
+            self.removed.push((i.id.clone(), r.clone()));
+        }
+    }
+}
+
+impl Gather for Tally {
+    type Entry = Shown;
+    fn take(&mut self, e: Shown) {
+        self.add(&e.item);
+    }
+}
+
+impl Gather for Vec<StoreItem> {
+    type Entry = Shown;
+    fn take(&mut self, e: Shown) {
+        self.push(e.item);
+    }
+}
+
+fn each<'de, D: serde::Deserializer<'de>, G: Gather>(d: D) -> std::result::Result<G, D::Error> {
+    struct Read<G>(G);
+    impl<'de, G: Gather> serde::de::Visitor<'de> for Read<G> {
+        type Value = G;
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("a list of items")
+        }
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(
+            mut self,
+            mut seq: A,
+        ) -> std::result::Result<G, A::Error> {
+            while let Some(e) = seq.next_element()? {
+                self.0.take(e);
+            }
+            Ok(self.0)
+        }
+    }
+    d.deserialize_seq(Read(G::default()))
+}
+
+#[derive(Deserialize)]
+struct Items {
+    #[serde(deserialize_with = "each")]
+    entries: Vec<StoreItem>,
+}
+
+#[derive(Deserialize)]
+struct Texts<'a> {
+    #[serde(borrow)]
+    entries: Vec<&'a serde_json::value::RawValue>,
+}
+
+fn named(text: &str, id: &str) -> bool {
+    #[derive(Deserialize)]
+    struct Named<'a> {
+        #[serde(borrow)]
+        item: Id<'a>,
+    }
+    #[derive(Deserialize)]
+    struct Id<'a> {
+        #[serde(borrow)]
+        id: std::borrow::Cow<'a, str>,
+    }
+    serde_json::from_str::<Named<'_>>(text).is_ok_and(|n| n.item.id == id)
 }
 
 /// The user's choices about sources.
@@ -112,6 +223,21 @@ impl Cache {
     #[must_use]
     pub fn source(&self, id: &str) -> Option<SourceCache> {
         read(&self.source_path(id)?)
+    }
+
+    pub(super) fn source_head(&self, id: &str) -> Option<SourceHead> {
+        read(&self.source_path(id)?)
+    }
+
+    pub(super) fn source_items(&self, id: &str) -> Option<Vec<StoreItem>> {
+        read::<Items>(&self.source_path(id)?).map(|c| c.entries)
+    }
+
+    pub(super) fn source_entry(&self, source: &str, id: &str) -> Option<Entry> {
+        let file = fs::read(self.source_path(source)?).ok()?;
+        let texts: Texts<'_> = serde_json::from_slice(&file).ok()?;
+        let text = texts.entries.iter().find(|t| named(t.get(), id))?;
+        serde_json::from_str(text.get()).ok()
     }
 
     /// Save a source's catalogue.

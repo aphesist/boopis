@@ -31,6 +31,7 @@ pub mod github;
 mod home_deletes;
 pub mod install;
 mod listed;
+mod memory;
 pub mod net;
 pub mod normalize;
 pub mod plan;

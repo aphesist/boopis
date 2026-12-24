@@ -429,11 +429,11 @@ pub fn run() {
             webview_health::watch(app.handle(), health.clone());
             app.manage(health);
             let limits = config::Limits::default();
+            tauri::async_runtime::spawn(os::settle(config::SETTLED_AFTER));
             // Which engine: the one this build carries, unpacked into the app's own folder (ADR-0023), unless
             // `boopis --engine existing` or `BOOPIS_HERMES=existing` asks for the one on this machine. The app itself
             // offers no such choice (ADR-0031); the repository's docs describe it.
             let source = runtime::Source::from_process();
-            // The plugin, the runtime and `hx`: Tauri's resource directory, or the one a native package names after its binary.
             let exe = std::env::current_exe().ok();
             let resource_dir = resources::locate(app.path().resource_dir().ok().as_deref(), exe.as_deref());
             let (plan, runtime_error) = runtime::plan_for(
