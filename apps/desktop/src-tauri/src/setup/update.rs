@@ -334,7 +334,9 @@ impl Setup {
                 Notice::Done(outdated.done_line())
             }
             Ended::Asks => {
-                tracing::info!("this app's engine was unpacked; setup has a question its screen asks");
+                tracing::info!(
+                    "this app's engine was unpacked; setup has a question its screen asks"
+                );
                 Notice::Failed(ENGINE_ASKS_LINE.to_owned())
             }
             Ended::Failed(e) => {
