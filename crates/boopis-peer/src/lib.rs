@@ -121,6 +121,7 @@ fn has_suffix(name: &str, suffix: &str) -> bool {
 
 fn judge_one(table: &dyn Table, gateways: &[Pinned], groups: &[String], pid: u32) -> Verdict {
     let mut at = pid;
+    let mut followed = false;
     for _ in 0..MAX_HOPS {
         if gateways
             .iter()
@@ -129,25 +130,34 @@ fn judge_one(table: &dyn Table, gateways: &[Pinned], groups: &[String], pid: u32
             return Verdict::Bot(Rule::Ancestry);
         }
         if at <= 1 {
+            followed = true;
             break;
         }
         match table.parent(at) {
-            Some(0) => break,
+            Some(0) => {
+                followed = true;
+                break;
+            }
             Some(parent) if parent != at => at = parent,
             _ => return Verdict::Unproven(Unproven::Unreadable),
         }
+    }
+    if !followed {
+        return Verdict::Unproven(Unproven::Unreadable);
     }
     match table.has_var(pid, ENGINE_LAUNCH_ENV) {
         Some(true) => return Verdict::Bot(Rule::Environment),
         Some(false) => {}
         None => return Verdict::Unproven(Unproven::Unreadable),
     }
-    if let Some(group) = table.cgroup(pid)
-        && groups.contains(&group)
-    {
-        return Verdict::Bot(Rule::Group);
+    if groups.is_empty() {
+        return Verdict::Owner;
     }
-    Verdict::Owner
+    match table.cgroup(pid) {
+        Some(group) if groups.contains(&group) => Verdict::Bot(Rule::Group),
+        Some(_) => Verdict::Owner,
+        None => Verdict::Unproven(Unproven::Unreadable),
+    }
 }
 
 #[must_use]

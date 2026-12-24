@@ -167,3 +167,94 @@ fn a_program_s_own_name_cannot_forge_its_parent_or_its_start() {
         assert!((earliest..earliest + 6_000).contains(&start), "{name:?}");
     }
 }
+
+fn named(name: &[u8], program: &str) -> (tempdir::Dir, std::path::PathBuf) {
+    use std::os::unix::ffi::OsStrExt;
+    let dir = tempdir::Dir::new();
+    let path = dir.0.join(std::ffi::OsStr::from_bytes(name));
+    std::os::unix::fs::symlink(program, &path).unwrap();
+    (dir, path)
+}
+
+mod tempdir {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    pub struct Dir(pub std::path::PathBuf);
+
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+
+    impl Dir {
+        pub fn new() -> Self {
+            let n = NEXT.fetch_add(1, Ordering::Relaxed);
+            let path = std::env::temp_dir().join(format!("boopis-peer-{}-{n}", std::process::id()));
+            std::fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+    }
+
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+}
+
+#[test]
+fn a_client_whose_name_is_not_text_is_judged_by_its_parents() {
+    let (l, server) = listener();
+    let (_dir, shell) = named(b"\xff)\xff", "/bin/bash");
+    let script = format!(
+        "exec 3<>/dev/tcp/127.0.0.1/{}; read -r _ <&3; exit 0",
+        server.port()
+    );
+    let mut cmd = Command::new(&shell);
+    cmd.args(["-c", &script]).env_remove(ENGINE_LAUNCH_ENV);
+    let child = Killed(cmd.spawn().unwrap());
+    eprintln!("started {}", child.0.id());
+    let (_stream, client) = l.accept().unwrap();
+    assert_eq!(Os.parent(child.0.id()), Some(std::process::id()));
+    assert!(Os.start(child.0.id()).is_some());
+    let me = pinned(std::process::id());
+    assert_eq!(
+        judge(&Os, &[me], 1, client, server),
+        Verdict::Bot(Rule::Ancestry)
+    );
+    let other = Killed(Command::new("sleep").arg("20").spawn().unwrap());
+    eprintln!("started {}", other.0.id());
+    assert_eq!(
+        judge(&Os, &[pinned(other.0.id())], 1, client, server),
+        Verdict::Owner
+    );
+}
+
+#[test]
+fn an_owner_only_command_sees_the_marker_above_a_program_whose_name_is_not_text() {
+    let (_dir, shell) = named(b"\xff", "/bin/bash");
+    let mut cmd = Command::new("bash");
+    cmd.args([
+        "-c",
+        "\"$0\" -c 'env -u \"$1\" sleep 20 & echo $$ $!; wait' x \"$1\"; true",
+    ])
+    .arg(&shell)
+    .arg(ENGINE_LAUNCH_ENV)
+    .env(ENGINE_LAUNCH_ENV, "n0nce")
+    .stdout(Stdio::piped());
+    let mut top = Killed(cmd.spawn().unwrap());
+    let mut line = String::new();
+    std::io::BufRead::read_line(
+        &mut std::io::BufReader::new(top.0.stdout.take().unwrap()),
+        &mut line,
+    )
+    .unwrap();
+    let pids: Vec<u32> = line.split(' ').map(|p| p.trim().parse().unwrap()).collect();
+    let (middle, leaf) = (pids[0], pids[1]);
+    eprintln!("started {} {middle} {leaf}", top.0.id());
+    let above = Os.parent(middle);
+    let found = boopis_peer::bot_caller(&Os, false, middle);
+    for pid in [leaf, middle] {
+        assert!(pid > 1 && pid != std::process::id());
+        Command::new("kill").arg(pid.to_string()).status().unwrap();
+    }
+    assert_eq!(above, Some(top.0.id()));
+    assert_eq!(found, Some(Rule::Ancestry));
+}

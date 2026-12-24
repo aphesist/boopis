@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::net::SocketAddr;
 
-use super::{ENGINE_LAUNCH_ENV, Pinned, Rule, Table, Unproven, Verdict, judge};
+use super::{ENGINE_LAUNCH_ENV, MAX_HOPS, Pinned, Rule, Table, Unproven, Verdict, judge};
 
 #[derive(Default, Clone)]
 struct P {
@@ -185,6 +185,32 @@ fn a_parent_chain_that_loops_is_refused() {
 }
 
 #[test]
+fn a_parent_chain_too_long_to_follow_is_refused() {
+    let chain = |parents: u32| {
+        let mut t = table();
+        t.procs.insert(1000, proc(1, 60));
+        for pid in 1001..1000 + parents {
+            t.procs.insert(pid, proc(pid - 1, 60));
+        }
+        t.holders = Ok(vec![999 + parents]);
+        run(&t, &gateway())
+    };
+    let limit = u32::try_from(MAX_HOPS).unwrap();
+    assert_eq!(chain(limit - 1), Verdict::Owner);
+    assert_eq!(chain(limit), Verdict::Unproven(Unproven::Unreadable));
+    assert_eq!(chain(limit + 9), Verdict::Unproven(Unproven::Unreadable));
+}
+
+#[test]
+fn a_holder_whose_cgroup_cannot_be_read_is_refused_when_a_gateway_has_its_own() {
+    let mut t = table();
+    t.procs.get_mut(&300).unwrap().group = None;
+    assert_eq!(run(&t, &gateway()), Verdict::Owner, "no group to compare");
+    t.procs.get_mut(&GATEWAY).unwrap().group = Some("/app.slice/hermes-gateway.service".into());
+    assert_eq!(run(&t, &gateway()), Verdict::Unproven(Unproven::Unreadable));
+}
+
+#[test]
 fn an_owner_only_command_knows_a_bot_caller_by_its_marker_or_an_ancestor_s() {
     use super::bot_caller;
     let mut t = table();
@@ -208,7 +234,7 @@ fn the_words_the_audit_records() {
 
 #[cfg(target_os = "linux")]
 mod proc_tables {
-    use super::super::linux::{group_of, inode_of, parse_addr};
+    use super::super::linux::{group_of, inode_of, parse_addr, tail_of};
     use super::addr;
 
     #[test]
@@ -260,5 +286,14 @@ mod proc_tables {
         );
         assert_eq!(group_of("12:pids:/a\n0::/b\n").as_deref(), Some("/b"));
         assert_eq!(group_of("\n"), None);
+    }
+
+    #[test]
+    fn a_stat_line_is_read_whole_or_not_at_all() {
+        let fields = |stat: &[u8]| tail_of(stat).map(|t| t.join(" "));
+        assert_eq!(fields(b"7 (\xff)\n) S 5 6\n").as_deref(), Some("S 5 6"));
+        for bad in [&b""[..], b"7 (a", b"7 (a) S 5", b"7 (a) S \xff\n"] {
+            assert_eq!(tail_of(bad), None, "{bad:?}");
+        }
     }
 }

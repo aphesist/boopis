@@ -50,9 +50,14 @@ impl Table for Os {
 }
 
 fn stat_tail(pid: u32) -> Option<Vec<String>> {
-    let text = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    let after = text.get(text.rfind(')')? + 1..)?;
-    Some(after.split_whitespace().map(str::to_owned).collect())
+    tail_of(&std::fs::read(format!("/proc/{pid}/stat")).ok()?)
+}
+
+pub(crate) fn tail_of(stat: &[u8]) -> Option<Vec<String>> {
+    let name_end = stat.iter().rposition(|b| *b == b')')?;
+    let tail = std::str::from_utf8(&stat[name_end + 1..]).ok()?;
+    let whole = tail.strip_suffix('\n')?;
+    Some(whole.split_ascii_whitespace().map(str::to_owned).collect())
 }
 
 pub(crate) fn group_of(text: &str) -> Option<String> {
