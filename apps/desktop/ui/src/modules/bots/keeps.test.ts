@@ -213,9 +213,22 @@ describe('a room', () => {
   });
 });
 
+describe('a step the host keeps for the person', () => {
+  it('can be allowed only in the ways the host can carry out', async () => {
+    const offered = async (choices: string[]): Promise<string[]> => {
+      const step = { id: 's1', bot: 'atlas', rule: 'Ask before deploying.', tool: 'Run a command', at: '', expiresAt: null, choices };
+      await boot((b) => ({ info: { ...b.info, later: new Set(['approval-rules']) } as DataProvider['info'], parked: { list: () => Promise.resolve([step]), answer: () => new Promise(() => undefined), subscribe: () => () => undefined } as never }));
+      return ['once', 'always'].filter((v) => document.querySelector('.bt-held [data-parked] [data-value="' + v + '"]'));
+    };
+    expect(await offered(['once', 'always', 'deny'])).toEqual(['once', 'always']);
+    expect(await offered(['once', 'deny'])).toEqual(['once']);
+    expect(await offered(['deny'])).toEqual([]);
+  });
+});
+
 describe('a proposed team plan in the boopis bot’s chat', () => {
   const plan = { ...FIRST_RUN_PLAN, hash: 'p-live', bot: BOOPIS_ID, state: 'proposed', undoes: null } as TeamPlan;
-  const no = vi.fn((): Promise<never> => Promise.reject(new Error('no')));
+  const no = vi.fn((..._sent: unknown[]): Promise<never> => Promise.reject(new Error('no')));
   const open = async (bots: 'later' | 'done'): Promise<number> => {
     writeJSON(KEYS.onboarding, { version: 4, sessions: 'done', bots, met: true });
     await boot((b) => { const first = boardFirstRunBots(true)(b) as DataProvider; return { ...first, teamPlans: { list: () => Promise.resolve([plan]), apply: no, reject: no, undo: no, subscribe: () => () => undefined } } as Partial<DataProvider>; });
@@ -231,6 +244,17 @@ describe('a proposed team plan in the boopis bot’s chat', () => {
     q('.bt-held [data-plan-hash] [data-plan="open"]').click(); await flush();
     expect(document.querySelector('.bt-held [data-plan-hash] [data-hold]')).not.toBeNull();
     expect(no).not.toHaveBeenCalled();
+  });
+  it('“Change it” sends the words once there are some, never an empty wish', async () => {
+    await open('done');
+    no.mockClear();
+    q('.bt-held [data-plan-hash] [data-value="change"]').click(); await flush();
+    const words = q<HTMLInputElement>('.bt-held [data-plan-words]');
+    for (const w of ['', '   ']) { words.value = w; key(words, 'Enter'); }
+    expect(no).not.toHaveBeenCalled();
+    expect(words.isConnected).toBe(true);
+    words.value = 'leave iris out'; key(words, 'Enter');
+    expect(no.mock.calls).toEqual([[plan.hash, 'leave iris out']]);
   });
   it('stands under the thread, except while the first run’s part has its own card of it', async () => {
     expect(await open('done')).toBe(1);

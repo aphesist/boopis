@@ -5,7 +5,7 @@ import type { BotsEvent, DataProvider, OnboardingSource, ProposeProgress, TeamPl
 import { createMockProvider } from '../../data/mock-provider';
 import { FIRST_RUN_PLAN, boardFirstRunBots } from '../../lab/board-fixtures';
 import { botsAt, botsTyped, mountBotsPart } from './bots';
-import { knownGuided, rememberGuided, writeLedger } from './ledger';
+import { knownGuided, ledger, rememberGuided, saveStep, writeLedger } from './ledger';
 
 type Live = DataProvider & { onboarding: OnboardingSource; teamPlans: NonNullable<DataProvider['teamPlans']> };
 const pause = (ms = 60): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
@@ -68,6 +68,42 @@ describe('the team that is proposed', { timeout: 15000 }, () => {
     expect(await offered('It reads your code.')).toBeNull();
     expect(await offered('For kai, who reads your code.')).toEqual(['kai']);
   });
+});
+
+it('a team the host will not take back stays to be held, and the reason is said', async () => {
+  const plan = planOf(), base = host();
+  setProvider({ ...base, onboarding: { ...base.onboarding, propose: () => Promise.resolve(plan.hash) }, teamPlans: { ...base.teamPlans, list: () => Promise.resolve([plan]), reject: () => Promise.reject(new Error('The plan is being made already.')) } } as never);
+  await team();
+  at('[data-ob="team"] [data-value="change"]').click(); await pause();
+  botsTyped('boopis', 'only two bots'); await pause(100);
+  expect(at('[data-ob="team"][data-plan-hash]').dataset['planHash']).toBe(plan.hash);
+  expect(at('[data-ob="team"]').textContent).toContain('The plan is being made already.');
+  expect(el.querySelector('[data-ob="team"] [data-hold]')).not.toBeNull();
+});
+
+it('the host is told what the person said the bots are for, and what to call them', async () => {
+  const base = host(), told: unknown[][] = [];
+  setProvider({ ...base, onboarding: { ...base.onboarding, names: () => Promise.resolve({ full: 'Alex Doe', user: 'alex' }), answer: (what: string, v: unknown) => { told.push([what, structuredClone(v)]); return Promise.resolve(); } } } as never);
+  const show = async (step: 'goals' | 'name'): Promise<void> => { botsAt(step, { goals: [], name: null }); el = document.createElement('div'); document.body.replaceChildren(el); mountBotsPart(el, { ask: () => undefined, redraw: () => undefined }); await pause(100); };
+  await show('goals');
+  at('.k7-tiles__tile[data-value="Code and reviews"]').click(); await pause();
+  at('[data-ob="goals"] [data-tiles-act]').click(); await pause();
+  await show('name');
+  at('[data-ob="name"] [data-value="full"]').click(); await pause();
+  expect(told).toContainEqual(['goals', ['Code and reviews']]);
+  expect(told.filter((t) => t[0] === 'name')).toEqual([['name', expect.stringMatching(/^Alex/)]]);
+});
+
+it('“Later” to picking the team up again puts it off: the app does not ask as if it still stood', async () => {
+  setProvider(host());
+  botsAt('greet', { resume: true });
+  saveStep('name', { you: 'This computer', goals: ['Code and reviews'] });
+  writeLedger({ bots: 'todo' });
+  el = document.createElement('div'); document.body.replaceChildren(el);
+  mountBotsPart(el, { ask: () => undefined, redraw: () => undefined }); await pause(100);
+  at('[data-ob="resume"] [data-value="later"]').click(); await pause();
+  expect(ledger().bots).toBe('later');
+  expect(el.querySelector('[data-ob="resume"]')).toBeNull();
 });
 
 it('until the app knows whether the bots’ part follows, the welcome speaks as if it does', () => {

@@ -108,6 +108,27 @@ describe('a live bot’s sheet', () => {
     expect(q('[data-delete-error]').textContent).toContain('its folder is in use');
     expect(['cancel', 'sure', 'archive'].map((a) => q<HTMLButtonElement>('[data-delete-act="' + a + '"]').disabled)).toEqual([false, false, false]);
   });
+  it('a cap is saved only as a number, or as none', async () => {
+    const saved: unknown[] = [];
+    admin.saveOwn = (_id, patch) => { saved.push(patch); return Promise.resolve(); };
+    const cap = q<HTMLInputElement>('.bt-sheet input[inputmode="decimal"]');
+    const write = async (words: string): Promise<void> => { cap.value = words; cap.dispatchEvent(new Event('input', { bubbles: true })); await flush(10_000); };
+    for (const words of ['five', '5 dollars', '-5', '1.2.3']) await write(words);
+    expect(saved).toEqual([]);
+    await write('2.50'); await write('');
+    expect(saved).toEqual([{ cfg: { cap: '2.50' } }, { cfg: { cap: '' } }]);
+  });
+  it.each([['a routine', 'job-', 'setRoutinePaused'], ['a tool', 'ts-', 'setToolsets']] as const)('a change of %s the host refuses puts its switch back, with the reason', async (_what, kind, call) => {
+    const asked = vi.fn(() => Promise.reject(new Error('the engine is busy')));
+    admin[call] = asked as never;
+    const sw = q('.bt-sheet [data-switch^="' + kind + '"]'), was = sw.getAttribute('aria-checked');
+    sw.click();
+    expect(sw.getAttribute('aria-checked')).not.toBe(was);
+    await flush();
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(sw.getAttribute('aria-checked')).toBe(was);
+    expect(q('.bt-sheet').textContent).toContain('the engine is busy');
+  });
   it('a governance the host refuses goes back to what is saved, with the reason', async () => {
     admin.saveOwn = () => Promise.reject(new Error('Governed mode needs a frontier model.'));
     const radios = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('.bt-sheet [role="radio"]')].filter((x) => /^(Ung|G)overned$/.test(x.textContent ?? ''));

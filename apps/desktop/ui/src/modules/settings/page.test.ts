@@ -4,7 +4,7 @@ import { setState, state } from '../../core/state';
 import { data, setProvider } from '../../data';
 import type { Bot, DataProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
-import { withSettings } from '../../lab/settings-fixtures';
+import { DEFAULT_RULES, fakeRules, withSettings } from '../../lab/settings-fixtures';
 import { mountSettings, openSettings, resetSettings } from './index';
 import { fill, flushPage, pageEl } from './page';
 
@@ -45,9 +45,9 @@ describe('a part of a Settings page', () => {
 
 describe('a page of Settings', () => {
   const tick = (ms = 80): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
-  const boot = (patch: (p: DataProvider) => DataProvider = (p) => p): void => {
+  const boot = (patch: (p: DataProvider) => DataProvider = (p) => p, rules = fakeRules()): void => {
     localStorage.clear(); resetSettings();
-    setProvider(withSettings(patch(createMockProvider({ simulate: false }))));
+    setProvider(withSettings(patch(createMockProvider({ simulate: false })), { rules }));
     document.body.innerHTML = '<dialog id="hx-settings"></dialog>';
     mountSettings(document.getElementById('hx-settings') as HTMLDialogElement);
   };
@@ -61,6 +61,21 @@ describe('a page of Settings', () => {
     list = createMockProvider({ simulate: false }).bots.snapshot().bots.slice(0, 2);
     openSettings('bots'); await tick();
     expect(rows()).toBe(2);
+  });
+  it('rules that can no longer be read are not shown as they were: the page says what holds until they can', async () => {
+    const rules = fakeRules(), read = rules.get.bind(rules);
+    let broken = false;
+    rules.get = () => (broken ? Promise.reject(new Error('A newer boopis wrote it.')) : read());
+    boot((p) => p, rules);
+    const shown = (): string => document.querySelector('.k7-dialog__page > :not([hidden])')?.textContent ?? '', words = DEFAULT_RULES.map((x) => x.text);
+    openSettings('approvals'); await tick();
+    expect(words.some((w) => shown().includes(w))).toBe(true);
+    openSettings('general'); await tick();
+    broken = true;
+    openSettings('approvals'); await tick();
+    expect(words.filter((w) => shown().includes(w))).toEqual([]);
+    expect(shown()).toContain('A newer boopis wrote it.');
+    expect(document.querySelectorAll('.k7-dialog__page > :not([hidden]) [role="switch"]')).toHaveLength(0);
   });
   it('has what changed while it was away as it shows, before anything is read again', async () => {
     boot();
