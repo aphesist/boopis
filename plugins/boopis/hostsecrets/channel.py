@@ -18,7 +18,6 @@ SOCKET_ENV = "BOOPIS_HOST_SECRETS_SOCKET"
 TOKEN_ENV = "BOOPIS_HOST_SECRETS_TOKEN"  # noqa: S105 - the name of the variable, not a secret
 TIMEOUT_S = 2.0
 MAX_REPLY_BYTES = 64 * 1024
-NO_REF = SecretRef("none", "none")
 
 _log = get_logger("hostsecrets")
 Kind = Literal["no_host", "unauthorized", "not_found", "unavailable", "invalid", "timeout", "protocol"]
@@ -100,9 +99,9 @@ class HostChannel:
         del home
         self._timeout = timeout
 
-    def _ask(self, op: str, ref: SecretRef) -> dict[str, Any]:
+    def _ask(self, op: str, service: str = "", account: str = "") -> dict[str, Any]:
         rv = read_credentials()
-        line = json.dumps({"v": 1, "token": rv.token, "op": op, "service": ref.service, "account": ref.account}) + "\n"
+        line = json.dumps({"v": 1, "token": rv.token, "op": op, "service": service, "account": account}) + "\n"
         try:
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
                 conn.settimeout(self._timeout)
@@ -118,24 +117,29 @@ class HostChannel:
         return _decode(raw)
 
     def get(self, ref: SecretRef | str) -> str:
-        reply = self._ask("get", parse_ref(ref) if isinstance(ref, str) else ref)
+        reply = self._ask("get", *_named(ref))
         value = reply.get("value")
         if not isinstance(value, str):
             raise ChannelError("protocol", "hx.secrets.failed", "the host answered without a value")
         return value
 
     def has(self, ref: SecretRef | str) -> bool:
-        reply = self._ask("has", parse_ref(ref) if isinstance(ref, str) else ref)
+        reply = self._ask("has", *_named(ref))
         return reply.get("found") is True
 
     def app_gone(self) -> bool:
         if capture_environment() is None:
             return False
         try:
-            self._ask("has", NO_REF)
+            self._ask("ping")
         except ChannelError as exc:
             return exc.kind in ("no_host", "unauthorized")
         return False
+
+
+def _named(ref: SecretRef | str) -> tuple[str, str]:
+    found = parse_ref(ref) if isinstance(ref, str) else ref
+    return found.service, found.account
 
 
 def read_line(conn: socket.socket) -> bytes:

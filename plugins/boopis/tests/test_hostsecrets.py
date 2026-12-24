@@ -75,6 +75,13 @@ def test_the_client_reads_from_the_real_host(host: dict[str, str]) -> None:
     assert missing.value.kind == "not_found"
 
 
+def test_the_real_host_answers_a_look_for_the_app(host: dict[str, str], monkeypatch: pytest.MonkeyPatch) -> None:
+    assert HostChannel().app_gone() is False
+    held = channel_mod.read_credentials()
+    monkeypatch.setattr(channel_mod, "_captured", channel_mod.Credentials(held.socket, "another run's"))
+    assert HostChannel().app_gone() is True
+
+
 def test_the_token_leaves_the_process_environment_when_the_plugin_loads(host: dict[str, str]) -> None:
     assert os.environ[channel_mod.TOKEN_ENV] == host[channel_mod.TOKEN_ENV]
     taken = capture_environment()

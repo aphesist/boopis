@@ -14,7 +14,7 @@
 //!   children it builds, too (`plugins/boopis/hostsecrets`). A process that holds the token (it can be read from
 //!   `/proc/<gateway>/environ` by the same user) is still refused by the peer check: the token is the second factor.
 //! * **Protocol** (`hx-host-secrets-v1`): one JSON line in, one out, then close. Requests carry `v`, `token`, `op`
-//!   (`get` or `has`), `service`, `account`. Only the `boopis.` service namespace is reachable, and there is no
+//!   (`get`, `has` or `ping`), `service`, `account`. A `ping` is answered without the store. Only the `boopis.` service namespace is reachable, and there is no
 //!   write op: secrets arrive from the UI only.
 
 use std::path::{Path, PathBuf};
@@ -148,16 +148,21 @@ pub fn handle_line(store: &dyn SecretStore, token: &str, line: &str) -> String {
         tracing::warn!("the secret channel refused a request with a wrong token");
         return reply(false, "hx.host.unauthorized", &json!({}));
     }
+    if req.op == "ping" {
+        return reply(true, "", &json!({}));
+    }
+    if !matches!(req.op.as_str(), "get" | "has") {
+        return reply(false, "hx.method_not_found", &json!({}));
+    }
     if validate_name(&req.service, &req.account).is_err() {
         return reply(false, "hx.invalid_params", &json!({}));
     }
     tracing::debug!(?req, "secret channel request");
-    match (req.op.as_str(), store.get(&req.service, &req.account)) {
-        ("get", Ok(Some(value))) => reply(true, "", &json!({"value": value})),
-        ("has", Ok(found)) => reply(true, "", &json!({"found": found.is_some()})),
-        ("get", Ok(None)) => reply(false, "hx.secrets.not_found", &json!({})),
-        (_, Err(e)) => reply(false, e.code(), &json!({})),
-        _ => reply(false, "hx.method_not_found", &json!({})),
+    match store.get(&req.service, &req.account) {
+        Err(e) => reply(false, e.code(), &json!({})),
+        Ok(found) if req.op == "has" => reply(true, "", &json!({"found": found.is_some()})),
+        Ok(Some(value)) => reply(true, "", &json!({"value": value})),
+        Ok(None) => reply(false, "hx.secrets.not_found", &json!({})),
     }
 }
 
@@ -295,6 +300,39 @@ mod tests {
             (r["ok"].clone(), r["code"].clone()),
             (json!(false), json!("hx.secrets.not_found"))
         );
+    }
+
+    struct Untouched;
+    impl SecretStore for Untouched {
+        fn set(&self, _: &str, _: &str, _: &str) -> Result<()> {
+            panic!("the store was written")
+        }
+        fn get(&self, _: &str, _: &str) -> Result<Option<String>> {
+            panic!("the store was read")
+        }
+        fn delete(&self, _: &str, _: &str) -> Result<()> {
+            panic!("the store was changed")
+        }
+    }
+
+    #[test]
+    fn a_ping_and_an_unknown_op_never_reach_the_store() {
+        let ask = |op: &str, token: &str, service: &str| -> serde_json::Value {
+            let line = req(op, token, service, "api_key").to_string();
+            serde_json::from_str(handle_line(&Untouched, "tok", &line).trim()).unwrap()
+        };
+        for service in ["", "boopis.provider.openai"] {
+            assert_eq!(
+                ask("ping", "tok", service),
+                json!({"v": 1, "protocol": PROTOCOL, "ok": true})
+            );
+            for op in ["ping", "get", "nope"] {
+                assert_eq!(ask(op, "TOK", service)["code"], "hx.host.unauthorized");
+            }
+            for op in ["nope", "set", "delete", "list", ""] {
+                assert_eq!(ask(op, "tok", service)["code"], "hx.method_not_found");
+            }
+        }
     }
 
     #[test]

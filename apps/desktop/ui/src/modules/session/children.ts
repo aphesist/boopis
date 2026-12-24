@@ -27,7 +27,7 @@ let clock = 0;
 
 /** a resumed report that was longer than the turn book keeps (ADR-0036): said, never passed off as the whole report */
 export const CUT_NOTE = ' (Shortened when it was saved: the rest is not kept.)';
-export const STOP_MISSED = 'Stop did not reach it, press it again.';
+export const STOP_MISSED = 'Stop did not reach it.';
 export const LOADING = 'Reading what it did…';
 
 const ENDED: Readonly<Partial<Record<WorkerOutcome, readonly [word: string, tone: 'neutral' | 'red' | 'owe', why: string]>>> = {

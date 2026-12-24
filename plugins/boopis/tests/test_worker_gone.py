@@ -25,13 +25,15 @@ pytestmark = pytest.mark.skipif(not HX_BIN, reason="set HX_BIN to a built hx (ca
 
 class App:
     def __init__(self, folder: Path) -> None:
-        self.code, self.folder = "hx.invalid_params", folder
+        self.code, self.folder, self.asked = "", folder, list[dict[str, Any]]()
         app = self
 
         class Answer(socketserver.StreamRequestHandler):
             def handle(self) -> None:
-                self.rfile.readline()
-                reply = {"v": 1, "protocol": channel.PROTOCOL, "ok": False, "code": app.code}
+                app.asked.append(json.loads(self.rfile.readline()))
+                reply = {"v": 1, "protocol": channel.PROTOCOL, "ok": not app.code} | (
+                    {"code": app.code} if app.code else {}
+                )
                 self.wfile.write(json.dumps(reply).encode() + b"\n")
 
         self.server = socketserver.ThreadingUnixStreamServer(str(folder / "host.sock"), Answer)
@@ -77,6 +79,25 @@ def test_a_new_app_that_does_not_know_this_engine_is_no_one_to_ask(world: World,
     world.question()
     app.code = "hx.host.unauthorized"
     assert ship.done()["code"] == "ask_unanswered"
+
+
+def test_the_look_for_the_app_names_no_secret_and_reads_none(world: World, app: App) -> None:
+    world.dispatch()
+    ship = world.ship()
+    form = world.question()
+    time.sleep(0.5)
+    form_cancel({"form_id": form["form_id"]})
+    ship.done()
+    assert len(app.asked) >= 2
+    assert {(a["op"], a["service"], a["account"]) for a in app.asked} == {("ping", "", "")}
+
+
+@pytest.mark.parametrize(
+    "code", ["hx.method_not_found", "hx.invalid_params", "hx.invalid_request", "hx.secrets.failed"]
+)
+def test_an_app_that_does_not_know_the_look_is_not_gone(app: App, code: str) -> None:
+    app.code = code
+    assert channel.HostChannel().app_gone() is False
 
 
 def test_one_look_that_fails_ends_nothing(world: World, app: App, monkeypatch: pytest.MonkeyPatch) -> None:
