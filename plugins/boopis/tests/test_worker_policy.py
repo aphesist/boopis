@@ -122,7 +122,7 @@ def test_always_given_after_the_step_changed_is_for_that_call_only(world: World,
     apply_step(world.rt, world.state, "auto_edits")
     form_submit({"form_id": form["form_id"], "values": {"choice": "session"}})
     call.done()
-    assert world.state.allowed_asks == set()
+    assert world.state.allowed_asks == {}
 
 
 def test_once_is_once(world: World, ran: list[Any]) -> None:

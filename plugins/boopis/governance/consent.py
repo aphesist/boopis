@@ -8,7 +8,6 @@ from .. import policy
 from ..forms.presets import Draft
 from ..session import Caller, Runtime
 from ..util.log import get_logger
-from .handover import Failure
 from .links import Refusal, WorkerLink
 from .shown import TooLong, Unshowable
 
@@ -19,7 +18,6 @@ GRACE_S: Final = 5.0
 MAX_ASKS: Final = 20
 MAY_GO_ON: Final = frozenset({"ask_too_long", "ask_busy"})
 NO_STEP_ASKS: Final = "auto"
-APPROVAL_GATE: Final = "T0.approval"
 REASONS: Final[Mapping[str, str]] = {
     "ask_declined": "the person denied it",
     "ask_unanswered": "nobody answered the question in time",
@@ -41,13 +39,23 @@ def _schema(whole: bool) -> dict[str, Any]:
     }
 
 
-def decision_for(rt: Runtime, caller: Caller, tool: str, args: Mapping[str, Any]) -> policy.Decision:
+def decision_for(
+    rt: Runtime, caller: Caller, tool: str, args: Mapping[str, Any]
+) -> tuple[policy.Decision, tuple[str, ...]]:
     assert caller.link is not None
     call, session = policy.ToolCall(tool, args, caller.link.session_id), rt.policy_for(caller)
-    decision = policy.check(call, session)
-    if decision.reason == "careful" and _grant(session.careful, tool, decision) in caller.state.allowed_asks:
-        return policy.check(call, replace(session, careful=NO_STEP_ASKS))
-    return decision
+    given: list[str] = []
+    for step in (session, replace(session, careful=NO_STEP_ASKS)):
+        decision = policy.check(call, step)
+        if decision.kind != "approve":
+            return decision, tuple(given)
+        approval = caller.state.allowed_asks.get(_grant(session.careful, tool, decision))
+        if approval is None:
+            return decision, ()
+        given.append(approval)
+        if decision.reason != "careful":
+            break
+    return policy.ALLOW, tuple(given)
 
 
 def _grant(careful: str, tool: str, decision: policy.Decision) -> tuple[str, str, str]:
@@ -57,15 +65,17 @@ def _grant(careful: str, tool: str, decision: policy.Decision) -> tuple[str, str
 def require(
     rt: Runtime, caller: Caller, tool: str, args: Mapping[str, Any], show: Callable[[], Shown]
 ) -> dict[str, Any] | None:
-    decision = decision_for(rt, caller, tool, args)
+    decision, given = decision_for(rt, caller, tool, args)
     if decision.kind == "approve":
         refusal = ask(rt, caller, tool, decision, show)
         if refusal is not None:
             record_refused(rt, caller, tool, args, refusal)
             return refuse(caller, refusal)
-        decision = decision_for(rt, caller, tool, args)
+        decision, given = decision_for(rt, caller, tool, args)[0], ()
     if decision.kind == "block":
         return {"status": "refused", "wrote_nothing": True, "code": decision.reason, "reason": decision.message}
+    for approval in given:
+        _decided(rt, caller, approval, "approve", by="user", scope="session", tool=tool, given_before=True)
     return None
 
 
@@ -86,11 +96,18 @@ def _ask(
 ) -> Refusal | None:
     state = caller.state
     grant = _grant(state.careful, tool, decision)
-    if grant in state.allowed_asks:
-        return None
+    asked: list[str] = []
     try:
         title, about = show()
-        result = _answer(rt, caller, link, title, about)
+        result = _answer(
+            rt,
+            caller,
+            link,
+            title,
+            about,
+            lambda form_id: _requested(rt, caller, form_id, tool, title, decision, asked),
+        )
+        refusal = _recorded(rt, caller, link, tool, asked, result)
     except TooLong:
         return _refusal("ask_too_long")
     except Unshowable:
@@ -99,25 +116,68 @@ def _ask(
     except Exception:  # noqa: BLE001 - a question that cannot be asked is a refusal
         _log.error("a worker's question could not be asked", exc_info=True)
         return _refusal("ask_failed")
-    if link.ended:
-        return _refusal("ask_withdrawn")
-    choice = (result.get("values") or {}).get("choice") if result.get("status") == "submitted" else None
-    if choice == "session":
+    if refusal is None and _choice(result) == "session":
         with state.lock:
             if state.careful == grant[0]:
-                state.allowed_asks.add(grant)
-    if choice in ("once", "session"):
-        return None
-    if result.get("status") == "cancelled":
-        return _refusal("ask_declined", str(result.get("note") or ""))
-    return _refusal("ask_unanswered")
+                state.allowed_asks[grant] = asked[0]
+    return refusal
+
+
+def _choice(result: Mapping[str, Any]) -> str | None:
+    values = result.get("values") if result.get("status") == "submitted" else None
+    choice = values.get("choice") if isinstance(values, dict) else None
+    return choice if choice in ("once", "session") else None
+
+
+def _recorded(
+    rt: Runtime, caller: Caller, link: WorkerLink, tool: str, asked: list[str], result: Mapping[str, Any]
+) -> Refusal | None:
+    choice, status = _choice(result), result.get("status")
+    if link.ended:
+        refusal: Refusal | None = _refusal("ask_withdrawn")
+    elif choice is not None:
+        refusal = None
+    elif status == "cancelled":
+        refusal = _refusal("ask_declined", str(result.get("note") or ""))
+    else:
+        refusal = _refusal("ask_unanswered")
+    if not asked:
+        return refusal or _refusal("ask_failed")
+    if refusal is None:
+        _decided(rt, caller, asked[0], "approve", by="user", scope=choice, tool=tool)
+    elif refusal.code == "ask_declined":
+        _decided(rt, caller, asked[0], "deny", by="user", reason=refusal.code, tool=tool)
+    else:
+        kind = "timeout" if refusal.code == "ask_unanswered" else "deny"
+        _decided(rt, caller, asked[0], kind, by="plugin", reason=refusal.code, tool=tool)
+    return refusal
+
+
+def _requested(
+    rt: Runtime, caller: Caller, form_id: str, tool: str, title: str, decision: policy.Decision, asked: list[str]
+) -> None:
+    from ..hooks import ledger_identity
+
+    actor, tags = ledger_identity(caller)
+    payload = {"approval_id": form_id, "kind": tool, "summary": title, "rule": decision.rule or decision.reason}
+    rt.ledger(caller.state).append("approval.requested", actor, payload | tags)
+    asked.append(form_id)
+
+
+def _decided(rt: Runtime, caller: Caller, approval: str, decision: str, *, by: str, **more: Any) -> None:
+    assert caller.link is not None
+    payload = {"approval_id": approval, "decision": decision, "decided_by": by, "surface": "app"}
+    actor = "plugin" if more.get("given_before") else by
+    rt.ledger(caller.state).append("approval.decided", actor, payload | more | {"task_id": caller.link.task_id})
 
 
 def _refusal(code: str, words: str = "") -> Refusal:
     return Refusal(code, REASONS[code], words)
 
 
-def _answer(rt: Runtime, caller: Caller, link: WorkerLink, title: str, about: dict[str, Any]) -> dict[str, Any]:
+def _answer(
+    rt: Runtime, caller: Caller, link: WorkerLink, title: str, about: dict[str, Any], opened: Callable[[str], None]
+) -> dict[str, Any]:
     from ..forms.tools import service
 
     forms = service(rt)
@@ -128,11 +188,13 @@ def _answer(rt: Runtime, caller: Caller, link: WorkerLink, title: str, about: di
         form = forms.open(caller.state.session_id, caller, draft, expires_s=ASK_S)
         link.ask = form.form_id
     try:
+        opened(form.form_id)
         forms.wait(form, ASK_S + GRACE_S)
         if form.status == "open":
             forms.expire(form.form_id)
         return dict(form.result or {})
     finally:
+        forms.expire(form.form_id)
         with link.lock:
             link.ask = ""
 
@@ -165,7 +227,6 @@ def refuse(caller: Caller, refusal: Refusal) -> dict[str, Any]:
     over = refusal.code not in MAY_GO_ON
     if over:
         link.refusal = refusal
-        link.failure = Failure(link.tier, link.attempt, APPROVAL_GATE, refusal.reason)
     said = f' They said: "{refusal.words}".' if refusal.words else ""
     again = "" if refusal.code in MAY_GO_ON else " Do not try the same thing another way."
     return {

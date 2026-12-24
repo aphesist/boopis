@@ -263,6 +263,8 @@ def state_view(rt: Runtime, state: SessionState) -> dict[str, Any]:
     status = status_of(ladder, attempts, gating=bool(run and run.gating))
     if run is not None and run.final is not None:
         status = run.final.status
+    elif run is None and _closed(rt.ledger(state).read(), task_id):
+        status = "failed"
     tier = current_tier(attempts)
     view.update(task_id=task_id, status=status or "working", attempt=len(attempts))
     if tier is not None:
@@ -272,6 +274,10 @@ def state_view(rt: Runtime, state: SessionState) -> dict[str, Any]:
         if run.reason:
             view["reason"] = run.reason
     return view
+
+
+def _closed(events: list[dict[str, Any]], task_id: str) -> bool:
+    return any(e["type"] == "task.closed" and e["payload"].get("task_id") == task_id for e in events)
 
 
 def _last_task(events: list[dict[str, Any]]) -> str | None:

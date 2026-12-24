@@ -241,7 +241,7 @@ class FormService:
             form,
             "form.resolved",
             {"form_status": status, "provided": sorted(provided), "answered": sorted(answered)},
-            by_user=True,
+            by="plugin" if status == "expired" else "user",
         )
 
     def _after(self, form: Form) -> None:
@@ -302,7 +302,7 @@ class FormService:
         except Exception:  # noqa: BLE001 - a viewer problem never fails the form
             _log.warning("%s not delivered for form %s", event, form.form_id, exc_info=True)
 
-    def _ledger(self, form: Form, tool: str, extra: Mapping[str, Any], *, by_user: bool = False) -> None:
+    def _ledger(self, form: Form, tool: str, extra: Mapping[str, Any], *, by: str = "") -> None:
         from ..hooks import tool_called_payload
 
         try:
@@ -314,8 +314,9 @@ class FormService:
                 "origin": form.origin,
                 **extra,
             }
-            actor = "user" if by_user else form.actor
-            self._rt.ledger(state).append("tool.called", actor, {**payload, **({} if by_user else form.tags)})
+            self._rt.ledger(state).append(
+                "tool.called", by or form.actor, {**payload, **({} if by == "user" else form.tags)}
+            )
         except Exception:  # noqa: BLE001 - the form must not fail because the ledger could not be written
             _log.warning("could not record %s for form %s", tool, form.form_id, exc_info=True)
 

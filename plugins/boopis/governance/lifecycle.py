@@ -137,15 +137,15 @@ def _tell_how_it_ended(
 
 def _advance(rt: Runtime, state: SessionState, run: TaskRun, link: WorkerLink, kw: Mapping[str, Any]) -> None:
     run.gating = False
-    if link.verdict != "pass" and run.stopped and link.refusal is None:
+    if link.verdict is None and link.refusal is not None:
+        fail(rt, state, run, link.refusal.reason, code=link.refusal.code, advice=_after_refusal(link.refusal))
+        return
+    if link.verdict != "pass" and run.stopped:
         fail(rt, state, run, STOPPED, code="stopped", advice=AFTER_STOP)
         return
     if link.verdict is None:
         _close_without_ship(rt, state, run, link, str(kw.get("child_status") or "ended"), kw.get("child_summary"))
     ledger = rt.ledger(state)
-    if link.refusal is not None and link.verdict == "block" and link.gate == consent.APPROVAL_GATE:
-        fail(rt, state, run, link.refusal.reason, code=link.refusal.code, advice=_after_refusal(link.refusal))
-        return
     attempts = replay(ledger.read(), run.task_id)
     step = next_step(run.ladder, attempts)
     if step.kind != "launch":

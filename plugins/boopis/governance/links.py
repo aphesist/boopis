@@ -57,8 +57,8 @@ class WorkerLink:
             return "This worker was stopped, so nothing more of it runs. Stop now."
         if self.refusal is not None:
             return (
-                f"This attempt is over: {self.refusal.reason}. Nothing of it was done. Do not call ship or exec again: stop and "
-                "say so in your short report."
+                f"This attempt is over: {self.refusal.reason}. Nothing of it was done. Do not call ship or exec again: "
+                "stop and say so in your short report."
             )
         if self.verdict is None:
             return ""
