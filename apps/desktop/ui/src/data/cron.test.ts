@@ -4,8 +4,8 @@ import { cronValid, cronWords, scheduleWords } from './cron';
 describe('a schedule in plain words', () => {
   it('reads what the engine takes: a cron expression, an interval, a delay that runs once', () => {
     expect(scheduleWords('0 9 * * 1-5')).toBe(cronWords('0 9 * * 1-5'));
-    expect(scheduleWords('every 2h')).toMatch(/^every 2 hours$/);
-    expect(scheduleWords('30m')).toMatch(/^once\b.*30 minutes$/);
+    for (const [raw, n] of [['every 2h', '2'], ['30m', '30']] as const) { expect(scheduleWords(raw), 'in words').not.toBe(raw); expect(scheduleWords(raw)).toContain(n); }
+    expect(scheduleWords('30m'), 'one delay is not told as a repeat').not.toBe(scheduleWords('every 30m'));
     expect(scheduleWords('')).toBe(scheduleWords(null));
   });
   it('shows what it does not know as it is, never a guess', () => {

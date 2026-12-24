@@ -19,8 +19,8 @@ describe('a bot\'s id from its name (owner test 1, 14)', () => {
 
 describe('a long name', () => {
   it('is cut to what a folder takes, and never ends on the hyphen of the cut', () => {
-    const id = botIdBase('a'.repeat(31) + ' bot of mine');
-    expect(id).toBe('a'.repeat(31));
-    expect(botIdBase('b'.repeat(80))).toHaveLength(32);
+    const short = 'a'.repeat(BOT_ID_MAX - 1);
+    expect(botIdBase(short + ' bot of mine')).toBe(short);
+    expect(botIdBase('b'.repeat(BOT_ID_MAX * 2))).toHaveLength(BOT_ID_MAX);
   });
 });

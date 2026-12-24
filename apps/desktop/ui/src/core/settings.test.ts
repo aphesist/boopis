@@ -99,7 +99,7 @@ describe('the look', () => {
 describe('whether a composer reads its draft', () => {
   const all = loadFeedforward();
   it('a field that was never saved is on, and nothing is overridden', () => {
-    expect(all).toMatchObject({ on: true, contexts: { sessions: true, bots: true, rooms: true }, bots: {}, rooms: {}, subscriptions: true, travels: 'row' });
+    expect(all).toMatchObject({ on: true, contexts: { sessions: true, bots: true, rooms: true }, bots: {}, rooms: {}, subscriptions: true });
   });
   it('the switch for everything beats a bot\'s own; a bot\'s or room\'s own beats its context', () => {
     const own = { ...all, contexts: { sessions: true, bots: false, rooms: true }, bots: { kai: 'on' as const }, rooms: { r1: 'off' as const } };

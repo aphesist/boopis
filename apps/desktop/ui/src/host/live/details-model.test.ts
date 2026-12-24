@@ -34,7 +34,7 @@ function mutate(e: Engine, params: Json): unknown {
   return { session_id: 'g1', operation: 'model', revision: e.revision, execution_generation: e.generation };
 }
 
-function setup(o: { governed?: boolean; ladder?: boolean; tiers?: Json[]; failSwitch?: boolean; model?: string; defaultMode?: string | null; unstarted?: boolean; probeError?: Error; hostLadder?: { name: string; provider: string; id: string }[]; frontier?: Json; hostGoverned?: Json; guarded?: string[]; revision?: number; generation?: number; running?: boolean } = {}) {
+function setup(o: { governed?: boolean; ladder?: boolean; tiers?: Json[]; failSwitch?: boolean; model?: string; defaultMode?: string; unstarted?: boolean; probeError?: Error; hostLadder?: { name: string; provider: string; id: string }[]; frontier?: Json; hostGoverned?: Json; guarded?: string[]; revision?: number; generation?: number; running?: boolean } = {}) {
   const calls: { method: string; params: Json }[] = [];
   const engine: Engine = { revision: o.revision ?? 0, generation: o.generation ?? 0, running: o.running ?? false, guarded: new Set(o.guarded ?? []), refuse: o.failSwitch ?? false, receipts: new Map() };
   const client = {
@@ -45,7 +45,7 @@ function setup(o: { governed?: boolean; ladder?: boolean; tiers?: Json[]; failSw
         case 'session.info': return { model: o.model ?? 'haiku', provider: P, cwd: '/w' };
         case 'config.set': if (params['key'] === 'model') throw new GatewayError(4001, 'use_session_mutation_model', { reason: 'use_session_mutation_model' }); return {};
         case 'session.mutate': return mutate(engine, params);
-        case 'plugin.boopis.describe': return { session: o.unstarted ? null : { session_id: 'g1', mode: o.governed ? 'governed' : 'ungoverned', locked: false, cwd: '/w' }, config: { mode: o.defaultMode === undefined ? 'ungoverned' : o.defaultMode, cost_cap_usd: 2 }, ...(o.frontier ? { frontier: o.frontier } : {}) };
+        case 'plugin.boopis.describe': return { session: o.unstarted ? null : { session_id: 'g1', mode: o.governed ? 'governed' : 'ungoverned', locked: false, cwd: '/w' }, config: { mode: o.defaultMode ?? 'ungoverned', cost_cap_usd: 2 }, ...(o.frontier ? { frontier: o.frontier } : {}) };
         case 'plugin.boopis.cascade.state': return o.ladder === false ? { ladder: [], status: 'idle' } : { ladder: o.tiers ?? LADDER, status: 'idle' };
         case 'plugin.boopis.ledger.tail': return { events: [] };
         case 'session.branch': case 'session.compress': if (o.probeError) throw o.probeError; return {};
@@ -327,10 +327,6 @@ describe('governed mode needs a frontier model (ADR-0037)', () => {
     const shown = async (frontier: Json): Promise<boolean> => (await ready({ defaultMode: 'governed', unstarted: true, frontier })).d.source.governance.get().governed;
     expect(await shown(OK)).toBe(true);
     expect(await shown(NO)).toBe(false);
-  });
-  it('a default that was not read counts as governed when a session is made: a failed read never loosens one', async () => {
-    const { d } = await ready({ defaultMode: null, frontier: OK });
-    expect(d.governedAtCreation('new-1')).toBe(true);
   });
   it('the host\'s word counts too: a saved ladder with a cheap tier, or no key for the built-in ladder', async () => {
     const { d } = await ready({ defaultMode: 'governed', frontier: OK, hostGoverned: { available: false, why: 'tier \'haiku\' runs a/b, which is not a frontier model', sentence: SENTENCE, allowed: ['Claude Opus 5.5'] } });

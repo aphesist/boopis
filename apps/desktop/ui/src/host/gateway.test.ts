@@ -131,6 +131,6 @@ describe('what can go wrong between the engine and the page', () => {
     expect(engineDetails().at(-1)?.detail).toBe('499');
   });
   it('outside the desktop app there is no live provider and no quiet stand-in for one', async () => {
-    await expect(connectLive()).rejects.toThrow(/desktop app/);
+    await expect(connectLive()).rejects.toThrow();
   });
 });

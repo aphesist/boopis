@@ -7,17 +7,23 @@ import { entries } from '../data/providers';
 import type { Way } from '../data/providers';
 import { baseline, state } from './provider-states.fixture';
 import type { ProviderState, ProvidersBridge } from './providers-bridge';
-import { actionsFor, mountProviders, statusWord } from './providers-view';
+import { actionsFor, mountProviders, planHtml, statusWord } from './providers-view';
 import type { ProvidersView } from './providers-view';
 import { brandOf } from './signin-brands';
 
+const LEAVE = 'leave this form';
 const ways = (): Way[] => entries().flatMap((e) => e.ways);
 const wayOf = (id: string): Way => { const w = ways().find((x) => x.id === id); if (!w) throw new Error('no way ' + id); return w; };
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 describe('what a row says and offers', () => {
+  it('a way not read has a word of its own, none of a state it could be in', () => {
+    const states = (['connected', 'signed_out', 'needs_key', 'not_found', 'error'] as const).map((s) => statusWord(state('x.key', s)));
+    expect(statusWord(null)).toBeTruthy();
+    expect(states).not.toContain(statusWord(null));
+  });
   it('nothing is guessed about a way the host has not told of, and nothing offered', () => {
-    for (const w of ways().filter((x) => x.kind !== 'custom')) { expect(statusWord(null)).toBe('Not read'); expect(actionsFor(w, null, true), w.id).toEqual([]); }
+    for (const w of ways().filter((x) => x.kind !== 'custom')) { expect(actionsFor(w, null, true), w.id).toEqual([]); }
   });
   it('a subscription this engine cannot run offers nothing to press', () => {
     const w = wayOf('anthropic.signin');
@@ -38,7 +44,7 @@ describe('a form that is open over the list', () => {
   beforeEach(async () => {
     page = document.createElement('div'); document.body.append(page); reads = 0; keys = [];
     const bridge = { list: () => { reads++; return Promise.resolve(baseline() as ProviderState[]); }, probe: () => Promise.resolve([]), testEndpoint: () => Promise.resolve({ outcome: 'listed', models: ['m'] }), addEndpoint: (r: { key: unknown }) => { keys.push(r.key); return Promise.resolve(state('custom.x', 'connected')); } } as unknown as ProvidersBridge;
-    view = mountProviders(page, { bridge, notify: () => undefined, settle: 0 } as never);
+    view = mountProviders(page, { bridge, notify: () => undefined, settle: 0, layout: { title: 'x', back: LEAVE, planHtml } } as never);
     await view.ready;
   });
   afterEach(() => { view.destroy(); page.remove(); });
@@ -55,7 +61,7 @@ describe('a form that is open over the list', () => {
   it('gives the app its own forms back when it closes', async () => {
     page.querySelector<HTMLElement>('[data-do="key"]')?.click();
     expect(formsHost()).not.toBe(before);
-    [...flow().querySelectorAll('button')].find((b) => b.textContent?.includes('Back to providers'))?.click();
+    [...flow().querySelectorAll('button')].find((b) => b.textContent?.includes(LEAVE))?.click();
     await tick();
     expect(formsHost()).toBe(before);
     expect(flow().hidden).toBe(true);
@@ -72,7 +78,7 @@ describe('a form that is open over the list', () => {
     expect(keys).toEqual(['typed']);
     await tick();
     const left = await toSave();
-    [...flow().querySelectorAll('button')].find((b) => b.textContent?.includes('Back to providers'))?.click();
+    [...flow().querySelectorAll('button')].find((b) => b.textContent?.includes(LEAVE))?.click();
     await left.submit('s', { values, secrets: {} } as never);
     expect(keys).toEqual(['typed', null]);
   });

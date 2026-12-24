@@ -38,8 +38,8 @@ describe('what the page says that is not boopis\'s own', () => {
   });
   it('how many tools it has is said only when the engine said it', () => {
     expect(describeConnector(info({ tools: null })).word).toBe(describeConnector(info({ tools: undefined } as never)).word);
-    expect(describeConnector(info({ tools: null })).word).not.toMatch(/tool|null/);
-    expect(describeConnector(info({ tools: 0 })).word).toContain('0 tools');
+    expect(describeConnector(info({ tools: null })).word).not.toMatch(/\d|null/);
+    expect(describeConnector(info({ tools: 0 })).word).toMatch(/\b0\b/);
   });
   it('the list read again leaves the focus on the control it was on', async () => {
     const panel = document.createElement('div');

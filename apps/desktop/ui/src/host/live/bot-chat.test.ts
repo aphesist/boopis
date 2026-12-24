@@ -146,3 +146,20 @@ describe('a bot that is replying', () => {
     expect(chat.thread('kai').at(-1)).toMatchObject({ who: 'you', text: 'from the command line' });
   });
 });
+
+describe('the order and the end of what is shown', () => {
+  const shape = (): string[] => chat.thread('kai').filter((m) => m.kind !== 'text' || m.who === 'kai').map((m) => (m.kind === 'text' ? m.text : m.kind));
+  it('a card stands after what the bot said before it asked, and what it says next comes after the card', () => {
+    ev('message.delta', { text: 'Ready to push.' });
+    engineAsks('e1');
+    ev('message.delta', { text: 'Pushed.' });
+    expect(shape()).toEqual(['Ready to push.', 'approval', 'Pushed.']);
+  });
+  it('a call the engine never closed ends with the turn: nothing runs for ever', () => {
+    ev('tool.start', { name: 'terminal', tool_id: 't1' });
+    const call = (): unknown => chat.thread('kai').find((m) => m.kind === 'tool');
+    expect(call()).toMatchObject({ state: 'running' });
+    ev('message.complete', { text: 'done' });
+    expect(call()).toMatchObject({ state: 'done' });
+  });
+});

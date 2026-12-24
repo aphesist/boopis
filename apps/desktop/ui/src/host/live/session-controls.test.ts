@@ -63,6 +63,6 @@ describe('before a governed session\'s first message', () => {
     const c = await ready();
     await expect(c.yoloCheck(ID, 'gw')).resolves.toBeUndefined();
     world.yolo = () => { throw new Error('busy'); };
-    await expect(c.yoloCheck(ID, 'gw')).rejects.toThrow(/Nothing was sent/);
+    await expect(c.yoloCheck(ID, 'gw')).rejects.toThrow('busy');
   });
 });

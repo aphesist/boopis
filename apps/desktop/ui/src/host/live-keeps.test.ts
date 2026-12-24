@@ -87,7 +87,7 @@ describe('whose words and whose model a turn shows', () => {
     await tick();
     const line = snap().lines.find((l) => l.kind === 'settings');
     const cost = line?.kind === 'settings' ? line.cost : undefined;
-    expect(cost).toContain('18,000');
+    expect(cost?.replace(/\D/g, '')).toContain('18000');
     expect(cost).not.toContain('$');
   });
 });
@@ -126,9 +126,11 @@ describe('a permission change that means another session', () => {
     await tick();
     host.event('message.start', SESSION);
     const made = (): number => methods().filter((m) => m === 'session.create').length;
+    const said = (): number => snap().lines.length, before = said();
     await provider.sessionControls?.setCareful('supervised');
     await tick();
     expect(made()).toBe(0);
+    expect(said(), 'the thread says it is waiting').toBe(before + 1);
     host.event('message.complete', SESSION, { text: 'done', outcome: 'completed' });
     await tick(8);
     expect(made()).toBe(1);

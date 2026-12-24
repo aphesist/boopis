@@ -35,12 +35,12 @@ describe('the line for a turn\'s work', () => {
     expect(workSummary([call('terminal'), call('terminal', 'fail')])).toBe(workSummary([call('terminal')]));
   });
   it('says a refused call apart: it did no work', () => {
-    const line = workSummary([call('terminal'), call('terminal', 'refused')]);
-    expect(line).toMatch(/^Ran 1 command\b/);
-    expect(line).toContain('1 call refused');
+    const one = workSummary([call('terminal')]), line = workSummary([call('terminal'), call('terminal', 'refused')]);
+    expect(line.startsWith(one), 'the work it did is the work of the other call alone').toBe(true);
+    expect(line.length).toBeGreaterThan(one.length);
   });
   it('gives an unknown refusal in the sender\'s first sentence only when that is short', () => {
     expect(refusalWords('new_tag', 'Blocked by the site policy. More about it.')).toBe('Blocked by the site policy.');
-    expect(refusalWords('new_tag', 'Blocked ' + 'by a very long account '.repeat(8) + 'of it.')).toBe('Refused.');
+    expect(refusalWords('new_tag', 'Blocked ' + 'by a very long account '.repeat(8) + 'of it.')).toBe(refusalWords('new_tag', ''));
   });
 });
