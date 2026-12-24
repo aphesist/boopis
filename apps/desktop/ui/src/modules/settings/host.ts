@@ -1,6 +1,3 @@
-/* What Settings reaches outside the data provider: the desktop app's host for the parts that exist only there (the window controls'
-   detection, the Local API, Diagnostics, the providers and connectors views), as one seam. The real one asks Tauri; the lab and the
-   tests replace parts of it (`setSettingsHost`), so every page and state can be drawn without a host. */
 import { keptLines } from '../../core/kept';
 import { inTauri } from '../../host/bridge';
 import { tauriLocalApiBridge } from '../../host/local-api';
@@ -9,28 +6,20 @@ import { interactionOn, lastInteraction, onInteractionDone, startInteractionProb
 import type { InteractionFrames } from '../../host/interaction-frames';
 
 export interface DiagnosticsHost {
-  /** the renderer report as text to copy (the frames measured, when they were) */
   report(withFrames: boolean): Promise<string>;
-  /** measure frames for `ms`; the words to show */
   measure(ms: number): Promise<string>;
-  /** WebKitGTK's own GPU page */
   gpuPage(): Promise<void>;
-  /** the GPU choice and what runs now, in plain lines */
   gpu(): Promise<{ policy: 'auto' | 'integrated' | 'dedicated'; lines: (chosen: 'auto' | 'integrated' | 'dedicated') => string[]; restart: (chosen: 'auto' | 'integrated' | 'dedicated') => boolean }>;
   setGpu(policy: 'auto' | 'integrated' | 'dedicated'): Promise<void>;
   restart(): Promise<void>;
-  /** the renderer in plain words, or null when the host cannot say */
   renderer(): Promise<{ label: string; note: string | null; policy: string } | null>;
-  /** measuring the last interaction's frames: on or off (off at start), the last result, a call when one ends (returns how to stop) */
   interaction(): { on: () => boolean; set: (on: boolean) => void; last: () => InteractionFrames | null; onDone: (fn: () => void) => () => void };
 }
 
 export interface SettingsHost {
-  /** the desktop app (its host can be asked) */
   desktop: () => boolean;
   localApi: () => LocalApiBridge | null;
   diagnostics: () => DiagnosticsHost | null;
-  /** where keys are kept (ADR-0068): the OS keychain, or the encrypted file on Linux with no keychain; null outside the app */
   keyStore: () => Promise<'keychain' | 'file' | null>;
 }
 
@@ -79,7 +68,6 @@ const real: SettingsHost = {
     return (await import('../../host/key-store')).readKeyStore();
   }
 };
-/** the host as Settings uses it; the desktop app's parts are made once, on first use */
 export const settingsHost: SettingsHost = { ...real };
 export async function diagnosticsHost(): Promise<DiagnosticsHost | null> {
   const given = settingsHost.diagnostics();
@@ -94,6 +82,5 @@ export async function localApiHost(): Promise<LocalApiBridge | null> {
   if (!settingsHost.desktop() || settingsHost.localApi !== real.localApi) return null;
   return tauriLocalApiBridge();
 }
-/** the lab and the tests: replace parts of the host (and `resetSettingsHost` after) */
 export function setSettingsHost(parts: Partial<SettingsHost>): void { Object.assign(settingsHost, parts); }
 export function resetSettingsHost(): void { Object.assign(settingsHost, real); diag = null; }

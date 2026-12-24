@@ -1,18 +1,3 @@
-/* Settings › Approvals: the rules for every bot (ADR-0060; docs/specs/rules-engine.md 11 and 13). The lead's design, in board O-B07's
-   look (the rules as rows, each led by its Switch; on a row under the pointer or the focus its Edit and Remove; the parts are
-   `rule-parts.ts`, the same a bot sheet's Approvals draws):
-   - a Notice at the top when the file changed outside boopis: "Use the new rules" (keep theirs) and "Keep mine" (put back what boopis
-     wrote); changes wait until one is chosen. The file unreadable: "Rules can't be read. Every action asks." (the spec's words);
-   - "Drafts" first when "Always allow" kept any that name no bot: each draft's words in a Field to finish, then "Save rule" and Discard;
-   - "Your approval rules, for every bot" (O-B07's head): a row per ask rule; Edit opens it on its words in a Field with "What this
-     catches" and Save; Remove takes it out. "Add a rule" opens an empty one. Exceptions for every bot follow under "Bots go ahead without
-     asking";
-   - only rules for every bot are here (7a follow-ups, the owner: "if there's a way to make a setting bot specific, it should be in the
-     bot's settings"): a rule or a draft that names a bot is in that bot's sheet, and one quiet line names the bots with rules of their
-     own, each a link to its sheet's Approvals (hidden when none);
-   - under them: the built-in protections in a line, the last change as a SystemLine with Undo (S33's line), "Restore defaults" behind a
-     confirm in place, and "Reviewer model" as a select.
-   The page exists only where the plugin reports `rules-v1` (`rules-settings`, the dialog's nav); the provider's `rules` is the host. */
 import { kit } from '@boopis/ui';
 import type { PageNotePart } from '@boopis/ui';
 import { data, BOOPIS_ID } from '../../data';
@@ -45,7 +30,6 @@ export function approvalsPage(rules: RulesSource | undefined = data().rules): Pa
     const opened = list.find((r) => r.id === open);
     return rulesCard({ title, rows: list.map(rowOf), part, ...(count ? { count } : {}), ...(opened ? { editor: editor(opened) } : {}) });
   };
-  /** the bots with rules of their own (the rules list's that name them, and their kinds that ask or are blocked), each a link to its sheet */
   const ownLine = (v: RulesView): string => {
     const kinds = data().bots.catalog().approvals;
     const bots = data().bots.snapshot().bots.filter((b) => b.id !== BOOPIS_ID && (() => { const n = ownCount(b, kinds, v.rules); return n.rules + n.drafts > 0; })());
@@ -89,7 +73,6 @@ export function approvalsPage(rules: RulesSource | undefined = data().rules): Pa
       ], { 'data-part': 'more' }));
     if (keepKey) body.querySelector<HTMLElement>(keepKey)?.focus({ preventScroll: true });
   }
-  /** run a change against the revision read; a conflict or a refusal is said and the list read again */
   const run = (fn: (rev: number) => Promise<unknown>, done?: Change | null): void => {
     if (busy || !view) return;
     busy = true;

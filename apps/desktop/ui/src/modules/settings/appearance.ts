@@ -15,7 +15,6 @@ import type { RowOpts } from './rows';
 const THEMES = [{ value: 'system', label: 'Follow system' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }] as const;
 const themeNow = (): string => (loadLook().followSystem ? 'system' : themeApi.scheme());
 
-/** the look rows: Theme, Corners (board 14), Motion (owner Q-3) */
 export function lookRows(): RowOpts[] {
   return [
     { label: 'Theme', control: selectHTML('theme', 'Theme', THEMES.find((t) => t.value === themeNow())?.label ?? 'Dark') },
@@ -24,7 +23,6 @@ export function lookRows(): RowOpts[] {
   ];
 }
 
-/** wire the look rows under `host`; `redraw` draws them again after a choice (a select's value changes) */
 export function wireLook(host: HTMLElement, redraw: () => void): void {
   host.addEventListener('click', (e) => {
     const sel = (e.target as Element).closest<HTMLElement>('[data-select="theme"]');
@@ -77,7 +75,6 @@ export function appearancePage(): Page {
     }
   });
   onUiSizeChange(() => { if (!body.contains(document.activeElement)) draw(); });
-  /* the theme and the dock move from elsewhere too (mod+shift+L, the system, mod+J): the rows follow, unless the person is in one */
   on('hx:state', (d) => { if (d?.changed.some((k) => k === 'theme' || k === 'orbGrow' || k === 'dockCentred' || k === 'dockCompact') && !body.contains(document.activeElement)) draw(); });
   onWindowChange(() => { if (!body.contains(document.activeElement)) draw(); });
   return { el, refresh: async () => { draw(); } };

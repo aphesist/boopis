@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* Settings › General › This computer: where bots work and the state of the containers, from the host's places. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { kit } from '@boopis/ui';
 import { createMockProvider } from '../../data/mock-provider';

@@ -1,6 +1,3 @@
-/* Settings › Keyboard: today's bindings (the keymap, `modules/shell/keymap.ts` KEYGROUPS), read only, one section per group, each row the
-   action and its keys as the kit's key chips (alternatives with "or", a sequence with a quiet "then", a hold with "hold"). Rebinding is
-   the keys' own pass (0.3.0); mod+/ opens the same list as a sheet to filter. No board draws the page: derived from board 14's rows. */
 import { kit } from '@boopis/ui';
 import { KEYGROUPS } from '../shell/keymap';
 import { fill, pageEl } from './page';

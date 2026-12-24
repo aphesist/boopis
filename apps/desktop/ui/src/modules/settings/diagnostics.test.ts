@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* Settings › Diagnostics › Rendering (L-motion-2): reduced motion, the renderer, the scroll edges, the motion setting and the last
-   interaction's frames; what is not known shows as Unknown. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { KEYS } from '../../core/settings';
 import { fakeDiagnostics } from '../../lab/settings-fixtures';

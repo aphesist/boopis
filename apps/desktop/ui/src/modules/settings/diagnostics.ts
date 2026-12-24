@@ -1,7 +1,3 @@
-/* Settings › Diagnostics (a page of its own on board 14's nav; today's section of General, in the desktop app only): the graphics card
-   (Auto, Integrated, Dedicated; saved at once, applied at the next start, with what runs now and Restart to switch), the renderer
-   report to copy (what to send when the app is slow or blank), Measure frames (how the window's motion runs: the dock under the
-   pointer) and WebKitGTK's own GPU page. Its content is derived (COVERAGE conflict 16): the kit's Card of rows, Segmented and Buttons. */
 import { kit } from '@boopis/ui';
 import { loadLook } from '../../core/settings';
 import { reduced } from '../../core/dom';
@@ -24,7 +20,6 @@ function motionRow(): RowOpts {
 }
 const frameWords = (on: boolean, f: InteractionFrames | null): string => (!on ? 'Off' : f ? `p95 ${f.p95} ms · max ${f.max} ms · ${f.over20} over 20 ms` : 'No interaction measured yet');
 
-/** the Rendering block: what this window can say about how it draws; what it cannot say shows as Unknown */
 function renderingRows(o: { renderer: Renderer | undefined; frames: InteractionFrames | null; measuring: boolean }): RowOpts[] {
   const look = typeof document === 'undefined' ? null : document.documentElement.getAttribute('data-edge-look');
   return [

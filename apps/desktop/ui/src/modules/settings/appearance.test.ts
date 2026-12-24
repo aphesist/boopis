@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* Settings › Appearance › Motion (L-motion-11, owner Q-3): Smooth by default; a choice is kept and swaps the root attribute the tokens read. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadLook } from '../../core/settings';
 import { appearancePage } from './appearance';

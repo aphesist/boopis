@@ -1,12 +1,3 @@
-/* Settings › Models › Voice and speech (owner, 26 November: the mic is dictation and must just work; the voice circle is talking to
-   bots and needs a voice model; "Set up voice" leads here). No board draws it: derived from board 14's rows.
-   - Dictation: the local speech model as the host reports it (crates/boopis-dictation, ADR-0059): not downloaded (Download), being
-     downloaded with its progress, ready with its size (Delete), or why the last download failed; the language it listens for (the host
-     has none set: it hears which language is spoken). The mic needs none of this: its first press fetches the model.
-   - Voice (talking to bots): the provider (ElevenLabs, Fish Audio, or a server on this computer). A provider's key is a secret Field
-     whose value goes to the host's keychain and nowhere else (`SpeechSource.setKey`, the host's `secret_set`); the page only learns
-     whether one is kept. A local server is its OpenAI-compatible speech address. There is no Test: the host cannot make a voice call
-     yet. Talking itself has no release: once a voice is set up the voice circle says so. */
 import { kit } from '@boopis/ui';
 import { data } from '../../data';
 import type { SpeechModel, SpeechSource, VoiceProvider, VoiceSettings } from '../../data';
@@ -15,7 +6,6 @@ import { actionsHTML, buttonHTML, esc, openSelect, said, section, selectHTML } f
 import type { RowOpts } from './rows';
 
 const MB = (b: number): string => String(Math.max(1, Math.round(b / 1_000_000)));
-/** the model's state in words, as the composer says it while it fetches ("12 of 57 MB") */
 export function modelWords(m: SpeechModel): string {
   if (m.state === 'ready') return 'Ready, ' + MB(m.size) + ' MB';
   if (m.state === 'fetching') return 'Downloading, ' + MB(m.done) + ' of ' + MB(m.size) + ' MB';
@@ -29,7 +19,6 @@ const PROVIDERS: ReadonlyArray<{ value: VoiceProvider | 'none'; label: string; d
 ];
 const providerLabel = (p: VoiceProvider | null): string => PROVIDERS.find((x) => x.value === (p ?? 'none'))?.label ?? 'None';
 
-/** the voice and speech sections, drawn into `host`; returns what reads them again */
 export function mountVoice(host: HTMLElement, src: SpeechSource | undefined = data().speech): { refresh: () => Promise<void>; reveal: () => void } {
   if (!src) { host.replaceChildren(); return { refresh: async () => undefined, reveal: () => undefined }; }
   const speech = src;
@@ -52,7 +41,6 @@ export function mountVoice(host: HTMLElement, src: SpeechSource | undefined = da
         : [];
     const html = section('Dictation', dict, { 'data-part': 'dictation' }) +
       section('Voice', [{ label: 'Voice', sub: 'Talking to bots arrives in a later update.', control: selectHTML('voice', 'Voice', providerLabel(p)) }, ...keyRow], { 'data-part': 'voice', id: 'hx-set-voice' });
-    /* the download's poll redraws only what changed: the same words keep the same cards (and their drawn corners), so the page settles */
     if (html === drawn && host.firstChild) return;
     drawn = html;
     fill(host, html);
@@ -60,7 +48,6 @@ export function mountVoice(host: HTMLElement, src: SpeechSource | undefined = da
   const readModel = async (): Promise<void> => {
     try { model = await speech.model(); modelError = ''; } catch (e) { model = null; modelError = 'The speech model could not be read: ' + said(e); }
     window.clearTimeout(poll);
-    /* while it downloads, the row follows it (the host has no channel for it outside a dictation) */
     if (model?.state === 'fetching') poll = window.setTimeout(() => { void readModel().then(draw); }, 500);
   };
   const readVoice = async (): Promise<void> => {
@@ -80,7 +67,6 @@ export function mountVoice(host: HTMLElement, src: SpeechSource | undefined = da
     if (sel) {
       openSelect(sel, { label: 'Voice', value: voice.provider ?? 'none', choices: PROVIDERS, onPick: (v) => {
         const provider = v === 'none' ? null : (v as VoiceProvider);
-        /* a local server is kept once it has its address: until then the choice only shows its field */
         if (provider === 'local' && !voice.localUrl) { voice = { ...voice, provider }; hasKey = false; draw(); host.querySelector<HTMLInputElement>('#hx-voice-url')?.focus(); return; }
         act(speech.setVoice({ provider, localUrl: voice.localUrl }));
       } });
@@ -91,7 +77,7 @@ export function mountVoice(host: HTMLElement, src: SpeechSource | undefined = da
     if (v === 'save-key' && (p === 'elevenlabs' || p === 'fish_audio')) {
       const input = host.querySelector<HTMLInputElement>('#hx-voice-key');
       const key = input?.value.trim() ?? '';
-      if (input) input.value = '';   /* the key leaves the page at once: it is only in the keychain from here */
+      if (input) input.value = '';
       if (!key) { kit.notify('Paste the key first'); return; }
       act(speech.setKey(p, key).then(() => speech.setVoice({ provider: p, localUrl: voice.localUrl })), 'Saved on this computer');
     } else if (v === 'change-key') { hasKey = false; draw(); host.querySelector<HTMLInputElement>('#hx-voice-key')?.focus(); }

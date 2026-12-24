@@ -1,5 +1,3 @@
-/* The two ends of a pairing, as dialogs over the app: this computer waits for a lent one (7a, 7c, 7f) and the lent one says yes and shows
-   the code (7b, 7d). Both show the same code; "They match" is each person's answer, and the host does the exchange, the key and the pin. */
 import { kit } from '@boopis/ui';
 import type { LendState, PairState, PlacesSource } from '../../data/places';
 import { pairDialog, spaced, type PairStep, type PairValues } from './computer-pair';
@@ -8,7 +6,6 @@ import { said } from './rows';
 const LOOK_MS = 1500;
 const POLL_MS = 700;
 
-/** a dialog over the app, redrawn per step; `act` hears each press of the foot's buttons with its label */
 function over(step0: PairStep, vals: PairValues, act: (step: PairStep, label: string, b: HTMLButtonElement) => void, lazy = false): { draw(step: PairStep): void; close(): void; read(id: string): string; stop(end: () => void): void; on(attr: string): boolean; step(): string | undefined } {
   let end = (): void => undefined, shown = false, at: PairStep | undefined;
   const step = (): PairStep | undefined => at;
@@ -35,14 +32,11 @@ function over(step0: PairStep, vals: PairValues, act: (step: PairStep, label: st
     on: (attr) => host.querySelector('[' + attr + ']')?.getAttribute('aria-checked') === 'true', step };
 }
 
-/** the code on the open dialog, in place */
 function showCode(code: string | null): void {
   const node = document.querySelector('.hx-add-server [data-step="code-here"] .k7-mono, .hx-add-server [data-step="code-there"] .k7-mono');
   if (node) node.textContent = spaced(code ?? '');
 }
 
-/** "Add a computer of yours": wait for a lent computer on the network, or take its address; then the code, to compare with the other's.
-    `inline`: the first run's card shows the wait, so the dialog comes only with the code or the address; `other` is its "On another network?" */
 export function openPair(src: PlacesSource, inline = false): (() => void) & { other(): void } {
   const vals: PairValues = {};
   let gone = false, started = false, typed = false;
@@ -65,7 +59,6 @@ export function openPair(src: PlacesSource, inline = false): (() => void) & { ot
     }
   }, inline);
   let tailAddress = '';
-  /** 7g: where the host sees Tailscale, a computer on it that is on is offered as the address (the one the name says, or the only one) */
   const offerTailnet = (): void => {
     void src.tailnet().then((found) => {
       if (gone || ui.step() !== 'address' || ui.read('address').trim()) return;
@@ -107,7 +100,6 @@ export function openPair(src: PlacesSource, inline = false): (() => void) & { ot
   return Object.assign(() => { ui.close(); }, { other: () => { ui.draw('address'); } });
 }
 
-/** "Lend this computer": the person's yes opens the window; the code shows once a computer asks, and "They match" is the answer */
 export function openLend(src: PlacesSource, done: () => void): () => void {
   const vals: PairValues = {};
   let asked = false;
@@ -123,7 +115,6 @@ export function openLend(src: PlacesSource, done: () => void): () => void {
       void src.lend('no', vals.code).then(show).catch(() => undefined);
     }
   });
-  /** 7b: the wake row is drawn only when the host can do it; the Docker row stays out until the owner settles Q23 */
   void src.lend('state').then((s) => { if (asked || ui.step() !== 'lend') return; vals.wake = s.offers.wake; ui.draw('lend'); }, () => undefined);
   const show = (s: LendState): void => {
     vals.code = s.code ?? ''; if (s.peer) vals.peer = s.peer;

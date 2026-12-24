@@ -1,14 +1,3 @@
-/* Settings › Bots (named in S39's nav; no board draws its page: derived, the lead's design at the 7a follow-ups). The page manages the
-   bots; what one bot may spend and do is set in its own sheet. In order:
-   - "Defaults": the one default there is, "Run limit for bots without their own" (the turns `boopis run --bot` lets a task take, the
-     host's `default_max_turns`). boopis keeps it and nothing here can change it (the owner: "10 is fine as a default, but it should be
-     editable" per bot and per group, which their own menus are), so it is a value. There is no default cap and no default rules: a new
-     bot has no cap and follows your rules (the owner: "no limit as a default would be better");
-   - "Your bots": each bot's orb at the rail's size, at rest as the rail draws it, its name, and a line of its role and only what differs
-     from every bot ("2 rules of its own", "$5 cap"); Open goes to its sheet; its menu (the kit's Menu) holds
-     Archive (then S33's line with Undo, the archive's own way back) and Delete (the sheet's flow: what goes, Archive instead, a second
-     press; `delete-flow.ts`), Delete only where the provider can delete; "New bot" opens the new-bot form;
-   - "Archived": each archived bot with Restore and Delete; hidden when none. */
 import { kit } from '@boopis/ui';
 import { emit } from '../../core/bus';
 import { railSizeNow } from '../../core/settings';
@@ -22,7 +11,6 @@ import type { Page } from './page';
 import { actionsHTML, buttonHTML, said, section, sectionOf, valueHTML } from './rows';
 import { openBotSheet } from './open-bot';
 
-/** a bot's line under its name: its role, then what differs from every bot's */
 export const botLine = (b: Bot, rules: readonly Rule[] | null): string => [b.role, botStatus(b, data().bots.catalog().approvals, rules)].filter(Boolean).join(' · ');
 
 type Change = { what: string; undo: () => Promise<unknown> };
@@ -50,7 +38,7 @@ export function botsPage(): Page {
         control: actionsHTML(buttonHTML('Open', { attrs: { 'data-bot-open': b.id, 'aria-label': 'Open ' + b.name + '’s settings' } }),
           kit.html.iconButton({ icon: 'more', label: 'More for ' + b.name, variant: 'ghost', attrs: { 'data-bot-menu': b.id, 'aria-haspopup': 'menu' } })),
         attrs: { 'data-bot': b.id } })), { 'data-part': 'bots' })
-      : sectionOf('Your bots', kit.html.emptyState({ text: 'No bots yet.' }) + '<div class="hx-set__acts hx-set__more" data-empty-act>' + buttonHTML('New bot', { attrs: { 'data-new-bot': '' } }) + '</div>', { 'data-part': 'bots' });   /* the one action stands under its line, centred with it (QA F4: a New bot button alone at the far side) */
+      : sectionOf('Your bots', kit.html.emptyState({ text: 'No bots yet.' }) + '<div class="hx-set__acts hx-set__more" data-empty-act>' + buttonHTML('New bot', { attrs: { 'data-new-bot': '' } }) + '</div>', { 'data-part': 'bots' });
     const change = last ? kit.html.systemLine({ icon: 'archive', text: last.what, action: 'Undo', attrs: { 'data-last': '' } }) : '';
     const arch = gone.length
       ? section('Archived', gone.map((a) => ({ label: a.was, sub: 'Archived' + (a.when ? ' ' + a.when : ''),
@@ -77,8 +65,8 @@ export function botsPage(): Page {
       ? a.archive(id).then((r) => () => r.undo())
       : Promise.resolve().then(() => { data().bots.archive(id); return () => { const back = archived().find((x) => x.was === id); return back ? data().bots.restore(back.id) : Promise.reject(new Error(name + ' is no longer archived')); }; });
     done.then((undo) => { last = { what: 'Archived ' + name, undo }; }, (e: unknown) => { kit.notify(name + ' was not archived: ' + said(e)); })
-      
-      .finally(() => { busy = false; leaving = null; draw(); void read().then(() => { draw(); body.querySelector('[data-last]')?.scrollIntoView?.({ block: 'center' }); }); });   /* the line with Undo is where the eye is */
+
+      .finally(() => { busy = false; leaving = null; draw(); void read().then(() => { draw(); body.querySelector('[data-last]')?.scrollIntoView?.({ block: 'center' }); }); });
   }
   body.addEventListener('click', (e) => {
     const t = e.target as Element;

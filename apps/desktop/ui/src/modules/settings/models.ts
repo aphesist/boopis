@@ -1,8 +1,3 @@
-/* Settings › Models (board 14 names the page; its content is today's Models tab on the kit): the plan, governed mode and its heavy
-   switches, the ladder, Providers (every lab's sign-in, key, runtime on this computer and endpoint of your own; `host/providers-view.ts`),
-   Change models, then Voice and speech (`voice.ts`). In the page build there is no engine to ask: the plan says so and nothing else is
-   offered. "find" types a lab's name into the provider search (the new session's "boopis needs a model"); "voice" scrolls to the voice
-   section (the voice circle's "Set up voice"). Its first line names where keys are kept (ADR-0068), quietly, with no program named. */
 import { kit } from '@boopis/ui';
 import { logger } from '../../core/log';
 import { KEY_STORE_WORDS } from '../../host/key-store';
@@ -29,7 +24,6 @@ export function modelsPage(): Page {
     : import('../../host/plan-view').then((m) => m.mountPlan(models))
   ).then((m) => { tab = m; }).catch((e: unknown) => { log.warn('the models tab did not mount', e); kit.notify('The models could not be read'); });
   const voice = mountVoice(speech);
-  /** type into the provider search once it is there (it mounts on its own time) */
   const find = (name: string, tries = 40): void => {
     const q = models.querySelector<HTMLInputElement>('#hx-prov-q');
     if (q) { q.value = name; q.dispatchEvent(new Event('input', { bubbles: true })); q.scrollIntoView?.({ block: 'center' }); return; }

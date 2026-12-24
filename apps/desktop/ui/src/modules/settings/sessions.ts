@@ -1,10 +1,3 @@
-/* Settings › Sessions (board S39, its scope picked on S04: a Segmented in the page head). "This device" holds what new sessions start
-   with on this computer: How careful (the four steps, S01 B; the step the Session tab's launch row starts from, ADR-0057). "This
-   project" (shown when a project is open, S04) holds what the project's own setting says: "No engine plugins and no plugin hooks", the
-   plugin's setting for that folder (docs/STORE.md 5.8), written where the store writes it.
-   S39's other rows have no feature yet and are not shown (rule 2): Workspace (a worktree, `worktree`), the model a new session starts
-   with and the one when it runs out, Enter while it runs (steer or queue, `queue`), Wait for my answer, Work log shows, and the four
-   Inbox switches. */
 import { kit } from '@boopis/ui';
 import { data, CAREFUL, CAREFUL_STEPS, DEFAULT_CAREFUL } from '../../data';
 import type { CarefulStep, ProjectPolicy } from '../../data';
@@ -15,7 +8,6 @@ import type { Page } from './page';
 import { openSelect, said, section, selectHTML, switchHTML } from './rows';
 
 export const isStep = (s: unknown): s is CarefulStep => typeof s === 'string' && (CAREFUL_STEPS as readonly string[]).includes(s);
-/** the step new sessions start with on this device (the launch row's own memory, `KEYS.sessionLaunch`) */
 export const defaultCareful = (): CarefulStep => { const c = readJSON<Record<string, unknown>>(KEYS.sessionLaunch)?.['careful']; return isStep(c) ? c : DEFAULT_CAREFUL; };
 export const setDefaultCareful = (step: CarefulStep): void => { writeJSON(KEYS.sessionLaunch, { ...(readJSON<Record<string, unknown>>(KEYS.sessionLaunch) ?? {}), careful: step }); };
 const projectNow = (): string => { try { return data().details.environment.get().cwd || ''; } catch { return ''; } };

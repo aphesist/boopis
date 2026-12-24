@@ -1,5 +1,3 @@
-/* Settings › General › Add a server you rent (stories v7/bots-computer-setup 6a to 6g; ADR-0070): the person types an address, boopis
-   does the rest; the password is asked for only when the person's own keys did not get in. */
 import { kit } from '@boopis/ui';
 import type { Place, PlacesSource, SetupState } from '../../data/places';
 import { esc, said } from './rows';
@@ -14,21 +12,16 @@ const field = (id: string, label: string, value: string, more: Record<string, un
 
 export interface ServerValues {
   address?: string; name?: string; error?: string;
-  /** the password step shows a key file's path instead of the password */
   file?: boolean; keyFile?: string;
-  /** the setup's rows */
   setup?: SetupState;
-  /** the bots already on the server, for the card of the ready step */
   bots?: readonly string[];
 }
 
 const ROWS: readonly (readonly [string, string])[] = [['The engine', 'Bots run on it'], ['boopis', 'Rules and approvals'], ['Docker', 'A computer for each bot']];
 const setupRows = (st: SetupState | undefined): string => kit.html.card({ rows: ROWS.map(([label, sub], i) => ({ label, sub: (st?.done ?? 0) > i ? 'Installed' : (st?.done ?? 0) === i ? 'Installing' : sub, wrap: true })) });
 
-/** the name a server goes by: its host, as typed (`user@host:port` without the user and the port) */
 export const nameOf = (address: string): string => address.trim().replace(/^.*@/, '').replace(/:\d+$/, '') || 'this server';
 
-/** the body of one step: the design's words as they are, the typed values put back; the password is never put back */
 export function serverBody(step: ServerStep, v: ServerValues = {}): string {
   const name = v.name || 'this server';
   switch (step) {
@@ -57,7 +50,6 @@ const ACTIONS: Record<ServerStep, Action[]> = {
   update: [{ label: 'Back', variant: 'ghost' }, { label: 'Update', variant: 'primary' }]
 };
 
-/** the step's dialog markup */
 export function serverDialog(step: ServerStep, v: ServerValues = {}, id = 'hx-add'): string {
   const name = v.name || 'this server';
   const title = step === 'install' ? 'Install boopis on ' + name + '?' : step === 'update' ? 'Update boopis on ' + name + '?' : 'Add a server';
@@ -66,7 +58,6 @@ export function serverDialog(step: ServerStep, v: ServerValues = {}, id = 'hx-ad
 
 const POLL_MS = 1000;
 
-/** open the add dialog over the app; returns how to close it */
 export function openAddServer(src: PlacesSource, again?: { place: Place; step: 'install' | 'update' }, address?: string): () => void {
   const vals: ServerValues = again ? { name: again.place.label } : address ? { address, name: nameOf(address) } : {};
   let id: string | null = again?.place.id ?? null, stop = (): void => undefined;
@@ -88,14 +79,12 @@ export function openAddServer(src: PlacesSource, again?: { place: Place; step: '
           done = true;
           void src.serverBots(id ?? '').catch((): string[] => []).then((bots) => { vals.bots = bots; draw('added'); });
         } else if (st.state === 'failed') {
-          // the one word the host gives: the password was wrong; anything else is for Diagnostics
           if (st.reason === 'wrong_password') { vals.error = 'That password didn\'t work.'; draw('password'); } else draw('failed');
         } else if (st.state === 'running' && st.done !== last) { last = st.done; vals.setup = st; draw('setting-up', true); }
       }, () => undefined);
     }, POLL_MS);
     stop = () => { clearInterval(timer); };
   };
-  /** one connect: the answer says what is next */
   const connect = (b: HTMLButtonElement, from: ServerStep, opts?: { password?: string; keyFile?: string }): void => {
     kit.setBusy(b, true);
     src.connect(vals.address ?? '', opts).then((r) => {
@@ -125,7 +114,6 @@ export function openAddServer(src: PlacesSource, again?: { place: Place; step: '
     } else if (step === 'failed') connect(b, step);
     else if (step === 'password') {
       const pw = input('password'), file = input('keyfile'), password = pw?.value ?? '', keyFile = file?.value.trim() ?? '';
-      // the password is read, then emptied at once: nothing here keeps it
       if (pw) pw.value = '';
       if (vals.file) { vals.keyFile = keyFile; if (keyFile) connect(b, step, { keyFile }); } else if (password) connect(b, step, { password });
     } else if (again) {

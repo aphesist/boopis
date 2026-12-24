@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* A computer of yours: the stories' words per step, the code shown on both and compared, and the flow over the places source. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LendState, PlacesSource } from '../../data/places';
 import { pairBody, pairDialog, spaced, yoursSetup } from './computer-pair';
@@ -55,6 +54,7 @@ describe('this computer', () => {
     await new Promise((r) => setTimeout(r, 900));
     expect(document.querySelector('[data-step="code-here"] .k7-mono')?.textContent).toBe('418 207');
     expect(document.querySelector('[data-pair="code"]')).toBeNull();
+    expect(pairing).not.toHaveBeenCalledWith('yes');
     press('They match'); await tick();
     expect(pairing).toHaveBeenCalledWith('yes');
     done(); await tick();
@@ -133,6 +133,11 @@ describe('the lent computer', () => {
     openLend(src({ lend } as unknown as Partial<PlacesSource>), done);
     press('Not now');
     expect([lend.mock.calls.map((c) => (c as unknown[])[0]), done.mock.calls.length, document.querySelector('.hx-add-server')]).toEqual([['state'], 1, null]);
+  });
+  it('offers no waking where the host cannot turn it on', async () => {
+    openLend(src({ lend: () => Promise.resolve({ ...LEND, offers: { ...LEND.offers, wake: false } }) } as unknown as Partial<PlacesSource>), () => undefined);
+    await tick();
+    expect(document.querySelector('[data-step="lend"]')?.textContent).not.toContain('Turn on waking over the network');
   });
   it('draws the wake row once the host says it can, and no Docker row even when the host offers it (Q23)', async () => {
     const lend = vi.fn(() => Promise.resolve({ ...LEND }));

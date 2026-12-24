@@ -5,7 +5,7 @@ import { prefs, setState, state } from '../../core/state';
 import { loadChrome, loadLineHidden, loadLook } from '../../core/settings';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
-import type { DataProvider, ProjectPolicy } from '../../data';
+import type { Bot, DataProvider, ProjectPolicy } from '../../data';
 import { store } from '../../data/store';
 import { themeApi } from '../../styles/theme';
 import { DEFAULT_RULES, DRAFT as KAI_DRAFT, EXCEPTION, MODEL, fakeDiagnostics, fakeRules, fakeSpeech, withSettings } from '../../lab/settings-fixtures';
@@ -55,6 +55,16 @@ describe('the dialog', () => {
     expect(dlg.querySelectorAll('.k7-dialog__navrow svg, .k7-dialog__navrow .k7-ic').length).toBeGreaterThanOrEqual(9);
     expect(page().querySelector('.k7-page__title')?.textContent).toBe('General');
     expect(PAGES.map((x) => x.id)).toEqual(['general', 'sessions', 'bots', 'models', 'approvals', 'connectors', 'appearance', 'keys', 'diagnostics']);
+  });
+  it('asks a page again each time it shows: what it reads moved while it was away', async () => {
+    let list: Bot[] = [];
+    boot({ patch: (p) => ({ ...p, bots: { ...p.bots, snapshot: () => ({ ...p.bots.snapshot(), bots: list }) } }) });
+    openSettings('bots'); await tick(30);
+    expect(page().textContent).toContain('No bots yet.');
+    openSettings('general'); await tick(30);
+    list = createMockProvider({ simulate: false }).bots.snapshot().bots.slice(0, 2);
+    openSettings('bots'); await tick(30);
+    expect(page().querySelectorAll('[data-part="bots"] .k7-row[data-bot]')).toHaveLength(2);
   });
   it('hides a page whose feature is absent: Approvals without the rules engine, Diagnostics outside the desktop app', async () => {
     boot({ rules: null });

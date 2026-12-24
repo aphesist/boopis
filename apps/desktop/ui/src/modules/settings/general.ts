@@ -1,8 +1,3 @@
-/* Settings › General (board 14; O-X02's Getting started, last): Layout (Show the dock, When the sidebar collapses, Show search, Search
-   shows as), Under the composer (what the session composer's line shows, one check each: the quick menu's list, S05 B), Getting
-   started and, in the desktop app, the Local API. The look options (board 14's Appearance card, Rail size, the dock's choices, Window)
-   are on Appearance alone (the owner, test 1, 10, over board 14). Every row writes at once and follows a change made elsewhere (mod+J,
-   the account menu). */
 import { emit, on } from '../../core/bus';
 import { prefs, saveState, setState, state } from '../../core/state';
 import { LINE_ITEMS, LINE_NAMES, loadChrome, loadLineHidden, saveChrome, saveLineHidden } from '../../core/settings';
@@ -20,8 +15,6 @@ import { runSessionsAgain } from '../onboarding/again';
 import { startBotsPart } from '../onboarding/bots';
 import type { RowOpts } from '@boopis/ui';
 
-/** Getting started (board O-X02): each part of the first run, where it stands, and the way to run it again. Setup's model question only
-    in the desktop app (the host asks it); the boopis bot's part only where it exists (`DataProvider.onboarding`) */
 export function gettingStartedRows(o: { desktop: boolean; bots: boolean }): RowOpts[] {
   const l = ledger();
   const word = (done: boolean, later = false): string => (later ? 'Later' : done ? 'Done' : 'Not yet');
@@ -51,7 +44,6 @@ export function generalPage(): Page {
         ...(c.search ? [{ label: 'Search shows as', control: selectHTML('search-as', 'Search shows as', SEARCH_LABELS[c.searchAs]) }] : [])
       ], { 'data-part': 'layout' }) +
       section('Under the composer', lines.map((i) => ({ label: LINE_NAMES[i], check: !hidden.includes(i), attrs: { 'data-line': i } })), { 'data-part': 'line' }) +
-      /* O-X02 draws Getting started at the top of General, board 14 draws Layout there (COVERAGE conflict 17): board 14 keeps the top */
       section('Getting started', gettingStartedRows({ desktop: inTauri(), bots: !!data().onboarding }), { 'data-part': 'start' }));
   };
   draw();
@@ -78,14 +70,13 @@ export function generalPage(): Page {
       closeDialog(el.closest('dialog'));
       if (start === 'setup') void import('../../host/change-models').then((m) => m.changeModels()).catch((err: unknown) => { emit('hx:notify', { text: err instanceof Error ? err.message : String(err) }); });
       else if (start === 'sessions') runSessionsAgain('settings');
-      else { if (ledger().bots === 'done') beginReplay(); startBotsPart(); }   /* run again: on this launch's copy, never left open for a relaunch */
+      else { if (ledger().bots === 'done') beginReplay(); startBotsPart(); }
       return;
     }
     const sel = (e.target as Element).closest<HTMLElement>('[data-select="search-as"]');
     if (!sel) return;
     openSelect(sel, { label: 'Search shows as', value: loadChrome().searchAs, choices: (['hint', 'button', 'pill'] as const).map((v) => ({ value: v, label: SEARCH_LABELS[v] })), onPick: (v) => { setChrome({ searchAs: v as SearchAs }); draw(); } });
   });
-  /* a change made elsewhere (mod+J, the account menu, the theme keys): the rows follow, unless the person is in the middle of one */
   on('hx:state', (d) => { if (d?.changed.some((k) => k === 'dock' || k === 'left') && !main.contains(document.activeElement)) draw(); });
   return { el, refresh: async () => { draw(); }, destroy: stopComputer };
 }

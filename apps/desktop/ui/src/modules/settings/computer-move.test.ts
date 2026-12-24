@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* Changing where bots work asks once whether the bots on the old place move too: the lead's words, "Move them" moves, "Keep them" does not. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Place, PlacesSource } from '../../data';
 import { store } from '../../data/store';

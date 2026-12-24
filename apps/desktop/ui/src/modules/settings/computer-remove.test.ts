@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* Removing a server asks first, in the app's pattern for a removal: "Remove …?", Keep it, Remove. Only "Remove" removes, and the bots it runs come home first. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Place, PlacesSource } from '../../data';
 import { store } from '../../data/store';

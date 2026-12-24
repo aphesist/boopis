@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* Add a server you rent: the design's words per step, the password never put back, and the one flow over the places source. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Place, PlacesSource, SetupState } from '../../data/places';
 import { nameOf, openAddServer, serverBody, serverDialog } from './computer-setup';
@@ -65,6 +64,16 @@ describe('the add dialog', () => {
     expect(calls).toEqual([null, { password: 'p4ss-w0rd' }]);
     expect(document.body.innerHTML).not.toContain('p4ss-w0rd');
     expect(document.querySelector('.hx-add-server')).toBeNull();
+  });
+  it('empties the password field as the password is read, and draws it empty when it asks again', async () => {
+    let refuse: (e: Error) => void = () => undefined;
+    openAddServer(src({ connect: (_a: string, o?: { password?: string }) => (o?.password ? new Promise<never>((_ok, no) => { refuse = no; }) : Promise.resolve({ id: 'server-b', step: 'password' as const })) }));
+    type('address', 'b.example.org'); press('Add'); await tick();
+    const field = (): string | undefined => document.querySelector<HTMLInputElement>('[data-add="password"]')?.value;
+    type('password', 'p4ss-w0rd'); press('Set it up');
+    expect(field()).toBe('');
+    refuse(new Error('That password didn\'t work.')); await tick();
+    expect(field()).toBe('');
   });
   it('says a wrong password in the lead\'s words and asks again; a key file goes as a path', async () => {
     const connect = vi.fn((_a: string, o?: { password?: string; keyFile?: string }) =>
