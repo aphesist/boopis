@@ -102,6 +102,7 @@ async fn connect_as(
             format!("sh -c 'HX_TEST_PARENT_GONE=$$ setsid {run} & {note}'; sleep 60")
         }
     };
+    let script = format!("while [ ! -e \"$DIR/go\" ]; do sleep 0.01; done; {script}");
     let prepared = prepare_with(probe, &policy.resolve().unwrap()).unwrap();
     if let Err(refused) = prepared.allow_channel() {
         let text = refused.to_string();
@@ -125,6 +126,7 @@ async fn connect_as(
         panic!("the shell did not start: {launch:?}");
     };
     channel.set_child_pid(child.pid());
+    std::fs::write(dir.join("go"), "").unwrap();
     let inside = pid_from(&dir.join("peer.pid"));
     eprintln!(
         "started {} and, as the program sees it, {inside}",

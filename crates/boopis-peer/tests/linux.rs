@@ -8,6 +8,8 @@
 use std::io::Read as _;
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use boopis_peer::{ENGINE_LAUNCH_ENV, Os, Pinned, Rule, Table, Verdict, judge};
 
@@ -18,6 +20,40 @@ impl Drop for Killed {
         let _ = self.0.kill();
         let _ = self.0.wait();
     }
+}
+
+static BETWEEN_FORK_AND_EXEC: Mutex<()> = Mutex::new(());
+
+fn no_child_is_starting() -> MutexGuard<'static, ()> {
+    BETWEEN_FORK_AND_EXEC
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+}
+
+fn started(command: &mut Command, name: &[u8]) -> Killed {
+    let _alone = no_child_is_starting();
+    let child = Killed(command.spawn().unwrap());
+    let pid = child.0.id();
+    eprintln!("started {pid}");
+    let shown = [b"(", name, b") "].concat();
+    let has_name = || {
+        std::fs::read(format!("/proc/{pid}/stat"))
+            .is_ok_and(|stat| stat.windows(shown.len()).any(|w| w == shown))
+    };
+    let has_environment = || {
+        std::fs::File::open(format!("/proc/{pid}/environ"))
+            .and_then(|mut f| f.read(&mut [0]))
+            .is_ok_and(|n| n > 0)
+    };
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !(has_name() && has_environment()) {
+        assert!(
+            Instant::now() < deadline,
+            "child {pid} never took its name {name:?} and its environment"
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    child
 }
 
 fn listener() -> (TcpListener, SocketAddr) {
@@ -32,7 +68,7 @@ fn gateway_with_client(
     env: &[(&str, &str)],
 ) -> (Killed, SocketAddr) {
     let script = format!(
-        "bash -c 'exec 3<>/dev/tcp/127.0.0.1/{}; sleep 20'; true",
+        "bash -c 'exec 3<>/dev/tcp/127.0.0.1/{}; read -r _ <&3'; true",
         server.port()
     );
     let mut cmd = Command::new("bash");
@@ -43,7 +79,7 @@ fn gateway_with_client(
     for (k, v) in env {
         cmd.env(k, v);
     }
-    let child = Killed(cmd.spawn().unwrap());
+    let child = started(&mut cmd, b"bash");
     let (stream, client) = l.accept().unwrap();
     std::mem::forget(stream);
     (child, client)
@@ -72,6 +108,7 @@ fn a_client_the_gateway_started_is_a_bot_and_the_owner_s_own_is_not() {
         Verdict::Bot(Rule::Ancestry)
     );
 
+    let _alone = no_child_is_starting();
     let mine = TcpStream::connect(server).unwrap();
     let (_peer, seen) = l.accept().unwrap();
     assert_eq!(seen, mine.local_addr().unwrap());
@@ -86,7 +123,7 @@ fn a_client_the_gateway_started_is_a_bot_and_the_owner_s_own_is_not() {
 fn a_client_started_with_the_engine_s_marker_is_a_bot_whoever_its_parent_is() {
     let (l, server) = listener();
     let (_unrelated, _) = gateway_with_client(&l, server, &[]);
-    let sleeper = Killed(Command::new("sleep").arg("20").spawn().unwrap());
+    let sleeper = started(Command::new("sleep").arg("20"), b"sleep");
     let (_gw, client) = gateway_with_client(&l, server, &[(ENGINE_LAUNCH_ENV, "n0nce")]);
     assert_eq!(
         judge(
@@ -133,7 +170,7 @@ fn an_environment_too_long_to_read_is_unreadable_and_not_clear() {
     for i in 0..12 {
         cmd.env(format!("PAD{i}"), "x".repeat(100_000));
     }
-    let child = Killed(cmd.spawn().unwrap());
+    let child = started(&mut cmd, b"sleep");
     assert_eq!(Os.has_var(child.0.id(), "PAD_NOT_SET"), None);
 }
 
@@ -142,18 +179,15 @@ fn a_program_s_own_name_cannot_forge_its_parent_or_its_start() {
     use std::os::unix::process::CommandExt;
     let dir = std::env::temp_dir().join(format!("boopis-peer-{}", std::process::id()));
     std::fs::create_dir(&dir).unwrap();
-    let plain = Killed(Command::new("sleep").arg("20").spawn().unwrap());
+    let plain = started(Command::new("sleep").arg("20"), b"sleep");
     let earliest = Os.start(plain.0.id()).unwrap();
     let mut seen = Vec::new();
     for name in ["a) S 1 1 1 (b", "a) S 1 1\n1 (b", "a b\nc"] {
         let program = dir.join(name);
         std::os::unix::fs::symlink("/bin/sleep", &program).unwrap();
-        let child = Killed(
-            Command::new(&program)
-                .arg0("sleep")
-                .arg("20")
-                .spawn()
-                .unwrap(),
+        let child = started(
+            Command::new(&program).arg0("sleep").arg("20"),
+            name.as_bytes(),
         );
         let pid = child.0.id();
         let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
@@ -209,8 +243,7 @@ fn a_client_whose_name_is_not_text_is_judged_by_its_parents() {
     );
     let mut cmd = Command::new(&shell);
     cmd.args(["-c", &script]).env_remove(ENGINE_LAUNCH_ENV);
-    let child = Killed(cmd.spawn().unwrap());
-    eprintln!("started {}", child.0.id());
+    let child = started(&mut cmd, b"\xff)\xff");
     let (_stream, client) = l.accept().unwrap();
     assert_eq!(Os.parent(child.0.id()), Some(std::process::id()));
     assert!(Os.start(child.0.id()).is_some());
@@ -219,8 +252,7 @@ fn a_client_whose_name_is_not_text_is_judged_by_its_parents() {
         judge(&Os, &[me], 1, client, server),
         Verdict::Bot(Rule::Ancestry)
     );
-    let other = Killed(Command::new("sleep").arg("20").spawn().unwrap());
-    eprintln!("started {}", other.0.id());
+    let other = started(Command::new("sleep").arg("20"), b"sleep");
     assert_eq!(
         judge(&Os, &[pinned(other.0.id())], 1, client, server),
         Verdict::Owner
@@ -239,7 +271,7 @@ fn an_owner_only_command_sees_the_marker_above_a_program_whose_name_is_not_text(
     .arg(ENGINE_LAUNCH_ENV)
     .env(ENGINE_LAUNCH_ENV, "n0nce")
     .stdout(Stdio::piped());
-    let mut top = Killed(cmd.spawn().unwrap());
+    let mut top = started(&mut cmd, b"bash");
     let mut line = String::new();
     std::io::BufRead::read_line(
         &mut std::io::BufReader::new(top.0.stdout.take().unwrap()),
@@ -251,6 +283,7 @@ fn an_owner_only_command_sees_the_marker_above_a_program_whose_name_is_not_text(
     eprintln!("started {} {middle} {leaf}", top.0.id());
     let above = Os.parent(middle);
     let found = boopis_peer::bot_caller(&Os, false, middle);
+    let _alone = no_child_is_starting();
     for pid in [leaf, middle] {
         assert!(pid > 1 && pid != std::process::id());
         Command::new("kill").arg(pid.to_string()).status().unwrap();

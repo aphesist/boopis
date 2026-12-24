@@ -239,7 +239,7 @@ fn a_peer_is_served_only_when_it_is_no_more_confined_than_hx() {
 #[cfg(target_os = "linux")]
 #[test]
 fn a_peer_whose_stat_is_gone_is_refused() {
-    let mut gone = Started::new(&mut std::process::Command::new("true"));
+    let mut gone = Started::new(&mut std::process::Command::new("true"), b"true");
     gone.0.wait().unwrap();
     let pid = i32::try_from(gone.0.id()).unwrap();
     let why = outside_tree(pid, u32::try_from(i32::MAX).unwrap(), proc_relations).unwrap_err();
@@ -256,17 +256,11 @@ fn a_program_named_like_the_end_of_its_own_name_is_still_found_in_its_tree() {
     for name in ["a) S 1 1 1 (b", "a) S 1 1\n1 (b", "a b\nc"] {
         let program = tmp.path().join(name);
         std::os::unix::fs::symlink("/bin/sleep", &program).unwrap();
-        let mut child = std::process::Command::new(&program)
-            .arg0("sleep")
-            .arg("30")
-            .spawn()
-            .unwrap();
-        let pid = i32::try_from(child.id()).unwrap();
-        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat"));
-        let found = proc_relations(pid);
-        child.kill().unwrap();
-        child.wait().unwrap();
-        assert!(stat.unwrap().contains(&format!("({name})")), "{name:?}");
+        let child = Started::new(
+            std::process::Command::new(&program).arg0("sleep").arg("30"),
+            name.as_bytes(),
+        );
+        let found = proc_relations(i32::try_from(child.0.id()).unwrap());
         assert_eq!(
             found,
             Some((i32::try_from(me).unwrap(), mine.1)),
@@ -308,10 +302,22 @@ struct Started(std::process::Child);
 
 #[cfg(target_os = "linux")]
 impl Started {
-    fn new(command: &mut std::process::Command) -> Self {
-        let child = command.spawn().unwrap();
-        eprintln!("started {}", child.id());
-        Self(child)
+    fn new(command: &mut std::process::Command, name: &[u8]) -> Self {
+        let child = Self(command.spawn().unwrap());
+        let pid = child.0.id();
+        eprintln!("started {pid}");
+        let shown = [b"(", name, b") "].concat();
+        let deadline = std::time::Instant::now() + Duration::from_secs(30);
+        while !std::fs::read(format!("/proc/{pid}/stat"))
+            .is_ok_and(|stat| stat.windows(shown.len()).any(|w| w == shown))
+        {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "child {pid} never took its name {name:?}"
+            );
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        child
     }
 }
 
@@ -381,6 +387,7 @@ fn is_served(name: &[u8], program: u32) -> bool {
             .env(CONNECT_TO, dir.join("channel.sock"))
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null()),
+        name,
     );
     let served = started.0.wait().unwrap().success();
     drop(channel);
@@ -402,7 +409,7 @@ async fn a_child_of_the_program_is_refused_whatever_its_name_is() {
 #[cfg(target_os = "linux")]
 #[tokio::test(flavor = "multi_thread")]
 async fn a_peer_outside_the_program_s_tree_is_served_whatever_its_name_is() {
-    let program = Started::new(std::process::Command::new("sleep").arg("60"));
+    let program = Started::new(std::process::Command::new("sleep").arg("60"), b"sleep");
     for name in NAMES {
         assert!(is_served(name, program.0.id()), "{name:?}");
     }
