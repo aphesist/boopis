@@ -114,7 +114,7 @@ export function transcriptToTurns(rows: readonly TranscriptMessage[], idPrefix: 
     const text = textOf(r);
     if (r.role === 'user') {
       const typed = typedText(r);
-      if (typed === null && (r.display_kind === 'model_switch' || text.startsWith('[Model switched to '))) continue;
+      if (typed === null && r.display_kind === 'model_switch') continue;
       flush(); next = answerTo(r);
       userRow = typeof r.row_id === 'number' ? r.row_id : null;
       const u: UserTurn = { id: idPrefix + 't' + turns.length, role: 'user', at: r.timestamp ? clock(new Date(r.timestamp * 1000)) : '', text: typed ?? '' };
