@@ -1,15 +1,12 @@
 // @vitest-environment jsdom
-/* The layout scheduler (PLAN R6): a pass is its reads then its writes, a read asked for during writes waits for the engine's layout in
-   the same frame, and no read ever runs after a write in one pass. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Mod = typeof import('./frame');
 let rafs: FrameRequestCallback[] = [], observed: Array<() => void> = [];
-/* jsdom has neither a frame clock nor ResizeObserver: a frame here is the rAF callbacks, then the layout tick's observers */
 class FakeRO {
   constructor(private cb: ResizeObserverCallback) {}
   observe(): void { observed.push(() => { this.cb([], this as unknown as ResizeObserver); }); }
-  unobserve(): void { /* the next observe reports afresh */ }
+  unobserve(): void { }
   disconnect(): void { observed = []; }
 }
 const tick = (log: string[]): void => { log.push('|frame'); const q = rafs; rafs = []; for (const f of q) f(0); };
@@ -25,7 +22,6 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.unstubAllGlobals(); });
 
-/* the passes of a log: what ran between one marker and the next */
 const passes = (log: string[]): string[] => log.join(' ').split('|').map((s) => s.replace(/^\S+ ?/, '').trim()).filter(Boolean);
 
 describe('the layout scheduler', () => {
@@ -49,7 +45,7 @@ describe('the layout scheduler', () => {
     f.write(() => { log.push('change'); f.read(() => { log.push('last'); f.write(() => log.push('invert')); }); });
     frame(log);
     expect(passes(log)).toEqual(['first change', 'last invert']);
-    expect(rafs.length).toBeLessThanOrEqual(1);   /* only the safety net is asked for, and it runs nothing */
+    expect(rafs.length).toBeLessThanOrEqual(1);
     tick(log);
     expect(passes(log)).toEqual(['first change', 'last invert']);
   });
@@ -98,6 +94,14 @@ describe('the layout scheduler', () => {
     f.read(() => log.push('other'));
     frame(log);
     expect(passes(log)).toEqual(['change', 'last other']);
+  });
+  it('a page that is not drawn gets no layout tick: what waited for one runs at the next frame', () => {
+    const log: string[] = [];
+    f.write(() => { log.push('change'); f.read(() => log.push('last')); });
+    tick(log);
+    expect(log).not.toContain('last');
+    tick(log);
+    expect(passes(log)).toEqual(['change', 'last']);
   });
   it('rests: once the queues are empty no frame is asked for (G4)', () => {
     f.write(() => undefined);

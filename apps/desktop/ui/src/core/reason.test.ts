@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { innermost } from './reason';
+import { engineDetails } from '../host/errors';
+import { innermost, reasonOf } from './reason';
 
 describe('one short reason from a chained error (owner test 1, 20b)', () => {
   it('keeps the innermost reason, as one sentence', () => {
@@ -9,5 +10,17 @@ describe('one short reason from a chained error (owner test 1, 20b)', () => {
     expect(innermost('Network is down')).toBe('Network is down.');
     expect(innermost('The session was not started: its permissions could not be set (hx.mode.locked).')).toBe('Its permissions could not be set (hx.mode.locked).');
     expect(innermost('')).toBe('');
+  });
+});
+
+describe('what the short reason leaves out', () => {
+  it('goes to Diagnostics whole', () => {
+    const whole = 'The message was not sent: Add a folder to start: a session works in a project folder.';
+    expect(reasonOf(new Error(whole))).toBe('Add a folder to start.');
+    expect(engineDetails().at(-1)?.detail).toBe(whole);
+  });
+  it('and a name keeps its own case at the start of the sentence', () => {
+    expect(innermost('boopis is out of date')).toBe('boopis is out of date.');
+    expect(innermost('notes.md is too large')).toBe('notes.md is too large.');
   });
 });

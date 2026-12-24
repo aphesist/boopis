@@ -1,7 +1,3 @@
-/* The one logging module (STANDARDS section 4). Levels: error needs action, warn is degraded, info is lifecycle,
-   debug is per request. The host forwards these to the profile's log files; until it does they go to the console.
-   Prompts, file contents and tool payloads never go above `debug`. */
-
 export type Level = 'error' | 'warn' | 'info' | 'debug';
 export type Sink = (level: Level, scope: string, message: string, data?: unknown) => void;
 

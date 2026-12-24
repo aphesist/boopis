@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { KEYS, SCHEMA_VERSION, UI_ZOOM, clearAll, loadBots, loadLook, loadShell, saveLook, loadUiSize, readJSON, readText, saveBots, saveUiSize, writeJSON, writeText } from './settings';
+import { KEYS, SCHEMA_VERSION, UI_ZOOM, clearAll, loadBots, loadFeedforward, loadLineHidden, loadLook, loadShell, railSizeNow, readsHere, saveChrome, saveFeedforward, saveLineHidden, saveLook, loadUiSize, readJSON, readText, saveBots, saveUiSize, writeJSON, writeText } from './settings';
 
 afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); });
 
@@ -93,5 +93,42 @@ describe('the look', () => {
     expect(loadLook().motion).toBe('bouncy');
     localStorage.setItem(KEYS.look, JSON.stringify({ motion: 'wobbly' }));
     expect(loadLook().motion).toBe('smooth');
+  });
+});
+
+describe('whether a composer reads its draft', () => {
+  const all = loadFeedforward();
+  it('a field that was never saved is on, and nothing is overridden', () => {
+    expect(all).toMatchObject({ on: true, contexts: { sessions: true, bots: true, rooms: true }, bots: {}, rooms: {}, subscriptions: true, travels: 'row' });
+  });
+  it('the switch for everything beats a bot\'s own; a bot\'s or room\'s own beats its context', () => {
+    const own = { ...all, contexts: { sessions: true, bots: false, rooms: true }, bots: { kai: 'on' as const }, rooms: { r1: 'off' as const } };
+    expect(readsHere('bots', 'kai', own)).toBe(true);
+    expect(readsHere('bots', 'nina', own)).toBe(false);
+    expect(readsHere('rooms', 'r1', own)).toBe(false);
+    expect(readsHere('rooms', 'r2', own)).toBe(true);
+    expect(readsHere('bots', 'kai', { ...own, on: false })).toBe(false);
+  });
+  it('is kept', () => {
+    saveFeedforward({ ...all, subscriptions: false });
+    expect(loadFeedforward().subscriptions).toBe(false);
+  });
+});
+
+describe('the chrome and the composer\'s line', () => {
+  it('a rail size the person chose holds at any width; Automatic goes by the window', () => {
+    const width = window.innerWidth;
+    window.innerWidth = 1000;
+    const auto = railSizeNow();
+    window.innerWidth = 1600;
+    expect(railSizeNow()).not.toBe(auto);
+    saveChrome({ rail: auto, search: true, searchAs: 'hint' });
+    expect(railSizeNow()).toBe(auto);
+    window.innerWidth = width;
+  });
+  it('the line shows every item until one is turned off', () => {
+    expect(loadLineHidden()).toEqual([]);
+    saveLineHidden(['cost']);
+    expect(loadLineHidden()).toEqual(['cost']);
   });
 });
