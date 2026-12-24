@@ -136,3 +136,34 @@ fn an_environment_too_long_to_read_is_unreadable_and_not_clear() {
     let child = Killed(cmd.spawn().unwrap());
     assert_eq!(Os.has_var(child.0.id(), "PAD_NOT_SET"), None);
 }
+
+#[test]
+fn a_program_s_own_name_cannot_forge_its_parent_or_its_start() {
+    use std::os::unix::process::CommandExt;
+    let dir = std::env::temp_dir().join(format!("boopis-peer-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let plain = Killed(Command::new("sleep").arg("20").spawn().unwrap());
+    let earliest = Os.start(plain.0.id()).unwrap();
+    let mut seen = Vec::new();
+    for name in ["a) S 1 1 1 (b", "a) S 1 1\n1 (b", "a b\nc"] {
+        let program = dir.join(name);
+        std::os::unix::fs::symlink("/bin/sleep", &program).unwrap();
+        let child = Killed(
+            Command::new(&program)
+                .arg0("sleep")
+                .arg("20")
+                .spawn()
+                .unwrap(),
+        );
+        let pid = child.0.id();
+        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
+        seen.push((name, stat, Os.parent(pid), Os.start(pid)));
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+    for (name, stat, parent, start) in seen {
+        assert!(stat.contains(&format!("({name})")), "{name:?}");
+        assert_eq!(parent, Some(std::process::id()), "{name:?}");
+        let start = start.unwrap();
+        assert!((earliest..earliest + 6_000).contains(&start), "{name:?}");
+    }
+}
