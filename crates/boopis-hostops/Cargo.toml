@@ -23,4 +23,5 @@ tokio = { workspace = true, features = ["net", "io-util", "time", "sync", "rt"] 
 
 [dev-dependencies]
 tempfile.workspace = true
+tracing-subscriber.workspace = true
 tokio = { workspace = true, features = ["net", "io-util", "time", "sync", "rt", "macros", "rt-multi-thread"] }

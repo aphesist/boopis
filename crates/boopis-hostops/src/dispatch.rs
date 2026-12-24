@@ -212,34 +212,47 @@ impl Dispatcher {
         let Some(k) = kept_key else {
             return ops.call(call).await.map_err(|x| (x, Outcome::Failed));
         };
-        match self.runs.seen(k, &r.op, now).map_err(refuse)? {
-            Seen::Done(first) => return Ok(first),
-            Seen::Pending => {
+        let goes_on = |x: &Refusal| protocol::stops(&r.op) && x.code == "hx.host.store_failed";
+        match self.runs.seen(k, &r.op, now) {
+            Ok(Seen::Done(first)) => return Ok(first),
+            Ok(Seen::Pending) => {
                 return Err(refuse(Refusal::new(
                     "hx.host.in_progress",
                     "A call with this key is still running, or stopped before it finished. Check before you try again.",
                 )));
             }
-            Seen::New => {}
+            Ok(Seen::New) => {}
+            Err(x) if goes_on(&x) => {}
+            Err(x) => return Err(refuse(x)),
         }
-        if !self.runs.reserve(k, &r.op, now).map_err(refuse)? {
-            return Err(refuse(Refusal::new(
-                "hx.host.in_progress",
-                "A call with this key is still running. Check before you try again.",
-            )));
-        }
+        let recorded = match self.runs.reserve(k, &r.op, now) {
+            Ok(true) => true,
+            Ok(false) => {
+                return Err(refuse(Refusal::new(
+                    "hx.host.in_progress",
+                    "A call with this key is still running. Check before you try again.",
+                )));
+            }
+            Err(x) if goes_on(&x) => {
+                tracing::warn!(op = %r.op, "a stop went ahead without its entry in the host-ops run table");
+                false
+            }
+            Err(x) => return Err(refuse(x)),
+        };
         match ops.call(call).await {
             Ok(result) => {
                 if let Some(j) = job {
                     self.note_started(j, &r.op, &r.params, &result, now);
                 }
-                if self.runs.finish(k, &r.op, &result, now).is_err() {
+                if recorded && self.runs.finish(k, &r.op, &result, now).is_err() {
                     tracing::warn!(op = %r.op, "the host-ops run table could not keep an answer; its key stays pending");
                 }
                 Ok(result)
             }
             Err(e) => {
-                self.runs.release(k, now);
+                if recorded {
+                    self.runs.release(k, now);
+                }
                 Err((e, Outcome::Failed))
             }
         }

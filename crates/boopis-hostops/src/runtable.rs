@@ -1,12 +1,14 @@
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde_json::{Map, Value, json};
 
-use crate::{Refusal, write_private};
+use crate::{Refusal, rfc3339, write_private};
 
 pub const KEEP_MS: u64 = 7 * 24 * 3600 * 1000;
 pub const MAX_KEYS: usize = 10_000;
+const EIO: i32 = 5;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Seen {
@@ -21,6 +23,15 @@ pub struct RunTable {
     lock: Mutex<()>,
 }
 
+fn entries(bytes: &[u8]) -> Option<Map<String, Value>> {
+    let doc: Value = serde_json::from_slice(bytes).ok()?;
+    let entries = doc.get("entries")?.as_object()?;
+    entries
+        .values()
+        .all(|e| e.get("at").is_some_and(Value::is_u64))
+        .then(|| entries.clone())
+}
+
 impl RunTable {
     #[must_use]
     pub fn at(path: &Path) -> Self {
@@ -30,21 +41,55 @@ impl RunTable {
         }
     }
 
-    fn read(&self) -> Result<Map<String, Value>, Refusal> {
-        let bytes = match std::fs::read(&self.path) {
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Map::new()),
-            read => read.ok(),
-        };
-        bytes
-            .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-            .and_then(|v| v.get("entries").and_then(Value::as_object).cloned())
-            .filter(|entries| entries.values().all(|e| e.get("at").is_some_and(Value::is_u64)))
-            .ok_or_else(|| {
-                Refusal::new(
+    fn read(&self, now: u64) -> Result<Map<String, Value>, Refusal> {
+        match std::fs::read(&self.path) {
+            Ok(bytes) => entries(&bytes).map_or_else(|| self.start_again(now), Ok),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(Map::new()),
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    ErrorKind::PermissionDenied | ErrorKind::IsADirectory
+                ) || e.raw_os_error() == Some(EIO) =>
+            {
+                self.start_again(now)
+            }
+            Err(e) => {
+                tracing::warn!(path = %self.path.display(), error = %e, "the host-ops run table could not be read");
+                Err(Refusal::new(
                     "hx.host.store_failed",
-                    "boopis cannot read its record of earlier calls, so it cannot tell whether this one already ran. Nothing was done.",
-                )
-            })
+                    "boopis could not read its record of earlier calls. Try again; nothing was done.",
+                ))
+            }
+        }
+    }
+
+    fn start_again(&self, now: u64) -> Result<Map<String, Value>, Refusal> {
+        let stamp = rfc3339(now).replace(['-', ':'], "");
+        let name = |n: u32| {
+            let mut name = self.path.as_os_str().to_owned();
+            name.push(format!(".damaged-{stamp}"));
+            if n > 0 {
+                name.push(format!("-{n}"));
+            }
+            PathBuf::from(name)
+        };
+        let kept = (0..u32::MAX)
+            .map(name)
+            .find(|p| std::fs::symlink_metadata(p).is_err())
+            .unwrap_or_else(|| name(0));
+        if let Err(e) = std::fs::rename(&self.path, &kept) {
+            tracing::warn!(path = %self.path.display(), error = %e, "the host-ops run table is damaged and could not be set aside");
+            return Err(Refusal::new(
+                "hx.host.store_failed",
+                "boopis could not set aside its damaged record of earlier calls. Nothing was done.",
+            ));
+        }
+        tracing::warn!(
+            path = %self.path.display(),
+            kept = %kept.display(),
+            "the host-ops run table was damaged; it was set aside and a new one started, so an earlier call that is repeated can act again"
+        );
+        Ok(Map::new())
     }
 
     fn write(&self, mut entries: Map<String, Value>, now: u64) -> Result<(), Refusal> {
@@ -67,7 +112,7 @@ impl RunTable {
             .lock
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let Some(e) = self.read()?.get(key).cloned() else {
+        let Some(e) = self.read(now)?.get(key).cloned() else {
             return Ok(Seen::New);
         };
         if now.saturating_sub(e.get("at").and_then(Value::as_u64).unwrap_or(0)) >= KEEP_MS {
@@ -92,7 +137,7 @@ impl RunTable {
             .lock
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut entries = self.read()?;
+        let mut entries = self.read(now)?;
         if let Some(e) = entries.get(key)
             && now.saturating_sub(e.get("at").and_then(Value::as_u64).unwrap_or(0)) < KEEP_MS
         {
@@ -110,7 +155,7 @@ impl RunTable {
             .lock
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut entries = self.read()?;
+        let mut entries = self.read(now)?;
         entries.insert(
             key.to_owned(),
             json!({"op": op, "at": now, "state": "done", "result": result}),
@@ -123,7 +168,7 @@ impl RunTable {
             .lock
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let released = self.read().and_then(|mut entries| {
+        let released = self.read(now).and_then(|mut entries| {
             if entries.remove(key).is_some() {
                 self.write(entries, now)?;
             }

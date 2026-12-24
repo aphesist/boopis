@@ -52,6 +52,11 @@ pub fn kept(op: &str) -> bool {
     )
 }
 
+#[must_use]
+pub fn stops(op: &str) -> bool {
+    matches!(op, "room.stop" | "session.stop")
+}
+
 pub const MAX_LINE: usize = 160 * 1024;
 pub const SHORT_LINE: usize = 8 * 1024;
 pub const MAX_KEY: usize = 200;

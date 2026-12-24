@@ -28,8 +28,50 @@ fn a_stored_file_and_its_folder_are_private() {
     assert_eq!((mode(&path), mode(path.parent().unwrap())), (0o600, 0o700));
 }
 
+fn run(key: &str) -> Value {
+    req(
+        "room.run",
+        Some(key),
+        json!({"room_id": "g-1", "task": "go"}),
+    )
+}
+
+fn stops() -> [Value; 2] {
+    [
+        req("room.stop", Some("s-1"), json!({"room_id": "g-1"})),
+        req(
+            "session.stop",
+            Some("s-2"),
+            json!({"bot": "kai", "session_id": "s1"}),
+        ),
+    ]
+}
+
+fn set_aside(w: &World) -> Vec<std::path::PathBuf> {
+    let mut found: Vec<_> = std::fs::read_dir(w.dir.path().join("house"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.to_string_lossy().contains("ops.json.damaged-"))
+        .collect();
+    found.sort();
+    found
+}
+
+#[derive(Clone, Default)]
+struct Log(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for Log {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 #[tokio::test]
-async fn a_key_is_not_new_when_the_run_table_cannot_be_read() {
+async fn a_damaged_run_table_is_kept_aside_and_calls_go_on() {
     let whole = json!({"schema_version": 1, "entries": {
         "k": {"op": "room.run", "at": NOW, "state": "done", "result": {"run_id": "r-1"}},
     }})
@@ -41,18 +83,91 @@ async fn a_key_is_not_new_when_the_run_table_cannot_be_read() {
         r#"{"schema_version": 1}"#,
         r#"{"schema_version": 1, "entries": {"k": {"op": "room.run", "state": "done"}}}"#,
     ] {
+        let log = Log::default();
+        let sink = log.clone();
+        let _guard = tracing::subscriber::set_default(
+            tracing_subscriber::fmt()
+                .with_ansi(false)
+                .with_writer(move || sink.clone())
+                .finish(),
+        );
         let mut w = world();
         let path = w.dir.path().join("house/ops.json");
         crate::write_private(&path, damaged.as_bytes()).unwrap();
-        let r = w
-            .ask(req(
-                "room.run",
-                Some("k"),
-                json!({"room_id": "g-1", "task": "go"}),
-            ))
-            .await;
-        assert_eq!(w.calls(), 0, "{damaged:?}: {r}");
-        assert_eq!(code(&r), "hx.host.store_failed", "{damaged:?}");
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), damaged);
+        let first = w.ask(run("k")).await;
+        assert_eq!((&first["ok"], w.calls()), (&json!(true), 1), "{damaged:?}");
+        let kept = set_aside(&w);
+        assert_eq!(kept.len(), 1, "{damaged:?}: {kept:?}");
+        assert!(
+            kept[0]
+                .to_string_lossy()
+                .ends_with("ops.json.damaged-20260921T141320.000Z"),
+            "{kept:?}"
+        );
+        assert_eq!(std::fs::read_to_string(&kept[0]).unwrap(), damaged);
+        let second = w.ask(run("k2")).await;
+        assert_eq!(w.calls(), 2, "{damaged:?}");
+        assert_eq!(w.ask(run("k2")).await, second);
+        assert_eq!(w.ask(run("k")).await, first);
+        assert_eq!(w.calls(), 2, "{damaged:?}: a repeat acted");
+        let said = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+        assert_eq!(said.matches("WARN").count(), 1, "{said}");
+        for part in [path.to_str().unwrap(), kept[0].to_str().unwrap()] {
+            assert!(said.contains(part), "{said}");
+        }
     }
+}
+
+#[tokio::test]
+async fn a_second_damaged_table_does_not_replace_the_first() {
+    let mut w = world();
+    let path = w.dir.path().join("house/ops.json");
+    for (i, damaged) in ["one", "two"].into_iter().enumerate() {
+        crate::write_private(&path, damaged.as_bytes()).unwrap();
+        assert_eq!(w.ask(run(&format!("k{i}"))).await["ok"], true);
+    }
+    std::fs::remove_file(&path).unwrap();
+    std::fs::create_dir(&path).unwrap();
+    assert_eq!(w.ask(run("k9")).await["ok"], true);
+    let kept = set_aside(&w);
+    assert_eq!(kept.len(), 3, "{kept:?}");
+    assert_eq!(std::fs::read_to_string(&kept[0]).unwrap(), "one");
+    assert_eq!(std::fs::read_to_string(&kept[1]).unwrap(), "two");
+    assert!(kept[2].is_dir());
+}
+
+#[tokio::test]
+async fn a_stop_goes_through_when_the_run_table_has_no_folder_to_be_in() {
+    let mut w = world();
+    std::fs::write(w.dir.path().join("house"), "not a folder").unwrap();
+    for (n, stop) in stops().into_iter().enumerate() {
+        let r = w.ask(stop).await;
+        assert_eq!((&r["ok"], w.calls()), (&json!(true), n + 1), "{r}");
+    }
+    assert_eq!(code(&w.ask(run("k")).await), "hx.host.store_failed");
+    assert_eq!(w.calls(), 2);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_stop_goes_through_when_the_run_table_is_damaged_in_a_read_only_folder() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut w = world();
+    let house = w.dir.path().join("house");
+    let path = house.join("ops.json");
+    crate::write_private(&path, b"damaged").unwrap();
+    let mode = |m| std::fs::set_permissions(&house, std::fs::Permissions::from_mode(m)).unwrap();
+    mode(0o500);
+    if std::fs::write(house.join("probe"), "").is_ok() {
+        eprintln!("SKIPPED: this user writes to a read-only folder (root)");
+        return;
+    }
+    for (n, stop) in stops().into_iter().enumerate() {
+        let r = w.ask(stop).await;
+        assert_eq!((&r["ok"], w.calls()), (&json!(true), n + 1), "{r}");
+    }
+    let refused = code(&w.ask(run("k")).await).to_owned();
+    mode(0o700);
+    assert_eq!((refused.as_str(), w.calls()), ("hx.host.store_failed", 2));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "damaged");
 }
